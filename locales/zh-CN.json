@@ -1536,7 +1536,7 @@
         "decode_coupling": "信源为 AC 耦合：请将 CH1 和 CH2 设为 DC",
         "gain_apply_to_tip": "向 CH{channel} 探头施加 {volts}",
         "gain_cell": "单元",
-        "gain_step": "步骤",
+        "gain_step": "步进",
         "gain_input": "输入",
         "gain_retry_ground_row": "重新接地",
         "gain_ground": "接地",
