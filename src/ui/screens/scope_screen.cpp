@@ -111,9 +111,9 @@ void ScopeScreen::cards() {
     }
     // Keep the value row at the plotted scale. A waiting record can still be on screen after its
     // range changes. Show the next setting in the title until a record at that scale arrives.
-    if (framed && !mathSelected_) {
-        const bool volts = plot::DisplayScale::voltsPending(shown, widget.options(), next_, channel_);
-        const bool seconds = plot::DisplayScale::timePending(shown, widget.options(), next_);
+    if (framed && (!mathSelected_ || widget.options().heldTimebaseNs)) {
+        const bool volts = !mathSelected_ && plot::DisplayScale::voltsPending(shown, widget.options(), next_, channel_);
+        const bool seconds = plot::DisplayScale::timePending(shown, widget.options(), next_, model.viewport());
         char pendingVolts[16] = "", pendingTime[16] = "", both[40];
         if (volts) {
             const auto scaleNext = plot::DisplayScale::channel(next_.channels[channel_], plot::ChannelOptions{});
@@ -123,7 +123,9 @@ void ScopeScreen::cards() {
         if (volts || seconds) {
             std::snprintf(both, sizeof both, "%s%s%s", pendingVolts, volts && seconds ? " " : "", pendingTime);
             i18n::format<TextId::NextScale>(next, sizeof next, both);
-            const char *first = volts ? pendingVolts : pendingTime;
+            // At the sample limit the title is the only visible feedback for a time step.
+            const bool preferTime = seconds && widget.options().heldTimebaseNs;
+            const char *first = volts && !preferTime ? pendingVolts : pendingTime;
             if (Elements::textWidth(next, 12) <= ScreenLayout::ButtonWidth - 8)
                 std::snprintf(title, sizeof title, "%s", next);
             else
@@ -131,7 +133,7 @@ void ScopeScreen::cards() {
         }
     }
     const char *mathCoupling = widget.options().mathView.removeDc ? "AC" : "DC";
-    if (mathSelected_) std::snprintf(details, sizeof details, "MATH %s  %s %s", mathCoupling, scale, time);
+    if (mathSelected_) std::snprintf(details, sizeof details, "MATH %s  %s %s%s%s", mathCoupling, scale, time, *next ? "  " : "", next);
     else std::snprintf(details, sizeof details, "CH%u %s %s  %s %s%s%s", view.number(channel_), plot::DisplayScale::coupling(selected), probe, scale, time, *next ? "  " : "", next);
     // Keep the font fixed. A wide pair uses two significant digits, then coarser unit prefixes
     // if needed (for example, "500mcnt" becomes "0.5cnt").
