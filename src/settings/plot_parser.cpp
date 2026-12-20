@@ -60,6 +60,7 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
     o.spectrum.averages = 1;     // GitHub #335: written only when on; a plot without it has FFT averages Off.
     o.spectrum.thd = false;
     o.showGeneratorDetails = true; // Older plots and the default omit this field.
+    o.delayLabel = plot::DelayLabel::Auto;
     o.triggerLinesOnFocus = false; // Older themes always draw the trigger lines.
     o.squareGrid = false;        // GitHub #223: written only when on; a plot without it has the 10 x 8 grid.
     o.counter.decimals = plot::CounterOptions::AutoDecimals; // GitHub #229: written only when not Auto.
@@ -73,7 +74,7 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
         !choice(object, "grid", o.grid, grids) || !choice(object, "math", o.math, math) ||
         !choice(object,"reduction",o.reduction,reductions) || !choice(object,"interpolation",o.interpolation,interpolations) ||
         !integer(object, "zoom", o.zoom) || !integer(object, "zoom_out", o.zoomOut) || !pan(object, o.panPpb) ||
-        !legacyTriggerPosition(object) ||
+        !choice(object, "delay_label", o.delayLabel, DelayLabels) || !legacyTriggerPosition(object) ||
         !integer(object, "persistence_ms", o.persistenceMs) || !integer(object, "averaging", o.averaging) ||
         !flag(object, "lock_trigger", o.lockTrigger) || !flag(object, "show_trigger", o.showTrigger) ||
         !flag(object, "trigger_lines_on_focus", o.triggerLinesOnFocus) ||

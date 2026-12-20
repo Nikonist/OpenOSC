@@ -187,6 +187,11 @@
         "settings_keep_scope_zoom": "Keep zoom",
         "settings_channel_menu_cycle": "MENU cycles channel settings",
         "settings_invert_scale_keys": "Invert scale keys",
+        "settings_scale_steps": "V/div steps",
+        "scale_steps_all": {
+            "full": "All",
+            "note": "V/div steps choice: the V/div keys also stop at 40 mV and 2.5 V, besides 1-2-5"
+        },
         "settings_usage_tips": "Usage tips",
         "settings_action_unavailable": "Action unavailable",
         "settings_progress": "Progress",
@@ -1683,6 +1688,7 @@
         "controls_persistence": "Persistence",
         "controls_average": "Average",
         "controls_peak_hold": "Peak hold",
+        "controls_delay_label": "Delay label (D)",
         "controls_generator_details": "Generator details",
         "controls_glow": "Glow",
         "controls_zoom": "Zoom",

@@ -66,10 +66,13 @@ double ViewZoom::panSeconds(const scope::FrameMetadata &frame, int32_t pan) {
 void ViewZoom::delay(const Options &options, const Model &model, char *output, size_t capacity) {
     if (!capacity) return;
     *output = 0;
-    if (capacity < 4 || !available(options, model) || !model.metadata().samplesPerSecond.valid()) return;
-    // No conversion in the common unpanned case. A clipped zoom showing the whole record cannot pan.
+    if (capacity < 4 || options.delayLabel == DelayLabel::Off || !available(options, model) ||
+        !model.metadata().samplesPerSecond.valid()) return;
+    // A clipped zoom showing the whole record cannot pan.
+    const bool shifted = options.panPpb && fits(model.metadata(), options);
+    if (!shifted && options.delayLabel == DelayLabel::Auto) return;
     std::memcpy(output, "D 0", 4);
-    if (options.panPpb && fits(model.metadata(), options) &&
+    if (shifted &&
         !Format::adjustment(panSeconds(model.metadata(), options.panPpb), "s", output + 2, capacity - 2))
         *output = 0;
 }

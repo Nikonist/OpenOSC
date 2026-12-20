@@ -67,6 +67,7 @@ constexpr SettingsEntry scopeKeys[] = {
     {TextId::SettingsKeepScopeZoom, Action::KeepScopeZoom},
     {TextId::SettingsPanDirection, Action::PanDirection},
     {TextId::SettingsInvertScaleKeys, Action::InvertScaleKeys},
+    {TextId::SettingsScaleSteps, Action::ScaleSteps},
     {TextId::SettingsSwapCh1Ch2, Action::SwapChannels}, // The Scope view's channel labels, colours and slots (plot::ChannelView).
     {TextId::SettingsChannelMenuCycle, Action::ChannelMenuCycle},
     {TextId::Back, Action::Back},

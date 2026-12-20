@@ -110,6 +110,8 @@ constexpr Setting Settings[] = {
     {"scope.keys.channel_menu_cycle", Kind::Bool, 0, "false", nullptr,
      [](P &t, const P &f) { t.scope.keys.channelMenuCycle = f.scope.keys.channelMenuCycle; }, nullptr},
     {"usb.legacy_identity", Kind::Bool, 0, "true", nullptr, [](P &t, const P &f) { t.legacyIdentity = f.legacyIdentity; }, nullptr},
+    {"scope.keys.all_scale_steps", Kind::Bool, 0, "false", nullptr,
+     [](P &t, const P &f) { t.scope.keys.allScaleSteps = f.scope.keys.allScaleSteps; }, nullptr},
 };
 constexpr size_t PathBytes = 48, ValueBytes = 32;
 constexpr size_t FileBytes = PreferencesJson::MaxBytes + 1;

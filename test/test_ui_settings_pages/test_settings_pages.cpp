@@ -470,7 +470,7 @@ void test_scope_keep_zoom_setting_round_trip() {
     }
 }
 
-// Issue #317: Settings > Keys & tips > Scope shortcuts > Invert scale keys, between Pan direction and Swap CH1/CH2.
+// Issue #317: Settings > Keys & tips > Scope shortcuts > Invert scale keys, between Pan direction and V/div steps (#649).
 // Off by default and absent from the file while off (older builds never see the key); a malformed or
 // missing value keeps Off and every other key of the file.
 void test_scope_invert_scale_keys_setting_round_trip() {
@@ -482,7 +482,7 @@ void test_scope_invert_scale_keys_setting_round_trip() {
     TEST_ASSERT_EQUAL(int(Action::InvertScaleKeys), int(settings.entry(row).action));
     TEST_ASSERT_TRUE(row > 0);
     TEST_ASSERT_EQUAL(int(Action::PanDirection), int(settings.entry(row - 1).action));
-    TEST_ASSERT_EQUAL(int(Action::SwapChannels), int(settings.entry(row + 1).action));
+    TEST_ASSERT_EQUAL(int(Action::ScaleSteps), int(settings.entry(row + 1).action));
 
     Preferences initial, decoded;
     TEST_ASSERT_FALSE(initial.scope.keys.invertScale);
@@ -532,6 +532,72 @@ void test_scope_invert_scale_keys_setting_round_trip() {
     TEST_ASSERT_TRUE(PreferencesJson::parse(on, sizeof on - 1, decoded));
     TEST_ASSERT_TRUE(decoded.scope.keys.invertScale);
     TEST_ASSERT_FALSE(decoded.scope.keys.keepZoom);
+}
+
+// GitHub #649: Settings > Keys & tips > Scope shortcuts > V/div steps, after Invert scale keys: 1-2-5 by
+// default, All also stops at 40 mV and 2.5 V. Written only as all (older builds never see the key); a
+// file without it or with a malformed value keeps 1-2-5 and every other key of the file.
+void test_scope_scale_steps_setting_round_trip() {
+    using Page = ui::SettingsPage;
+    using Action = ui::SettingsAction;
+    ui::SettingsMenu settings;
+    settings.open(Page::ScopeKeys, Action::ScaleSteps);
+    const auto row = settings.selected();
+    TEST_ASSERT_EQUAL(int(Action::ScaleSteps), int(settings.entry(row).action));
+    TEST_ASSERT_EQUAL(int(Action::InvertScaleKeys), int(settings.entry(row - 1).action));
+    TEST_ASSERT_EQUAL(int(Action::SwapChannels), int(settings.entry(row + 1).action));
+
+    Preferences initial, decoded;
+    TEST_ASSERT_FALSE(initial.scope.keys.allScaleSteps);
+    initial.scope.keys.invertScale = true;
+    initial.scope.keys.channelMenuCycle = true;
+    ui::SettingsProperties rows(settings, initial, initial.scope.runMode);
+    TEST_ASSERT_EQUAL(int(ui::PropertyKind::Choice), int(rows.kind(row)));
+    TEST_ASSERT_EQUAL_UINT(2, rows.options(row));
+    TEST_ASSERT_EQUAL_UINT(0, rows.option(row));
+    char name[32];
+    rows.optionName(row, 0, name, sizeof name);
+    TEST_ASSERT_EQUAL_STRING("1-2-5", name);
+    rows.optionName(row, 1, name, sizeof name);
+    TEST_ASSERT_EQUAL_STRING("All", name);
+    static char json[PreferencesJson::MaxBytes + 1];
+    for (unsigned option : {1u, 0u}) {
+        TEST_ASSERT_TRUE(rows.choose(row, option));
+        TEST_ASSERT_EQUAL(option != 0, rows.preferences().scope.keys.allScaleSteps);
+        TEST_ASSERT_EQUAL_UINT(option, rows.option(row));
+        rows.value(row, name, sizeof name);
+        TEST_ASSERT_EQUAL_STRING(option ? "All" : "1-2-5", name);
+        const size_t bytes = PreferencesJson::encode(rows.preferences(), json, sizeof json);
+        TEST_ASSERT_GREATER_THAN_UINT(0, bytes);
+        TEST_ASSERT_EQUAL(option != 0, std::strstr(json, "\"all_scale_steps\"") != nullptr);
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, bytes, decoded));
+        TEST_ASSERT_EQUAL(option != 0, decoded.scope.keys.allScaleSteps);
+        TEST_ASSERT_TRUE(decoded.scope.keys.invertScale && decoded.scope.keys.channelMenuCycle); // The other bits stay.
+        TEST_ASSERT_TRUE(decoded.scope.keys == rows.preferences().scope.keys);
+    }
+    TEST_ASSERT_FALSE(rows.choose(row, 2));
+    ScopeKeys a, b;
+    b.allScaleSteps = true;
+    TEST_ASSERT_FALSE(a == b); // The settings flow compares before saving.
+
+    const char *values[] = {nullptr, "\"yes\"", "1", "null", "{}", "[true]"};
+    for (const char *value : values) {
+        const int bytes = value
+            ? std::snprintf(json, sizeof json,
+                  "{\"schema\":1,\"display\":{\"brightness\":41},\"scope\":{\"keys\":{\"invert_scale\":true,"
+                  "\"keep_offset\":true,\"all_scale_steps\":%s}}}", value)
+            : std::snprintf(json, sizeof json,
+                  "{\"schema\":1,\"display\":{\"brightness\":41},\"scope\":{\"keys\":{\"invert_scale\":true,"
+                  "\"keep_offset\":true}}}");
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, size_t(bytes), decoded));
+        TEST_ASSERT_FALSE(decoded.scope.keys.allScaleSteps);
+        TEST_ASSERT_TRUE(decoded.scope.keys.invertScale && decoded.scope.keys.keepOffset);
+        TEST_ASSERT_EQUAL_UINT(41, decoded.brightness);
+    }
+    const char on[] = R"({"schema":1,"scope":{"keys":{"all_scale_steps":true}}})";
+    TEST_ASSERT_TRUE(PreferencesJson::parse(on, sizeof on - 1, decoded));
+    TEST_ASSERT_TRUE(decoded.scope.keys.allScaleSteps);
+    TEST_ASSERT_FALSE(decoded.scope.keys.invertScale);
 }
 
 // #658: the shortcut list, key guide and saved names describe the same assignments.
@@ -853,6 +919,7 @@ int main() {
     RUN_TEST(test_adjustment_popups_setting_round_trip);
     RUN_TEST(test_scope_keep_zoom_setting_round_trip);
     RUN_TEST(test_scope_invert_scale_keys_setting_round_trip);
+    RUN_TEST(test_scope_scale_steps_setting_round_trip);
     RUN_TEST(test_scope_hold_assignments);
     RUN_TEST(test_scope_auto_offset_setting_round_trip);
     RUN_TEST(test_power_generator_reference_setting_round_trip);

@@ -54,6 +54,7 @@ public:
         GeneratorDetails,
         PairedCursors,
         TriggerLines,
+        DelayReadout,
         Section,
         Count
     };

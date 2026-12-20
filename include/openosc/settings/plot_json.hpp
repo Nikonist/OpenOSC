@@ -8,6 +8,8 @@ public:
     static bool parse(JsonObjectConst object,plot::Options& output);
     static void encode(JsonObject object,const plot::Options& options);
 private:
+    static constexpr const char *DelayLabels[] = {"off", "auto", "always"};
+    static_assert(sizeof DelayLabels / sizeof *DelayLabels == unsigned(plot::DelayLabel::Count));
     static constexpr const char *Grades[] = {"off", "colors", "mono", "phosphor", "phosphor_auto", "phosphor_soft"};
     static_assert(sizeof Grades / sizeof *Grades == unsigned(plot::Grade::Count));
 };

@@ -74,6 +74,7 @@ void keys(JsonObjectConst object, ScopeKeys &output) {
     output.invertScale = object["invert_scale"] | bool(output.invertScale);
     output.keepOffset = object["keep_offset"] | bool(output.keepOffset);
     output.channelMenuCycle = object["channel_menu_cycle"] | bool(output.channelMenuCycle);
+    output.allScaleSteps = object["all_scale_steps"] | bool(output.allScaleSteps);
 }
 static_assert(sizeof displays / sizeof *displays == MeterPreferences::Displays && sizeof faces / sizeof *faces == MeterPreferences::Faces &&
               sizeof palettes / sizeof *palettes == MeterPreferences::Palettes && sizeof presets / sizeof *presets == MeterPreferences::Presets);
@@ -625,6 +626,7 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
     if (s.keys.invertScale) keys["invert_scale"] = true;
     if (s.keys.keepOffset) keys["keep_offset"] = true;
     if (s.keys.channelMenuCycle) keys["channel_menu_cycle"] = true;
+    if (s.keys.allScaleSteps) keys["all_scale_steps"] = true; // GitHub #649: absent while off.
     encodeBode(scope, values.bode);
     meter["display"] = displays[values.meter.display]; meter["statistics"] = bool(values.meter.statistics); meter["bar_graph"] = bool(values.meter.bar);
     meter["large_reading"] = values.meter.largeReading;

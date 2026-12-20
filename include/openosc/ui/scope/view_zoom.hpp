@@ -33,7 +33,7 @@ public:
     static void shownFactor(const Options &options, const Model &model, char *output, size_t capacity);
     // Time relative to the unpanned view. The Position popup and persistent D readout share this sign.
     static double panSeconds(const scope::FrameMetadata &frame, int32_t pan);
-    // A finite time trace shows "D 0" at home, or its signed pan. No delay for a frequency or X-Y axis.
+    // The optional signed pan on a finite time trace. Auto omits zero delay.
     static void delay(const Options &options, const Model &model, char *output, size_t capacity);
     // The persistent view marker outside Zoom & Pan, e.g. "ZOOM 4x  D -200µs".
     static void marker(const Options &options, const Model &model, char *output, size_t capacity);

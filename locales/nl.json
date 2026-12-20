@@ -9,6 +9,7 @@
         "recorder_release_hold": "F4, daarna HOLD uitschakelen",
         "recorder_memory": "Onvoldoende geheugen voor de recorder",
         "recorder": "Recorder",
+        "controls_delay_label": "Vertraging (D)",
         "controls_generator_details": "Generatordetails",
         "back": "Terug",
         "on": "Aan",
@@ -141,6 +142,8 @@
             "full": "Schaaltoetsen omkeren",
             "short": "Schaaltoetsen omk."
         },
+        "settings_scale_steps": "V/div-stappen",
+        "scale_steps_all": "Alle",
         "settings_usage_tips": "Gebruikstips",
         "settings_action_unavailable": "Actie niet beschikbaar",
         "settings_progress": "Voortgang",

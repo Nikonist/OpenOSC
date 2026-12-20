@@ -9,6 +9,7 @@
         "recorder_release_hold": "F4 y después desactive HOLD",
         "recorder_memory": "Memoria insuficiente para el registrador",
         "recorder": "Registrador",
+        "controls_delay_label": "Retardo (D)",
         "controls_generator_details": "Detalles del generador",
         "back": "Atrás",
         "on": "Sí",
@@ -222,6 +223,8 @@
         "settings_keep_scope_zoom": "Conservar zoom",
         "settings_channel_menu_cycle": "MENU cambia ajustes de canal",
         "settings_invert_scale_keys": "Invertir teclas de escala",
+        "settings_scale_steps": "Pasos de V/div",
+        "scale_steps_all": "Todos",
         "settings_usage_tips": "Consejos de uso",
         "settings_action_unavailable": {
             "full": "Acción no disponible",

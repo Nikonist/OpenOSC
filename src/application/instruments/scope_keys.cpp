@@ -412,8 +412,11 @@ void ApplicationController::scaleKeys(uint32_t keys, uint32_t now, uint32_t repe
     auto &range = request.frontend.range[selectedChannel_];
     const auto previousRange = range;
     const auto previousTimebase = request.timebaseNs;
-    if ((steps & Keypad::Up) && range + 1u < scope::VoltageRanges::Count) ++range; // Ranges ascend with V/div; the factory's Up is range + 1.
-    if ((steps & Keypad::Down) && range) --range;
+    // Ranges ascend with V/div; the factory's Up is the next range. The keys step 1-2-5 unless all
+    // steps are chosen (#649); from 40 mV or 2.5 V they move on to the neighbouring 1-2-5 range.
+    const bool every = prefs_.scope.keys.allScaleSteps;
+    if (steps & Keypad::Up) range = scope::VoltageRanges::step(range, 1, every);
+    if (steps & Keypad::Down) range = scope::VoltageRanges::step(range, -1, every);
     stepTimebase(request, steps);
     plot::XyMode::constrain(view_.waveform().options(), request);
     if (held && request.same(data_.scopeRequest())) return; // At a limit: nothing to stage.

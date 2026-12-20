@@ -9,7 +9,7 @@ constexpr uint8_t rows[][8] = {
      Controls::Glow},
     {Controls::GridStyle, Controls::SquareGrid, Controls::GridBrightness, Controls::TriggerLines},
     {Controls::MathTrace, Controls::MathCoupling},
-    {Controls::Zoom, Controls::Pan, Controls::CenterTrigger, Controls::ResetPan},
+    {Controls::Zoom, Controls::Pan, Controls::CenterTrigger, Controls::ResetPan, Controls::DelayReadout},
     {Controls::FftSource, Controls::FftWindow, Controls::FftScale, Controls::FftDc, Controls::FftFullRate,
      Controls::FftAverages, Controls::FftThd},
     {Controls::Channel, Controls::TimeCursors, Controls::VoltageCursors, Controls::CursorAX,
@@ -18,7 +18,7 @@ constexpr uint8_t rows[][8] = {
     {Controls::CounterSource, Controls::CounterAverage, Controls::CounterDecimals, Controls::CounterPpm, Controls::CounterEstimate,
      Controls::CounterTimed}
 };
-constexpr unsigned counts[] = {6, 6, 4, 2, 4, 7, 8, 4, 6};
+constexpr unsigned counts[] = {6, 6, 4, 2, 5, 7, 8, 4, 6};
 constexpr TextId names[] = {TextId::ControlsView, TextId::ControlsTrace, TextId::ControlsGrid, TextId::Count, TextId::ScopeZoomAndPan,
                             TextId::AnalyzeSpectrumSettings, TextId::ShortcutCursorSettings, TextId::ControlsHistory, TextId::ControlsCounter};
 static_assert(sizeof counts / sizeof *counts == unsigned(Controls::Group::Count) && sizeof names / sizeof *names == unsigned(Controls::Group::Count));

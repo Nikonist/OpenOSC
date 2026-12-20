@@ -23,6 +23,7 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
     constexpr const char *interpolations[]={"linear","sinc","spline"};
     root["interpolation"]=interpolations[unsigned(o.interpolation)];
     root["zoom"] = o.zoom;
+    if (o.delayLabel != plot::DelayLabel::Auto) root["delay_label"] = DelayLabels[unsigned(o.delayLabel)];
     root["zoom_out"] = o.zoomOut; // Zoom & Pan below 1x; older firmware ignores it.
     root["pan_ppb"] = o.panPpb;
     root["pan_permille"] = (o.panPpb + (o.panPpb < 0 ? -500000 : 500000)) / 1000000; // For older firmware.

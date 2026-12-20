@@ -9,6 +9,7 @@
         "recorder_release_hold": "F4 و سپس لغو HOLD",
         "recorder_memory": "حافظه برای ثبت داده کافی نیست",
         "recorder": "ثبت داده",
+        "controls_delay_label": "تأخیر (D)",
         "controls_generator_details": "جزئیات مولد",
         "acquisition_title": {
             "full": "نمونه‌برداری"
@@ -4097,6 +4098,12 @@
         "settings_channel_menu_cycle": "تغییر تنظیمات کانال با MENU",
         "settings_invert_scale_keys": {
             "full": "معکوس کردن کلیدهای مقیاس"
+        },
+        "settings_scale_steps": {
+            "full": "گام‌های ولت بر خانه"
+        },
+        "scale_steps_all": {
+            "full": "همه"
         },
         "settings_keep_scope_zoom": {
             "full": "حفظ بزرگ‌نمایی"

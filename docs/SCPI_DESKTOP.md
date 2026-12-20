@@ -347,6 +347,12 @@ Under **Analyze → Display → Grid → Trigger lines**, select **F3 only**
 while the Trigger card is selected. Both edge markers stay visible.
 **Always on** (`DISP:CONT TRIGGERLINES,0`) is the default.
 
+`DISP:CONT DELAYLABEL,1` selects **Auto** (default) under **Analyze → Display →
+Zoom & pan → Delay label (D)**. It shows **D** only when the trace is panned.
+Use `DISP:CONT DELAYLABEL,0` to hide the label or `DISP:CONT DELAYLABEL,2` to
+keep it visible at zero offset. Changing the label leaves the pan and trigger
+positions unchanged.
+
 Enable **Analyze → Display → Cursor settings → F4 pairs A/B** or send
 `DISP:CONT PAIREDCURSORS,1` to switch between A and B with F4 when both axes
 are enabled. Left/Right move the selected time cursor (frequency in FFT).
@@ -372,6 +378,12 @@ By default, scope Auto Setup can move each channel's vertical 0 V reference to c
 chooses V/div and time/div. This is **Keep 0 V** under **Settings → Keys & tips → Scope shortcuts →
 AUTO vertical offset**. Use `OFF` to restore the default **Auto** behaviour.
 With 0 V at or beyond a grid edge, part of a waveform may stay outside the visible plot.
+
+The V/div arrow keys step through 20 mV, 50 mV, 100 mV, 200 mV, 500 mV, 1 V, 2 V, 5 V and 10 V
+per division before the probe ratio. From 40 mV or 2.5 V they move to the neighbouring range in that
+sequence. To also stop at 40 mV and 2.5 V, set **Settings → Keys & tips → Scope shortcuts →
+V/div steps** to **All** (`SYST:SET "scope.keys.all_scale_steps",ON`). `CHAN:SCAL`, Auto Setup and the
+Channel menu accept every range in either setting.
 
 The profile is the one in force when parallel mode turns on. `SYST:PROF?` keeps reporting
 it (`DS1052` or `XDM1041`), and the unprefixed commands keep following it. A new session on

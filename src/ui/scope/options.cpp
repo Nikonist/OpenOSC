@@ -8,7 +8,7 @@
 namespace openosc::plot {
 bool Options::valid() const {
     if (unsigned(mode) > unsigned(Mode::Waterfall) || unsigned(style) > 2 || unsigned(grid) > 3 || unsigned(math) > 2 || !spectrum.valid() || !counter.valid() ||
-        unsigned(reduction)>2 || unsigned(interpolation)>2 || !zoom || !zoomOut ||
+        unsigned(reduction)>2 || unsigned(interpolation)>2 || delayLabel >= DelayLabel::Count || !zoom || !zoomOut ||
         zoom > MaximumZoom || panPpb < -PanFull || panPpb > PanFull ||
         (persistenceMs > 10000 && persistenceMs!=InfinitePersistence) ||
         !averaging || averaging > 64 || (averaging & (averaging - 1)) || gridBrightness > Brightness::Full ||

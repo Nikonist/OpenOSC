@@ -9,6 +9,7 @@
         "recorder_release_hold": "Натисніть F4, потім вимкніть HOLD",
         "recorder_memory": "Недостатньо пам’яті для реєстратора",
         "recorder": "Реєстратор",
+        "controls_delay_label": "Зсув часу (D)",
         "controls_generator_details": "Дані генератора",
         "back": "Назад",
         "on": "Увімк.",
@@ -180,6 +181,8 @@
             "full": "Інверсія стрілок V/под і час/под",
             "short": "Інверсія стрілок F1"
         },
+        "settings_scale_steps": "Кроки В/под",
+        "scale_steps_all": "Усі",
         "settings_usage_tips": "Поради з роботи",
         "settings_action_unavailable": "Дія недоступна",
         "settings_progress": "Хід виконання",

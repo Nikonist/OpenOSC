@@ -11,6 +11,7 @@ constexpr uint16_t InfinitePersistence=65535;
 enum class Mode : uint8_t { Time, XY, Spectrum, SpectrumOverlay, Waterfall };
 enum class Style : uint8_t { Vectors, Points, Envelope };
 enum class Grid : uint8_t { Full, Major, Axes, None };
+enum class DelayLabel : uint8_t { Off, Auto, Always, Count };
 enum class Math : uint8_t { Off, Add, Subtract };
 // Samples of a column: Peak (its extremes), Mean (HD: their average), Adaptive (each trace takes
 // Mean when its columns hold only noise around a slower signal, else Peak: Model::effectiveMean).
@@ -115,6 +116,7 @@ struct Options {
     Math math = Math::Off;
     Reduction reduction = Reduction::Peak;
     Interpolation interpolation = Interpolation::Linear;
+    DelayLabel delayLabel = DelayLabel::Auto;
     ChannelOptions channels[2];
     CursorOptions cursors;
     scope::SpectrumOptions spectrum;

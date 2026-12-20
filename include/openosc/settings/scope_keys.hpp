@@ -19,13 +19,15 @@ struct ScopeKeys {
     Auto automatic = Auto::Quick;
     std::array<Shortcut, FunctionCount> holds = Defaults;
     // Share one byte so the four assignments fit the existing Preferences stack budget.
-    constexpr ScopeKeys() : keepZoom(false), invertScale(false), keepOffset(false), channelMenuCycle(false) {}
+    constexpr ScopeKeys() : keepZoom(false), invertScale(false), keepOffset(false), channelMenuCycle(false), allScaleSteps(false) {}
     bool keepZoom : 1; // Keep the horizontal zoom through Auto Setup and HOLD timebase changes.
     bool invertScale : 1; // Up and Right select smaller divisions on the Scale card (#317).
     // Auto Setup's vertical offset (#348). Auto: it centres each waveform. Keep 0 V: each enabled channel
     // keeps its zero line where it was and Auto Setup only scales V/div around it.
     bool keepOffset : 1;
     bool channelMenuCycle : 1; // Short MENU cycles Channel, Coupling and common Probe ratios (#595).
+    // V/div keys (#649): off steps 1-2-5 (VoltageRanges::step), on also stops at 40 mV and 2.5 V.
+    bool allScaleSteps : 1;
     static constexpr unsigned shortcutCount() {
         return unsigned(board::Current::Features.interleaveControl() ? Shortcut::Count : Shortcut::Interleave);
     }
@@ -37,7 +39,8 @@ struct ScopeKeys {
     }
     bool operator==(const ScopeKeys &o) const {
         return automatic == o.automatic && holds == o.holds && keepZoom == o.keepZoom &&
-               invertScale == o.invertScale && keepOffset == o.keepOffset && channelMenuCycle == o.channelMenuCycle;
+               invertScale == o.invertScale && keepOffset == o.keepOffset && channelMenuCycle == o.channelMenuCycle &&
+               allScaleSteps == o.allScaleSteps;
     }
 };
 } // namespace openosc

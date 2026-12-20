@@ -64,7 +64,7 @@ PropertyKind SettingsProperties::kind(unsigned row) const {
     case Action::BatteryDisplay: case Action::BatteryColor: case Action::RunProfile: case Action::BufferSize:
     case Action::BacklightTimeout: case Action::BacklightIdleLevel: case Action::PowerOffTimeout: case Action::MeasurementWake:
     case Action::GeneratorStartup: case Action::UsbController: case Action::Interleave:
-    case Action::AutoKey: case Action::AutoOffset: case Action::Language:
+    case Action::AutoKey: case Action::AutoOffset: case Action::ScaleSteps: case Action::Language:
         return PropertyKind::Choice;
     case Action::TooltipCritical: return PropertyKind::Info; // Nothing to choose.
     // A way into another screen's editor or the Wireless Module menu: opened as a page, Back returns here.
@@ -90,7 +90,7 @@ unsigned SettingsProperties::options(unsigned row) const {
     case Action::AdjustmentPopups: return AdjustmentScreenCount;
     case Action::PanDirection: case Action::MenuLeftKey: case Action::KeepScopeZoom:
     case Action::InvertScaleKeys: case Action::ChannelMenuCycle: case Action::GeneratorReference:
-    case Action::AutoOffset: return 2;
+    case Action::AutoOffset: case Action::ScaleSteps: return 2;
     case Action::MenuContrast: return MenuContrastCount;
     case Action::HoldTime: return 3;
     case Action::BatteryDisplay: return 3;
@@ -119,6 +119,7 @@ unsigned SettingsProperties::option(unsigned row) const {
     case Action::InvertScaleKeys: return prefs_.scope.keys.invertScale;
     case Action::ChannelMenuCycle: return prefs_.scope.keys.channelMenuCycle;
     case Action::AutoOffset: return prefs_.scope.keys.keepOffset;
+    case Action::ScaleSteps: return prefs_.scope.keys.allScaleSteps;
     case Action::GeneratorReference: return prefs_.generatorReference != 0;
     case Action::SwapChannels: return prefs_.swapChannels;
     case Action::AdjustmentPopups: return (prefs_.scopeAdjustmentPopups ? AdjustmentScope : 0) | (prefs_.meterAdjustmentPopups ? AdjustmentMeter : 0);
@@ -158,6 +159,7 @@ void SettingsProperties::optionName(unsigned row, unsigned index, char *output, 
     case Action::PanDirection: text(index ? TextId::PanMoveWaveform : TextId::PanMoveView); break;
     case Action::MenuLeftKey: text(index ? TextId::LeftKeyStep : TextId::Back); break;
     case Action::AutoOffset: text(index ? TextId::AutoOffsetKeepZero : TextId::Auto); break;
+    case Action::ScaleSteps: if (index) text(TextId::ScaleStepsAll); else utf8::copy(output, capacity, "1-2-5"); break;
     case Action::MenuContrast: text(MenuContrastNames[index % MenuContrastCount]); break;
     case Action::AdjustmentPopups: text(IdleSettings::WakeNames[index % AdjustmentScreenCount]); break;
     case Action::ClockIndicator: case Action::SwapChannels:
@@ -297,6 +299,7 @@ bool SettingsProperties::choose(unsigned row, unsigned index) {
     case Action::InvertScaleKeys: prefs_.scope.keys.invertScale = index != 0; break;
     case Action::ChannelMenuCycle: prefs_.scope.keys.channelMenuCycle = index != 0; break;
     case Action::AutoOffset: prefs_.scope.keys.keepOffset = index != 0; break;
+    case Action::ScaleSteps: prefs_.scope.keys.allScaleSteps = index != 0; break;
     case Action::GeneratorReference: prefs_.generatorReference = index != 0; break;
     case Action::SwapChannels: prefs_.swapChannels = index; break;
     case Action::AdjustmentPopups:

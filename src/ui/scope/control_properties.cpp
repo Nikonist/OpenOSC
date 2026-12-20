@@ -36,6 +36,7 @@ TextId Controls::nameId(unsigned row) const {
     case GridBrightness: return T::ControlsGridBrightness;
     case SquareGrid: return T::ControlsSquareGrid;
     case TriggerLines: return T::ControlsTriggerLines;
+    case DelayReadout: return T::ControlsDelayLabel;
     case Persistence: return T::ControlsPersistence;
     case Average: return T::ControlsAverage;
     case PeakHold: return T::ControlsPeakHold;
@@ -89,6 +90,7 @@ unsigned Controls::choices(unsigned row) const {
     case Channel: case FftScale: case TriggerLines: case CounterEstimate: case CounterTimed: case MathCoupling: return 2;
     case FftSource: return 1U + enabled[0] + enabled[1];
     case View: return unsigned(Mode::Waterfall) + 1;
+    case DelayReadout: return unsigned(DelayLabel::Count);
     case GridStyle: case Average: case FftWindow: case FftAverages: return 4;
     case TraceStyle: case MathTrace: case TraceInterpolation: case SampleReduction: case CounterSource: case CounterAverage: return 3;
     case CounterDecimals: return 1 + CounterOptions::MaximumDecimals - CounterOptions::MinimumDecimals + 1; // Auto, 2..6.
@@ -110,6 +112,7 @@ unsigned Controls::choice(unsigned row) const {
     case GridBrightness: return Brightness::choice(o.gridBrightness, Brightness::LowestGrid);
     case SquareGrid: return o.squareGrid;
     case TriggerLines: return o.triggerLinesOnFocus;
+    case DelayReadout: return unsigned(o.delayLabel);
     case Persistence: return indexOf(o.persistenceMs, Persistences);
     case Average: return indexOf(o.averaging, Averages);
     case Zoom: return o.zoomOut > 1 ? choices(row) : indexOf(o.zoom, Zooms); // Below 1x: none of the list.
@@ -148,6 +151,7 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
         *averaged[] = {"1", "3", "10"}; // Modes, the windows' own names and counts: the same in every language.
     static constexpr T styles[] = {T::ControlsVectors, T::ControlsPoints, T::ControlsEnvelope},
         triggerLines[] = {T::AlwaysOn, T::ControlsOnlyF3},
+        delayLabels[] = {T::Off, T::Auto, T::AlwaysOn},
         grids[] = {T::ControlsGridFull, T::ControlsGridMajor, T::ControlsGridAxes, T::ControlsGridNone},
         reductions[] = {T::ControlsPeak, T::ControlsHdMean, T::ControlsAutoReduction},
         interpolations[] = {T::ControlsLinear, T::ControlsSinc, T::ControlsSpline},
@@ -173,6 +177,7 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
     case TraceStyle: take(styles, 3); break;
     case GridStyle: take(grids, 4); break;
     case TriggerLines: take(triggerLines, 2); break;
+    case DelayReadout: take(delayLabels, choices(row)); break;
     case MathTrace: // CH1 op CH2 by input, each named by its on-screen number.
         if (i == 1 || i == 2) std::snprintf(text, capacity, "CH%u%cCH%u", view.number(0), i == 1 ? '+' : '-', view.number(1));
         else i18n::copy(text, capacity, i ? T::Count : T::Off);
