@@ -28,7 +28,7 @@ constexpr gpio_num_t Receive = gpio_num_t(COMPANION_SWCLK), Transmit = gpio_num_
 constexpr gpio_num_t Recovery = gpio_num_t(COMPANION_RECOVERY);
 constexpr InstrumentWake Wake{Receive};
 constexpr uart_port_t Uart = UART_NUM_1;
-// Keep the web admin reachable after a handoff while the STM32 reconnects.
+// Keep the web admin reachable after a handoff while the instrument reconnects.
 constexpr uint32_t ReconnectGraceMs = 120000;
 constexpr uint32_t DevelopmentAccessMs = 12000;
 constexpr uint32_t WebSwdQuietMs = 1000;
@@ -264,7 +264,7 @@ private:
         gpio_reset_pin(Transmit);
         gpio_reset_pin(Receive);
         network_.clearDevelopmentAccess();
-        vTaskDelay(pdMS_TO_TICKS(25) + 1); // Let the STM32 finish handing off its pins.
+        vTaskDelay(pdMS_TO_TICKS(25) + 1); // Let the instrument finish handing off its pins.
         const bool started = probe(checkReadoutProtection);
         startUart();
         wire_.reset();

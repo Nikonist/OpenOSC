@@ -85,7 +85,7 @@ inline constexpr char SettingsRest[] = R"html(
 )html";
 inline constexpr char DevelopmentStart[] = R"html(
 <form class="row" method="post" action="/development">
-<div><h3>Development Mode</h3><p class="hint">Keep Wi-Fi available while the instrument is powered, including during STM32 restarts.</p></div>
+<div><h3>Development Mode</h3><p class="hint">Keep Wi-Fi available while the instrument is powered, including during MCU restarts.</p></div>
 <div class="fields"><label>Development Mode <select name="mode">
 )html";
 inline constexpr char RelayForm[] = R"html(
@@ -173,7 +173,7 @@ inline esp_err_t settings(httpd_req_t *req, uint8_t power, const SignalSnapshot:
         (development && developmentMode(req, developmentEnabled) != ESP_OK)) return ESP_FAIL;
     if (developmentEnabled &&
         (httpd_resp_sendstr_chunk(req, SwdStart) != ESP_OK ||
-         (swdFailed && httpd_resp_sendstr_chunk(req, "<p class=\"hint\">Wireless SWD did not start. Check target power and RDP0.</p>") != ESP_OK) ||
+         (swdFailed && httpd_resp_sendstr_chunk(req, "<p class=\"hint\">Wireless SWD did not start. Check target power and RDP0/SPC=0xAA.</p>") != ESP_OK) ||
          httpd_resp_sendstr_chunk(req, swdReady ? "<button>Start Wireless SWD</button></form>" :
                                   "<button disabled>Start Wireless SWD</button></form>") != ESP_OK)) return ESP_FAIL;
     if (httpd_resp_sendstr_chunk(req, SettingsEnd) != ESP_OK || ota::updateControls(req, true) != ESP_OK ||

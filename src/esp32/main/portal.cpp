@@ -137,7 +137,7 @@ esp_err_t Portal::serve(httpd_req_t *req) {
     }
     const bool development = !std::strcmp(req->uri, "/development");
     if (development && !network_.developmentAllowed()) {
-        return web::fail(req, "403 Forbidden", "Development Mode requires an active RDP0 instrument link.");
+        return web::fail(req, "403 Forbidden", "Development Mode requires an active RDP0/SPC=0xAA instrument link.");
     }
     char form[384];
     if (!readForm(req, form, sizeof form)) return web::fail(req, "400 Bad Request", "Invalid form");

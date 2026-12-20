@@ -1,19 +1,12 @@
 #include "openosc/update/internal_flash.hpp"
 #include "openosc/update/layout.hpp"
 #include "openosc/platform/board.hpp"
+#include "openosc/gd32h737/fmc.hpp"
 #include <cstring>
 
 namespace openosc {
 namespace {
-// GD32H73x/75x user manual, section 3.3. Recovery runs in AXI SRAM throughout.
-constexpr uintptr_t Fmc = 0x52002000;
-constexpr uint32_t Key = 0x04, Control = 0x0c, Status = 0x10, Address = 0x14;
-constexpr uint32_t Locked = 1, Program = 2, Erase = 4, CheckErased = 16, Start = 128;
-constexpr uint32_t Busy = 1, Done = 1u << 16;
-constexpr uint32_t Errors = (3u << 17) | (15u << 23);
-volatile uint32_t &reg(uint32_t offset) {
-    return *reinterpret_cast<volatile uint32_t *>(Fmc + offset);
-}
+using namespace gd32h737::fmc;
 constexpr bool writable(uint32_t address, size_t size) {
     return address >= layout::ApplicationBase && address < layout::FlashEnd &&
            size && size <= layout::FlashEnd - address;
@@ -41,15 +34,9 @@ bool InternalFlash::wait(uint32_t) {
 
 bool InternalFlash::unlock(uint32_t address) {
     // Read the factory density word before touching the FMC key register.
-    const auto density = *reinterpret_cast<volatile const uint32_t *>(0x1ff0f7e0);
-    if ((density >> 16) != (layout::FlashEnd - layout::LoaderBase) / 1024)
-        return fail("GD32 FLASH SIZE MISMATCH");
+    if (!matchingDensity()) return fail("GD32 FLASH SIZE MISMATCH");
     if (!wait(address)) return false;
-    if (reg(Control) & Locked) {
-        reg(Key) = 0x45670123;
-        reg(Key) = 0xcdef89ab;
-    }
-    return !(reg(Control) & Locked) || fail("GD32 FLASH LOCKED");
+    return unlockController() || fail("GD32 FLASH LOCKED");
 }
 
 // Keep the validation boundary intact even when LTO can infer constraints
@@ -58,10 +45,7 @@ bool InternalFlash::unlock(uint32_t address) {
     if ((address % layout::SectorBytes) || !writable(address, layout::SectorBytes))
         return fail("PROTECTED FLASH ERASE REJECTED");
     if (!unlock(address)) return false;
-    reg(Control) = Erase;
-    reg(Address) = address;
-    reg(Control) = Erase | Start;
-    __DSB();
+    startErase(address);
     const bool ok = wait(address);
     reg(Control) = 0;
     if (!ok) return false;
@@ -85,9 +69,7 @@ bool InternalFlash::unlock(uint32_t address) {
         std::memcpy(&value, source + offset, sizeof value);
         if (value == UINT32_MAX) continue;
         auto *word = reinterpret_cast<volatile uint32_t *>(address + offset);
-        reg(Control) = Program | CheckErased;
-        *word = value;
-        __DSB();
+        startProgram(word, value);
         const bool ok = wait(address + offset);
         reg(Control) = 0;
         if (!ok) return false;

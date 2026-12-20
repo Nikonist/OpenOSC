@@ -1,6 +1,7 @@
 #include "openosc/companion/uart.hpp"
 #if defined(__arm__)
 #include "openosc/companion/uart_samples.hpp"
+#include "openosc/companion/debug_access.hpp"
 #include "openosc/platform/board.hpp"
 #include "openosc/platform/interrupts.hpp"
 #include "openosc/settings/json_workspace.hpp"
@@ -76,14 +77,16 @@ const uint8_t *ring(char *scratch) { return reinterpret_cast<const uint8_t *>(sc
 }
 
 bool Uart::probeOwnsClock() const { return GPIOA->IDR & Tx; }
+bool Uart::debugAllowed() {
 #ifdef OPENOSC_GD32H737
-// Wireless SWD still uses the STM32 programming profile. Keep the GPIO
-// transport available without advertising the STM32 debugger on this MCU.
-bool Uart::debugAllowed() { return false; }
+    return DebugAccess::unprotected(*reinterpret_cast<volatile const uint32_t *>(DebugAccess::Options));
 #else
-bool Uart::debugAllowed() { return (FLASH->OPTSR_CUR & FLASH_OPTSR_RDP) == OB_RDP_LEVEL_0; }
-
+    static_assert(DebugAccess::Options == FLASH_R_BASE + offsetof(FLASH_TypeDef, OPTSR_CUR));
+    static_assert(FLASH_OPTSR_RDP == 0xff00u && OB_RDP_LEVEL_0 == 0xaa00u);
+    return DebugAccess::unprotected(FLASH->OPTSR_CUR);
 #endif
+}
+
 bool Uart::open() {
     if (owner_ == this) return true;
     if (owner_ || (CoreDebug->DHCSR & CoreDebug_DHCSR_C_DEBUGEN_Msk)) return false;

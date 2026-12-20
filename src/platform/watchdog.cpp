@@ -64,7 +64,10 @@ void Watchdog::start() {
         SystemReset::now();
     }
     IWDG1->KR = KeyRefresh;
-#ifndef OPENOSC_GD32H737
+#ifdef OPENOSC_GD32H737
+    // DBG_CTL4.FWDGT_HOLD pauses the watchdog only while the debugger has the core halted.
+    *reinterpret_cast<volatile uint32_t *>(0xe00e1054u) |= 1u << 18;
+#else
     DBGMCU->APB4FZ1 |= DBGMCU_APB4FZ1_DBG_IWDG1; // Stopped while a debugger halts the core.
 #endif
     status_ = Configured;

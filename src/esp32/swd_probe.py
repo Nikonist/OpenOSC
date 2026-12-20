@@ -72,11 +72,11 @@ async def run(args):
             response = await asyncio.wait_for(probe_in.readexactly(len(expected)), timeout=timeout)
             if args.close and response == CLOSE_FAILED:
                 await asyncio.wait_for(probe_in.readexactly(1), timeout=timeout)
-                raise RuntimeError("The STM32 debug state could not be cleared. The probe is still available.")
+                raise RuntimeError("The target debug state could not be cleared. The probe is still available.")
             if response != expected:
                 raise RuntimeError("The companion did not identify itself as a wireless SWD probe")
             if args.close:
-                print("The probe is releasing the STM32 SWD pins.", flush=True)
+                print("The probe is releasing the target SWD pins.", flush=True)
             else:
                 await relay(probe_in, probe_out, args.port)
         finally:
@@ -93,7 +93,7 @@ def main():
     transport.add_argument("--wifi", metavar="ADDRESS", help="IPv4 address shown on the instrument")
     transport.add_argument("--ble", metavar="DEVICE", help="Advertised OpenOSC name or Bluetooth address")
     parser.add_argument("--port", type=int, default=PORT, help="Local OpenOCD port (default: 4441)")
-    parser.add_argument("--close", action="store_true", help="Detach the STM32 and release the SWD pins")
+    parser.add_argument("--close", action="store_true", help="Detach the target and release the SWD pins")
     args = parser.parse_args()
     try:
         asyncio.run(run(args))

@@ -1,4 +1,5 @@
 #include "dap_probe.hpp"
+#include "openosc/companion/debug_access.hpp"
 #include "DAP_config.h"
 #include "dap_limits.hpp"
 #include "freertos/FreeRTOS.h"
@@ -12,7 +13,6 @@ constexpr uint32_t Ap = DAP_TRANSFER_APnDP, Read = DAP_TRANSFER_RnW;
 constexpr uint32_t Csw = 0, Tar = 4, Drw = 12; // MEM-AP bank 0
 constexpr uint32_t PowerRequest = 0x50000000, PowerAck = 0xa0000000;
 constexpr uint32_t Cpuid = 0xe000ed00, Dhcsr = 0xe000edf0, Demcr = 0xe000edfc, FpCtrl = 0xe0002000;
-constexpr uint32_t FlashOptions = 0x5200201c;
 constexpr uint32_t DebugKey = 0xa05f0000, DebugEnabled = 1, Halt = 2, MaskInterrupts = 8, Halted = 1u << 17;
 constexpr uint32_t VectorCatch = 0x7f1;
 
@@ -27,7 +27,7 @@ bool transfer(uint32_t command, uint32_t &word) {
 
 bool write(uint32_t command, uint32_t word) { return transfer(command, word); }
 
-// STM32H7 exposes the Cortex-M system control space through AHB-AP 0.
+// Use system memory through MEM-AP 0 on both Cortex-M7 targets.
 class DebugMemory {
 public:
     bool attach() const {
@@ -62,7 +62,7 @@ public:
 
 bool clearDebug(const DebugMemory &memory) {
     uint32_t cpu, status;
-    if (!memory.attach() || !memory.readWord(Cpuid, cpu) || (cpu & 0xff00fff0) != 0x4100c270 ||
+    if (!memory.attach() || !memory.readWord(Cpuid, cpu) || !DebugAccess::cortexM7(cpu) ||
         !memory.readWord(Dhcsr, status)) return false;
     if (!(status & DebugEnabled)) return true;
     if (status & Halted) {
@@ -104,8 +104,8 @@ void DapProbe::disconnect() { DAP_Setup(); }
 bool DapProbe::readoutUnprotected() {
     DebugMemory memory;
     uint32_t cpu, options;
-    const bool allowed = memory.attach() && memory.readWord(Cpuid, cpu) && (cpu & 0xff00fff0) == 0x4100c270 &&
-                         memory.readWord(FlashOptions, options) && ((options >> 8) & 0xff) == 0xaa;
+    const bool allowed = memory.attach() && memory.readWord(Cpuid, cpu) && DebugAccess::cortexM7(cpu) &&
+                         memory.readWord(DebugAccess::Options, options) && DebugAccess::unprotected(options);
     disconnect();
     return allowed;
 }
