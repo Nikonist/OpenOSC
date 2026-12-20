@@ -181,11 +181,9 @@ void shot(lv_display_t *display) {
     if (screenshots) bmp(directory + "/" + language + "-" + screen + ".bmp");
 }
 // The translated GEN note must stay above the graticule even when the plot is square.
-bool spectrumNote(ApplicationView &view, const char *generatorNote) {
-    // Y-T + FFT keeps the unpanned delay marker and the trigger strip above the note.
+bool spectrumNote(ApplicationView &view, const char *expected) {
+    // Y-T + FFT reserves the trigger strip even when the delay label is hidden.
     const bool overlay = view.waveform().options().mode == plot::Mode::SpectrumOverlay;
-    const auto text = std::string(overlay ? "D 0  " : "") + generatorNote;
-    const auto *expected = text.c_str();
     auto *wave = view.element(ElementId::Waveform);
     const auto area = view.waveform().plotArea();
     const auto &model = view.waveform().model();
@@ -870,6 +868,10 @@ int main(int argc, char **argv) {
         fresh();
         view.measurement(state);
         auto options = view.waveform().options();
+        if (options.delayLabel != plot::DelayLabel::Auto || options.panPpb) {
+            std::printf("%s FAILED: expected Auto delay at zero pan\n", language.c_str());
+            return 1;
+        }
         generator::Snapshot fftOutput;
         fftOutput.enabled = true;
         fftOutput.applied.actualHz = {1000, 1};
@@ -908,16 +910,17 @@ int main(int argc, char **argv) {
             fftOutput.enabled = false;
             view.scopeGenerator(fftOutput, false);
             const auto hidden = view.waveform().plotArea();
-            if (std::strcmp(view.waveform().note(), mode == plot::Mode::SpectrumOverlay ? "D 0" : "") || hidden.x1 != area.x1 || hidden.x2 != area.x2 ||
+            if (*view.waveform().note() || hidden.x1 != area.x1 || hidden.x2 != area.x2 ||
                 hidden.y1 != area.y1 || hidden.y2 != area.y2) {
                 std::printf("%s %s FAILED: hiding GEN changed the plot or left its note visible\n", language.c_str(), screen.c_str());
                 return 1;
             }
             fftOutput.enabled = true;
         }
-        // The square Y-T+FFT plot above the decoder table uses the same columns as Y-T.
+        // Always on retains D 0 alongside GEN, even on the narrower split plot.
         begin("scope-ytfft-gen-decoder");
         view.decoder(true, decoding::View::Split);
+        options.delayLabel = plot::DelayLabel::Always;
         options.spectrum.window = scope::SpectrumWindow::Blackman;
         view.waveform().configure(options);
         view.capture(frame, true, 0, DataStatus::Ok);
@@ -925,13 +928,15 @@ int main(int argc, char **argv) {
         shot(display);
         char splitNote[96];
         const char *shapeName = tr(TextId::ShapePositiveSine);
-        const int room = view.waveform().noteRoom() - ui::Elements::textWidth("D 0  ", 12);
+        constexpr auto prefix = "D 0  ";
+        const int room = view.waveform().noteRoom() - ui::Elements::textWidth(prefix, 12);
         i18n::format<TextId::GeneratorNoteHalved>(splitNote, sizeof splitNote, shapeName, "1kHz");
         if (ui::Elements::textWidth(splitNote, 12) > room)
             i18n::format<TextId::GeneratorNoteShape>(splitNote, sizeof splitNote, shapeName, "1kHz");
         if (ui::Elements::textWidth(splitNote, 12) > room)
             i18n::format<TextId::GeneratorNote>(splitNote, sizeof splitNote, "1kHz");
-        if (!spectrumNote(view, splitNote) || view.waveform().model().viewport().width != 181) {
+        const auto expectedSplit = std::string(prefix) + splitNote;
+        if (!spectrumNote(view, expectedSplit.c_str()) || view.waveform().model().viewport().width != 181) {
             std::printf("%s %s FAILED: square split plot or GEN note\n", language.c_str(), screen.c_str());
             return 1;
         }
