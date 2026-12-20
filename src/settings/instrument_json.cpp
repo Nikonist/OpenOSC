@@ -434,7 +434,15 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
     // boolean was ignored), the ZT703S the old boolean (Off or On).
     s.interleave = board::Current::Features.adcInterleave ? 2 : legacyInterleave;
     if (!number(scope, "interleave_mode", s.interleave)) return false;
-    if (!(scope.containsKey("run_mode") ? number(scope,"run_mode",s.runMode) : boolean(scope,"high_performance",s.runMode)) || !boolean(scope,"roll_auto",s.rollAuto) ||
+#ifdef OPENOSC_GD32H737
+    // A replacement MCU inherits the external disk. STM32 profile IDs have different meanings here.
+    s.runMode = 0;
+    if (!number(scope, "run_mode_gd32", s.runMode)) return false;
+    if (s.recordPoints == 262144 || s.recordPoints == 524288) s.recordPoints = scope::RecordBudget::Maximum;
+#else
+    if (!(scope.containsKey("run_mode") ? number(scope,"run_mode",s.runMode) : boolean(scope,"high_performance",s.runMode))) return false;
+#endif
+    if (!boolean(scope,"roll_auto",s.rollAuto) ||
         !boolean(scope, "longer_record", s.longerRecord) ||
         !choice(scope, "factory_record_format", s.factoryRecordFormat, factoryRecordFormats) ||
         !choice(meter, "display", output.meter.display, displays) ||
@@ -578,7 +586,11 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
 void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preferences &values) {
     const auto &s = values.scope;
     scope["record_points"] = s.recordPoints;
+#ifdef OPENOSC_GD32H737
+    scope["run_mode_gd32"] = s.runMode;
+#else
     scope["run_mode"] = s.runMode;
+#endif
     scope["roll_auto"]=bool(s.rollAuto);
     if (!s.longerRecord) scope["longer_record"] = false;
     scope["interleave"]=s.interleave == 1;

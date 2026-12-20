@@ -395,7 +395,7 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     }
     // The per-channel maximum at the running clock: its profile's ADC divider (RunMode), halved
     // while the DAC generator loads the bus.
-    uint32_t captureRateLimit() const;
+    uint32_t captureRateLimit(bool interleaved = false) const;
     void holdScopeCore(bool hold);
     bool activate(MeasurementMode measurement);
     bool activateScope(); // The scope branch of activate: HOLD re-applied, otherwise a capture started.

@@ -18,18 +18,18 @@ public:
         readouts_.suspend(data_); // A background readout holds a frame lease; give it back first.
         return data_.suspendClockUsers();
     }
-    // The 360 MHz profile only with its guard written ("starting"): a crash on it then comes back at
-    // 200 MHz (BootGuard). USB is already detached here.
+    // Arm before switching to the guarded profile. A failed start falls back to profile zero.
+    // USB is already detached here.
     bool prepare(uint32_t mode) override {
-        if (mode != OverclockedRunMode) return true;
+        if (mode != GuardedRunMode) return true;
         const bool armed = guard_ && guard_->arm();
         Watchdog::progress(); // A finished NOR step, written or not.
         return armed;
     }
-    // A deliberate change away from an unconfirmed 360 MHz: "stopped", once, still without USB. A
+    // A deliberate change away from an unconfirmed profile: "stopped", once, still without USB. A
     // failed write leaves "starting" (conservative). An exit from a confirmed one writes nothing.
     void finished(uint32_t previous, uint32_t active) override {
-        if (!guard_ || !confirmation_.left(previous, active, OverclockedRunMode)) return;
+        if (!guard_ || !confirmation_.left(previous, active, GuardedRunMode)) return;
         guard_->stop();
         Watchdog::progress();
     }
@@ -79,7 +79,7 @@ RunModeSwitch::Result ApplicationController::changeRunMode(uint32_t mode, uint32
         changed(now);
     }
     // Armed and now running: confirmed after its stable time, like a boot on it.
-    if (result.active == OverclockedRunMode && result.outcome != RunModeSwitch::Outcome::Unchanged && runs) guardConfirmation_.armed(now);
+    if (result.active == GuardedRunMode && result.outcome != RunModeSwitch::Outcome::Unchanged && runs) guardConfirmation_.armed(now);
     readouts_.reset(data_); // Measurement caches and their timings start again.
     dataRefresh_ = true;
     return result;

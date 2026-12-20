@@ -20,8 +20,8 @@ enum class ProbeMode : uint8_t { Normal, SharedInput, Interleave, Count };
 
 class InterleaveProbe {
 public:
-    static constexpr uint32_t TimerHz = RunModes[0].coreHz; // SharedInput: 200 MHz, each ADC at 100 MHz.
-    static_assert(RunModes[0].coreHz == 200000000 && RunModes[0].adcDivider == 2, "SharedInput runs on the 200/100 profile");
+    static constexpr uint32_t TimerHz = RunModes[0].timerHz();
+    static_assert(RunModes[0].maximumSampleRate() == 100000000, "SharedInput runs at 100 MS/s");
     // What keeps a mode from applying to a request (0: it applies; Normal always applies).
     // The shared bits (InterleaveConditions); SharedInput uses Board, Clock, Channels and Internal.
     enum Blocker : uint32_t {

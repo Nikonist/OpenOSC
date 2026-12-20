@@ -1,6 +1,7 @@
 #include "openosc/acquisition/adc_clock.hpp"
 #include "openosc/platform/board.hpp"
 #include "openosc/platform/usb_trace.hpp"
+#include "openosc/settings/run_mode.hpp"
 #include <algorithm>
 
 namespace openosc::scope {
@@ -14,7 +15,7 @@ void clockPin(GPIO_TypeDef *port,uint32_t pin) {
 
 // Sixteen ADC periods at the plan's rate (the converters' pipeline), at most 1 ms, at least 2 us.
 void settle(uint16_t prescaler, uint16_t period) {
-    const uint64_t perPeriod = uint64_t(prescaler + 1u) * period;
+    const uint64_t perPeriod = uint64_t(prescaler + 1u) * period * RunMode::TimerDivider;
     const uint32_t cycles = uint32_t(std::clamp<uint64_t>(16 * perPeriod, SystemCoreClock / 500000, SystemCoreClock / 1000));
     const uint32_t start = DWT->CYCCNT;
     while (uint32_t(DWT->CYCCNT - start) < cycles) __NOP();

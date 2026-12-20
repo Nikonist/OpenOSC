@@ -27,6 +27,7 @@ board = board_config.load(env.subst("$BOARD"))
 gd32 = env.GetProjectOption("custom_openosc_mcu", "") == "gd32h737"
 if gd32:
     board = board_config.gd32h737(board)
+    env.Replace(BOARD_F_CPU="400000000L")  # Recovery and application startup before restoring settings.
     env.Append(CPPDEFINES=["OPENOSC_GD32H737"], LINKFLAGS=["-Wl,--defsym=__openosc_gd32h737=1"])
 image_kind = env.GetProjectOption("custom_openosc_image")
 generated = Path(env.subst("$BUILD_DIR")) / "generated"
@@ -69,6 +70,18 @@ if image_kind == "application":
     catalog = root / "src/i18n"
     try:
         locales = i18n.build_locales(os.environ)  # None: the committed catalog of every language.
+        if gd32:
+            # The replacement MCU uses 400 MHz for USB/fallback and 600 MHz for the guarded profile.
+            locales = locales or i18n.load()
+            for locale in locales:
+                for key in ("header_performance", "msg_clock_did_not_lock_200_mhz_fallback",
+                            "msg_360_mhz_not_started_boot_guard_unavailable",
+                            "msg_restart_refused_360_mhz_guard_unavailable_200", "boot_guard_unavailable",
+                            "boot_guard_not_confirmed", "boot_guard_not_confirmed_saved"):
+                    entry = locale.entries.get(key)
+                    if entry:
+                        entry.variants = {name: text.replace("200", "400").replace("360", "600")
+                                          for name, text in entry.variants.items()}
         if locales is not None:
             catalog = generated / "i18n"
             header, source, _ = i18n.render(locales)

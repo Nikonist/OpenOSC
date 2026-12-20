@@ -126,11 +126,10 @@ struct DacCapabilities {
     // The fewest timer ticks per DAC update at `timerHz`: 32 on the 200 MHz profile; on the others the
     // 10 MS/s ceiling, at least MinimumTimerTicks (280 MHz: 28, 360 MHz: 36).
     static constexpr uint32_t minimumDivider(uint32_t timerHz) {
-        if (timerHz == RunModes[0].coreHz) return SlowProfileTimerTicks;
+        if (timerHz == 200000000u) return SlowProfileTimerTicks;
         const uint32_t rate = uint32_t((uint64_t(timerHz) + MaximumSamplesPerSecond - 1) / MaximumSamplesPerSecond);
         return rate > MinimumTimerTicks ? rate : MinimumTimerTicks;
     }
-    static_assert(RunModes[0].coreHz == 200000000, "SlowProfileTimerTicks was measured on the 200 MHz profile");
     // The highest frequency of a shape and level with the DAC timer at `timerHz`: the shape's own
     // maximum, and for a DAC output at most MinimumPoints samples per period at the fastest update
     // (a Dedicated square is TIM13 PWM from 1 kHz: not limited by the stream). `timerHz` 0: the highest
@@ -139,7 +138,7 @@ struct DacCapabilities {
         if (!timerHz) { // The highest of any run mode.
             uint64_t highest = 0;
             for (const auto &mode : RunModes) {
-                const uint64_t top = maximumMillihertz(shape, level, mode.coreHz);
+                const uint64_t top = maximumMillihertz(shape, level, mode.timerHz());
                 if (top > highest) highest = top;
             }
             return highest;

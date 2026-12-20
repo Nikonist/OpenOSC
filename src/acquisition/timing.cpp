@@ -12,7 +12,7 @@ bool CaptureTiming::points(uint32_t clock, Rational pointRate, uint32_t pointsPe
     Rational transfers, points;
     CaptureTiming candidate;
     const auto divider = adcDividerAt(clock);
-    const auto period = pointsPerTransfer == 2 ? (divider + 1U) & ~1U : divider;
+    const auto period = pointsPerTransfer == 2 ? interleaveDividerAt(clock) : divider;
     if ((pointsPerTransfer != 1 && pointsPerTransfer != 2) || !pointRate.scaled(1, pointsPerTransfer, transfers))
         return false;
     if (period != divider && transfers.value() > double(clock) / period) transfers = {clock, period};

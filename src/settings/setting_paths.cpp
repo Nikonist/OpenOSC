@@ -84,7 +84,7 @@ constexpr Setting Settings[] = {
     {"usb.controller", Kind::Name, 0, nullptr, nullptr, [](P &t, const P &f) { t.usbController = f.usbController; },
      [](P &v, unsigned i) { return indexed(v.usbController, i, Preferences::UsbControllerCount); }},
     {"scope.run_mode", Kind::Number, Capture | RunModeRow, nullptr, nullptr, [](P &t, const P &f) { t.scope.runMode = f.scope.runMode; },
-     [](P &v, unsigned i) { return indexed(v.scope.runMode, i, SelectableRunModes); }},
+     [](P &v, unsigned i) { return indexed(v.scope.runMode, i, RunModeCount); }},
     // Only where the board has the choice (InstrumentJson writes the key there alone).
     {"scope.interleave_mode", Kind::Number, Capture, nullptr, nullptr, [](P &t, const P &f) { t.scope.interleave = f.scope.interleave; },
      [](P &v, unsigned i) { return indexed(v.scope.interleave, i, 3); }},
@@ -177,6 +177,10 @@ Status literal(Kind kind, const char *in, Value &value) {
 }
 // The object holding the setting's key (null: the file has none) and the key, in `copy`.
 JsonObject parent(JsonDocument &tree, const char *path, char (&copy)[PathBytes], char *&key) {
+#ifdef OPENOSC_GD32H737
+    // Keep the public SCPI path stable across MCU-specific settings files.
+    if (!std::strcmp(path, "scope.run_mode")) path = "scope.run_mode_gd32";
+#endif
     std::snprintf(copy, sizeof copy, "%s", path);
     JsonObject object = tree.as<JsonObject>();
     key = copy;

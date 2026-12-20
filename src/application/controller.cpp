@@ -446,7 +446,7 @@ void ApplicationController::restoreCompanion() {
 void ApplicationController::serviceBootGuard(uint32_t now) {
     // Also not while HOLD waits for its record (scopeHoldPending): the confirmation is not consumed, the next pass writes it.
     if (!guard_ || shutdownSequence_.active() || recoveryPending_ || (usb_ && usb_->hostActive(now)) || data_.scopeHoldPending()) return;
-    if (!guardConfirmation_.due(now, ClockControl::activeMode() == OverclockedRunMode, started_)) return;
+    if (!guardConfirmation_.due(now, ClockControl::activeMode() == GuardedRunMode, started_)) return;
     stalls_.mark(StallLog::Guard);
     guardConfirmation_.written(guard_->confirm(), now);
     Watchdog::progress();

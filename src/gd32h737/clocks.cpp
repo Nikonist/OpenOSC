@@ -75,30 +75,21 @@ constexpr uint32_t ReferenceDivider = 5, Reference = Hxtal / ReferenceDivider;
 static_assert(Hxtal == 25000000u, "ZT703S/ZT706S: 25 MHz crystal (HSE_VALUE)");
 static_assert(Hxtal % ReferenceDivider == 0 && Reference >= 4000000u && Reference <= 8000000u, "PLL reference in PLLxRNG 4-8 MHz");
 
-// A profile's PLL0: CK_PLL0P = Reference x N / P with the VCO as high as the wide range allows (least jitter,
-// datasheet table 4-26). The shared run modes time the ADC clock (TIM1) and its reads (TIM3) at the core
-// clock, so CK_AHB must equal CK_SYS: a core above AhbMaximum has no valid profile here (360 MHz would leave
-// the timers at 180 MHz), and selectPerformance refuses it. All APB buses run at CK_AHB / 2 as on the
-// STM32H7B0 (TIMERSEL 0: the timers then run at CK_AHB).
-struct Pll0Plan {
-    uint32_t n = 0, p = 0;
-    constexpr bool valid() const { return n != 0; }
-};
-constexpr Pll0Plan pll0Plan(uint32_t hz) {
-    if (!hz || hz > AhbMaximum || hz > SysMaximum) return {};
-    for (uint32_t p = 128; p >= 1; --p) {
-        const uint64_t vco = uint64_t(hz) * p;
-        if (vco > VcoMaximum || vco < VcoMinimum || vco % Reference) continue;
-        const uint64_t n = vco / Reference;
-        if (n >= 9 && n <= 512) return {uint32_t(n), p};
+// CK_PLL0P = CK_SYS. Both capture timers run at CK_AHB = CK_SYS / 2.
+constexpr uint32_t AhbHalf = 8; // RCU_CFG0.AHBPSC = 1000
+constexpr bool validClockPlans() {
+    for (const auto &mode : RunModes) {
+        const uint64_t vco = uint64_t(Reference) * mode.pllN;
+        if (vco != mode.coreHz || vco < VcoMinimum || vco > VcoMaximum || vco > SysMaximum ||
+            mode.timerHz() != mode.coreHz / 2 || mode.timerHz() > AhbMaximum ||
+            mode.timerHz() / 2 > Apb1Maximum || mode.timerHz() / 2 > Apb2Maximum) return false;
     }
-    return {};
+    return true;
 }
-static_assert(AhbMaximum / 2 <= Apb1Maximum && AhbMaximum / 2 <= Apb2Maximum, "APB at CK_AHB / 2 within limits");
-static_assert(pll0Plan(RunModes[0].coreHz).valid(), "The default profile must run on the GD32H737");
-static_assert(pll0Plan(200000000u).n == 160 && pll0Plan(200000000u).p == 4, "200 MHz: 800 MHz VCO / 4");
-static_assert(pll0Plan(280000000u).n == 112 && pll0Plan(280000000u).p == 2, "280 MHz: 560 MHz VCO / 2");
-static_assert(!pll0Plan(360000000u).valid(), "360 MHz exceeds CK_AHB 300 MHz with the timers at the core clock");
+static_assert(validClockPlans(), "Check PLL0, AHB and APB clock limits");
+
+Register &sramCfg1() { return *reinterpret_cast<Register *>(0x58000468u); }
+constexpr uint32_t TcmWaitState = 1u; // Required above 350 MHz, datasheet table 4-6.
 
 // PLL2 for the TLI pixel clock (the STM32 build's LCD 20 MHz): 5 MHz x 96 = 480 MHz, R / 12 = 40 MHz,
 // PLL2RDIV / 2 = 20 MHz. Its Q (480 / 10 = 48 MHz) is set but not enabled.
@@ -160,14 +151,20 @@ void publish() {
     SystemD2Clock = tree.ahb;
     HAL_InitTick(TICK_INT_PRIORITY);
 }
-// Every APB bus at CK_AHB / 2 with CK_AHB = CK_SYS: <= 150 MHz up to a 300 MHz core.
-void busPrescalers() {
+// Configure and verify the bus and TCM timings while still on IRC64MDIV.
+bool busPrescalers() {
     auto &cfg0 = rcu(Rcu::Cfg0);
     const uint32_t fields = mask(Rcu::AhbShift, 4) | mask(Rcu::Apb1Shift, 3) | mask(Rcu::Apb2Shift, 3) |
                             mask(Rcu::Apb3Shift, 3) | mask(Rcu::Apb4Shift, 3);
-    cfg0 = (cfg0 & ~fields) | place(Rcu::ApbHalf, Rcu::Apb1Shift, 3) | place(Rcu::ApbHalf, Rcu::Apb2Shift, 3) |
-           place(Rcu::ApbHalf, Rcu::Apb3Shift, 3) | place(Rcu::ApbHalf, Rcu::Apb4Shift, 3);
+    const uint32_t plan = place(AhbHalf, Rcu::AhbShift, 4) |
+                          place(Rcu::ApbHalf, Rcu::Apb1Shift, 3) | place(Rcu::ApbHalf, Rcu::Apb2Shift, 3) |
+                          place(Rcu::ApbHalf, Rcu::Apb3Shift, 3) | place(Rcu::ApbHalf, Rcu::Apb4Shift, 3);
+    cfg0 = (cfg0 & ~fields) | plan;
     rcu(Rcu::Cfg1) &= ~Rcu::TimerSel;
+    sramCfg1() |= TcmWaitState;
+    __DSB();
+    __ISB();
+    return (cfg0 & fields) == plan && (sramCfg1() & TcmWaitState);
 }
 bool selectSystemClock(uint32_t scs) {
     auto &cfg0 = rcu(Rcu::Cfg0);
@@ -218,18 +215,18 @@ void pllDividers(unsigned pll, uint32_t n, uint32_t p, uint32_t q, uint32_t r, u
     auto &add = rcu(Rcu::PllAddCtl);
     add = (add & ~(mask(Rcu::qShift(pll), 7) | Rcu::outputsOf(pll))) | place(q - 1, Rcu::qShift(pll), 7) | outputs;
 }
-bool pll0Running(const Pll0Plan &plan) {
+bool pll0Running(const RunMode &plan) {
     const uint32_t value = rcu(Rcu::Pll0);
     return (rcu(Rcu::Ctl) & Rcu::pllStable(0)) && (rcu(Rcu::PllAddCtl) & Rcu::pOn(0)) &&
            field(rcu(Rcu::PllAll), Rcu::PllSourceShift, 2) == Rcu::SourceHxtal && field(value, 0, 6) == ReferenceDivider &&
-           field(value, 6, 9) + 1 == plan.n && field(value, 16, 7) + 1 == plan.p && !(rcu(Rcu::Pll0Fra) & Rcu::FractionOn);
+           field(value, 6, 9) + 1 == plan.pllN && field(value, 16, 7) == 0 && !(rcu(Rcu::Pll0Fra) & Rcu::FractionOn);
 }
 bool supplyFromLdo() {
     rcu(Rcu::Apb4En) |= Rcu::PmuEn;
     if (!(rcu(Rcu::Apb4En) & Rcu::PmuEn)) return false; // Read back: the PMU clock is on before its registers.
     auto &ctl2 = pmu(Pmu::Ctl2);
     if ((ctl2 & Pmu::SupplyMask) != Pmu::LdoEn) ctl2 = (ctl2 & ~Pmu::SupplyMask) | Pmu::LdoEn;
-    // LDOVS stays at its reset 0.9 V: GigaDevice's own 600 MHz setup runs there, the profiles here at most 300 MHz.
+    // LDOVS stays at its reset 0.9 V: GigaDevice's own 600 MHz setup runs there.
     return waitUntil([] { return (pmu(Pmu::Ctl3) & Pmu::CoreReady) != 0; }, 100, true);
 }
 // Peripheral kernel clocks the shared drivers assume: every USART on its APB, SPI3 (STM32 SPI4) on APB2,
@@ -397,21 +394,19 @@ bool gd32h737::Clocks::configureUsb() {
 uint32_t ClockControl::activeMode() {
     if (field(rcu(Rcu::Cfg0), Rcu::ScssShift, 2) != Rcu::ScsPll0P) return RunModeCount;
     const auto tree = gd32h737::ClockTree::read();
-    // A profile's timers run at its core clock (RunMode: TIM1 and TIM3 at coreHz).
-    if (tree.ahb != tree.sys || tree.timerApb1 != tree.sys || tree.timerApb2 != tree.sys) return RunModeCount;
+    if (tree.ahb != tree.sys / 2 || tree.timerApb1 != tree.ahb || tree.timerApb2 != tree.ahb ||
+        tree.apb1 != tree.ahb / 2 || tree.apb2 != tree.apb1 || tree.apb3 != tree.apb1 || tree.apb4 != tree.apb1 ||
+        !(sramCfg1() & TcmWaitState)) return RunModeCount;
     for (uint32_t mode = 0; mode < RunModeCount; ++mode)
-        if (RunModes[mode].coreHz == tree.sys) return mode;
+        if (RunModes[mode].coreHz == tree.sys && pll0Running(RunModes[mode])) return mode;
     return RunModeCount;
 }
-// PLL0 retimed through CK_IRC64MDIV. RunMode::flashLatency has no counterpart: the GD32H7 FMC inserts its
-// own wait states (no latency field; GigaDevice's 600 MHz setup sets none). TCM needs a wait state above
-// 350 MHz (datasheet table 4-6, SYSCFG_SRAMCFG1): no profile here exceeds 300 MHz. USBHS0 (PLLUSBHS0),
-// the TLI (PLL2), CK_PER and CK_48M do not depend on PLL0.
+// USBHS0 (PLLUSBHS0), TLI (PLL2), CK_PER and CK_48M are independent of PLL0.
 bool ClockControl::selectPerformance(uint32_t mode) {
     if (mode >= RunModeCount) return false;
-    const Pll0Plan plan = pll0Plan(RunModes[mode].coreHz);
-    if (!plan.valid()) return false; // Above CK_AHB's 300 MHz: not offered on this MCU, nothing changes.
-    if (field(rcu(Rcu::Cfg0), Rcu::ScssShift, 2) == Rcu::ScsPll0P && pll0Running(plan) && activeMode() == mode) {
+    __HAL_RCC_SYSCFG_CLK_ENABLE();
+    const auto &plan = RunModes[mode];
+    if (activeMode() == mode) {
         if (SystemCoreClock != RunModes[mode].coreHz) publish();
         return true;
     }
@@ -419,11 +414,10 @@ bool ClockControl::selectPerformance(uint32_t mode) {
     // CK_IRC64MDIV first, under the prescalers in force; the profile's prescalers then hold there too.
     bool ok = irc64mOn() && selectSystemClock(Rcu::ScsIrc64mDiv);
     if (ok) {
-        busPrescalers();
-        ok = hxtalOn(false) && pllOff(0) && pllInput(0);
+        ok = busPrescalers() && hxtalOn(false) && pllOff(0) && pllInput(0);
     }
     if (ok) {
-        pllDividers(0, plan.n, plan.p, 2, 2, Rcu::pOn(0));
+        pllDividers(0, plan.pllN, 1, 2, 2, Rcu::pOn(0));
         ok = pllOn(0) && selectSystemClock(Rcu::ScsPll0P);
     }
     publish();

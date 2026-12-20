@@ -59,7 +59,7 @@ public:
         a_.followGeneratorOutput(Board::milliseconds());
         SettingsStore files(a_); return a_.saves_.flushSettings(files);
     }
-    // USB first: the unconfirmed 360 MHz guard's "stopped" (one attempt) is written without a host, while
+    // USB first: the unconfirmed profile's "stopped" (one attempt) is written without a host, while
     // the volume is still mounted (BootGuard).
     void stopInstruments() override { if (a_.usb_) a_.usb_->stop(); a_.stopBootGuard(); a_.data_.beginShutdown(); }
     bool instrumentsStopped() override {
@@ -119,7 +119,7 @@ public:
         if (mounted && fonts::ExternalFonts::needs(i18n::language())) fonts::ExternalFonts::activate(a_.fs_);
         return mounted;
     }
-    bool guardedRuns() override { return ClockControl::activeMode() == OverclockedRunMode; }
+    bool guardedRuns() override { return ClockControl::activeMode() == GuardedRunMode; }
     bool arm() override { const bool armed = a_.guard_ && a_.guard_->arm(); Watchdog::progress(); return armed; }
     bool retimeSafe() override {
         const bool locked = ClockControl::selectPerformance(0);

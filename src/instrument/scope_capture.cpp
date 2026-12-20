@@ -144,9 +144,10 @@ bool DataAccess::zeroTrial() const {
 // A buffer the DMA cannot fill at the full rate (AcquisitionArena::fullRate) is planned at half
 // of it; a ring shorter than the depth (the compact 128K one, a split ring's capacity) keeps the record
 // within it, less the headroom at the full rate.
-uint32_t DataAccess::captureRateLimit() const {
+uint32_t DataAccess::captureRateLimit(bool interleaved) const {
     const uint32_t timer = TimerClock::apb1();
-    return timer / adcDividerAt(timer) / (generatorLoadsBus() ? 2U : 1U);
+    const uint32_t period = interleaved ? interleaveDividerAt(timer) : adcDividerAt(timer);
+    return timer / period / (generatorLoadsBus() ? 2U : 1U);
 }
 // The limit is in DMA transfers. The paired layout needs full-rate memory, carries two CH1 points
 // per transfer and expresses its plan and headroom in points, in groups of eight.
@@ -154,7 +155,7 @@ bool DataAccess::samplePlan(scope::SamplePlan &plan, const scope::CaptureBuffer 
     const uint32_t perTransfer=buffer.pointsPerTransfer();
     const bool full=scope::AcquisitionArena::fullRate(buffer);
     if (perTransfer>1 && !full) return false;
-    const uint32_t maximumRate=captureRateLimit()/(full ? 1U : 2U);
+    const uint32_t maximumRate=captureRateLimit(perTransfer == 2)/(full ? 1U : 2U);
     const uint32_t capacity=rolling ? scope::AcquisitionArena::RollWindow : buffer.capacityPoints();
     const uint32_t depth = internalCapture() ? buffer.ringPoints()
         : rolling ? std::min<uint32_t>(request_.depth(), scope::AcquisitionArena::RollWindow)
@@ -217,12 +218,12 @@ bool DataAccess::selectInterleave(scope::InterleaveMode mode) {
 float DataAccess::recordInterleaveOffset() const {
     if (interleaveMeasure_.active()) return 0.f;
     if (factoryInterleave()) return interleaveOffset();
-    const auto *clocked = scopeCalibration_.interleave().at(TimerClock::apb1(), adcDividerAt(TimerClock::apb1()));
-    return clocked ? clocked->offset : 0.f;
+    const auto *offset = interleaveOffsetAtClock();
+    return offset ? *offset : 0.f;
 }
 const float *DataAccess::interleaveOffsetAtClock() const { return interleaveOffsetAtClock(TimerClock::apb1()); }
 const float *DataAccess::interleaveOffsetAtClock(uint32_t timerHz) const {
-    const auto *clocked = scopeCalibration_.interleave().at(timerHz, adcDividerAt(timerHz));
+    const auto *clocked = scopeCalibration_.interleave().at(timerHz * RunMode::TimerDivider, interleaveDividerAt(timerHz));
     return clocked ? &clocked->offset : nullptr;
 }
 bool DataAccess::interleaveCalibrated() const {
@@ -239,12 +240,12 @@ DataStatus DataAccess::beginInterleaveOffset(uint32_t now) {
     if (!calibration_.valid()) return DataStatus::Uncalibrated; // The saved offset needs a factory CRC.
     if (interleaveMeasure_.active() || zeroBusy() || zeroBlocked_ || internalCapture() || recorder_.busy() ||
         scopeHeld_ || holdPending_ || !active_ || stopping_ || !scopeEnabled()) return DataStatus::Busy;
-    const uint32_t coreHz = TimerClock::apb1();
+    const uint32_t timerHz = TimerClock::apb1();
     // The single ZT706S offset is measured at the factory interleave clock.
-    if ((factoryInterleave() && coreHz != scope::InterleavePolicy::TimerHz) ||
+    if ((factoryInterleave() && timerHz != scope::InterleavePolicy::TimerHz) ||
         !interleaving(request_) || request_.rolling() || request_.trigger.mode != scope::TriggerMode::Auto)
         return DataStatus::InvalidArgument;
-    interleaveMeasure_.begin(now, coreHz, sequence_ + 1);
+    interleaveMeasure_.begin(now, timerHz * RunMode::TimerDivider, sequence_ + 1);
     interleaveGeneration_ = scopeCalibration_.generation();
     lastCalibration_ = LastCalibration::Interleave;
     ++calibrationRuns_;
@@ -262,7 +263,7 @@ void DataAccess::endInterleaveOffset(calibration::InterleaveOffsetMeasurement::R
 // The conditions it was begun under: not held, the same clock, the request still interleaving (the
 // choice, CH1 alone), Auto, Scope, and the front-end offsets (zero, PWM) it began under.
 bool DataAccess::interleaveMeasureHolds(const ScopeRequest &r) const {
-    return active_ && !stopping_ && !scopeHeld_ && !recorder_.busy() && TimerClock::apb1() == interleaveMeasure_.coreHz() &&
+    return active_ && !stopping_ && !scopeHeld_ && !recorder_.busy() && TimerClock::apb1() * RunMode::TimerDivider == interleaveMeasure_.coreHz() &&
            interleaving(r) && !r.rolling() && r.trigger.mode == scope::TriggerMode::Auto && scopeEnabled() &&
            interleaveGeneration_ == scopeCalibration_.generation();
 }
@@ -286,11 +287,13 @@ void DataAccess::finishInterleaveOffset() {
             profile = scopeCalibration_.interleave();
             // Update this timing, reusing a slot only if its timing is no longer a run mode.
             const auto current = [](uint32_t coreHz, uint32_t divider) {
-                for (const auto &mode : RunModes) if (mode.coreHz == coreHz && mode.adcDivider == divider) return true;
+                for (const auto &mode : RunModes)
+                    if (mode.coreHz == coreHz && interleaveDividerAt(mode.timerHz()) == divider) return true;
                 return false;
             };
             const uint32_t coreHz = interleaveMeasure_.coreHz();
-            valid = profile.measured(coreHz, adcDividerAt(coreHz), interleaveMeasure_.offset(), current);
+            valid = profile.measured(coreHz, interleaveDividerAt(coreHz / RunMode::TimerDivider),
+                                     interleaveMeasure_.offset(), current);
         }
         profile.factoryCrc = calibration_.crc();
         if (!valid || !saveInterleaveProfile(profile) || !scopeCalibration_.setInterleave(profile))
@@ -424,7 +427,7 @@ const scope::InterleaveMatch *DataAccess::matchFor(const scope::FrameMetadata &m
     if (!frontend.interleave || frontend.rangeBoost || metadata.rolling || zeroBusy() ||
         interleaveMeasure_.active() || !interleaveCalibrated() || !metadata.channels[0].calibrated)
         return nullptr;
-    return interleaveMatchProfiles_.find(TimerClock::apb1(), rate, metadata.channels[0]);
+    return interleaveMatchProfiles_.find(TimerClock::apb1() * RunMode::TimerDivider, rate, metadata.channels[0]);
 }
 #endif
 scope::TriggerSettings DataAccess::triggerForFrame(const scope::FrameMetadata &metadata) const {
