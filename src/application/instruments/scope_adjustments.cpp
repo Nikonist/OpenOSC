@@ -4,6 +4,7 @@
 #include "openosc/ui/scope/display_scale.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include "openosc/ui/scope/math_scale.hpp"
+#include "openosc/ui/scope/view_zoom.hpp"
 #include <cstdio>
 #include <cstring>
 
@@ -25,12 +26,8 @@ void ApplicationController::dismissDisabledAdjustment() {
         if (!Decimal::fixed(value, 2, number, sizeof number)) return false;
         std::snprintf(text, sizeof text, "%s dBFS", number);
     } else {
-        if (!plot::Format::quantity(value, unit, number, sizeof number, 5)) return false;
-        const size_t length = std::strlen(number), unitLength = std::strlen(unit);
-        // Use the SI glyph for micro in this label. The shared formatter emits ASCII for other consumers.
-        if (length > unitLength && number[length - unitLength - 1] == 'u')
-            std::snprintf(text, sizeof text, "%.*sµ%s%s", int(length - unitLength - 1), number, unit, suffix);
-        else std::snprintf(text, sizeof text, "%s%s", number, suffix);
+        if (!plot::Format::adjustment(value, unit, number, sizeof number)) return false;
+        std::snprintf(text, sizeof text, "%s%s", number, suffix);
     }
     return channel < 2 ? scopeChannelAdjustment(channel, title, text, now) : view_.showAdjustment(title, text, now);
 }
@@ -100,8 +97,7 @@ void ApplicationController::dismissDisabledAdjustment() {
     const auto &model = view_.waveform().model();
     const auto &frame = model.metadata();
     if (!model.hasFrame() || frame.samples < 2 || !frame.samplesPerSecond.valid()) return;
-    const double seconds = double(pan) / plot::Options::PanFull * (frame.samples - 1) / frame.samplesPerSecond.value();
-    scopeAdjustment(tr(TextId::ControlsPan), seconds, "s", now);
+    scopeAdjustment(tr(TextId::ControlsPan), plot::ViewZoom::panSeconds(frame, pan), "s", now);
 }
 
 [[gnu::noinline]] bool ApplicationController::scopePretriggerAdjustment(unsigned position, uint32_t now) {

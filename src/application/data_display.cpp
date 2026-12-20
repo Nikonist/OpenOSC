@@ -270,7 +270,6 @@ void ApplicationController::displayData(uint32_t now) {
             syncCursorFocus();
             syncZoomFocus(); // X-Y, FFT or Roll now: Back to the card Zoom & Pan came from.
         }
-        view_.scopeGenerator(data_.generator().snapshot(), captureHalved);
         {
             const auto &options = view_.waveform().options();
             char text[40];
@@ -285,6 +284,7 @@ void ApplicationController::displayData(uint32_t now) {
             view_.waveform().counter(room ? text : "", view_.waveform().palette().channel(source));
         }
         if (!view_.traceDrawn()) { // A menu over the Scope, or Decoder only (plan §4.4).
+            view_.scopeGenerator(data_.generator().snapshot(), captureHalved);
             // No projection and no readouts without a trace; the decoder still takes the record.
             readouts_.suspend(data_); dataAt_=now;
             if (prefs_.scope.decoder.enabled) feedDecoder();
@@ -325,6 +325,8 @@ void ApplicationController::displayData(uint32_t now) {
         // position if HOLD is waiting for the replacement. Staged settings are for the next RUN.
         if (!data_.scopeHoldPending() || frame.valid())
             view_.waveform().previewPositions(data_.scopeHeld() || autoBusy() || data_.zeroBusy() ? nullptr : &data_.scopeMetadata());
+        // The delay and zoom factor depend on the record actually displayed, including the first frame.
+        view_.scopeGenerator(data_.generator().snapshot(), captureHalved);
         showDecoder(now); // After the trace took its record: the annotations and the table are of it.
         readouts_.service(data_, view_, plot::CounterEstimate::selection(state_.scope.measurements, view_.waveform().options().counter), now);
     } else if (state_.mode == MeasurementMode::Multimeter) {

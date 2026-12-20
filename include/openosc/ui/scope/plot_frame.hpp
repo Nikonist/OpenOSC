@@ -4,6 +4,7 @@ namespace openosc::plot {
 // Channel zero tags and the trigger level use the side margins. The time marker overlays
 // the top of the plot so all its rows are available to the waveform (#520).
 struct PlotFrame {
+    static constexpr int TriggerHeight = 7; // Keep the time marker above the plot note.
     static constexpr int Left = 11, Right = 7, Top = 0, Bottom = 0;
     static constexpr int PlotX = 12, PlotWidth = 300; // The stock plot columns on the 320-pixel panel.
     static constexpr int ObjectX = PlotX - Left, ObjectWidth = Left + PlotWidth + Right;

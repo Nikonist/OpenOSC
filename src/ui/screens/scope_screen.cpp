@@ -48,8 +48,8 @@ void ScopeScreen::select(unsigned channel) {
     host_.waveform().frontChannel(mathSelected_ ? plot::MathView::TraceIndex : channel_);
 }
 // The generator running beside the capture; while its DAC stream loads the bus, ", ADC max /2": the
-// next captures' maximum sample rate is halved (a held record stays as it was captured). A view away
-// from home (zoom, pan) keeps its marker in front of it (issue #111), in the GEN note's colour when
+// next captures' maximum sample rate is halved (a held record stays as it was captured). The view
+// marker (zoom and delay) stays in front of it, in the GEN note's colour when
 // both are on; a GEN note too wide for the plot beside it leaves out the ADC remark, then the shape.
 void ScopeScreen::generator(const generator::Snapshot &output, bool captureHalved) {
     if (focus_ == plot::Focus::Zoom) { zoomNote(); return; }
@@ -60,7 +60,7 @@ void ScopeScreen::generator(const generator::Snapshot &output, bool captureHalve
     const bool gen = widget.options().showGeneratorDetails && output.enabled && output.applied.actualHz.valid() &&
                      plot::Format::quantity(output.applied.actualHz.value(), "Hz", frequency, sizeof frequency, 3);
     const unsigned shape = unsigned(output.requested.shape);
-    const int room = widget.noteRoom();
+    const int room = gen ? widget.noteRoom() : 0;
     for (unsigned detail = 3; detail-- > 0;) { // GEN as it is, without ", ADC max /2", without the shape.
         if (!gen) break;
         const char *name = shape < generator::ShapeCount ? tr(generator::ShapeTexts[shape]) : "?";
@@ -78,7 +78,17 @@ void ScopeScreen::zoomNote() {
     auto &widget = host_.waveform();
     char factor[16], text[128];
     plot::ViewZoom::shownFactor(widget.options(), widget.model(), factor, sizeof factor);
-    i18n::format<TextId::ZoomNote>(text, sizeof text, factor, tr(panReverse_ ? TextId::ZoomLaterEarlier : TextId::ZoomEarlierLater));
+    plot::ViewZoom::delay(widget.options(), widget.model(), text, sizeof text);
+    size_t used = std::strlen(text);
+    if (used) { text[used++] = ' '; text[used++] = ' '; }
+    const char *direction = tr(panReverse_ ? TextId::ZoomLaterEarlier : TextId::ZoomEarlierLater);
+    const int room = widget.noteRoom();
+    i18n::format<TextId::ZoomNote>(text + used, sizeof text - used, factor, direction);
+    if (Elements::textWidth(text) > room) {
+        std::snprintf(text + used, sizeof text - used, "ZOOM %s  %s", factor, direction);
+        if (Elements::textWidth(text) > room)
+            std::snprintf(text + used, sizeof text - used, "ZOOM %s", factor);
+    }
     widget.note(text, host_.theme().cursor);
 }
 void ScopeScreen::cards() {

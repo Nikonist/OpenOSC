@@ -31,8 +31,11 @@ public:
     static bool fits(const scope::FrameMetadata &frame, const Options &options);
     // The factor as drawn: factor(), or "all" for a zoom out the record on show cannot fill.
     static void shownFactor(const Options &options, const Model &model, char *output, size_t capacity);
-    // The persistent view marker away from Zoom & Pan (issue #111), empty at home: "ZOOM 4x", "ZOOM 1/2x",
-    // "ZOOM all" for a zoom out the record cannot fill, "PAN" for a pan alone, joined as "ZOOM 4x PAN".
+    // Time relative to the unpanned view. The Position popup and persistent D readout share this sign.
+    static double panSeconds(const scope::FrameMetadata &frame, int32_t pan);
+    // A finite time trace shows "D 0" at home, or its signed pan. No delay for a frequency or X-Y axis.
+    static void delay(const Options &options, const Model &model, char *output, size_t capacity);
+    // The persistent view marker outside Zoom & Pan, e.g. "ZOOM 4x  D -200µs".
     static void marker(const Options &options, const Model &model, char *output, size_t capacity);
 };
 } // namespace openosc::plot

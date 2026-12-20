@@ -32,7 +32,7 @@ void Painter::cursors() {
     };
     if (c.time && (readout.timeValid || readout.frequencyValid)) {
         const int a = cursorPixel(c.xA, w), b = cursorPixel(c.xB, w);
-        const int y = readout.frequencyValid ? spectrumLabels_.noteRows + 32 : 12; // Under the FFT caption.
+        const int y = readout.frequencyValid ? spectrumLabels_.noteRows + 32 : std::max(12, noteHeight_); // Below the caption or delay.
         const int ta = std::min(a + 2, w - 12), tb = std::min(b + 2, w - 12);
         const bool spectrumTags = readout.frequencyValid || thdOverlay;
         cursorLine(CursorLine::TimeA, "A", a, 0, a, h, ta, spectrumTags ? spectrumLabels_.frequencyY(ta, y, 12) : y);

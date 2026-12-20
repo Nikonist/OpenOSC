@@ -1,6 +1,7 @@
 #include "openosc/ui/scope/view_zoom.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/model.hpp"
+#include "openosc/ui/scope/format.hpp"
 #include "openosc/ui/scope/trace_move.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -59,20 +60,34 @@ void ViewZoom::shownFactor(const Options &options, const Model &model, char *out
     if (model.hasFrame() && !fits(model.metadata(), options)) i18n::copy(output, capacity, TextId::ZoomAll);
     else factor(options, output, capacity);
 }
+double ViewZoom::panSeconds(const scope::FrameMetadata &frame, int32_t pan) {
+    return double(pan) / Options::PanFull * (frame.samples - 1) / frame.samplesPerSecond.value();
+}
+void ViewZoom::delay(const Options &options, const Model &model, char *output, size_t capacity) {
+    if (!capacity) return;
+    *output = 0;
+    if (capacity < 4 || !available(options, model) || !model.metadata().samplesPerSecond.valid()) return;
+    // No conversion in the common unpanned case. A clipped zoom showing the whole record cannot pan.
+    std::memcpy(output, "D 0", 4);
+    if (options.panPpb && fits(model.metadata(), options) &&
+        !Format::adjustment(panSeconds(model.metadata(), options.panPpb), "s", output + 2, capacity - 2))
+        *output = 0;
+}
 void ViewZoom::marker(const Options &options, const Model &model, char *output, size_t capacity) {
     if (!capacity) return;
     *output = 0;
-    if ((options.mode != Mode::Time && options.mode != Mode::SpectrumOverlay) || home(options)) return;
-    // The whole record shown has no room to pan in. Written in place: no buffer of its own (stack).
-    const bool zoomed = options.zoom != 1 || options.zoomOut != 1;
-    const bool panned = options.panPpb && (!model.hasFrame() || fits(model.metadata(), options));
+    if (options.mode != Mode::Time && options.mode != Mode::SpectrumOverlay) return;
     size_t used = 0;
-    if (zoomed && capacity > 5) {
-        std::snprintf(output, capacity, "ZOOM ");
+    if ((options.zoom != 1 || options.zoomOut != 1) && capacity > 5) {
+        std::memcpy(output, "ZOOM ", 5);
         shownFactor(options, model, output + 5, capacity - 5);
         used = std::strlen(output);
     }
-    if (panned && used < capacity) std::snprintf(output + used, capacity - used, "%sPAN", used ? " " : "");
+    if (!used) delay(options, model, output, capacity);
+    else if (capacity > used + 2) {
+        delay(options, model, output + used + 2, capacity - used - 2);
+        if (output[used + 2]) std::memcpy(output + used, "  ", 2);
+    }
 }
 void ViewZoom::factor(const Options &options, char *output, size_t capacity) {
     const unsigned divisor = std::gcd(unsigned(options.zoom), std::max(1U, unsigned(options.zoomOut)));

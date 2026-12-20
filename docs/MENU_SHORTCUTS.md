@@ -22,6 +22,12 @@ Press **MENU** with Scale or Position selected to edit the channel. With Trigger
 **MENU** opens the trigger controls. **F4** opens **Analyze** from the standard waveform view.
 When cursors are active, **F4** selects a cursor line and **MENU** opens Analyze from that line.
 
+With **Position** selected, use **Left** and **Right** to pan the trace. On a
+time trace, **D** keeps showing the same delay as the horizontal position
+pop-up. Negative values show an earlier part of the record, positive values a
+later part. **D 0** means the original view, even if the trigger was set away
+from the center.
+
 | Task | Path from Analyze |
 | --- | --- |
 | Set record memory or interleaving | Acquisition |

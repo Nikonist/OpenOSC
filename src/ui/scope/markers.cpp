@@ -7,7 +7,7 @@ namespace {
 // The triangle rasterizer centers a tip between columns. This alpha mask centers it on the guide's pixel.
 constexpr int PositionHalfWidth = 4;
 constexpr int PositionWidth = 2 * PositionHalfWidth + 1;
-constexpr int PositionHeight = 7;
+constexpr int PositionHeight = PlotFrame::TriggerHeight;
 constexpr uint8_t PositionAlpha[] = {
     128, 255, 255, 255, 255, 255, 255, 255, 128,
       0, 232, 255, 255, 255, 255, 255, 232,   0,
