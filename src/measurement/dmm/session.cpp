@@ -149,11 +149,7 @@ bool History::span(unsigned index) {
         if (!valid && !overload) continue;
         // The old column's time [start, end), within the readings kept, in new slots.
         const uint64_t start = uint64_t(old) * before / Columns, end = (uint64_t(old) + 1) * before / Columns;
-        // Finer: only one envelope is known for the coarse column's whole time, so it is a flat step at
-        // its middle over that time (thin, not a band; no slope drawn between readings never taken).
-        // Its part older than the new window is dropped. Coarser: the envelopes merge.
-        Range level = column;
-        if (valid && spanUs() < before) level.minimum = level.maximum = column.minimum + (column.maximum - column.minimum) / 2;
+        // The original interval is the finest known time for both extrema (#583).
         uint32_t from = slotOf(start), to = slotOf((end > start ? end : start + 1) - 1);
         if (to > latest) to = latest;
         if (from < first) from = first;
@@ -161,7 +157,7 @@ bool History::span(unsigned index) {
             const unsigned index = slot % Columns;
             if (overload) overloads_[index] = true;
             if (valid) {
-                merge(columns_[index], level);
+                merge(columns_[index], column);
                 oldest = std::min(oldest, slot);
             }
         }
@@ -173,18 +169,77 @@ bool History::span(unsigned index) {
         if (mark && slotOf(mark - 1) <= oldest) mark = 0;
     return true;
 }
-bool Session::trendSpan(unsigned index, History *spare) {
-    if (spare && trendKeepWanted(index)) { *spare = history_; kept_ = spare; }
-    if (kept_ && index >= kept_->span()) { // Back to the kept window or longer: all of it again.
-        history_ = *kept_;
+uint64_t TrendArchive::earliestEnd(uint64_t now, uint64_t span) const {
+    if (history.empty()) return now;
+    const uint32_t latest = history.slotOf(history.latestUs_);
+    const uint32_t first = latest >= History::Columns ? latest - History::Columns + 1 : 0;
+    for (uint32_t slot = first; slot <= latest; ++slot) {
+        const auto at = slot % History::Columns;
+        if (history.columns_[at].empty() && !history.overloads_[at]) continue;
+        return std::min(now, uint64_t(slot) * history.spanUs() / History::Columns + span);
+    }
+    return now;
+}
+uint64_t TrendArchive::end(uint64_t now, uint64_t span) const {
+    return browsing() ? std::clamp(endUs_, earliestEnd(now, span), now) : now;
+}
+bool TrendArchive::scroll(bool earlier, uint64_t now, uint64_t span) {
+    if (!earlier && !browsing()) return false;
+    const auto first = earliestEnd(now, span);
+    if (!browsing() && first == now) return false;
+    const auto current = browsing() ? std::clamp(endUs_, first, now) : now;
+    const auto step = std::max(span / 2, history.spanUs() / History::Columns);
+    if (earlier && current == first) return false;
+    if (earlier) endUs_ = current - std::min(step, current - first);
+    else endUs_ = now - current <= step ? 0 : current + step;
+    return true;
+}
+void TrendArchive::zoom(uint64_t before, uint64_t after, uint64_t now) {
+    if (!browsing()) return;
+    const auto right = end(now, before);
+    if (right < before) { endUs_ = 0; return; }
+    const uint64_t middle = right - before / 2;
+    endUs_ = middle + after / 2 >= now ? 0 : std::max(middle + after / 2, earliestEnd(now, after));
+}
+// A zoom cannot recover the original samples. Show the full min/max envelope of each
+// retained time bucket across its width so a short glitch survives magnification.
+bool TrendArchive::column(unsigned index, uint64_t end, uint64_t span, History::Column &out) const {
+    if (index >= History::Columns || history.empty() || !span || span > history.spanUs()) return false;
+    const auto right = end * History::Columns + uint64_t(index) * span;
+    if (right < span * History::Columns) return false;
+    const auto begin = right - span * History::Columns;
+    const auto latest = history.slotOf(history.latestUs_);
+    const auto width = history.spanUs();
+    out = {};
+    for (auto slot = begin / width; slot <= (begin + span - 1) / width; ++slot) {
+        if (slot > latest || latest - slot >= History::Columns) continue;
+        const auto at = slot % History::Columns;
+        const auto &values = history.columns_[at];
+        if (!values.empty()) History::merge(out, values);
+        out.overload |= history.overloads_[at];
+    }
+    return !out.empty() || out.overload;
+}
+bool TrendArchive::markColumn(unsigned index, uint64_t end, uint64_t span, unsigned &column) const {
+    if (index >= History::MaxMarks || !history.marks_[index]) return false;
+    const auto mark = history.marks_[index] - 1;
+    if (mark > end || end - mark >= span) return false;
+    column = History::Columns - 1 - unsigned((end - mark) * History::Columns / span);
+    return true;
+}
+bool Session::trendSpan(unsigned index, TrendArchive *spare, uint64_t nowUs) {
+    if (spare && trendKeepWanted(index)) { spare->history = history_; kept_ = spare; }
+    if (kept_ && index >= kept_->history.span()) { // Back to the kept window or longer: all of it again.
+        history_ = kept_->history;
         released_ = kept_;
         kept_ = nullptr;
         history_.span(index);
         return true;
     }
+    if (kept_ && index != history_.span()) kept_->zoom(history_.spanUs(), uint64_t(History::SpanSeconds[index]) * 1000000, trendTime(nowUs));
     const bool longer = kept_ && index > history_.span(), changed = history_.span(index);
     if (longer) { // Still shorter than the kept window: its older readings fill in.
-        History older = *kept_;
+        History older = kept_->history;
         older.span(index);
         history_.fillOlder(older);
     }
@@ -309,13 +364,13 @@ bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, 
     // (GitHub #218). Other invalid readings, including the "--." placeholder, are skipped.
     if (candidate.primary.status == DataStatus::Overload) {
         history_.overload(trendTime(timestampUs));
-        if (kept_) kept_->overload(trendTime(timestampUs));
+        if (kept_) kept_->history.overload(trendTime(timestampUs));
     }
     if (!candidate.primary.valid()) return true;
     if (trendQuantity_ != candidate.primary.quantity) { resetTrend(); trendQuantity_ = candidate.primary.quantity; }
     if (stats_.push(candidate.primary, DisplayPrefix::exponent(Resolution::of(candidate).quantum()))) {
         history_.push(candidate.primary.si, trendTime(timestampUs));
-        if (kept_) kept_->push(candidate.primary.si, trendTime(timestampUs));
+        if (kept_) kept_->history.push(candidate.primary.si, trendTime(timestampUs));
     }
     return true;
 }

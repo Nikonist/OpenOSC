@@ -16,7 +16,7 @@ public:
     void visible(bool value) { lv_obj_set_hidden(plot_, !value); }
     void palette(const MeterLook &look); // Plot in Background, curve in Bar, grid in the base line colour.
     void update(const dmm::History *history, uint64_t nowUs, Quantity quantity, double reference, bool relative,
-                bool peerRelative = false, const char *temperatureUnit = "degC");
+                bool peerRelative = false, const char *temperatureUnit = "degC", const dmm::TrendArchive *archive = nullptr);
     static constexpr int32_t MarkerSize = 3; // The single column's marker (px).
     static constexpr uint8_t NoRow = 255; // A column without readings (rows_).
     // The max and min labels (LabelHeight rows, 1 row inside the plot's top and bottom) and the
@@ -26,6 +26,7 @@ public:
     static constexpr int Top = 4, AxisHeight = 13, BottomGap = 6;
     // The axis row from AxisY; the plot reaches AxisOverlap rows into it (above its labels' ink).
     static constexpr int AxisOverlap = 2, AxisY = 79 - Top - AxisHeight - BottomGap; // ScreenLayout::DigitalMeasurements.
+    static constexpr int ExtraHeight = 24; // History browsing borrows these rows from the digits.
     static constexpr int PlotHeight = AxisY + AxisOverlap; // 58 rows.
     static void spanText(unsigned seconds, char *output, size_t capacity); // "-10 s", "-2 min", "-1 h".
     // A round value step (1, 2 or 5 x 10^n) for about `divisions` steps over range (> 0).
@@ -39,7 +40,7 @@ private:
     void grid(double bottom, double top, double step); // The value lines' scale; redrawn on a change.
     void holdMarks(const int16_t *columns, unsigned count); // The HOLD marks' columns; redrawn on a change.
     // The texts, from the LVGL heap: the max and min, the span ("-1 min"), the grid's steps.
-    struct Texts { char maximum[24], minimum[24], span[16], scale[64]; bool empty; };
+    struct Texts { char maximum[24], minimum[24], span[16], end[16], scale[64]; bool empty; };
     void text(char *into, size_t capacity, const char *value); // Redrawn on a change.
     lv_obj_t *plot_ = nullptr;
     Texts *texts_ = nullptr;

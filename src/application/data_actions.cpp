@@ -352,7 +352,12 @@ void ApplicationController::dataKeys(uint32_t keys, uint32_t now, bool fine, uin
     beginScopeMenu(); // No panel open (also after MODE, which drops it without closePanel).
     switch (state_.mode) {
     case MeasurementMode::Oscilloscope: if (decoderScreen()) decoderKeys(keys, now); else scopeKeys(keys, now, fine, repeated); break;
-    case MeasurementMode::Multimeter: meterKeys(keys, now); break;
+    case MeasurementMode::Multimeter:
+        // An arrow held through the end of a trend scroll must not cycle the other displays.
+        if (prefs_.meter.display == 2 && data_.meter().hasKeptTrend() && !data_.meter().trendArchive())
+            keys &= ~(repeated & Keypad::Right);
+        if (keys) meterKeys(keys, now);
+        break;
     case MeasurementMode::Generator: generatorKeys(keys, now); break;
     case MeasurementMode::Count: break;
     }

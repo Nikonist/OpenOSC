@@ -63,7 +63,7 @@ struct StatisticsView {
 // the right at a fixed time per column. Two floats and one bit per column keep the DTCM cost low.
 // Advancing empties the slots passed, so the array holds the Columns slots ending at the newest.
 // A new span (Up/Down on the trend) re-buckets what is kept:
-// coarser columns merge the finer ones; finer: each coarser column is one point at its middle.
+// Preserve each interval's extrema, including when a shorter window expands it into several columns.
 class History {
     struct Range {
         float minimum = 1, maximum = 0;
@@ -108,6 +108,7 @@ public:
     }
 
 private:
+    friend class TrendArchive;
     uint32_t slotOf(uint64_t us) const { return uint32_t(us * Columns / spanUs()); }
     unsigned advance(uint64_t timeUs); // Ring index, or Columns for a reading older than the window.
     static void merge(Range &into, const Range &from);
@@ -120,6 +121,22 @@ private:
     uint8_t span_ = DefaultSpan; // A SpanSeconds index (span() clamps it).
     bool any_ = false;
     static_assert(SpanCount <= 256, "span_ is one byte");
+};
+// Allocated only when shortening a non-empty trend. The wider ring keeps recording
+// while the user looks at a fixed interval. A zero end follows the live window.
+class TrendArchive {
+public:
+    History history;
+    bool browsing() const { return endUs_ != 0; }
+    bool scroll(bool earlier, uint64_t now, uint64_t span);
+    void zoom(uint64_t before, uint64_t after, uint64_t now);
+    uint64_t end(uint64_t now, uint64_t span) const;
+    bool column(unsigned index, uint64_t end, uint64_t span, History::Column &out) const;
+    bool markColumn(unsigned index, uint64_t end, uint64_t span, unsigned &column) const;
+
+private:
+    uint64_t earliestEnd(uint64_t now, uint64_t span) const;
+    uint64_t endUs_ = 0;
 };
 // Resistance settling after an overload, bounded by the factory's (dmm_update_display 703S 0803C514 /
 // 706S 0803CDB0, flag 0x20001026 / 0x20001056, counter 0x20001027 / 0x20001057: two readings after
@@ -231,9 +248,14 @@ public:
     }
     // History::SpanSeconds index. Going shorter, `spare` (lent by the caller) keeps the longer window,
     // fed on, so a longer one again shows it all (GitHub #515); released by releasedTrend.
-    bool trendSpan(unsigned index, History *spare = nullptr);
+    bool trendSpan(unsigned index, TrendArchive *spare = nullptr, uint64_t nowUs = 0);
+    bool scrollTrend(bool earlier, uint64_t nowUs) {
+        return kept_ && kept_->scroll(earlier, trendTime(nowUs), history_.spanUs());
+    }
+    bool hasKeptTrend() const { return kept_ != nullptr; }
+    const TrendArchive *trendArchive() const { return kept_ && kept_->browsing() ? kept_ : nullptr; }
     bool trendKeepWanted(unsigned index) const { return index < history_.span() && !kept_ && !history_.empty(); }
-    History *releasedTrend() { History *released = released_; released_ = nullptr; return released; }
+    TrendArchive *releasedTrend() { TrendArchive *released = released_; released_ = nullptr; return released; }
     void dropKeptTrend() { if (kept_) { released_ = kept_; kept_ = nullptr; } } // Its memory is needed elsewhere.
     // The trend's clock: it stops under HOLD (the manual or the DMM's own) and resumes where it
     // stopped, a mark's gap later whatever the HOLD lasted, so the plot neither scrolls while held
@@ -272,7 +294,7 @@ private:
         else { // Resumed a gap later (whole columns: the slots before and after differ), marked in its middle.
             const uint64_t gap = history_.gapUs();
             if (!history_.empty()) history_.mark(trendAnchorUs_ + gap / 2);
-            if (kept_ && !kept_->empty()) kept_->mark(trendAnchorUs_ + gap / 2);
+            if (kept_ && !kept_->history.empty()) kept_->history.mark(trendAnchorUs_ + gap / 2);
             trendAnchorUs_ += gap;
         }
         liveAnchorUs_ = nowUs;
@@ -298,14 +320,14 @@ private:
     Function awaited_{};
     // The longest window shown since (trendSpan); beside awaited_ and thermocouple_, each in an
     // alignment gap the 64-bit members below leave on the device.
-    History *kept_ = nullptr;
+    TrendArchive *kept_ = nullptr;
     uint64_t awaitUntilUs_ = 0, freshFromUs_ = 0;
     Quantity trendQuantity_ = Quantity::Unknown; // The trend restarts on a quantity of its own.
     uint32_t sequence_ = 0;
     bool userHold_ = false, frozen_ = false, awaiting_ = false;
     bool thermocouple_ = false, currentLoop_ = false;
     CurrentLoopSettings currentLoopSettings_;
-    History *released_ = nullptr; // Lent memory to give back (releasedTrend).
+    TrendArchive *released_ = nullptr; // Lent memory to give back (releasedTrend).
     uint64_t liveAnchorUs_ = 0, trendAnchorUs_ = 0; // trendClock: the live and trend time of the last change.
     bool trendPaused_ = false, trendHoldSeen_ = false; // trendHoldSeen_: a manual HOLD since the last trendClock.
 };

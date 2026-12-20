@@ -34,5 +34,6 @@ struct MeterContext {
     bool currentLoop = false;
     dmm::CurrentLoopSettings loopSettings{};
     MeterF4 f4{};
+    const dmm::TrendArchive *archive = nullptr; // Only while browsing an older interval.
 };
 } // namespace openosc::ui

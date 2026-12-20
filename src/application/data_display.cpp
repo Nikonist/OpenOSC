@@ -351,7 +351,7 @@ void ApplicationController::displayData(uint32_t now) {
                                           &prefs_.meter.shownAppearance(), word, bool(prefs_.meter.bar),
                                           data_.meterLogger().active() || data_.meterSession().recording(),
                                           selecting, &meter.charge(), prefs_.meter.barUnit, prefs_.meter.largeReading, meter.trendTime(data_.nowUs()),
-                                          warning, prefs_.meter.voltageWarningColor, &gauge, currentLoop, prefs_.meter.currentLoop, prefs_.meter.f4};
+                                          warning, prefs_.meter.voltageWarningColor, &gauge, currentLoop, prefs_.meter.currentLoop, prefs_.meter.f4, meter.trendArchive()};
             view_.multimeter(reading, meter.holding(), status, context);
             lastMeterSelecting_ = selecting;
             lastMeterSequence_ = reading.sequence;

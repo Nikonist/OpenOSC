@@ -10,10 +10,10 @@ namespace openosc {
 static_assert(MeterPreferences::TrendSpans == dmm::History::SpanCount && MeterPreferences::DefaultTrendSpan == dmm::History::DefaultSpan);
 void ApplicationController::meterTrendSpan(unsigned index) {
     auto &meter = data_.meter();
-    dmm::History *spare = nullptr; // GUI heap only while a shorter window is shown: no RAM is left elsewhere.
+    dmm::TrendArchive *spare = nullptr; // GUI heap only while a shorter window is shown: no RAM is left elsewhere.
     if (meter.trendKeepWanted(index))
-        if (void *memory = lv_malloc(sizeof(dmm::History))) spare = new (memory) dmm::History;
-    meter.trendSpan(index, spare);
+        if (void *memory = lv_malloc(sizeof(dmm::TrendArchive))) spare = new (memory) dmm::TrendArchive;
+    meter.trendSpan(index, spare, data_.nowUs());
     if (auto *released = meter.releasedTrend()) lv_free(released);
 }
 void ApplicationController::releaseKeptTrend() {
@@ -54,6 +54,12 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
         !meterCommand(data_.stepDmmRange(keys & Keypad::Up ? 1 : -1)))
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgRangeCommandBusy), now);
     if (keys & (Keypad::Left | Keypad::Right)) {
+        // Left enters the retained window. Right returns to Now, then a new press changes faces.
+        if (trend && data_.meter().scrollTrend(keys & Keypad::Left, data_.nowUs())) {
+            dataRefresh_ = true;
+            return;
+        }
+        if (trend && meter.trendArchive()) return; // Already at the oldest available interval.
         constexpr uint32_t n = MeterPreferences::Displays;
         do prefs_.meter.display = (prefs_.meter.display + (keys & Keypad::Right ? 1 : n - 1)) % n;
         while (!MeterPreferences::displayOffered(prefs_.meter.display, prefs_.meter.statistics));
