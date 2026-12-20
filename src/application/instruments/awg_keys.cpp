@@ -63,7 +63,7 @@ void ApplicationController::closeAwgFiles(bool toPanel) {
     }
     if (!toPanel) return;
     using Editor = ui::GeneratorEditor;
-    openGeneratorPage(Editor::Page::Wave, Editor::index(Editor::Page::Wave, Editor::Row::File));
+    openGeneratorPage(Editor::Page::Wave, Editor::Row::File);
 }
 void ApplicationController::showAwgFiles() {
     if (awgFiles_ && uiReady_) view_.awgFiles(awgFiles_->list());

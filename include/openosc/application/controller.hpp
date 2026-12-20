@@ -593,7 +593,7 @@ private:
     // F1 WAVEFORM, F2 FREQUENCY, F3 PARAMETERS. Leaving a panel applies its field in progress first;
     // refused, the panel stays with its draft and says so. True when the keys were such a switch.
     void openGeneratorEditor(bool wave);
-    void openGeneratorPage(ui::GeneratorEditor::Page page, unsigned row); // WAVEFORM, PARAMETERS or OUTPUT SETTINGS.
+    void openGeneratorPage(ui::GeneratorEditor::Page page, ui::GeneratorEditor::Row row); // WAVEFORM, PARAMETERS or OUTPUT SETTINGS.
     bool generatorPageBack(); // Back from OUTPUT SETTINGS: PARAMETERS on its row (false: not open).
     void openFrequencyEditor();
     bool switchGeneratorPanel(uint32_t keys, uint32_t now);

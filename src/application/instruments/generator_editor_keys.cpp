@@ -21,7 +21,7 @@ void ApplicationController::generatorPanelKeys(uint32_t keys, uint32_t now) {
         switch (generatorEditor_.row(navigator_.row())) {
         case Row::Layout: openGeneratorLayout(false); return;
         case Row::File: openAwgFiles(now); return;
-        case Row::OutputSettings: openGeneratorPage(ui::GeneratorEditor::Page::Output, 0); return;
+        case Row::OutputSettings: openGeneratorPage(ui::GeneratorEditor::Page::Output, Row::Drive); return;
         default: return;
         }
     }
@@ -31,18 +31,18 @@ void ApplicationController::generatorPanelKeys(uint32_t keys, uint32_t now) {
     view_.properties(generatorEditor_, navigator_);
 }
 void ApplicationController::openGeneratorEditor(bool wave) {
-    openGeneratorPage(wave ? ui::GeneratorEditor::Page::Wave : ui::GeneratorEditor::Page::Parameters, 0);
+    openGeneratorPage(wave ? ui::GeneratorEditor::Page::Wave : ui::GeneratorEditor::Page::Parameters, ui::GeneratorEditor::Row::Shape);
 }
-void ApplicationController::openGeneratorPage(ui::GeneratorEditor::Page page, unsigned row) {
+void ApplicationController::openGeneratorPage(ui::GeneratorEditor::Page page, ui::GeneratorEditor::Row row) {
     view_.focusParameter(page == ui::GeneratorEditor::Page::Wave ? 0 : 2);
     beginGeneratorEditor(page);
-    openPanel(Panel::Generator, generatorEditor_, row < generatorEditor_.count() ? row : 0);
+    openPanel(Panel::Generator, generatorEditor_, generatorEditor_.index(row));
     refreshSoftKeys();
 }
 bool ApplicationController::generatorPageBack() {
     using Editor = ui::GeneratorEditor;
     if (panel_ != Panel::Generator || generatorEditor_.page() != Editor::Page::Output) return false;
-    openGeneratorPage(Editor::Page::Parameters, Editor::index(Editor::Page::Parameters, Editor::Row::OutputSettings));
+    openGeneratorPage(Editor::Page::Parameters, Editor::Row::OutputSettings);
     return true;
 }
 void ApplicationController::openFrequencyEditor() {

@@ -7,7 +7,7 @@ namespace openosc::ui {
 // rows come from the board's generator (generator::Capabilities): ZT703S levels and DAC codes, ZT706S
 // module amplitude in volts. WAVEFORM: Shape, Duty, Level or Amplitude, Frequency (or Sample rate), AWG
 // file. PARAMETERS: Level or Amplitude, Duty, Preset, Frequency, Output settings (ZT703S: Square out and
-// the DAC limits), Layout.
+// the DAC limits, Sweep or Burst), Layout. Arbitrary has its own rate, codes and layout only.
 class GeneratorEditor final : public PropertyList {
 public:
     // File: the AWG file list, Layout: GENERATOR LAYOUT, OutputSettings: its page (each opened by MENU or Right).
@@ -42,12 +42,12 @@ public:
     }
     int softKey() const override { return wave() ? 0 : 2; } // F1 Wave, F3 Params (Output settings under it).
     const generator::Settings *preview() const override { return &draft_.settings; }
+    void previewChoice(unsigned row, unsigned option, generator::Settings &picture) const override;
     const char *notice() const override {
         return draft_.clamped ? tr(TextId::FrequencyClamped) : draft_.amplitudeClamped ? tr(TextId::AmplitudeClamped) : nullptr;
     }
     Row row(unsigned index) const;
     unsigned index(Row row) const; // The row's index on this page (0 when it has none).
-    static unsigned index(Page page, Row row); // On that page.
     void value(unsigned row, char *output, size_t capacity) const override;
     unsigned options(unsigned row) const override;
     unsigned option(unsigned row) const override;
@@ -65,12 +65,13 @@ public:
     PropertyKind kind(unsigned row) const override;
     TextId nameId(unsigned row) const override;
 private:
-    void limit(); // Frequency and amplitude within what the shape allows.
     void driveText(char *output, size_t capacity) const; // Square out's value: the choice and the path it gives.
     struct Draft {
         generator::Settings settings;
         bool clamped = false, amplitudeClamped = false; // What limit() lowered (the notice).
     };
+    void limit(Draft &draft) const;
+    bool applyChoice(Draft &draft, unsigned index, unsigned option) const;
     Draft draft_, checkpoint_;
     Page page_ = Page::Wave;
     uint32_t timerHz_ = 0;

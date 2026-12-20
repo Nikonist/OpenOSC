@@ -15,6 +15,10 @@ The ZT703S and the ZT706S can play a repeating waveform loaded from a CSV file o
 
 The sample rate sets how quickly the output advances through the table. Divide the applied rate by the number of points to get the waveform's repetition frequency. The generator screen shows the applied rate and the repetition frequency.
 
+With **Arbitrary** selected, **Wave (F1)** and **Params (F3)** show the same requested sample rate and repetition frequency. For example, 100 points at 32 kS/s repeat at 320 Hz. The level comes from the codes in the table.
+
+In the **Wave** selector, move the highlight to preview a shape. Press **MENU** to apply it or **F4** to cancel. The preview shows one to three repetitions of the loaded table, depending on its detail. Thin vertical lines separate repetitions. This only changes the picture.
+
 ## Play a CSV file on the instrument
 
 1. Open **Generator → Wave (F1) → AWG file** once to create `/openosc/AWG`.

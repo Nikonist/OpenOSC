@@ -6,6 +6,7 @@
 #include "openosc/generator/capabilities.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 
 namespace openosc::ui {
@@ -54,6 +55,36 @@ void GeneratorPreview::reduce(const uint16_t *source, unsigned points, bool code
         samples_[2 * c] = codes ? grid(a) : a;
         samples_[2 * c + 1] = codes ? grid(b) : b;
     }
+}
+// An Arbitrary waveform's periods on the plot, from its columns in time order and round the cycle (its
+// end runs into its start: the table's edge counts too). Its detail: the peaks that rise above the
+// valleys around them, and the edges (a step between neighbouring values), each by more than 8 % of its
+// span. A sine, a pulse, a spike or a few steps: three periods; some more: two; more still: one, the
+// whole width for its detail.
+unsigned GeneratorPreview::arbitraryPeriods() const {
+    constexpr unsigned N = 2 * Columns;
+    const auto range = std::minmax_element(samples_, samples_ + N);
+    const int span = *range.second - *range.first, hysteresis = std::max(8, span * 8 / 100);
+    if (span <= hysteresis) return 3; // Level: nothing to lose.
+    unsigned peaks = 0, edges = 0;
+    int direction = 0, extreme = samples_[0], lowest = samples_[0], highest = samples_[0];
+    for (unsigned i = 1; i < 2 * N; ++i) { // Twice round: the peaks of the second round count.
+        const int value = samples_[i % N];
+        if (i <= N && std::abs(value - int(samples_[i - 1])) > hysteresis) ++edges;
+        if (!direction) {
+            lowest = std::min(lowest, value); highest = std::max(highest, value);
+            if (value - lowest > hysteresis) { direction = 1; extreme = value; }
+            else if (highest - value > hysteresis) { direction = -1; extreme = value; }
+        } else if (direction > 0) {
+            if (value > extreme) extreme = value;
+            else if (extreme - value > hysteresis) { peaks += i >= N; direction = -1; extreme = value; }
+        } else {
+            if (value < extreme) extreme = value;
+            else if (value - extreme > hysteresis) { direction = 1; extreme = value; }
+        }
+    }
+    const unsigned detail = std::max(peaks, (edges + 1) / 2);
+    return detail <= 2 ? 3 : detail <= 6 ? 2 : 1;
 }
 // A sweep's picture, not its timing: about 1.5 cycles across the plot at its low end, up to 8 times
 // as many at its high end (its own ratio when smaller), linear or exponential along the plot as the
@@ -128,7 +159,11 @@ void GeneratorPreview::update(const generator::Settings &settings, uint32_t colo
     if (settings.arbitrary()) {
         valid_ = samples && generator::ArbitraryLimits::points(points);
         if (valid_) reduce(samples, points, true);
-    } else build(settings);
+        periods_ = uint8_t(valid_ ? arbitraryPeriods() : 1);
+    } else {
+        build(settings);
+        periods_ = uint8_t(settings.program.active() ? 1 : 3); // A burst group or a chirp is drawn once.
+    }
     shape_ = settings.shape;
     duty_ = settings.dutyPermille;
     color_ = color;
@@ -136,20 +171,39 @@ void GeneratorPreview::update(const generator::Settings &settings, uint32_t colo
 }
 void GeneratorPreview::draw(lv_event_t *event) {
     auto &self = *static_cast<GeneratorPreview *>(lv_event_get_user_data(event));
-    if (!self.valid_) return;
     lv_area_t area;
     lv_obj_get_coords(self.object_, &area);
     const int width = lv_area_get_width(&area), height = lv_area_get_height(&area);
     if (height < 24 || width < 2) return;
     lv_draw_label_dsc_t label;
     ui::TextDirection::init(label);
-    label.text = tr(TextId::GeneratorPreview);
     label.font = Elements::font(12);
     label.color = lv_color_hex(self.color_);
+    if (!self.valid_) {
+        // The main screen has a separate status line. The choice list only has this strip.
+        if (self.shape_ == generator::Shape::Arbitrary && height < 50) {
+            label.text = tr(TextId::MsgNoAwgWaveformLoaded);
+            label.align = LV_TEXT_ALIGN_CENTER;
+            area.y1 += (height - label.font->line_height) / 2;
+            lv_draw_label(lv_event_get_layer(event), &label, &area);
+        }
+        return;
+    }
+    // The periods side by side, each at least MinimumPeriodWidth pixels wide (a narrow plot shows fewer).
+    constexpr int MinimumPeriodWidth = 48;
+    const unsigned fit = unsigned(std::max(1, width / MinimumPeriodWidth));
+    const unsigned periods = std::max(1U, std::min(unsigned(self.periods_), fit));
     lv_area_t caption = {area.x1, area.y1, area.x2, area.y1 + 13};
     if (height >= 50) {
+        label.text = tr(TextId::GeneratorPreview);
         TextDiagnostics::drawn("GeneratorPreview", label.text, label.font, width);
         lv_draw_label(lv_event_get_layer(event), &label, &caption);
+        if (periods > 1 && Elements::textWidth(label.text) + 24 <= width) {
+            label.text = periods == 3 ? "x3" : "x2";
+            label.align = LV_TEXT_ALIGN_RIGHT;
+            lv_draw_label(lv_event_get_layer(event), &label, &caption);
+            label.align = LV_TEXT_ALIGN_LEFT;
+        }
     }
     const bool footer = height >= 60;
     if (footer) {
@@ -160,28 +214,51 @@ void GeneratorPreview::draw(lv_event_t *event) {
         lv_draw_label(lv_event_get_layer(event), &label, &areaFooter);
     }
     const int top = area.y1 + (height < 50 ? 2 : 16), span = height < 50 ? height - 4 : height - (footer ? 37 : 18);
-    // The period: each column's pair at its left edge, the last held to the right edge, then the
-    // step back to the first (the next period's start: a table whose ends differ shows the jump).
-    constexpr unsigned Total = 2 * Columns + 2;
-    const auto at = [&](unsigned n) {
-        const unsigned column = n < 2 * Columns ? n / 2 : Columns;
-        const uint16_t value = n < 2 * Columns ? self.samples_[n] : n == 2 * Columns ? self.samples_[2 * Columns - 1] : self.samples_[0];
-        return lv_point_precise_t{lv_value_precise_t(area.x1 + int(column) * (width - 1) / int(Columns)),
-                                  lv_value_precise_t(top + (1000 - value) * span / 1000)};
-    };
-    // Two polylines sharing a point: LVGL copies each one's points, so one stack array of half the curve.
-    constexpr unsigned Half = Total / 2 + 1;
-    lv_point_precise_t points[Half];
     lv_draw_line_dsc_t line;
     lv_draw_line_dsc_init(&line);
     line.color = lv_color_hex(self.color_);
     line.width = 1;
-    line.points = points;
-    for (unsigned from = 0; from + 1 < Total; from += Half - 1) {
-        const unsigned count = Total - from < Half ? Total - from : Half;
-        for (unsigned i = 0; i < count; ++i) points[i] = at(from + i);
-        line.point_cnt = count;
-        lv_draw_line(lv_event_get_layer(event), &line);
+    if (periods > 1) { // A faint line where a period ends, under the curve.
+        line.opa = LV_OPA_30;
+        for (unsigned p = 1; p < periods; ++p) {
+            const lv_value_precise_t x = lv_value_precise_t(area.x1 + int(p) * (width - 1) / int(periods));
+            line.p1 = {x, lv_value_precise_t(top)};
+            line.p2 = {x, lv_value_precise_t(top + span)};
+            lv_draw_line(lv_event_get_layer(event), &line);
+        }
+        line.opa = LV_OPA_COVER;
     }
+    // Each period: its columns' pairs at their left edges, the last held to the period's right edge,
+    // then the step to the first (the next period's start: a table whose ends differ shows the jump).
+    // Every value is drawn at every repeat, so a one-column spike or step stays on the plot.
+    constexpr unsigned Period = 2 * Columns + 1;
+    const unsigned total = periods * Period + 1, columns = periods * Columns;
+    const auto at = [&](unsigned n) {
+        const unsigned period = n / Period, k = n % Period;
+        const unsigned column = period == periods ? columns : k < 2 * Columns ? period * Columns + k / 2 : (period + 1) * Columns;
+        const uint16_t value = period == periods ? self.samples_[0] : k < 2 * Columns ? self.samples_[k] : self.samples_[2 * Columns - 1];
+        return lv_point_precise_t{lv_value_precise_t(area.x1 + int(column) * (width - 1) / int(columns)),
+                                  lv_value_precise_t(top + (1000 - value) * span / 1000)};
+    };
+    // Polylines of up to Chunk points, each starting at the last one's end: LVGL copies each one's
+    // points, so one stack array (as for one period before). A point equal to the one before (a held
+    // value, columns sharing a pixel) is left out.
+    constexpr unsigned Chunk = Columns + 2;
+    lv_point_precise_t points[Chunk];
+    line.points = points;
+    unsigned used = 0;
+    const auto flush = [&] {
+        line.point_cnt = int32_t(used);
+        lv_draw_line(lv_event_get_layer(event), &line);
+        points[0] = points[used - 1];
+        used = 1;
+    };
+    for (unsigned n = 0; n < total; ++n) {
+        const auto point = at(n);
+        if (used && point.x == points[used - 1].x && point.y == points[used - 1].y) continue;
+        points[used++] = point;
+        if (used == Chunk) flush();
+    }
+    if (used > 1) flush();
 }
 } // namespace openosc::ui

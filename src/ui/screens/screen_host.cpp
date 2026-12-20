@@ -289,7 +289,10 @@ void ScreenHost::placeGenerator() {
     };
     in(ElementId::Details, ScreenLayout::GeneratorTitle);
     in(ElementId::Reading, ScreenLayout::GeneratorDigits);
-    in(ElementId::Unit, ScreenLayout::GeneratorUnit);
+    const auto *digits = lv_obj_get_style_text_font(elements_.get(ElementId::Reading), LV_PART_MAIN);
+    const auto *unit = lv_obj_get_style_text_font(elements_.get(ElementId::Unit), LV_PART_MAIN);
+    const int y = Elements::unitY(ScreenLayout::GeneratorDigits, digits, unit);
+    in(ElementId::Unit, std::clamp(y, 0, ScreenLayout::GeneratorApplied - int(unit->line_height)));
     in(ElementId::Measurements, ScreenLayout::GeneratorApplied);
     place(ElementId::Preview, preview.y, preview.height);
     buttons(generatorSpans_[unsigned(GeneratorBlock::Buttons)].y);

@@ -1,7 +1,6 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
-#include <cstdint>
 #include "openosc/generator/waveform.hpp"
 #include "openosc/i18n/text.hpp"
 
@@ -18,6 +17,8 @@ public:
     virtual int softKey() const { return -1; }
     virtual const char *notice() const { return nullptr; }
     virtual const generator::Settings *preview() const { return nullptr; }
+    // Resolve a highlighted choice for the picture only. The applied setting stays in force until MENU.
+    virtual void previewChoice(unsigned, unsigned, generator::Settings &) const {}
     // With an Arbitrary preview: the loaded waveform's codes (null: none), their count and revision.
     virtual const uint16_t *previewSamples(unsigned &points, uint32_t &revision) const { points = 0; revision = 0; return nullptr; }
     virtual unsigned count() const = 0;

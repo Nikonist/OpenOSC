@@ -18,6 +18,9 @@ public:
     int softKey() const override { return source_.softKey(); }
     const char *notice() const override { return source_.notice(); }
     const generator::Settings *preview() const override { return source_.preview(); }
+    void previewChoice(unsigned row, unsigned option, generator::Settings &picture) const override {
+        source_.previewChoice(map(row), option, picture);
+    }
     const uint16_t *previewSamples(unsigned &points, uint32_t &revision) const override {
         return source_.previewSamples(points, revision);
     }

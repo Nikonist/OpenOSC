@@ -300,6 +300,13 @@ bool ApplicationController::commitArbitrary(const void *owner, unsigned points, 
         preferences_.awgFile(nullptr);
         changed(now);
     }
+    if (done && source == generator::ArbitrarySource::Remote && panel_ == Panel::Generator) {
+        // The previous AWG bank is free for a built-in table now. Keep the open edit and
+        // its cursor, but point its preview at the newly committed remote samples.
+        const auto table = output.snapshot();
+        generatorEditor_.arbitrary({table.arbitrarySamples, table.arbitraryPoints, table.arbitraryRevision});
+        view_.properties(generatorEditor_, navigator_);
+    }
     if (done && selectRate) {
         InstrumentState::capture(output.settings(), prefs_);
         changed(now);
