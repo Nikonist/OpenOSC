@@ -3,6 +3,7 @@
 #include "openosc/decode/protocols/can_fd_view.hpp"
 #include "openosc/decode/protocols/dmx.hpp"
 #include "openosc/decode/protocols/i2c.hpp"
+#include "openosc/decode/protocols/i3c.hpp"
 #include "openosc/decode/protocols/mavlink.hpp"
 #include "openosc/decode/protocols/onewire.hpp"
 #include "openosc/decode/protocols/modbus.hpp"
@@ -14,6 +15,7 @@
 #include "openosc/decode/protocols/ir.hpp"
 #include "openosc/decode/protocols/mdio.hpp"
 #include "openosc/decode/protocols/swd.hpp"
+#include "openosc/decode/protocols/cjtag.hpp"
 #include "openosc/decode/protocols/types.hpp"
 #include "openosc/decode/table_text.hpp"
 #include <cstring>
@@ -101,12 +103,33 @@ const char *kindName(uint8_t kind) {
     case Sdi12Fragment: return "sdi12_fragment";
     case SwdFrame: return "swd_frame";
     case SwdFragment: return "swd_fragment";
+    case CjtagScan: return "cjtag_scan";
+    case CjtagLink: return "cjtag_link";
+    case I3cMessage: return "i3c_message"; // The kind column names its type (i3cKind).
+    case I3cHdr: return "i3c_hdr";
+    case I3cFragment: return "i3c_fragment";
     default: return nullptr;
     }
 }
 // An SMBus transaction that ends its message with a PEC, or one whose PEC On could not be checked.
 bool smbusPec(const ResultSet &set, const DecodeEvent &e) {
     return e.kind == I2cTransaction && set.protocol() == Protocol::Smbus && (I2cDecoder::hasPec(e) || (e.flags & NotChecked));
+}
+// An I3C message's kind column: its type.
+const char *i3cKind(const DecodeEvent &e) {
+    static constexpr const char *names[] = {"i3c_private", "i3c_ccc", "i3c_ccc_target", "i3c_daa", "i3c_ibi",
+                                            "i3c_hot_join", "i3c_legacy_i2c"};
+    static_assert(sizeof names / sizeof *names == I3cDecoder::TypeCount, "a name per type");
+    const unsigned t = I3cDecoder::type(e);
+    return t < I3cDecoder::TypeCount ? names[t] : "i3c_message";
+}
+// The ninth bits of an I3C message were checked as T-bit parity (a write with data), or a DAA round's
+// address parity was received.
+const char *i3cParity(const DecodeEvent &e) {
+    if (e.kind != I3cMessage || (e.aux & I3cDecoder::AuxAddressNack)) return nullptr;
+    const unsigned t = I3cDecoder::type(e);
+    if (t == I3cDecoder::Daa) return e.count >= 9 && !(e.flags & DecodeEvent::Continued) ? "daa_address_parity" : nullptr;
+    return !I3cDecoder::read(e) && e.count && t != I3cDecoder::Legacy && t != I3cDecoder::HotJoin ? "t_bit_odd_parity" : nullptr;
 }
 bool sdi12Message(const DecodeEvent &e) { return e.kind == Sdi12Command || e.kind == Sdi12Response; }
 bool grouped(const DecodeEvent &e) { return (protocolOf(e.kind) >= 1 && protocolOf(e.kind) <= 4) || protocolOf(e.kind) >= 6; }
@@ -413,6 +436,7 @@ bool DecodeCsvStream::cell() {
 bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
     const unsigned protocol = protocolOf(e.kind);
     const bool i2c = e.kind == I2cTransaction, last = grouped(e) && lastOfGroup();
+    const bool i3c = e.kind == I3cMessage; // Its address in id_hex (0x7E for a CCC or DAA round).
     const bool dmx = e.kind == DmxPacket, reset = dmx || e.kind == DmxBreak; // A BREAK and MAB were measured.
     // A CAN frame: every column from the one view (checked at begin(), so always readable here).
     CanFdView v;
@@ -434,11 +458,12 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
     case EndS: time(e.last); break;
     case TimeRef: put(trigger_ ? "trigger" : "start"); break;
     case ProtocolName: put(Protocols::key(set_->protocol())); break;
-    case KindName: put(kindName(e.kind)); break;
+    case KindName: put(i3c ? i3cKind(e) : kindName(e.kind)); break;
     case Status: put(TableText::code(e)); break;
     case FlagsHex: hex(e.flags, 4); break;
     case IdHex:
         if (i2c) hex(e.field, e.aux & I2cTenBit ? 3 : 2);
+        else if (i3c) hex(I3cDecoder::address(e), 2);
         else if (linPid(e)) hex(e.field & 0x3Fu, 2);
         else if (known) hex(v.id, v.extended ? 8 : 3);
         else if (dmx) hex(DmxDecoder::startCode(e), 2); // The START code.
@@ -454,6 +479,7 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
         else if (e.kind == IrRc5Frame || (e.kind == IrRc6Frame && !IrDecoder::rc6Mode(e))) hex(IrDecoder::address(e), 2);
         else if (mdioWhole(e)) hex(MdioDecoder::phy(e), 2); // The PHY address.
         else if (e.kind == SwdFrame) hex((SwdDecoder::apnDP(e) ? 0x10u : 0u) | SwdDecoder::address(e), 2);
+        else if (e.kind == CjtagScan || e.kind == CjtagLink) hex(e.field, 8); // The fields of cjtag.hpp.
         else if (e.kind == Dcf77Frame && Dcf77Decoder::hasHour(e) && Dcf77Decoder::hasMinute(e)) {
             const unsigned h = Dcf77Decoder::hour(e), m = Dcf77Decoder::minute(e);
             hex(((h / 10u) << 12) | ((h % 10u) << 8) | ((m / 10u) << 4) | (m % 10u), 4); // BCD HHMM.
@@ -461,6 +487,7 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
         break;
     case IdBits:
         if (i2c) integer(e.aux & I2cTenBit ? 10 : 7);
+        else if (i3c) integer(7);
         else if (linPid(e)) integer(6);
         else if (known) integer(v.extended ? 29 : 11);
         else if (dmx || oneWireCommand(e) || e.kind == ModbusFrame) integer(8);
@@ -475,11 +502,13 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
         else if (e.kind == IrRc6Frame && !IrDecoder::rc6Mode(e)) integer(8);
         else if (mdioWhole(e)) integer(5);
         else if (e.kind == SwdFrame) integer(5);
+        else if (e.kind == CjtagScan || e.kind == CjtagLink) integer(32);
         else if (e.kind == Dcf77Frame && Dcf77Decoder::hasHour(e) && Dcf77Decoder::hasMinute(e)) integer(16);
         break;
     case LinPid: if (linPid(e)) hex(e.field & 0xFFu, 2); break;
     case ReadWrite:
         if (i2c) put(e.aux & I2cRead ? 'R' : 'W');
+        else if (i3c) put(I3cDecoder::read(e) ? 'R' : 'W');
         else if (mdioWhole(e) && MdioDecoder::direction(e)) put(MdioDecoder::direction(e));
         else if (e.kind == SwdFrame) put(SwdDecoder::read(e) ? 'R' : 'W');
         break;
@@ -500,6 +529,7 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
         else if (e.kind == Sdi12Response && Sdi12Decoder::hasCrc(e)) put("crc16_sdi12");
         else if (e.kind == DshotFrame) put("crc4_dshot");
         else if (smbusPec(*set_, e)) put("crc8_smbus");
+        else if (const char *model = i3cParity(e)) put(model);
         break;
     case CrcState:
         // CAN: the CRC sequence alone (a stuff count verdict is in sbc_parity / sbc_value).
@@ -514,6 +544,7 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
         else if (e.kind == Sdi12Response && (e.flags & NotChecked)) put("not_checked");
         else if (e.kind == DshotFrame) put(e.flags & CheckFailed ? "failed" : "ok");
         else if (smbusPec(*set_, e)) put(!I2cDecoder::hasPec(e) ? "not_checked" : e.flags & CheckFailed ? "failed" : "ok");
+        else if (i3cParity(e)) put(e.flags & ParityError ? "failed" : "ok");
         break;
     case CrcReceived: // Whole: 4, 5 or 6 hex digits (CRC-15, -17, -21).
         if (linVerified(e)) hex(e.aux & 0xFFu, 2);
@@ -540,6 +571,11 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
             else if (e.flags & NoAck) put("data_nak");
             else if ((e.aux & I2cRead) && naks) put("read_end_nak"); // The master's normal last NACK.
             else put("ack");
+        } else if (i3c) { // As I2C: on the last segment, and only once the address had its ACK bit.
+            if (!last || !(e.aux & I3cDecoder::AuxAddressDone)) break;
+            if (e.aux & I3cDecoder::AuxAddressNack) put("addr_nak");
+            else if (e.flags & NoAck) put("data_nak"); // A DAA address or an I2C byte NACKed.
+            else put("ack");
         } else if (can) {
             // nak: the slot was sampled recessive (known on any frame); ack: only a completed frame.
             if (e.flags & NoAck) put("nak");
@@ -562,9 +598,14 @@ bool DecodeCsvStream::simple(unsigned column, const DecodeEvent &e) {
     case NakFirst:
         if (i2c && last && ((e.aux >> 8) & 0xFFu) != 0xFFu) integer((e.aux >> 8) & 0xFFu);
         break;
-    case StartCond: if (i2c) put(e.aux & I2cBeganSr ? "Sr" : "S"); break;
+    case StartCond:
+        if (i2c) put(e.aux & I2cBeganSr ? "Sr" : "S");
+        else if (i3c && !(e.aux & I3cDecoder::AuxStartUnknown)) put(e.aux & I3cDecoder::AuxBeganSr ? "Sr" : "S");
+        break;
     case EndCond:
         if (i2c && last) put(e.aux & I2cEndedStop ? "P" : e.aux & I2cEndedSr ? "Sr" : "");
+        else if (i3c && last)
+            put(e.aux & I3cDecoder::AuxEndedStop ? "P" : e.aux & I3cDecoder::AuxEndedSr ? "Sr" : e.aux & I3cDecoder::AuxEndedHdr ? "HDR" : "");
         break;
     case CanExtended: if (known) put(v.extended ? '1' : '0'); break;
     case CanRtr: if (known && !fd) put(v.rtr ? '1' : '0'); break; // FD has no RTR (an RRS is can_rrs).

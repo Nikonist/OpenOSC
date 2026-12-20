@@ -18,6 +18,10 @@ enum Kind : uint8_t {
     Sdi12Fragment = 0x16, // Characters before the line was idle a whole character (Cut).
     I2cTransaction = 0x20, // START/Sr .. Sr/STOP: address (field), data bytes, ACK summary (aux).
     I2cFragment = 0x21,  // Clocked bits before the record's first START (Cut).
+    // MIPI I3C (I3cDecoder) shares family 2 with I2C, with kinds of its own:
+    I3cMessage = 0x22,   // START/Sr .. Sr/STOP/HDR entry: address (field), type, CCC, T-bit summary (aux), bytes.
+    I3cHdr = 0x23,       // ENTHDRx .. the HDR exit pattern: the HDR mode (field); not decoded (NotChecked).
+    I3cFragment = 0x24,  // Clocked bits before the record's first START (Cut).
     SpiFrame = 0x30,     // Words between two SCLK pauses (or from the manual start).
     LinFrame = 0x40,     // Break .. checksum: PID (field), data, checksum (aux).
     LinFragment = 0x41,  // Activity before the record's first break (Cut).
@@ -55,10 +59,13 @@ enum Kind : uint8_t {
     Dcf77Fragment = 0xF9, // Pulses before the first 2 s minute-sync gap (Cut) or invalid runs.
     SwdFrame = 0xFA,     // SWD request (field), ACK and bit count (aux), two 16-bit words for data.
     SwdFragment = 0xFB,  // SWD request cut by the end of the capture.
+    CjtagScan = 0xFC,    // cJTAG (IEEE 1149.7): one TAP pass, IR or DR scan, ZBS or command part (field); TDI/TDO.
+    CjtagLink = 0xFD,    // cJTAG escape, activation packet, scan format change or a region not decoded (field).
 };
 constexpr unsigned protocolOf(uint8_t kind) {
     if (kind == Dcf77Frame || kind == Dcf77Fragment) return 16u;
     if (kind == SwdFrame || kind == SwdFragment) return 17u;
+    if (kind == CjtagScan || kind == CjtagLink) return 18u;
     return unsigned(kind >> 4);
 }
 // DecodeEvent::flags above the base ones (Open 0, Cut 1, Continued 2, Glitch 3). One bit may name a

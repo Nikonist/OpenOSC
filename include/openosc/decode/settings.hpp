@@ -6,7 +6,7 @@ namespace openosc::decoding {
 // Scope is as it was. It is switched on by Analyze > Decoder > Protocol. `enabled` and `protocol` apart:
 // F4 Scope leaves the decoder (enabled 0) and keeps the protocol, view and parameters for the next time.
 // New protocols are appended: the IDs of the others never change.
-enum class Protocol : uint8_t { Off, Uart, I2c, Spi, Lin, Can, Rs232, Rs485, Dmx512, OneWire, Modbus, Ws2812, Ir, Mdio, Mavlink, Sbus, Crsf, Dshot, Dcf77, Sdi12, Smbus, Swd, Count };
+enum class Protocol : uint8_t { Off, Uart, I2c, Spi, Lin, Can, Rs232, Rs485, Dmx512, OneWire, Modbus, Ws2812, Ir, Mdio, Mavlink, Sbus, Crsf, Dshot, Dcf77, Sdi12, Smbus, Swd, Cjtag, I3c, Count };
 enum class View : uint8_t { Annotations, Split, Table, Count };
 // Complete: the record shown is decoded whole (the capture waits for it). Live: a bit snapshot, then
 // the record released; only once its spike and memory owner are accepted (Protocols::liveAvailable).
@@ -136,7 +136,7 @@ struct Protocols {
     // The protocols framed by UartSettings (baud, data bits, parity, stop bits, bit order) and UartDecoder.
     static bool uartFraming(Protocol protocol) { return protocol == Protocol::Uart || protocol == Protocol::Rs232 || protocol == Protocol::Rs485; }
     // The event family of a protocol, as in protocols::protocolOf. SMBus shares 2 with I2C (its events are
-    // I2C transactions). UART, RS-232, RS-485 and SDI-12 share
+    // I2C transactions), I3C too (with kinds of its own). UART, RS-232, RS-485 and SDI-12 share
     // 1 (SDI-12 with kinds of its own: the 16 families are all taken). Other active protocols have
     // distinct families; 0 is Off.
     static unsigned family(Protocol protocol);

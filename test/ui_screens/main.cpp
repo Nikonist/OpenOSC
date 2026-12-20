@@ -1033,6 +1033,17 @@ int main(int argc, char **argv) {
         panel("decoder-swd", ui::DecoderProperties(swdPanel));
         panel("decoder-swd-options", ui::DecoderProperties(swdPanel, DecoderPage::Protocol));
         panel("decoder-swd-thresholds", ui::DecoderProperties(swdPanel, DecoderPage::Thresholds));
+        auto cjtagPanel = swdPanel;
+        cjtagPanel.protocol = decoding::Protocol::Cjtag;
+        panel("decoder-cjtag", ui::DecoderProperties(cjtagPanel));
+        panel("decoder-cjtag-options", ui::DecoderProperties(cjtagPanel, DecoderPage::Protocol));
+        panel("decoder-cjtag-thresholds", ui::DecoderProperties(cjtagPanel, DecoderPage::Thresholds));
+        auto i3cPanel = uartPanel;
+        i3cPanel.protocol = decoding::Protocol::I3c;
+        i3cPanel.i2c.sdaChannel = 1;
+        panel("decoder-i3c", ui::DecoderProperties(i3cPanel));
+        panel("decoder-i3c-options", ui::DecoderProperties(i3cPanel, DecoderPage::Protocol));
+        panel("decoder-i3c-thresholds", ui::DecoderProperties(i3cPanel, DecoderPage::Thresholds));
         panel("decoder-uart", ui::DecoderProperties(uartPanel));
         panel("decoder-uart-options", ui::DecoderProperties(uartPanel, DecoderPage::Protocol));
         panel("decoder-thresholds", ui::DecoderProperties(uartPanel, DecoderPage::Thresholds));

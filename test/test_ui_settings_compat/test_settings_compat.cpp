@@ -162,6 +162,28 @@ void test_wrong_type_still_refuses_the_file() {
     TEST_ASSERT_FALSE(PreferencesJson::parse(json.data(), json.size(), prefs));
 }
 
+// Both two-line decoders must keep their own source and JSON key after a restart.
+void test_two_line_decoder_round_trip() {
+    using decoding::Protocol;
+    for (const auto protocol : {Protocol::Cjtag, Protocol::I3c}) {
+        Preferences prefs = changed();
+        auto &decoder = prefs.scope.decoder;
+        decoder.protocol = protocol;
+        decoder.enabled = 1;
+        decoder.channel = protocol == Protocol::Cjtag;
+        decoder.i2c.sdaChannel = protocol == Protocol::I3c;
+        const std::string json = encode(prefs);
+        const auto key = protocol == Protocol::Cjtag ? "\"cjtag\"" : "\"i3c\"";
+        TEST_ASSERT_TRUE_MESSAGE(json.find(key) != std::string::npos, json.c_str());
+        const Preferences read = parse(json);
+        TEST_ASSERT_EQUAL_UINT(unsigned(protocol), unsigned(read.scope.decoder.protocol));
+        TEST_ASSERT_EQUAL_UINT(1, read.scope.decoder.enabled);
+        TEST_ASSERT_EQUAL_UINT(decoder.channel, read.scope.decoder.channel);
+        TEST_ASSERT_EQUAL_UINT(decoder.i2c.sdaChannel, read.scope.decoder.i2c.sdaChannel);
+        assertKept(read);
+    }
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_unknown_base_function_is_rejected);
@@ -170,5 +192,6 @@ int main() {
     RUN_TEST(test_long_backlight_timeout_is_written_for_older_builds);
     RUN_TEST(test_long_backlight_timeout_through_setting_paths);
     RUN_TEST(test_wrong_type_still_refuses_the_file);
+    RUN_TEST(test_two_line_decoder_round_trip);
     return UNITY_END();
 }

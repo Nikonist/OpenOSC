@@ -24,7 +24,7 @@ exporting::CsvContext CsvExport::context(const ResultSet &set, const Settings &s
     case Protocol::Dshot: line("SIG", set.channel, set.channel); break;
     case Protocol::Dcf77: line("DCF", set.channel, set.channel); break;
     case Protocol::Sdi12: line("DATA", set.channel, set.channel); break;
-    case Protocol::I2c: case Protocol::Smbus:
+    case Protocol::I2c: case Protocol::Smbus: case Protocol::I3c:
         line("SDA", s.i2c.sdaChannel, s.i2c.sdaChannel);
         line("SCL", s.i2c.sdaChannel ^ 1u, s.i2c.sdaChannel ^ 1u);
         break;
@@ -35,6 +35,10 @@ exporting::CsvContext CsvExport::context(const ResultSet &set, const Settings &s
     case Protocol::Swd:
         line("SWCLK", set.channel, set.channel);
         line("SWDIO", set.channel ^ 1u, set.channel ^ 1u);
+        break;
+    case Protocol::Cjtag:
+        line("TCKC", set.channel, set.channel);
+        line("TMSC", set.channel ^ 1u, set.channel ^ 1u);
         break;
     case Protocol::Spi:
         line("SCLK", s.spi.clockChannel, s.spi.clockChannel);

@@ -31,6 +31,11 @@ bool ProtocolMachine::configure(const Settings &s, const scope::FrameMetadata &m
         }
         return emplace<I2cDecoder>().configure(o);
     }
+    case Protocol::I3c: { // SDA on the I2C row's channel, SCL on the other.
+        I3cOptions o;
+        o.sdaChannel = s.i2c.sdaChannel; o.sclChannel = uint8_t(s.i2c.sdaChannel ^ 1); o.windowPoints = window(m);
+        return emplace<I3cDecoder>().configure(o);
+    }
     case Protocol::Spi: {
         SpiOptions o;
         o.clockChannel = s.spi.clockChannel; o.dataChannel = uint8_t(s.spi.clockChannel ^ 1);
@@ -68,6 +73,11 @@ bool ProtocolMachine::configure(const Settings &s, const scope::FrameMetadata &m
         o.clockChannel = s.channel; o.dataChannel = uint8_t(s.channel ^ 1); o.windowPoints = window(m);
         o.turnaroundCycles = s.swdTurnaround; o.dataPhase = s.swdDataPhase;
         return emplace<SwdDecoder>().configure(o);
+    }
+    case Protocol::Cjtag: { // TCKC on the Line row's channel, TMSC on the other.
+        CjtagOptions o;
+        o.clockChannel = s.channel; o.dataChannel = uint8_t(s.channel ^ 1); o.windowPoints = window(m);
+        return emplace<CjtagDecoder>().configure(o);
     }
     case Protocol::Mdio: { // MDC on the Line row's channel, MDIO on the other.
         MdioOptions o;
@@ -111,6 +121,8 @@ void ProtocolMachine::initialLevel(uint8_t channel, int level) {
     if (protocol_ == Protocol::I2c || protocol_ == Protocol::Smbus) as<I2cDecoder>().initialLevel(channel, level);
     else if (protocol_ == Protocol::Spi) as<SpiDecoder>().initialLevel(channel, level);
     else if (protocol_ == Protocol::Swd) as<SwdDecoder>().initialLevel(channel, level);
+    else if (protocol_ == Protocol::Cjtag) as<CjtagDecoder>().initialLevel(channel, level);
+    else if (protocol_ == Protocol::I3c) as<I3cDecoder>().initialLevel(channel, level);
     else if (protocol_ == Protocol::Mdio) as<MdioDecoder>().initialLevel(channel, level);
 }
 uint32_t ProtocolMachine::dropped() const {
@@ -122,6 +134,8 @@ uint32_t ProtocolMachine::dropped() const {
     case Protocol::Ws2812: return as<Ws2812Decoder>().dropped();
     case Protocol::Ir: return as<IrDecoder>().dropped();
     case Protocol::Swd: return as<SwdDecoder>().dropped();
+    case Protocol::Cjtag: return as<CjtagDecoder>().dropped();
+    case Protocol::I3c: return as<I3cDecoder>().dropped();
     case Protocol::Mdio: return as<MdioDecoder>().dropped();
     case Protocol::Mavlink: return as<MavlinkDecoder>().dropped();
     case Protocol::Sbus: return as<SbusDecoder>().dropped();
@@ -140,6 +154,8 @@ uint32_t ProtocolMachine::overflows() const {
     return protocol_ == Protocol::I2c || protocol_ == Protocol::Smbus ? as<I2cDecoder>().windowOverflows()
            : protocol_ == Protocol::Spi ? as<SpiDecoder>().windowOverflows()
            : protocol_ == Protocol::Swd ? as<SwdDecoder>().windowOverflows()
+           : protocol_ == Protocol::Cjtag ? as<CjtagDecoder>().windowOverflows()
+           : protocol_ == Protocol::I3c ? as<I3cDecoder>().windowOverflows()
            : protocol_ == Protocol::Mdio ? as<MdioDecoder>().windowOverflows() : 0;
 }
 } // namespace openosc::decoding
