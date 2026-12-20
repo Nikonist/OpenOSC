@@ -64,6 +64,7 @@ struct Tuning {
         return s.arbitrary() ? uint64_t(s.arbitrarySamplesPerSecond) * 1000 : Frequency::millihertz(s.frequencyHz);
     }
     static void set(Settings &s, uint64_t milli) {
+        if (s.program.sweeping() && milli != value(s)) s.continuous();
         if (s.arbitrary()) s.arbitrarySamplesPerSecond = uint32_t((milli + 500) / 1000);
         else s.frequencyHz = Frequency::rational(milli);
     }
@@ -72,7 +73,7 @@ struct Tuning {
     }
     static uint64_t maximum(const Settings &s, uint32_t timerHz) {
         return s.arbitrary() ? uint64_t(ArbitraryLimits::maximumSamplesPerSecond(timerHz)) * 1000
-                             : Capabilities::maximumMillihertz(s.shape, s.level, timerHz);
+                             : Capabilities::maximumMillihertz(s.shape, s.program.bursting() ? s.limitLevel() : s.level, timerHz);
     }
 };
 // What sets the output level, in words for the generator screen: ZT703S its level profile

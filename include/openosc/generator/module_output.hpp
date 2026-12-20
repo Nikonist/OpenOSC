@@ -73,7 +73,8 @@ public:
     }
     bool putArbitrary(const void *owner, unsigned index, uint16_t code) { return banks_.put(owner, index, code); }
     enum class Commit : uint8_t { Done, Lost, Refused };
-    Commit commitArbitrary(const void *owner, unsigned points, ArbitrarySource source);
+    // A nonzero selectRate selects Arbitrary and its new rate in the same transition as the table.
+    Commit commitArbitrary(const void *owner, unsigned points, ArbitrarySource source, uint32_t selectRate = 0);
     void abortArbitrary(const void *owner) { banks_.abort(owner); }
     bool holdsArbitrary(const void *owner) const { return banks_.holds(owner); }
     const uint16_t *arbitrarySamples() const { return banks_.samples(); } // points() codes; null: none.

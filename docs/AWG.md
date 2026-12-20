@@ -19,8 +19,10 @@ The sample rate sets how quickly the output advances through the table. Divide t
 
 1. Open **Generator → Wave (F1) → AWG file** once to create `/openosc/AWG`.
 2. Copy a `.csv` file into that folder using the Recovery USB disk. Eject the disk and start the application.
-3. Select **Arbitrary** in the **Wave** menu. Open **AWG file**, select the file and press **MENU** to load it.
-4. Set **Sample rate (F2)** and press **Output (F4)** on the generator screen to start playback.
+3. Open **AWG file**, select a CSV and press **MENU**. With the output off, loading selects **Arbitrary** and leaves the output off. With the output on, confirm before switching the live signal. **Cancel** or **F4** returns to the file list without replacing the waveform.
+4. Choose the suggested sample rate if offered, or keep the current rate. You can also change **Sample rate (F2)** on the generator screen. Press **Output (F4)** to start playback if the output is off.
+
+To suggest a rate, end the filename with a number and `Sps`, `kSps` or `MSps` before the `.csv` extension. For example, `Sweep_8192Sps.csv` and `Sweep_8.192kSps.csv` both suggest 8192 samples per second. The suffix is case-insensitive. Use a dot for decimals and an underscore before the number. The suggestion appears only for a different, whole number of samples per second supported at the current clock. It sets the sample rate, not the repetition frequency.
 
 Use one decimal code per line. The first non-comment line may be a column heading. Blank lines and lines starting with `#` are allowed. Both LF and CRLF line endings work.
 
@@ -32,7 +34,7 @@ code
 2000
 ```
 
-On the ZT703S, this four-point table repeats at 10 Hz at 40 S/s. The ZT706S needs at least 20 codes per file. The loaded table stays in RAM until replaced or the instrument restarts. Load the file again after a restart to use it.
+On the ZT703S, this four-point table repeats at 10 Hz at 40 S/s. The ZT706S needs at least 20 codes per file.
 
 ## Load a waveform over SCPI/VISA
 
@@ -70,7 +72,7 @@ Replace `USB0::...::INSTR` with the instrument's VISA resource name. After check
 | `SOUR:FREQ <Hz>` or `SOUR:FREQ?` | Set or query the repetition frequency when AWG is selected. |
 | `OUTP ON` or `OUTP OFF` | Start or stop the output. |
 
-On the ZT703S, the generator uses two existing DAC buffers. If a built-in DAC waveform is playing and an arbitrary waveform is already loaded, stop the output or select AWG before replacing the loaded table.
+On the ZT703S, a built-in DAC signal and a loaded arbitrary waveform can occupy both DAC buffers. In that case, stop the output or select AWG before uploading a replacement over SCPI. The on-device CSV loader can use a temporary buffer for this case.
 
 ## ZT706S generator module
 
@@ -114,6 +116,10 @@ All block bytes are data, including LF, CR and NUL. After `#0` or a malformed le
 
 ## Lifetime and startup
 
-The loaded table is kept in RAM only. Selecting another waveform keeps the table, and selecting AWG again plays it. The other waveforms also keep their frequency, level, amplitude and duty settings while AWG is selected, because AWG uses its own sample rate setting.
+Selecting another waveform keeps the table in RAM. Selecting AWG again plays it with its own sample rate. The built-in waveforms retain their frequency, level, amplitude and duty settings.
 
-After a restart or power cycle, the table is empty. The instrument restores the saved waveform selection and sample rate. In AWG mode, the output stays off even when **Settings → Device → Power → Generator → Generator at startup** is set to restore the last state. Load the file or block again, then turn the output on.
+After a successful manual load, OpenOSC saves the CSV filename as `generator.awg_file` in `settings.json` with the other settings at normal shutdown. At power-up it reads the file from `/openosc/AWG` again, keeping the saved shape and sample rate. Keep the CSV on the disk. A settings backup contains only the name, so replacing the file changes what plays on the next boot.
+
+With **Generator at startup → Restore last**, an active Arbitrary output resumes only after the file passes validation. A missing or invalid CSV produces a warning and leaves Arbitrary unloaded and off. A saved built-in waveform follows its usual startup setting.
+
+A successful `SOUR:ARB:DATA` upload clears the saved CSV selection. Uploaded samples are volatile. After a restart, upload them again before turning on Arbitrary output.

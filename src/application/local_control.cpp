@@ -104,6 +104,7 @@ Reason LocalControl::channels() const {
 Reason LocalControl::generator() {
     if (!backend_.output(false)) return Reason::Generator;
     auto settings = backend_.generator().requested;
+    settings.continuous();
     settings.shape = generator::Shape::Square;
     settings.level = generator::Level::Dedicated;
     settings.frequencyHz = {100000000, 1000};

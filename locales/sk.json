@@ -974,6 +974,10 @@
             "full": "{file}, {points} bod."
         },
         "awg_usb_points": "USB dáta, {points} bod.",
+        "awg_switch_live": "Zmeniť aktívny výstup?",
+        "awg_keep_rate": "Ponechať aktuálnu frekvenciu",
+        "awg_use_rate": "Použiť {rate} S/s",
+        "awg_restore_failed": "AWG súbor nie je načítaný: {file}",
         "frequency_maximum": {
             "full": "{frequency} (max {maximum})"
         },
@@ -1005,6 +1009,18 @@
         "awg_line_error": {
             "full": "Riadok {line}: {reason}"
         },
+        "generator_sweep": "Rozmietanie",
+        "generator_sweep_start": "Štart rozm.",
+        "generator_sweep_stop": "Koniec rozm.",
+        "generator_sweep_time": "Čas rozmietania",
+        "generator_sweep_direction": "Smer",
+        "generator_sweep_up": "Hore",
+        "generator_sweep_down": "Dole",
+        "generator_sweep_updown": "Hore-dole",
+        "generator_sweep_log": "Log",
+        "generator_burst_cycles": "Cykly dávky",
+        "generator_burst_idle": "Pauza dávky",
+        "generator_group_burst": "Burst",
         "awg_loading": "Načítava sa {file}...",
         "awg_loaded": {
             "full": "Načítané {file}: {points} bodov"

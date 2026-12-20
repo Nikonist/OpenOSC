@@ -422,7 +422,7 @@ private:
     // A staged Arbitrary waveform taken (SOUR:ARB:DATA, the CSV loader: docs/AWG.md): true when it is the
     // loaded one now (playing at once while Arbitrary is on), false when the stage was lost or the
     // start refused (the previous waveform stays).
-    bool commitArbitrary(const void *owner, unsigned points, generator::ArbitrarySource source, uint32_t now);
+    bool commitArbitrary(const void *owner, unsigned points, generator::ArbitrarySource source, uint32_t now, uint32_t selectRate = 0);
     void dataKeys(uint32_t keys, uint32_t now, bool fine, uint32_t repeated);
     void displayData(uint32_t now);
     void plotKeys(uint32_t keys, uint32_t now, bool fine);
@@ -505,7 +505,7 @@ private:
     ui::SoftKeys sessionSoftKeys() const;
     SessionBrowser *sessions_ = nullptr;
     bool sessionWatched_ = false, confirmationSessions_ = false;
-    // GEN > Waveform > AWG file (ZT703S, docs/AWG.md): the /openosc/AWG list and its file's load in
+    // GEN > Waveform > AWG file (both boards, docs/AWG.md): the /openosc/AWG list and its file's load in
     // slices (awg_keys.cpp). The browser exists only while its list is open (LVGL heap).
     void beginGeneratorEditor(ui::GeneratorEditor::Page page); // The panel's draft and the loaded waveform it shows.
     void openAwgFiles(uint32_t now);
@@ -515,9 +515,10 @@ private:
     void loadAwgFile(uint32_t now);
     [[gnu::noinline]] void serviceAwgFiles(uint32_t now);
     ui::SoftKeys awgSoftKeys() const;
-    AwgFiles *awgFiles_ = nullptr;
-    char awgFile_[AwgFiles::NameBytes]{}; // The file loaded last, while awgRevision_ is the loaded waveform's.
-    uint32_t awgRevision_ = 0;
+    class AwgBrowser;
+    AwgBrowser *awgFiles_ = nullptr;
+    [[gnu::noinline]] bool restoreAwgFile();
+    [[gnu::noinline]] void finishAwgFile(uint32_t rate, uint32_t now);
     uint32_t logShownAt_ = 0;
     void serviceMcuTemperature(uint32_t now);
     // The HOLD key in the DMM by the mode (docs/DMM_AUTO_HOLD.md): a manual or the DMM's own HOLD

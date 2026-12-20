@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/generator/awg_filename.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/settings/preferences.hpp"
 #include "openosc/storage/layout.hpp"
@@ -13,8 +14,11 @@ public:
     explicit PreferencesFile(Filesystem& fs) : fs_(fs) {}
     // The JSON; when it is missing or invalid (archived as settings.bad.NNNN.json), the valid previous
     // copy, else the defaults, written as the new JSON. A read error keeps the defaults and writes nothing.
-    bool load();
-    bool save(const Preferences& values); // False only when the JSON was not written.
+    // Reloading settings while a waveform is in RAM never relabels it or binds a CSV to a host upload.
+    bool load(bool keepAwg = false);
+    bool save(const Preferences& values, bool forgetAwg = false); // False only when the JSON was not written.
+    const char *awgFile() const { return awgFile_.get(); }
+    void awgFile(const char *name) { awgFile_.set(name); }
     const Preferences& values() const { return values_; }
     // The last failure in the language in force when it is read (nullptr: none): a message kept on
     // screen follows a language switch.
@@ -23,10 +27,11 @@ public:
     bool restored() const { return restored_; } // The values came from a previous or backup copy.
 private:
     static constexpr const char* Path = storage::Layout::SettingsFile;
-    bool readValid(const char* path, Preferences& output, bool& storageError) const;
+    bool readValid(const char* path, Preferences& output, bool& storageError, generator::AwgFilename *file = nullptr) const;
     void backup();
     Filesystem& fs_;
     Preferences values_;
+    generator::AwgFilename awgFile_;
     TextId error_ = TextId::Count;
     bool repaired_ = false, restored_ = false;
 };

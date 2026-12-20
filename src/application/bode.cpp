@@ -168,6 +168,7 @@ struct Drives {
     static constexpr bool NeedsClock = Levels;
     static generator::Settings excitation(const generator::Settings &gen, Drive drive, uint16_t low, uint16_t high) {
         auto s = gen;
+        s.continuous();
         s.shape = generator::Shape::Sine;
         if (!Levels) return s;
         if (drive == Drive::Dedicated) s.level = generator::Level::Dedicated;

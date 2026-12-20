@@ -9,6 +9,13 @@ namespace openosc::ui {
 namespace {
 using Caps = generator::Capabilities;
 using Row = GeneratorEditor::Row;
+using Program = generator::Program;
+unsigned highest(const generator::Settings &s, uint32_t timerHz) {
+    const auto limit = Caps::maximumMillihertz(s.shape, generator::Level::Custom, timerHz) / 1000;
+    unsigned i = Program::Bounds - 1;
+    while (i > 1 && Program::Hertz[i] > limit) --i;
+    return i;
+}
 constexpr Row DacWaveRows[] = {Row::Shape, Row::Duty, Row::Level, Row::Frequency, Row::File};
 constexpr Row ModuleWaveRows[] = {Row::Shape, Row::Duty, Row::Amplitude, Row::Frequency, Row::File};
 constexpr const Row *WaveRows = Caps::Levels ? DacWaveRows : ModuleWaveRows;
@@ -17,19 +24,20 @@ constexpr unsigned WaveCount = Caps::Levels ? sizeof DacWaveRows / sizeof *DacWa
 // square path and DAC limits are a page of their own; the module has neither.
 constexpr Row DacParameters[] = {Row::Level, Row::Duty, Row::Preset, Row::Frequency, Row::OutputSettings, Row::Layout};
 constexpr Row ModuleParameters[] = {Row::Amplitude, Row::Duty, Row::Preset, Row::Frequency, Row::Layout};
-constexpr Row OutputRows[] = {Row::Drive, Row::MinimumCode, Row::MaximumCode};
+constexpr Row OutputRows[] = {Row::Drive, Row::MinimumCode, Row::MaximumCode, Row::Mode, Row::SweepStart,
+                              Row::SweepStop, Row::SweepTime, Row::Direction, Row::BurstCycles, Row::BurstIdle};
 template <size_t N> constexpr unsigned rowCount(const Row (&)[N]) { return N; }
 constexpr auto Presets = GeneratorEditor::Presets;
 constexpr unsigned PresetCount = GeneratorEditor::PresetCount;
 // The reference has a place only where main OUTPUT had one: the ZT703S DAC/PWM jack.
 constexpr unsigned PresetOptions = PresetCount + (Caps::Levels ? 1 : 0);
 // Only a Dedicated square has a drive to choose; elsewhere the row tells the path in use.
-bool drives(const generator::Settings &s) { return s.shape == generator::Shape::Square && s.level == generator::Level::Dedicated; }
+bool drives(const generator::Settings &s) { return !s.program.active() && s.shape == generator::Shape::Square && s.level == generator::Level::Dedicated; }
 }
 unsigned GeneratorEditor::count() const {
     switch (page_) {
     case Page::Wave: return WaveCount;
-    case Page::Output: return Caps::Levels ? rowCount(OutputRows) : 0;
+    case Page::Output: return Caps::Levels ? (draft_.settings.arbitrary() ? 3 : rowCount(OutputRows)) : 0;
     default: return Caps::Levels ? rowCount(DacParameters) : rowCount(ModuleParameters);
     }
 }
@@ -50,7 +58,10 @@ PropertyKind GeneratorEditor::kind(unsigned index) const {
     switch (row(index)) {
     case Row::Level: return draft_.settings.arbitrary() && wave() ? PropertyKind::Info : PropertyKind::Choice; // AWG: the waveform's codes.
     case Row::Amplitude: return draft_.settings.arbitrary() && wave() ? PropertyKind::Info : PropertyKind::Number;
+    case Row::Mode: case Row::Direction:
     case Row::Shape: case Row::Preset: return PropertyKind::Choice;
+    case Row::SweepStart: case Row::SweepStop: case Row::SweepTime:
+    case Row::BurstCycles: case Row::BurstIdle: return PropertyKind::Number;
     case Row::File: case Row::Layout: case Row::OutputSettings: return PropertyKind::Page; // The AWG file list, GENERATOR LAYOUT, OUTPUT SETTINGS.
     case Row::Drive: return drives(draft_.settings) ? PropertyKind::Choice : PropertyKind::Info;
     case Row::Duty: return Caps::duty(draft_.settings.shape) ? PropertyKind::Number : PropertyKind::Info;
@@ -62,12 +73,15 @@ PropertyKind GeneratorEditor::kind(unsigned index) const {
 TextId GeneratorEditor::nameId(unsigned index) const {
     static constexpr TextId names[] = {TextId::Wave, TextId::Duty, TextId::Level, TextId::Amplitude, TextId::DacMinimum, TextId::DacMaximum,
                                        TextId::Preset, TextId::Frequency, TextId::SquareOut, TextId::AnalyzeLayout, TextId::AwgFile,
-                                       TextId::GeneratorOutputSettings};
+                                       TextId::GeneratorOutputSettings, TextId::Mode, TextId::GeneratorSweepStart, TextId::GeneratorSweepStop,
+                                       TextId::GeneratorSweepTime, TextId::GeneratorSweepDirection, TextId::GeneratorBurstCycles, TextId::GeneratorBurstIdle};
     const Row r = row(index);
     return r == Row::Frequency && wave() && draft_.settings.arbitrary() ? TextId::CounterSampleRate : names[unsigned(r)];
 }
 unsigned GeneratorEditor::options(unsigned index) const {
     switch (row(index)) {
+    case Row::Mode: return 4;
+    case Row::Direction: return 3;
     case Row::Shape: return generator::ShapeCount;
     case Row::Level: return 4;
     case Row::Preset: return PresetOptions;
@@ -77,6 +91,8 @@ unsigned GeneratorEditor::options(unsigned index) const {
 }
 unsigned GeneratorEditor::option(unsigned index) const {
     switch (row(index)) {
+    case Row::Mode: return unsigned(draft_.settings.program.mode);
+    case Row::Direction: return unsigned(draft_.settings.program.direction);
     case Row::Shape: return unsigned(draft_.settings.shape);
     case Row::Level: return unsigned(draft_.settings.level);
     case Row::Drive: return unsigned(draft_.settings.squareDrive);
@@ -88,6 +104,14 @@ unsigned GeneratorEditor::option(unsigned index) const {
 }
 void GeneratorEditor::optionName(unsigned index, unsigned option, char *output, size_t capacity) const {
     switch (row(index)) {
+    case Row::Mode:
+        if (option == 1 || option == 2)
+            std::snprintf(output, capacity, "%s %s", tr(TextId::GeneratorSweep), tr(option == 1 ? TextId::ControlsLinear : TextId::GeneratorSweepLog));
+        else i18n::copy(output, capacity, option ? TextId::GeneratorGroupBurst : TextId::Off);
+        break;
+    case Row::Direction:
+        i18n::copy(output, capacity, option == 0 ? TextId::GeneratorSweepUp : option == 1 ? TextId::GeneratorSweepDown : TextId::GeneratorSweepUpdown);
+        break;
     case Row::Shape: i18n::copy(output, capacity, generator::ShapeTexts[option % generator::ShapeCount]); break;
     case Row::Level: i18n::copy(output, capacity, generator::Levels::Texts[option % 4]); break;
     case Row::Drive: i18n::copy(output, capacity, option ? TextId::DrivePwmAlways : TextId::DriveFactory); break;
@@ -100,7 +124,13 @@ void GeneratorEditor::optionName(unsigned index, unsigned option, char *output, 
 }
 void GeneratorEditor::limit() {
     if (draft_.settings.arbitrary()) return; // Its own rate: the other shapes' frequency is kept as it is.
-    const uint64_t maximum = Caps::maximumMillihertz(draft_.settings.shape, draft_.settings.level, timerHz_);
+    auto &p = draft_.settings.program;
+    if (p.sweeping() && p.high > highest(draft_.settings, timerHz_)) {
+        p.high = uint8_t(highest(draft_.settings, timerHz_));
+        if (p.low >= p.high) p.low = p.high - 1;
+        draft_.clamped = true;
+    }
+    const uint64_t maximum = generator::Tuning::maximum(draft_.settings, timerHz_);
     if (generator::Frequency::millihertz(draft_.settings.frequencyHz) > maximum) {
         draft_.settings.frequencyHz = generator::Frequency::rational(maximum); draft_.clamped = true;
     }
@@ -112,10 +142,16 @@ void GeneratorEditor::limit() {
 bool GeneratorEditor::choose(unsigned index, unsigned option) {
     if (option >= options(index)) return false;
     switch (row(index)) {
-    case Row::Shape: draft_.settings.shape = generator::Shape(option); break;
+    case Row::Mode: draft_.settings.program.mode = Program::Mode(option); break;
+    case Row::Direction: draft_.settings.program.direction = Program::Direction(option); break;
+    case Row::Shape:
+        draft_.settings.shape = generator::Shape(option);
+        if (draft_.settings.arbitrary()) draft_.settings.continuous();
+        break;
     case Row::Level: draft_.settings.level = generator::Level(option); break;
     case Row::Drive: draft_.settings.squareDrive = generator::SquareDrive(option); break;
     case Row::Preset:
+        draft_.settings.continuous();
         if (option == Reference) { // main OUTPUT selector 0 (generator::referenceSettings): its shape, level, duty, 1 kHz.
             const auto reference = generator::referenceSettings();
             draft_.settings.shape = reference.shape; draft_.settings.level = reference.level;
@@ -130,6 +166,11 @@ bool GeneratorEditor::choose(unsigned index, unsigned option) {
 }
 int32_t GeneratorEditor::number(unsigned index) const {
     switch (row(index)) {
+    case Row::SweepStart: return int32_t(Program::Hertz[draft_.settings.program.low]);
+    case Row::SweepStop: return int32_t(Program::Hertz[draft_.settings.program.high]);
+    case Row::SweepTime: return draft_.settings.program.tenths;
+    case Row::BurstCycles: return draft_.settings.program.cycles;
+    case Row::BurstIdle: return draft_.settings.program.idle;
     case Row::Duty: return draft_.settings.dutyPermille;
     case Row::Amplitude: return draft_.settings.amplitudeMillivolts;
     case Row::MinimumCode: case Row::MaximumCode: {
@@ -142,7 +183,23 @@ int32_t GeneratorEditor::number(unsigned index) const {
 void GeneratorEditor::adjust(unsigned index, int direction) {
     if (!direction) return;
     const int step = direction > 0 ? 1 : -1;
+    auto &p = draft_.settings.program;
     switch (row(index)) {
+    case Row::SweepStart: p.low = uint8_t(std::clamp<int>(p.low + step, 0, p.high - 1)); break;
+    case Row::SweepStop: {
+        const int top = highest(draft_.settings, timerHz_);
+        if (p.low >= top) p.low = uint8_t(top - 1);
+        p.high = uint8_t(std::clamp<int>(p.high + step, p.low + 1, top));
+        break;
+    }
+    case Row::SweepTime: {
+        const int n = p.tenths - (step < 0 ? 1 : 0);
+        const int stride = n < 100 ? 1 : n < 600 ? 10 : 100;
+        p.tenths = uint16_t(std::clamp<int>((n / stride + (step > 0)) * stride, 1, 6000));
+        break;
+    }
+    case Row::BurstCycles: p.cycles = uint8_t(std::clamp<int>(p.cycles + step, 1, Program::MaximumCycles - p.idle)); break;
+    case Row::BurstIdle: p.idle = uint8_t(std::clamp<int>(p.idle + step, 1, Program::MaximumCycles - p.cycles)); break;
     case Row::Duty:
         if (Caps::duty(draft_.settings.shape))
             draft_.settings.dutyPermille = uint16_t(std::clamp<int>(int(draft_.settings.dutyPermille) + step * Caps::DutyStepPermille,
@@ -168,6 +225,15 @@ void GeneratorEditor::adjust(unsigned index, int direction) {
 void GeneratorEditor::value(unsigned index, char *output, size_t capacity) const {
     char requested[24], maximum[24];
     switch (row(index)) {
+    case Row::SweepStart: case Row::SweepStop:
+        plot::Format::quantity(number(index), "Hz", output, capacity);
+        return;
+    case Row::SweepTime:
+        std::snprintf(output, capacity, "%u.%u s", unsigned(number(index)) / 10, unsigned(number(index)) % 10);
+        return;
+    case Row::BurstCycles: case Row::BurstIdle:
+        std::snprintf(output, capacity, "%u", unsigned(number(index)));
+        return;
     case Row::Level:
         if (wave() && draft_.settings.arbitrary()) { i18n::copy(output, capacity, TextId::DacCodesRange); return; }
         PropertyList::value(index, output, capacity);
@@ -207,7 +273,7 @@ void GeneratorEditor::value(unsigned index, char *output, size_t capacity) const
             return;
         }
         plot::Format::quantity(draft_.settings.frequencyHz.value(), "Hz", requested, sizeof requested);
-        plot::Format::quantity(Caps::maximumMillihertz(draft_.settings.shape, draft_.settings.level, timerHz_) / 1000.0, "Hz", maximum, sizeof maximum);
+        plot::Format::quantity(generator::Tuning::maximum(draft_.settings, timerHz_) / 1000.0, "Hz", maximum, sizeof maximum);
         i18n::format<TextId::FrequencyMaximum>(output, capacity, requested, maximum);
         return;
     default: PropertyList::value(index, output, capacity); return;

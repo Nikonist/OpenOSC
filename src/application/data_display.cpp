@@ -369,7 +369,11 @@ void ApplicationController::displayData(uint32_t now) {
     } else {
         dataAt_ = now;
         const auto output = data_.generator().snapshot();
-        if (dataRefresh_ || output.enabled != lastGenerator_.enabled ||
+        // A running sweep moves the frequency shown (its plan's actualHz, refreshed about every 100 ms).
+        const bool sweeping = output.enabled && output.requested.program.sweeping() &&
+            (output.applied.actualHz.numerator != lastGenerator_.applied.actualHz.numerator ||
+             output.applied.actualHz.denominator != lastGenerator_.applied.actualHz.denominator);
+        if (dataRefresh_ || sweeping || output.enabled != lastGenerator_.enabled ||
             output.status != lastGenerator_.status) {
             view_.generator(output);
             lastGenerator_ = output;

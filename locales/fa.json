@@ -110,7 +110,7 @@
             "full": "کدهای 8 بیتی"
         },
         "arbitrary_module_codes_detail": {
-            "full": "AWG: کدهای 0-4095 به‌صورت بایت ماژول 0-255 ارسال می‌شوند"
+            "full": "AWG 0-4095 به بایت 0-255"
         },
         "archived_gain": {
             "full": "بهره"
@@ -166,6 +166,18 @@
         "awg_loaded": {
             "full": "{file} بارگذاری شد: {points} نقطه"
         },
+        "generator_sweep": "سویپ",
+        "generator_sweep_start": "شروع سویپ",
+        "generator_sweep_stop": "پایان سویپ",
+        "generator_sweep_time": "زمان سویپ",
+        "generator_sweep_direction": "جهت",
+        "generator_sweep_up": "بالا",
+        "generator_sweep_down": "پایین",
+        "generator_sweep_updown": "بالا-پایین",
+        "generator_sweep_log": "لگاریتمی",
+        "generator_burst_cycles": "سیکل‌های برست",
+        "generator_burst_idle": "مکث برست",
+        "generator_group_burst": "بورست",
         "awg_loading": {
             "full": "در حال بارگذاری {file}..."
         },
@@ -192,6 +204,18 @@
         },
         "awg_usb_points": {
             "full": "داده USB، {points} نقطه"
+        },
+        "awg_switch_live": {
+            "full": "خروجی فعال تغییر کند؟"
+        },
+        "awg_keep_rate": {
+            "full": "حفظ نرخ فعلی"
+        },
+        "awg_use_rate": {
+            "full": "استفاده از {rate} S/s"
+        },
+        "awg_restore_failed": {
+            "full": "فایل AWG بارگذاری نشد: {file}"
         },
         "back": {
             "full": "بازگشت"
@@ -2005,7 +2029,7 @@
             "full": "پایین"
         },
         "level_module_nominal": {
-            "full": "دامنه {volts} V، مطابق اسمی ماژول"
+            "full": "دامنه اسمی {volts} V"
         },
         "level_pwm_label": {
             "full": "سطح منطقی PWM، برچسب {label}V"

@@ -136,7 +136,7 @@ public:
     void sessionsClosed();
     const ui::SessionTrendView *sessionTrendView() const { return sessionTrendLive_ ? sessionTrend_ : nullptr; } // Tests.
     // Notice: which notice is on show, for the screenshot's own (dismissed before the next capture).
-    enum class Notice : uint8_t { None, General, ScreenshotSaved };
+    enum class Notice : uint8_t { None, General, ScreenshotSaved, AwgLoading };
     // A transient notice of its kind (GitHub #108): nothing at all when Settings hides that kind.
     void notify(Tooltip kind, const char *text, uint32_t now, Notice notice = Notice::General);
     void dismissNotice(Notice kind);

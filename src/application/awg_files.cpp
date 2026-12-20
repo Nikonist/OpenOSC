@@ -2,15 +2,49 @@
 #include "openosc/i18n/text.hpp"
 #include "openosc/storage/directories.hpp"
 #include "openosc/storage/layout.hpp"
+#include "openosc/generator/waveform.hpp"
+#include <cctype>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <strings.h>
 
 namespace openosc {
 using Layout = storage::Layout;
-bool AwgFiles::supportedName(const char *name) {
-    const size_t length = std::strlen(name);
-    return length > 4 && length < NameBytes && !strcasecmp(name + length - 4, ".CSV");
+uint32_t AwgFiles::suggestedRate(const char *name) {
+    if (!supportedName(name)) return 0;
+    const char *end = name + std::strlen(name) - 4; // The stem: before ".CSV".
+    if (end - name < 4 || strncasecmp(end - 3, "SPS", 3)) return 0; // A number before "Sps" at least.
+    end -= 3;
+    uint64_t scale = 1;
+    if (end[-1] == 'k' || end[-1] == 'K') scale = 1000;
+    else if (end[-1] == 'M' || end[-1] == 'm') scale = 1000000;
+    if (scale != 1) --end;
+    const char *start = end;
+    const auto numeric = [](char c) { return (c >= '0' && c <= '9') || c == '.'; };
+    while (start > name && numeric(start[-1])) --start;
+    // Reject a number glued to a letter, including an exponent such as "1e3".
+    if (start == end || (start > name && std::isalnum(static_cast<unsigned char>(start[-1])))) return 0;
+    constexpr unsigned MaximumDigits = 12; // 10^12 x 10^6 stays far below 2^64.
+    uint64_t mantissa = 0, divisor = 1;
+    unsigned digits = 0, decimals = 0;
+    bool point = false;
+    for (const char *c = start; c < end; ++c) {
+        if (*c == '.') {
+            if (point || !digits) return 0; // A second point, or none before it (".5kSps").
+            point = true;
+            continue;
+        }
+        if (++digits > MaximumDigits) return 0;
+        mantissa = mantissa * 10 + unsigned(*c - '0');
+        if (point) { ++decimals; divisor *= 10; }
+    }
+    if (point && !decimals) return 0; // "8.kSps".
+    const uint64_t scaled = mantissa * scale;
+    if (scaled % divisor) return 0; // Not a whole number of S/s ("1.5Sps", "8.1925kSps").
+    const uint64_t rate = scaled / divisor;
+    if (rate > UINT32_MAX || !generator::ArbitraryLimits::rate(uint32_t(rate))) return 0;
+    return uint32_t(rate);
 }
 bool AwgFiles::scan(unsigned first) {
     count_ = visible_ = 0; first_ = first;
@@ -64,10 +98,20 @@ bool AwgFiles::open() {
     error_ = nullptr;
     if (!name()[0]) return fail(tr(TextId::MsgNoFileSelected));
     if (sizes_[selected_ - first_] > generator::ArbitraryCsv::MaximumBytes) return fail(tr(TextId::MsgFileLargerThan64Kib));
+    return open(name());
+}
+bool AwgFiles::open(const char *filename) {
+    close();
+    error_ = nullptr;
+    if (!supportedName(filename)) return fail(tr(TextId::MsgNoFileSelected));
     char path[sizeof "/openosc/AWG/" + NameBytes];
-    std::snprintf(path, sizeof path, "%s/%s", Layout::Awg, name());
+    std::snprintf(path, sizeof path, "%s/%s", Layout::Awg, filename);
     if (!fs_.mounted() || f_open(&file_, path, FA_READ) != FR_OK) return fail(tr(TextId::MsgCannotOpenFile));
     open_ = true;
+    if (f_size(&file_) > generator::ArbitraryCsv::MaximumBytes) {
+        close();
+        return fail(tr(TextId::MsgFileLargerThan64Kib));
+    }
     csv_.begin();
     return true;
 }

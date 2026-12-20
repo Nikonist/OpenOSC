@@ -128,14 +128,19 @@ bool ModuleOutput::configure(const Settings &settings) {
     planned(frame);
     return true;
 }
-ModuleOutput::Commit ModuleOutput::commitArbitrary(const void *owner, unsigned points, ArbitrarySource source) {
+ModuleOutput::Commit ModuleOutput::commitArbitrary(const void *owner, unsigned points, ArbitrarySource source, uint32_t selectRate) {
     ArbitraryBanks::Undo undo;
     if (!banks_.commit(owner, points, source, undo)) { banks_.abort(owner); return Commit::Refused; }
-    if (!settings_.arbitrary()) return Commit::Done; // Kept for when Arbitrary is selected.
+    if (!selectRate && !settings_.arbitrary()) return Commit::Done; // Kept for when Arbitrary is selected.
     ModuleWave::Frame frame;
-    // Every code was checked as it came (ArbitraryBanks::put) and the rate by configure(): it builds.
+    const auto previous = settings_;
+    if (selectRate) {
+        settings_.shape = Shape::Arbitrary;
+        settings_.arbitrarySamplesPerSecond = selectRate;
+    }
     if (this->frame(settings_, true, frame) && (!requested_ || request(true))) { planned(frame); return Commit::Done; }
     // ON and the UART did not start: nothing was sent, the previous waveform stays the loaded one.
+    settings_ = previous;
     banks_.rollback(undo);
     return Commit::Refused;
 }

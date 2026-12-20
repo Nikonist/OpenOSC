@@ -65,15 +65,18 @@ public:
     // and plan back). A setting of another shape that needs the stage's bank takes it: that commit
     // fails. Samples live in RAM only: after a reset nothing is loaded and an Arbitrary output stays
     // off (enable() refuses, NoData) until a waveform is committed.
-    ArbitraryBanks::Stage beginArbitrary(const void *owner);
+    ArbitraryBanks::Stage beginArbitrary(const void *owner, ArbitraryBanks::Table *scratch = nullptr);
     bool putArbitrary(const void *owner, unsigned index, uint16_t code) { return banks_.put(owner, index, code); }
     enum class Commit : uint8_t { Done, Lost, Refused };
-    Commit commitArbitrary(const void *owner, unsigned points, ArbitrarySource source);
+    // A nonzero selectRate selects Arbitrary and its new rate in the same transition as the table.
+    Commit commitArbitrary(const void *owner, unsigned points, ArbitrarySource source, uint32_t selectRate = 0);
     void abortArbitrary(const void *owner) { banks_.abort(owner); }
     bool holdsArbitrary(const void *owner) const { return banks_.holds(owner); }
     const uint16_t *arbitrarySamples() const { return banks_.samples(); } // points() codes; null: none.
 
 private:
+    void stepSweep();
+    uint32_t sweepLast_ = 0, sweepElapsed_ = 0, sweepShown_ = 0;
     bool readClock();
     bool replan(const Settings &settings); // configure() without its same-settings shortcut.
     unsigned playing() const { return enabled_ && !plan_.pwm ? activeBank_ : ArbitraryBanks::None; }

@@ -9,6 +9,15 @@ static_assert(generator::ModuleLink::ExchangeMs < Engine::GeneratorMs, "A module
 bool Engine::generatorCommand(const Command &c) {
     if (arbitraryCommand(c)) return true;
     const auto match = [&](const char *pattern) { return Header::matches(c.header, pattern); };
+    if (match("SOURce:FUNCtion:MODE")) {
+        if (!generator::Capabilities::Levels) error(-241, c.query);
+        else if (!c.query) error(-113);
+        else {
+            constexpr const char *modes[] = {"CONT", "LIN", "LOG", "BURS"};
+            reply("%s", modes[unsigned(backend_.generator().requested.program.mode)]);
+        }
+        return true;
+    }
     const bool shape = match("SOURce:FUNCtion"), frequency = match("SOURce:FREQuency"), duty = match("SOURce:PULSe:DCYCle"), output = match("OUTPut");
     const bool level=match("SOURce:LEVel:PROFile"), low=match("SOURce:LEVel:LOW"), high=match("SOURce:LEVel:HIGH");
     const bool amplitude = match("SOURce:VOLTage");
@@ -35,6 +44,8 @@ bool Engine::generatorCommand(const Command &c) {
             if (snapshot.arbitraryPoints) number(double(settings.arbitrarySamplesPerSecond) / snapshot.arbitraryPoints);
             else error(-230, true);
         }
+        else if (frequency && settings.program.sweeping())
+            number(snapshot.enabled && snapshot.applied.actualHz.valid() ? snapshot.applied.actualHz.value() : settings.program.firstHz());
         else if (frequency) number(settings.frequencyHz.value());
         else if (duty) number(settings.dutyPermille / 10.);
         else if (amplitude) number(settings.amplitudeMillivolts / 1000.);
@@ -71,6 +82,7 @@ bool Engine::generatorCommand(const Command &c) {
         constexpr const char *names[] = {"SINusoid","SQUare","TRIangle","HALF","POSitive","RAMP","ARBitrary"};
         unsigned i = 0; while (i < generator::ShapeCount && !Header::word(c.argument, names[i])) ++i;
         if (i == generator::ShapeCount) { error(-224); return true; } settings.shape = generator::Shape(i);
+        if (settings.arbitrary()) settings.continuous();
     } else if (frequency && settings.arbitrary()) { // Arbitrary: the rate that repeats the waveform at this frequency.
         double value; if (!argument(c, value, Header::Unit::Frequency)) return true;
         if (!snapshot.arbitraryPoints) { error(-221); return true; }
@@ -80,10 +92,11 @@ bool Engine::generatorCommand(const Command &c) {
     } else if (frequency) {
         double value; if (!argument(c, value, Header::Unit::Frequency)) return true;
         const double millihertz = std::round(value * 1000);
-        if (!(millihertz >= double(Caps::MinimumMillihertz)) || millihertz > double(Caps::maximumMillihertz(settings.shape,settings.level,snapshot.timerHz))) {
+        if (!(millihertz >= double(Caps::MinimumMillihertz)) || millihertz > double(generator::Tuning::maximum(settings, snapshot.timerHz))) {
             error(-222); return true;
         }
-        settings.frequencyHz = generator::Frequency::rational(uint64_t(millihertz));
+        if (settings.program.sweeping()) settings.continuous();
+        generator::Tuning::set(settings, uint64_t(millihertz));
     } else if (amplitude) {
         double value; if (!argument(c, value, Header::Unit::Voltage)) return true; // 2, 2V, 2000mV.
         const long millivolts = std::lround(value * 1000);

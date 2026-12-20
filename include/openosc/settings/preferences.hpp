@@ -50,7 +50,8 @@ struct Preferences {
     BodePreferences bode; // Analyze > Bode setup (GitHub #124), in the file's scope object.
     // Shape and duty in 16 bits each: the word they free holds the ZT703S AWG sample rate, S/s
     // (generator::Settings::arbitrarySamplesPerSecond), so the size stays.
-    uint16_t generatorShape = 0, generatorDutyPermille = 500;
+    uint8_t generatorShape = 0, generatorLevel = 0;
+    uint16_t generatorDutyPermille = 500;
     // Status bar > Battery color (#502). Use the padding before generatorArbitraryRate.
     // Inherit keeps the current screen's text color. The low-battery warning always takes priority.
     uint8_t batteryColor = ColorValue::Inherit;
@@ -65,7 +66,8 @@ struct Preferences {
     // that group's last function instead of its first. Uses the last byte of padding before generatorMillihertz.
     bool meterRememberFunction = false;
     uint64_t generatorMillihertz = 1000000; // uint64: the ZT706S module reaches 10 MHz = 1e10 mHz.
-    uint32_t generatorLevel = 0, generatorMinimumCode = 1000, generatorMaximumCode = 3000;
+    uint16_t generatorMinimumCode = 1000, generatorMaximumCode = 3000;
+    generator::Program generatorProgram;
     uint8_t generatorSquareDrive = 0; // generator::SquareDrive (ZT703S Dedicated square): 0 factory, 1 PWM.
     bool generatorReference = true; // Automatic 1 kHz while the Scope is active and the user's output is off.
     // Settings > Display > Adjustment pop-ups (GitHub #395, #418): Off, DMM, Scope or Both. Scope: a value
@@ -99,12 +101,21 @@ struct Preferences {
     ScopePreferences scope;
     MeterPreferences meter;
     IdleSettings idle;
+    bool validProgram() const {
+        if (!generatorProgram.valid()) return false;
+        if (!generatorProgram.active()) return true;
+        if (!generator::Capabilities::Levels || generatorShape >= generator::StandardShapes) return false;
+        const auto top = generator::Capabilities::maximumMillihertz(generator::Shape(generatorShape), generator::Level::Custom);
+        return generatorProgram.bursting() ? generatorMillihertz <= top
+                                           : uint64_t(generator::Program::Hertz[generatorProgram.high]) * 1000 <= top;
+    }
     bool valid() const {
         scope::SamplePlan sampling;
         return brightness >= 10 && brightness <= 100 && mode < InstrumentModeCount && timebaseNs >= 10 &&
                timebaseNs <= 20000000000ULL && scope::VoltageRanges::contains(millivolts[0]) &&
                scope::VoltageRanges::contains(millivolts[1]) && meterFunction < MeterFunctionCount &&
                theme <= ThemeMode::Builtin && showFps <= 2 && Tooltips::valid(tooltipsHidden) && batteryDisplay < 3 && batteryColorValid(batteryColor) && power::BatteryGauge::trimValid(batteryGainPermille, batteryOffsetMv) && panReverse < 2 && clockIndicator <= 1 && swapChannels <= 1 && companion::TimeZone::known(utcOffsetQuarters) && unsigned(menuContrast) < MenuContrastCount && language < i18n::LanguageCount && holdTime < 3 && usbController < UsbControllerCount && bode.valid() &&
+               validProgram() &&
                generatorShape < generator::ShapeCount && generator::ArbitraryLimits::rate(generatorArbitraryRate) &&
                generatorMillihertz >= generator::Capabilities::MinimumMillihertz &&
                generatorMillihertz <= generator::Capabilities::maximumMillihertz(generator::Shape(generatorShape),generator::Level(generatorLevel)) &&

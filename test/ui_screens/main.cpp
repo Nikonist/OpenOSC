@@ -9,6 +9,7 @@
 #include "openosc/decode/protocols/types.hpp"
 #include "openosc/decode/result.hpp"
 #include "openosc/decode/table_history.hpp"
+#include "openosc/generator/capabilities.hpp"
 #include "openosc/generator/waveform.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/application_view.hpp"
@@ -179,7 +180,11 @@ void shot(lv_display_t *display) {
     if (screenshots) bmp(directory + "/" + language + "-" + screen + ".bmp");
 }
 // The translated GEN note must stay above the graticule even when the plot is square.
-bool spectrumNote(ApplicationView &view, const char *expected) {
+bool spectrumNote(ApplicationView &view, const char *generatorNote) {
+    // Y-T + FFT keeps the unpanned delay marker and the trigger strip above the note.
+    const bool overlay = view.waveform().options().mode == plot::Mode::SpectrumOverlay;
+    const auto text = std::string(overlay ? "D 0  " : "") + generatorNote;
+    const auto *expected = text.c_str();
     auto *wave = view.element(ElementId::Waveform);
     const auto area = view.waveform().plotArea();
     const auto &model = view.waveform().model();
@@ -191,7 +196,7 @@ bool spectrumNote(ApplicationView &view, const char *expected) {
             std::strcmp(lv_label_get_text(child), expected)) continue;
         lv_area_t note;
         lv_obj_get_coords(child, &note);
-        return note.y1 == area.y1 && note.y2 <= area.y2 && note.x1 >= area.x1 && note.x2 <= area.x2 &&
+        return note.y1 == area.y1 + (overlay ? plot::PlotFrame::TriggerHeight + 1 : 0) && note.y2 <= area.y2 && note.x1 >= area.x1 && note.x2 <= area.x2 &&
                ui::TextFit::width(expected, lv_obj_get_style_text_font(child, LV_PART_MAIN)) <= lv_obj_get_content_width(child);
     }
     return false;
@@ -902,7 +907,7 @@ int main(int argc, char **argv) {
             fftOutput.enabled = false;
             view.scopeGenerator(fftOutput, false);
             const auto hidden = view.waveform().plotArea();
-            if (*view.waveform().note() || hidden.x1 != area.x1 || hidden.x2 != area.x2 ||
+            if (std::strcmp(view.waveform().note(), mode == plot::Mode::SpectrumOverlay ? "D 0" : "") || hidden.x1 != area.x1 || hidden.x2 != area.x2 ||
                 hidden.y1 != area.y1 || hidden.y2 != area.y2) {
                 std::printf("%s %s FAILED: hiding GEN changed the plot or left its note visible\n", language.c_str(), screen.c_str());
                 return 1;
@@ -919,7 +924,7 @@ int main(int argc, char **argv) {
         shot(display);
         char splitNote[96];
         const char *shapeName = tr(TextId::ShapePositiveSine);
-        const int room = view.waveform().noteRoom();
+        const int room = view.waveform().noteRoom() - ui::Elements::textWidth("D 0  ", 12);
         i18n::format<TextId::GeneratorNoteHalved>(splitNote, sizeof splitNote, shapeName, "1kHz");
         if (ui::Elements::textWidth(splitNote, 12) > room)
             i18n::format<TextId::GeneratorNoteShape>(splitNote, sizeof splitNote, shapeName, "1kHz");
@@ -1194,6 +1199,50 @@ int main(int argc, char **argv) {
         output.status = DataStatus::Ok; output.applied.actualHz = {1000, 1};
         view.generator(output);
         shot(display);
+        { // The preview as the waveform plays: a long table's one-sample spike and its end's jump back to the
+          // start, a short table's held steps, and (ZT703S) a built shape at a small level drawn small.
+            using Limits = generator::ArbitraryLimits;
+            static uint16_t ramp[Limits::MaximumPoints], steps[Limits::MinimumPoints < 20 ? 20 : Limits::MinimumPoints];
+            for (unsigned i = 0; i < Limits::MaximumPoints; ++i) ramp[i] = uint16_t(i * 2000 / Limits::MaximumPoints);
+            ramp[Limits::MaximumPoints / 3] = Limits::MaximumCode;
+            constexpr unsigned stepCount = sizeof steps / sizeof *steps;
+            for (unsigned i = 0; i < stepCount; ++i) steps[i] = uint16_t(i * Limits::MaximumCode / (stepCount - 1));
+            generator::Snapshot table = output;
+            table.requested.shape = generator::Shape::Arbitrary;
+            table.arbitrarySource = generator::ArbitrarySource::File;
+            table.arbitrarySamples = ramp; table.arbitraryPoints = Limits::MaximumPoints; table.arbitraryRevision = 1;
+            begin("generator-preview-spike");
+            view.generator(table);
+            shot(display);
+            table.arbitrarySamples = steps; table.arbitraryPoints = stepCount; table.arbitraryRevision = 2;
+            begin("generator-preview-steps");
+            view.generator(table);
+            shot(display);
+            if (generator::Capabilities::Levels) {
+                generator::Snapshot small = output;
+                small.requested.level = generator::Level::Custom;
+                small.requested.minimumCode = 1800; small.requested.maximumCode = 2300;
+                begin("generator-preview-level");
+                view.generator(small);
+                shot(display);
+            }
+            if (board::Current::Features.generator == board::GeneratorDriver::Dac) {
+                // A burst's whole group (its cycles, then the idle ones) and a sweep's chirp up and down.
+                using Program = generator::Program;
+                generator::Snapshot program = output;
+                program.requested.program.mode = Program::Mode::Burst;
+                program.requested.program.cycles = 3; program.requested.program.idle = 5;
+                begin("generator-preview-burst");
+                view.generator(program);
+                shot(display);
+                program.requested.program.mode = Program::Mode::Log;
+                program.requested.program.direction = Program::Direction::UpDown;
+                begin("generator-preview-sweep");
+                view.generator(program);
+                shot(display);
+            }
+            view.generator(output);
+        }
         begin("generator-wave");
         ui::GeneratorEditor wave;
         wave.begin(output.requested, ui::GeneratorEditor::Page::Wave);

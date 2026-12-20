@@ -1,4 +1,5 @@
 #include "openosc/generator/waveform.hpp"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <numeric>
@@ -7,13 +8,17 @@
 namespace openosc::generator {
 namespace {
 using Dac = DacCapabilities;
+static_assert(Program::MaximumCycles * Dac::MinimumPoints <= Dac::MaximumPoints);
 unsigned dacPoints(const Settings &settings,uint32_t clock) {
-    const double frequency=settings.frequencyHz.value();
+    const auto &p = settings.program;
+    const double frequency = p.sweeping() ? Program::Hertz[p.high] : settings.frequencyHz.value();
+    const unsigned capacity = Dac::MaximumPoints / p.periods();
     const uint32_t minimum=Dac::minimumDivider(clock);
     const double rate=double(clock)/minimum; // The fastest update at this clock.
-    unsigned upper=frequency<=rate/Dac::MaximumPoints ? Dac::MaximumPoints : unsigned(rate/frequency);
+    unsigned upper=frequency<=rate/capacity ? capacity : unsigned(rate/frequency);
     if (settings.shape==Shape::Triangle) upper &= ~1U;
     if (upper<Dac::MinimumPoints) return 0;
+    if (p.sweeping()) return upper; // Fixed resolution throughout, including the fastest step.
     unsigned selected=upper;
     // Compare count/divider pairs before the full PSC/ARR search. At low rates
     // timer quantization is already tiny; one full TimerPlan search suffices.
@@ -54,7 +59,16 @@ bool updateRate(const Rational &frequency, unsigned count, Rational &rate) {
     return true;
 }
 }
+double Program::frequency(uint32_t elapsedMs) const {
+    const uint32_t pass = tenths * 100U;
+    double fraction = double(elapsedMs % (direction == Direction::UpDown ? 2 * pass : pass)) / pass;
+    if (direction == Direction::Down) fraction = 1 - fraction;
+    else if (fraction > 1) fraction = 2 - fraction;
+    const double a = Hertz[low], b = Hertz[high];
+    return mode == Mode::Log ? a * std::pow(b / a, fraction) : a + (b - a) * fraction;
+}
 bool Settings::valid() const {
+    if (!program.valid() || (program.active() && (arbitrary() || board::Current::Features.generator != board::GeneratorDriver::Dac))) return false;
     return static_cast<unsigned>(shape) < ShapeCount && frequencyHz.valid() &&
            ArbitraryLimits::rate(arbitrarySamplesPerSecond) &&
            unsigned(level) <= unsigned(Level::Custom) && unsigned(squareDrive) <= unsigned(SquareDrive::Pwm) &&
@@ -63,8 +77,9 @@ bool Settings::valid() const {
 bool DacCapabilities::accepts(const Settings &s, uint32_t timerHz) {
     if (!s.valid()) return false;
     if (s.arbitrary()) return DacArbitraryLimits::rate(s.arbitrarySamplesPerSecond, timerHz); // The codes are the waveform's.
+    if (s.program.sweeping() && uint64_t(Program::Hertz[s.program.high]) * 1000 > maximumMillihertz(s.shape, s.limitLevel(), timerHz)) return false;
     const double millihertz = s.frequencyHz.value() * 1000;
-    return millihertz >= MinimumMillihertz && millihertz <= double(maximumMillihertz(s.shape, s.level, timerHz));
+    return millihertz >= MinimumMillihertz && millihertz <= double(maximumMillihertz(s.shape, s.program.bursting() ? s.limitLevel() : s.level, timerHz));
 }
 CodeRange Levels::codes(const Settings &s) {
     if (s.level == Level::Custom) return {s.minimumCode,s.maximumCode};
@@ -79,6 +94,11 @@ const char *Levels::label(Level level) {
 bool WaveTable::build(const Settings &settings, uint16_t *samples, size_t count) {
     if (!settings.valid() || settings.arbitrary() || !samples || count < 2 || count > 4096)
         return false; // Arbitrary samples are loaded (ArbitraryBanks), never built.
+    const auto &p = settings.program;
+    const size_t total = count;
+    if (count % p.periods()) return false;
+    count /= p.periods();
+    if (count < 2) return false;
     const auto codes=Levels::codes(settings);
     const double span = codes.maximum - codes.minimum;
     constexpr double pi = 3.1415926535897932384626433832795;
@@ -111,6 +131,11 @@ bool WaveTable::build(const Settings &settings, uint16_t *samples, size_t count)
                      : value > codes.maximum ? codes.maximum
                                                     : value;
     }
+    if (p.bursting()) {
+        for (unsigned i = 1; i < p.cycles; ++i) std::copy_n(samples, count, samples + i * count);
+        const uint16_t idle = settings.shape == Shape::Sine ? samples[0] : codes.minimum;
+        std::fill(samples + p.cycles * count, samples + total, idle);
+    }
     return true;
 }
 bool OutputPlan::calculate(const Settings &settings, uint32_t clock, OutputPlan &output, unsigned points) {
@@ -127,7 +152,7 @@ bool OutputPlan::calculate(const Settings &settings, uint32_t clock, OutputPlan 
         output = candidate;
         return true;
     }
-    if (settings.frequencyHz.value()*1000>DacCapabilities::maximumMillihertz(settings.shape,settings.level,clock))
+    if (!Dac::accepts(settings, clock))
         return false;
     candidate.pwm = Levels::pwm(settings);
     if (candidate.pwm) {
@@ -140,17 +165,19 @@ bool OutputPlan::calculate(const Settings &settings, uint32_t clock, OutputPlan 
             return false;
         candidate.actualHz = {candidate.timer.actualHz.numerator, candidate.timer.actualHz.denominator};
     } else {
-        candidate.count=dacPoints(settings,clock);
-        if (!candidate.count) return false;
-        const unsigned high=(unsigned(candidate.count)*settings.dutyPermille+500)/1000;
-        if (settings.shape==Shape::Square && settings.dutyPermille && settings.dutyPermille<1000 &&
-            (!high || high==candidate.count)) return false;
+        const unsigned cycle = dacPoints(settings, clock);
+        if (!cycle) return false;
+        candidate.count = uint16_t(cycle * settings.program.periods());
+        const unsigned high = (cycle * settings.dutyPermille + 500) / 1000;
+        if (settings.shape == Shape::Square && settings.dutyPermille && settings.dutyPermille < 1000 &&
+            (!high || high == cycle)) return false;
+        const Rational start = settings.program.sweeping() ? Rational{settings.program.firstHz(), 1} : settings.frequencyHz;
         Rational rate;
-        if (!updateRate(settings.frequencyHz, candidate.count, rate) ||
+        if (!updateRate(start, cycle, rate) ||
             !TimerPlan::calculate(clock, rate, candidate.timer, Dac::minimumDivider(clock)))
             return false;
         uint64_t numerator = candidate.timer.actualHz.numerator;
-        uint64_t denominator = uint64_t(candidate.timer.actualHz.denominator) * candidate.count;
+        uint64_t denominator = uint64_t(candidate.timer.actualHz.denominator) * cycle;
         const uint64_t reduced = std::gcd(numerator, denominator);
         candidate.actualHz = {numerator / reduced, denominator / reduced};
     }

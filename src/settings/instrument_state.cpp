@@ -52,6 +52,7 @@ void InstrumentState::capture(const ScopeRequest &r, Preferences &p) {
     }
 }
 void InstrumentState::capture(const generator::Settings &actual, Preferences &prefs_) {
+    prefs_.generatorProgram = actual.program;
     prefs_.generatorShape = unsigned(actual.shape);
     prefs_.generatorLevel = unsigned(actual.level);
     prefs_.generatorSquareDrive = unsigned(actual.squareDrive);
@@ -64,6 +65,7 @@ void InstrumentState::capture(const generator::Settings &actual, Preferences &pr
 }
 generator::Settings InstrumentState::generator(const Preferences &p) {
     generator::Settings result;
+    result.program = p.generatorProgram;
     result.shape = generator::Shape(p.generatorShape);
     result.level = generator::Level(p.generatorLevel);
     result.squareDrive = generator::SquareDrive(p.generatorSquareDrive);

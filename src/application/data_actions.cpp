@@ -278,10 +278,6 @@ bool ApplicationController::triggerMidpoint(uint32_t now, bool pretrigger, const
     if (pretrigger) view_.notify(Tooltip::Done, tr(TextId::MidpointDone), now);
     return true;
 }
-bool ApplicationController::restoreStartupOutput(const PreferencesResult &applied) {
-    if (!GeneratorStartup::restores(prefs_, applied.generator)) return false;
-    return requestGeneratorOutput(true, 0); // Refused: stays off; the kept state stays as it was.
-}
 bool ApplicationController::requestGeneratorOutput(bool on, uint32_t now) {
     auto &output = data_.generator();
     if (on && data_.zeroBusy()) return false;
@@ -295,9 +291,18 @@ bool ApplicationController::requestGeneratorOutput(bool on, uint32_t now) {
 void ApplicationController::followGeneratorOutput(uint32_t now) {
     if (startup_.follow(prefs_, GeneratorStartup::confirmed(data_.generator())) && prefs_.generatorStartup) changed(now);
 }
-bool ApplicationController::commitArbitrary(const void *owner, unsigned points, generator::ArbitrarySource source, uint32_t now) {
+bool ApplicationController::commitArbitrary(const void *owner, unsigned points, generator::ArbitrarySource source, uint32_t now, uint32_t selectRate) {
     auto &output = data_.generator();
-    const bool done = output.commitArbitrary(owner, points, source) == std::remove_reference_t<decltype(output)>::Commit::Done;
+    const bool done = output.commitArbitrary(owner, points, source, selectRate) == std::remove_reference_t<decltype(output)>::Commit::Done;
+    if (done && source == generator::ArbitrarySource::Remote && *preferences_.awgFile()) {
+        // Never substitute the previous CSV for a volatile SCPI upload at the next boot.
+        preferences_.awgFile(nullptr);
+        changed(now);
+    }
+    if (done && selectRate) {
+        InstrumentState::capture(output.settings(), prefs_);
+        changed(now);
+    }
     followGeneratorOutput(now); // A failed restart while on may have left it off.
     dataRefresh_ = true;
     return done;

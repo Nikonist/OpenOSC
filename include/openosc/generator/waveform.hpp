@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/board/current.hpp"
+#include "openosc/generator/program.hpp"
 #include "openosc/i18n/text_id.hpp"
 #include "openosc/platform/timer_plan.hpp"
 #include "openosc/settings/run_mode.hpp"
@@ -25,9 +26,15 @@ struct Settings {
     // The Arbitrary waveform's sample rate (S/s): its own setting, so the other shapes keep their
     // frequency. The waveform repeats at arbitrarySamplesPerSecond / points (ArbitraryLimits).
     uint32_t arbitrarySamplesPerSecond = 1024000;
+    Program program;
+    Level limitLevel() const { return program.active() ? Level::Custom : level; }
+    void continuous() { program.mode = Program::Mode::Continuous; }
     bool valid() const;
     bool arbitrary() const { return shape == Shape::Arbitrary; }
     bool same(const Settings &other) const {
+        return program.same(other.program) && sameWave(other);
+    }
+    bool sameWave(const Settings &other) const {
         return shape == other.shape && level == other.level && squareDrive == other.squareDrive && minimumCode == other.minimumCode && maximumCode == other.maximumCode &&
             dutyPermille == other.dutyPermille && amplitudeMillivolts == other.amplitudeMillivolts && arbitrarySamplesPerSecond == other.arbitrarySamplesPerSecond &&
             uint64_t(frequencyHz.numerator) * other.frequencyHz.denominator == uint64_t(other.frequencyHz.numerator) * frequencyHz.denominator;
@@ -68,12 +75,12 @@ public:
     // GEN 703S's kHz units (frequency controller 2406B808: 999 Hz steps up to 1 kHz): the sine's
     // 600..3600 and the factory square's PWM start here.
     static constexpr double KilohertzFrom = 1000;
-    static bool kilohertz(const Settings &settings) { return settings.frequencyHz.value() >= KilohertzFrom; }
+    static bool kilohertz(const Settings &settings) { return (settings.program.sweeping() ? Program::Hertz[settings.program.high] : settings.frequencyHz.value()) >= KilohertzFrom; }
     // TIM13 PWM on PA6 (a logic level, no DAC codes): a Dedicated square from 1 kHz (Factory) or at
     // every frequency (Pwm). Every other output is DAC samples. OutputPlan, the driver and the UI
     // text all follow this one decision.
     static bool pwm(const Settings &settings) {
-        return settings.shape == Shape::Square && settings.level == Level::Dedicated &&
+        return !settings.program.active() && settings.shape == Shape::Square && settings.level == Level::Dedicated &&
                (settings.squareDrive == SquareDrive::Pwm || kilohertz(settings));
     }
     // The factory's fixed caption of a profile, volts as text ("2.5": GEN 703S "VPP : 2.5V" and

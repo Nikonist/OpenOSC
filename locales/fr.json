@@ -952,6 +952,10 @@
             "full": "{file}, {points} pts"
         },
         "awg_usb_points": "Données USB, {points} pts",
+        "awg_switch_live": "Modifier la sortie active ?",
+        "awg_keep_rate": "Garder la fréq. actuelle",
+        "awg_use_rate": "Utiliser {rate} S/s",
+        "awg_restore_failed": "Fichier AWG non chargé : {file}",
         "frequency_maximum": {
             "full": "{frequency} (max {maximum})"
         },
@@ -960,7 +964,7 @@
         "arbitrary_dac_codes": "Codes DAC",
         "arbitrary_dac_codes_detail": "AWG : codes DAC 0-4095 de l'onde",
         "arbitrary_module_codes": "Codes 8 bits",
-        "arbitrary_module_codes_detail": "AWG : codes 0-4095 envoyés en octets module 0-255",
+        "arbitrary_module_codes_detail": "AWG 0-4095 en octets du module 0-255",
         "level_module_nominal": "Amplitude {volts} V, nominale module",
         "level_custom_range": {
             "full": "DAC perso {low}-{high}"
@@ -983,6 +987,18 @@
         "awg_line_error": {
             "full": "Ligne {line} : {reason}"
         },
+        "generator_sweep": "Balayage",
+        "generator_sweep_start": "Début balay.",
+        "generator_sweep_stop": "Fin balayage",
+        "generator_sweep_time": "Durée balayage",
+        "generator_sweep_direction": "Sens",
+        "generator_sweep_up": "Montant",
+        "generator_sweep_down": "Descendant",
+        "generator_sweep_updown": "Aller-retour",
+        "generator_sweep_log": "Log",
+        "generator_burst_cycles": "Cycles salve",
+        "generator_burst_idle": "Pause salve",
+        "generator_group_burst": "Salve",
         "awg_loading": "Chargement {file}...",
         "awg_loaded": {
             "full": "{file} chargé : {points} points"

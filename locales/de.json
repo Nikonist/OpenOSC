@@ -1417,6 +1417,10 @@
       "full": "{file}, {points} Punkte"
     },
     "awg_usb_points": "USB-Daten, {points} Punkte",
+    "awg_switch_live": "Aktiven Ausgang ändern?",
+    "awg_keep_rate": "Aktuelle Abtastrate",
+    "awg_use_rate": "{rate} S/s verwenden",
+    "awg_restore_failed": "AWG-Datei nicht geladen: {file}",
     "frequency_maximum": {
       "full": "{frequency} (max. {maximum})"
     },
@@ -1448,6 +1452,18 @@
     "awg_line_error": {
       "full": "Zeile {line}: {reason}"
     },
+    "generator_sweep": "Sweep",
+    "generator_sweep_start": "Sweep-Start",
+    "generator_sweep_stop": "Sweep-Stopp",
+    "generator_sweep_time": "Sweep-Zeit",
+    "generator_sweep_direction": "Richtung",
+    "generator_sweep_up": "Auf",
+    "generator_sweep_down": "Ab",
+    "generator_sweep_updown": "Auf-Ab",
+    "generator_sweep_log": "Log",
+    "generator_burst_cycles": "Burst-Zyklen",
+    "generator_burst_idle": "Burst-Pause",
+    "generator_group_burst": "Burst",
     "awg_loading": "{file} wird geladen …",
     "awg_loaded": {
       "full": "{file} geladen: {points} Punkte"

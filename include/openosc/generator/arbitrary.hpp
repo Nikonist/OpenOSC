@@ -36,7 +36,7 @@ public:
     // not taken yet). Busy: another owner's. Conflict: no free bank (the output plays another shape
     // and a waveform is loaded; the ZT703S DAC only). Unsupported: a generator without the AWG (test doubles).
     enum class Stage : uint8_t { Ready, Pending, Busy, Conflict, Unsupported };
-    struct Undo { unsigned bank; uint16_t points; ArbitrarySource source; };
+    struct Undo { unsigned bank; uint16_t points; ArbitrarySource source; Table *exchanged; };
     explicit ArbitraryBanks(Table *tables) : tables_(tables) {}
     bool loaded() const { return loaded_ != None; }
     unsigned bank() const { return loaded_; }
@@ -47,27 +47,27 @@ public:
     // The bank a built table goes in, `active` the one in use and `playing` the one the DAC streams
     // (None: none): never the loaded waveform's, a stage's only when no other bank is free.
     unsigned tableBank(unsigned active, unsigned playing) const;
-    // The bank `playing` never is: a stage begins only where nothing plays and nothing is loaded.
-    Stage begin(const void *owner, unsigned active, unsigned playing);
+    // The DAC may have no free bank. A browser can lend scratch until abort or commit/rollback;
+    // only the commit exchanges its codes with the loaded bank, and only if that bank is idle.
+    Stage begin(const void *owner, unsigned active, unsigned playing, Table *scratch = nullptr);
     unsigned staged() const { return owner_ ? stage_ : None; }
     bool holds(const void *owner) const { return owner && owner_ == owner; }
     bool lost(const void *owner) const { return holds(owner) && lost_; }
     bool put(const void *owner, unsigned index, uint16_t code);
-    void abort(const void *owner) { if (holds(owner)) { owner_ = nullptr; lost_ = false; } }
+    void abort(const void *owner) { if (holds(owner)) { owner_ = nullptr; scratch_ = nullptr; lost_ = false; } }
     // `bank` is needed for an output now: a stage there is lost (its owner's commit fails).
     void claim(unsigned bank) { if (owner_ && stage_ == bank) lost_ = true; }
-    // The owner's stage becomes the loaded waveform; undo brings the previous one back (its bank was
-    // never written meanwhile).
-    bool commit(const void *owner, unsigned points, ArbitrarySource source, Undo &undo);
+    bool commit(const void *owner, unsigned points, ArbitrarySource source, Undo &undo, unsigned playing = None);
     void rollback(const Undo &undo);
 
 private:
     Table *tables_;
+    Table *scratch_ = nullptr;
     const void *owner_ = nullptr;
-    unsigned loaded_ = None, stage_ = None;
-    uint16_t points_ = 0;
-    ArbitrarySource source_ = ArbitrarySource::None;
     uint32_t revision_ = 0;
+    uint16_t points_ = 0;
+    uint8_t loaded_ = None, stage_ = None; // Bank 0, 1 or None.
+    ArbitrarySource source_ = ArbitrarySource::None;
     bool lost_ = false;
 };
 // SOURce:ARBitrary:DATA's IEEE 488.2 definite-length block: little-endian int16 codes, 0..4095 each,

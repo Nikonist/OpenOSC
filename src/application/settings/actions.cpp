@@ -17,13 +17,16 @@ namespace openosc {
 void ApplicationController::reloadPreferences(uint32_t now) {
     leaveConfirmation(now);
     const bool discarded = saves_.settingsPending() || saves_.themePending();
-    if (!preferences_.load()) {
+    const bool keepAwg = data_.generator().arbitrarySamples() != nullptr;
+    if (!preferences_.load(keepAwg)) {
         view_.notify(Tooltip::Critical, preferences_.error(), now);
         return;
     }
     saves_.dropTheme();
     prefs_ = preferences_.values();
+    const bool pendingAwg = keepAwg && saves_.settingsPending();
     saves_.dropSettings();
+    if (pendingAwg) changed(now); // Include the still-loaded table's source in the next shutdown save.
     applyPreferences();
     const auto applied = applyDataPreferences();
     if (prefs_.useBuiltinTheme()) themes_.loadBuiltin();

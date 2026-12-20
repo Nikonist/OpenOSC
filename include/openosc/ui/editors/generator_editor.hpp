@@ -11,7 +11,8 @@ namespace openosc::ui {
 class GeneratorEditor final : public PropertyList {
 public:
     // File: the AWG file list, Layout: GENERATOR LAYOUT, OutputSettings: its page (each opened by MENU or Right).
-    enum class Row : uint8_t { Shape, Duty, Level, Amplitude, MinimumCode, MaximumCode, Preset, Frequency, Drive, Layout, File, OutputSettings };
+    enum class Row : uint8_t { Shape, Duty, Level, Amplitude, MinimumCode, MaximumCode, Preset, Frequency, Drive, Layout, File, OutputSettings,
+                               Mode, SweepStart, SweepStop, SweepTime, Direction, BurstCycles, BurstIdle };
     enum class Page : uint8_t { Wave, Parameters, Output };
     // The loaded Arbitrary waveform as the panel shows it (generator::Snapshot) and the file it came
     // from (empty: none, or not a file).

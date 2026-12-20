@@ -10,12 +10,23 @@ public:
     void update(const generator::Settings &settings, uint32_t color, const uint16_t *samples = nullptr, unsigned points = 0, uint32_t revision = 0);
 
 private:
+    static constexpr unsigned Columns = 96;
     static void draw(lv_event_t *event);
+    // `points` samples into the columns' pairs. In place too (source == samples_, points <= 2 * Columns):
+    // the columns go from the last, and a column reads only entries below the pairs still to write.
+    void reduce(const uint16_t *source, unsigned points, bool codes);
+    void build(const generator::Settings &settings); // A built shape, its burst group or its sweep's chirp.
+    void chirp(const uint16_t *cycle, const generator::Program &program);
     lv_obj_t *object_ = nullptr;
-    uint16_t samples_[96]{};
+    // One period as it plays, on a 0..1000 grid of the DAC's codes: each column's first and later
+    // extreme in time (equal within one held sample), so a narrow spike and a held step keep their shape.
+    // A burst shows its whole group (its cycles, then the idle ones); a sweep a representative chirp.
+    uint16_t *samples_ = nullptr;
+    generator::Program program_; // The program drawn (its pass time changes nothing in the picture).
     char level_[64] = ""; // generator::LevelText::describe(): the footer line (UTF-8: Cyrillic takes two bytes a letter).
     generator::Shape shape_ = generator::Shape::Sine;
     uint16_t duty_ = 0;
+    uint16_t low_ = 0, high_ = 1000; // The codes a built shape spans on that grid (ZT703S levels).
     uint32_t revision_ = 0;
     uint32_t color_ = 0;
     bool valid_ = false;

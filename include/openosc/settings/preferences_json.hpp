@@ -3,6 +3,7 @@
 #include <cstddef>
 
 namespace openosc {
+namespace generator { class AwgFilename; }
 class PreferencesJson {
 public:
     // Keep the original pretty-print threshold. A compact file with all four shortcuts, custom
@@ -15,10 +16,10 @@ public:
     // The optional companion object uses part of the shared reserve. The layout tests check
     // combined slot and string headroom without enlarging the SRAM4 workspace.
     static constexpr size_t DocumentSlots = 343, StringBytes = 3360, StringReserve = 136;
-    static bool parse(const char* input, size_t bytes, Preferences& output);
+    static bool parse(const char* input, size_t bytes, Preferences& output, generator::AwgFilename *file = nullptr);
     // Pretty when it fits `capacity`, else compact; 0 when neither fits (no field is dropped).
-    static size_t encode(const Preferences& values, char* output, size_t capacity,bool pretty=true);
+    static size_t encode(const Preferences& values, char* output, size_t capacity, bool pretty = true, const char *file = nullptr);
     // The settings file as saved (see PrettyBytes); `capacity` above MaxBytes. 0: not saved.
-    static size_t encodeFile(const Preferences& values, char* output, size_t capacity);
+    static size_t encodeFile(const Preferences& values, char* output, size_t capacity, const char *file = nullptr);
 };
 }

@@ -379,6 +379,14 @@ before sending the command again.
 Set the generator with `SOUR:FUNC` and `SOUR:FREQ`. Use `OUTP ON` and `OUTP OFF` to
 control its output independently of the measurement modes.
 
+On the ZT703S, `SOUR:FUNC:MODE?` reports the selected [generator program](GENERATOR_SWEEP_BURST.md).
+The replies are `CONT` (continuous), `LIN` (linear sweep), `LOG` (logarithmic sweep) and
+`BURS` (repeating burst). Select the program on the instrument. The ZT706S returns
+`-241` for this query. During a sweep, `SOUR:FREQ?` returns the most recently displayed
+timer frequency while running, or the first endpoint while stopped. Setting
+`SOUR:FREQ` exits a sweep and sets the carrier frequency in a burst. Selecting
+`SOUR:FUNC ARB` cancels either program.
+
 A DMM command that starts an operation (a function, `AUTO` or a range) holds the next
 command of its session until the operation ends, up to 8 seconds. `*OPC?`, `*OPC` and
 `*WAI` wait for any operation in progress, a generator command and a running `SING`. Each

@@ -1,4 +1,5 @@
 #include "openosc/generator/arbitrary.hpp"
+#include <algorithm>
 
 namespace openosc::generator {
 unsigned ArbitraryBanks::tableBank(unsigned active, unsigned playing) const {
@@ -8,7 +9,7 @@ unsigned ArbitraryBanks::tableBank(unsigned active, unsigned playing) const {
         if (bank != loaded_ && !(owner_ && !lost_ && bank == stage_)) return bank;
     return loaded_ == order[0] ? order[1] : order[0]; // Only the stage's bank is free: the stage is lost.
 }
-ArbitraryBanks::Stage ArbitraryBanks::begin(const void *owner, unsigned active, unsigned playing) {
+ArbitraryBanks::Stage ArbitraryBanks::begin(const void *owner, unsigned active, unsigned playing, Table *scratch) {
     if (!owner) return Stage::Busy;
     if (owner_) return owner_ == owner ? Stage::Pending : Stage::Busy;
     const unsigned order[] = {active ^ 1U, active};
@@ -17,21 +18,29 @@ ArbitraryBanks::Stage ArbitraryBanks::begin(const void *owner, unsigned active, 
         owner_ = owner; stage_ = bank; lost_ = false;
         return Stage::Ready;
     }
-    return Stage::Conflict;
+    if (!scratch) return Stage::Conflict;
+    owner_ = owner; stage_ = loaded_; scratch_ = scratch; lost_ = false;
+    return Stage::Ready;
 }
 bool ArbitraryBanks::put(const void *owner, unsigned index, uint16_t code) {
     if (!holds(owner) || lost_ || index >= Points || code > ArbitraryLimits::MaximumCode) return false;
-    tables_[stage_][index] = code;
+    (scratch_ ? *scratch_ : tables_[stage_])[index] = code;
     return true;
 }
-bool ArbitraryBanks::commit(const void *owner, unsigned points, ArbitrarySource source, Undo &undo) {
+bool ArbitraryBanks::commit(const void *owner, unsigned points, ArbitrarySource source, Undo &undo, unsigned playing) {
     if (!holds(owner) || lost_ || !ArbitraryLimits::points(points) || source == ArbitrarySource::None) return false;
-    undo = {loaded_, points_, source_};
+    if (stage_ == playing) return false; // A host may have started the previous AWG during the prompt.
+    undo = {loaded_, points_, source_, scratch_};
+    if (scratch_) {
+        std::swap_ranges(*scratch_, *scratch_ + points, tables_[stage_]);
+        scratch_ = nullptr;
+    }
     loaded_ = stage_; points_ = uint16_t(points); source_ = source; ++revision_;
     owner_ = nullptr;
     return true;
 }
 void ArbitraryBanks::rollback(const Undo &undo) {
+    if (undo.exchanged) std::swap_ranges(*undo.exchanged, *undo.exchanged + points_, tables_[loaded_]);
     loaded_ = undo.bank; points_ = undo.points; source_ = undo.source; ++revision_; // Readers of the new one stop.
 }
 void ArbitraryBlock::byte(uint8_t value, CodeSink &sink) {

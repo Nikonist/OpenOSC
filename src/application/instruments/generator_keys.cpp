@@ -27,6 +27,7 @@ void ApplicationController::generatorKeys(uint32_t keys, uint32_t now) {
     uint64_t tuned = settings.arbitrary() ? Tuning::value(settings) : prefs_.generatorMillihertz;
     if (keys & Keypad::Right) tuned = Steps::up(tuned, minimum, maximum);
     if (keys & Keypad::Left) tuned = Steps::down(tuned, minimum, maximum);
+    if (settings.program.sweeping() && (keys & (Keypad::Left | Keypad::Right))) settings.continuous();
     Tuning::set(settings, tuned);
     const uint64_t frequency = generator::Frequency::millihertz(settings.frequencyHz);
     if (settings.arbitrary()) {

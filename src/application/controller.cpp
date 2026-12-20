@@ -54,6 +54,10 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
     else if (preferences_.repaired() && preferences_.restored()) view_.notify(Tooltip::Critical, tr(TextId::MsgBadSettingsArchivedBackupCopyRestored), Board::milliseconds());
     else if (preferences_.repaired()) view_.notify(Tooltip::Critical, tr(TextId::MsgBadSettingsArchivedDefaultsWritten), Board::milliseconds());
     else if (preferences_.restored()) view_.notify(Tooltip::Critical, tr(TextId::MsgSettingsRestoredFromABackupCopy), Board::milliseconds());
+    else if (*preferences_.awgFile() && !data_.generator().arbitrarySamples()) {
+        i18n::format<TextId::AwgRestoreFailed>(result, sizeof result, preferences_.awgFile());
+        view_.notify(Tooltip::Critical, result, Board::milliseconds());
+    }
     else if (fontsNotice_) view_.notify(Tooltip::Critical, tr(TextId::MsgLanguageFontsMissing), Board::milliseconds());
     else if (const char *theme = ThemeNotice::text(themes_)) view_.notify(Tooltip::Critical, theme, Board::milliseconds());
     else if (themes_.error()) view_.notify(Tooltip::Critical, themes_.error(), Board::milliseconds());

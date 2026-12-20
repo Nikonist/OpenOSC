@@ -1034,6 +1034,22 @@
             ]
         },
         "awg_usb_points": "USB data, {points} pts",
+        "awg_switch_live": {
+            "full": "Change live output?",
+            "note": "Menu title: confirm replacing the generator's active signal"
+        },
+        "awg_keep_rate": {
+            "full": "Use current rate",
+            "note": "Action: keep the existing sample rate when loading or switching"
+        },
+        "awg_use_rate": {
+            "full": "Use {rate} S/s",
+            "note": "Action: rate is an integer sample rate up to 200000000"
+        },
+        "awg_restore_failed": {
+            "full": "AWG file not loaded: {file}",
+            "note": "Boot warning: file is the remembered AWG file name"
+        },
         "frequency_maximum": {
             "full": "{frequency} (max {maximum})",
             "args": [
@@ -1082,6 +1098,18 @@
                 "reason"
             ]
         },
+        "generator_sweep": "Sweep",
+        "generator_sweep_start": "Sweep start",
+        "generator_sweep_stop": "Sweep stop",
+        "generator_sweep_time": "Sweep time",
+        "generator_sweep_direction": "Direction",
+        "generator_sweep_up": "Up",
+        "generator_sweep_down": "Down",
+        "generator_sweep_updown": "Up-down",
+        "generator_sweep_log": "Log",
+        "generator_burst_cycles": "Burst cycles",
+        "generator_burst_idle": "Burst idle",
+        "generator_group_burst": "Burst",
         "awg_loading": "Loading {file}...",
         "awg_loaded": {
             "full": "Loaded {file}: {points} points",

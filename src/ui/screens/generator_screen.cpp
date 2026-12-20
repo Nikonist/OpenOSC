@@ -53,16 +53,19 @@ void GeneratorScreen::update(const generator::Snapshot &snapshot) {
     // Arbitrary: the frequency its rate repeats the loaded points at (none loaded: "--").
     const auto &requested = snapshot.requested;
     const bool arbitrary = requested.arbitrary();
-    elements.text(ElementId::Details, tr(arbitrary ? TextId::GeneratorRepetitionRate : TextId::GeneratorSetFrequency));
+    const auto &program = requested.program;
+    elements.text(ElementId::Details, tr(program.sweeping() ? TextId::GeneratorSweep : program.bursting() ? TextId::GeneratorGroupBurst :
+                                        arbitrary ? TextId::GeneratorRepetitionRate : TextId::GeneratorSetFrequency));
     const Rational hertz = !arbitrary ? requested.frequencyHz
                          : snapshot.arbitraryPoints ? Rational{requested.arbitrarySamplesPerSecond, snapshot.arbitraryPoints} : Rational{0, 0};
-    const double set = hertz.value();
+    const bool live = program.sweeping() && snapshot.enabled && snapshot.applied.actualHz.valid();
+    const double set = live ? snapshot.applied.actualHz.value() : program.sweeping() ? program.firstHz() : hertz.value();
     const unsigned divisor = set >= 1000000 ? 1000000 : set >= 1000 ? 1000 : 1;
     const char *unit = divisor == 1000000 ? "MHz" : divisor == 1000 ? "kHz" : "Hz";
     char value[48] = "--", applied[32] = "--", text[160];
     const uint64_t denominator = uint64_t(hertz.denominator) * divisor;
     if (denominator) {
-        const uint64_t fixed = uint64_t(hertz.numerator) * 100000 / denominator;
+        const uint64_t fixed = program.sweeping() ? uint64_t(set * 100000 / divisor + .5) : uint64_t(hertz.numerator) * 100000 / denominator;
         std::snprintf(value, sizeof value, "%lu.%05lu", static_cast<unsigned long>(fixed / 100000),
                       static_cast<unsigned long>(fixed % 100000));
     }
@@ -93,6 +96,8 @@ void GeneratorScreen::values() {
     const unsigned duty = s.dutyPermille; // 50.5 % as set, not cut to 50 %.
     if (!shown_) i18n::copy(params_, sizeof params_, TextId::GeneratorFixed);
     else if (s.arbitrary() && snapshot_.arbitraryPoints) i18n::format<TextId::GeneratorPoints>(params_, sizeof params_, i18n::Integer(long(snapshot_.arbitraryPoints)));
+    else if (generator::Capabilities::Levels && !s.arbitrary() && s.shape != generator::Shape::Square && s.level == generator::Level::Custom)
+        std::snprintf(params_, sizeof params_, "%u-%u", unsigned(s.minimumCode), unsigned(s.maximumCode));
     else if (s.shape != generator::Shape::Square) generator::LevelText::name(s, params_, sizeof params_);
     else if (duty % 10) std::snprintf(params_, sizeof params_, "%u.%u%%", duty / 10, duty % 10);
     else std::snprintf(params_, sizeof params_, "%u%%", duty / 10);
