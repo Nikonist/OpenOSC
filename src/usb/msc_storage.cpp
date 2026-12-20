@@ -7,6 +7,9 @@ namespace {
 openosc::BlockDevice* storage = nullptr;
 alignas(4) uint8_t classMemory[sizeof(USBD_MSC_BOT_HandleTypeDef)];
 bool allocated = false;
+// Host writes are write-through. A host need not send SYNCHRONIZE CACHE,
+// but a failed block can still be waiting for a retry in BlockDevice.
+bool writesOk = true;
 bool ready(uint8_t lun) {
     return !lun && storage && storage->owner() == openosc::MediaOwner::Host;
 }
@@ -42,6 +45,7 @@ int8_t write(uint8_t lun, uint8_t* data, uint32_t address, uint16_t count) {
     if (!ready(lun)) return -1;
     bool result = storage->write(address, count, data, openosc::MediaOwner::Host);
     if (result) openosc::boot_diagnostics.usbWrites += count;
+    else writesOk = false;
     return result ? 0 : -1;
 }
 int8_t maxLun() { return 0; }
@@ -53,7 +57,8 @@ int8_t inquiry[36] = {
 };
 }
 namespace openosc {
-void setUsbStorage(BlockDevice* disk) { storage = disk; }
+void setUsbStorage(BlockDevice* disk) { storage = disk; writesOk = true; }
+bool usbHostWritesOk() { return writesOk; }
 USBD_StorageTypeDef recoveryStorage = {initialize, capacity, isReady, isProtected, read, write, maxLun, inquiry};
 }
 extern "C" void* recovery_usb_allocate(uint32_t size) {
@@ -66,5 +71,9 @@ extern "C" void recovery_usb_free(void* pointer) {
     if (pointer == classMemory) allocated = false;
 }
 extern "C" void recovery_usb_delay(uint32_t ms) { openosc::Board::delay(ms); }
-extern "C" int recovery_usb_sync(uint8_t lun) { return ready(lun) && storage->sync() ? 0 : -1; }
+extern "C" int recovery_usb_sync(uint8_t lun) {
+    if (!ready(lun)) return -1;
+    writesOk = storage->sync();
+    return writesOk ? 0 : -1;
+}
 

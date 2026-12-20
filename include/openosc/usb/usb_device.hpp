@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/storage/block_device.hpp"
+#include "openosc/usb/host_probe.hpp"
 #include "usbd_core.h"
 #include "usbd_msc.h"
 
@@ -12,20 +13,21 @@ extern volatile uint32_t usbResets;
 extern USBD_DescriptorsTypeDef recoveryDescriptors;
 extern USBD_StorageTypeDef recoveryStorage;
 void setUsbStorage(BlockDevice* disk);
+bool usbHostWritesOk();
 
 class UsbMassStorage {
 public:
     explicit UsbMassStorage(BlockDevice& disk) : disk_(disk) {}
     bool start();
-    bool stop();
-    void service();
-    bool hostReleased();
+    enum class Stop { Done, Confirm, Failed };
+    Stop stop(bool confirmed = false);
+    bool service(); // True while the bulk transport is idle.
     bool active() const { return active_; }
     uint32_t state() const;
 private:
     BlockDevice& disk_;
     bool active_ = false;
-    uint32_t ejectedSince_ = 0;
+    usb::HostProbe probe_;
 };
 }
 

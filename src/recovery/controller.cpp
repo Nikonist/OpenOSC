@@ -32,7 +32,6 @@ namespace openosc {
         Board::service();
         usb_.service();
         usb_.state();
-        usb_.hostReleased();
         const uint32_t key = Keypad::pressed();
         if (key) onKey(key);
         serviceFormat();
@@ -95,13 +94,14 @@ bool RecoveryController::openVolume(const char* branch) {
     return false;
 }
 bool RecoveryController::releaseHost() {
-    if (!usb_.hostReleased()) {
+    const auto result = usb_.stop();
+    if (result == UsbMassStorage::Stop::Confirm) {
         state_ = State::Disconnect;
         yes_ = false;
         views_.disconnect(yes_);
         return false;
     }
-    if (!usb_.stop()) {
+    if (result == UsbMassStorage::Stop::Failed) {
         message("USB ERROR", "CANNOT RELEASE THE DISK");
         return false;
     }

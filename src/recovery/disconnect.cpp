@@ -9,7 +9,7 @@ void RecoveryController::disconnectKey(uint32_t key) {
     }
     if ((key & Keypad::F3) || ((key & Keypad::Menu) && yes_)) {
         views_.message("DISCONNECTING USB DISK", "PLEASE WAIT...");
-        if (!usb_.stop()) {
+        if (usb_.stop(true) != UsbMassStorage::Stop::Done) {
             message("USB DISCONNECT FAILED", "FINISH COPYING FILES AND RETRY.");
             return;
         }

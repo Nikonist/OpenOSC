@@ -9,6 +9,8 @@ extern "C" void HAL_PCD_SetupStageCallback(PCD_HandleTypeDef* handle) {
     __DMB(); // Acquire the SETUP packet written by the USB DMA master.
 #ifdef OPENOSC_APPLICATION
     ++openosc::boot_diagnostics.usbReads; // Control requests, useful even before class configuration.
+#else
+    openosc::usbLastActivity = HAL_GetTick();
 #endif
     // A new SETUP aborts the previous EP0 transaction. The HAL dispatches OUT
     // before IN: an old IN XFRC must not complete the response we are about to arm.
@@ -64,12 +66,19 @@ extern "C" void HAL_PCD_DataInStageCallback(PCD_HandleTypeDef* handle, uint8_t e
 extern "C" void HAL_PCD_ResetCallback(PCD_HandleTypeDef* handle) {
 #ifdef OPENOSC_APPLICATION
     ++openosc::usbResets;
+#else
+    openosc::usbLastActivity = HAL_GetTick();
 #endif
     USBD_LL_SetSpeed(device(handle), USBD_SPEED_FULL);
     USBD_LL_Reset(device(handle));
 }
 extern "C" void HAL_PCD_SuspendCallback(PCD_HandleTypeDef* handle) { USBD_LL_Suspend(device(handle)); }
-extern "C" void HAL_PCD_ResumeCallback(PCD_HandleTypeDef* handle) { USBD_LL_Resume(device(handle)); }
+extern "C" void HAL_PCD_ResumeCallback(PCD_HandleTypeDef* handle) {
+#ifndef OPENOSC_APPLICATION
+    openosc::usbLastActivity = HAL_GetTick();
+#endif
+    USBD_LL_Resume(device(handle));
+}
 extern "C" void HAL_PCD_ConnectCallback(PCD_HandleTypeDef* handle) { USBD_LL_DevConnected(device(handle)); }
 extern "C" void HAL_PCD_DisconnectCallback(PCD_HandleTypeDef* handle) { USBD_LL_DevDisconnected(device(handle)); }
 extern "C" void HAL_PCD_SOFCallback(PCD_HandleTypeDef* handle) { USBD_LL_SOF(device(handle)); }
