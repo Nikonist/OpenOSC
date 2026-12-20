@@ -562,6 +562,7 @@ bool InstrumentBackend::calibrationStatus(CalibrationStatus &s) {
 }
 const char *InstrumentBackend::version() const { return OPENOSC_VERSION; }
 scpi::InstrumentFeatures InstrumentBackend::instrumentFeatures() const { return {board::Current::Name, board::Current::Features}; }
+bool InstrumentBackend::legacyIdentity() const { return application_.prefs_.legacyIdentity; }
 scpi::SpectrumReading InstrumentBackend::spectrumReading() const {
     const auto &a = application_;
     if (!a.uiReady_ || a.state_.mode != MeasurementMode::Oscilloscope || a.state_.settingsOpen ||

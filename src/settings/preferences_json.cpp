@@ -151,6 +151,10 @@ bool PreferencesJson::parse(const char *input, size_t bytes, Preferences &output
         if (index == Preferences::UsbControllerCount) return false;
         candidate.usbController = index;
     }
+    if (usb.containsKey("legacy_identity")) { // GitHub #551: older files keep the profile identity.
+        if (!usb["legacy_identity"].is<bool>()) return false;
+        candidate.legacyIdentity = usb["legacy_identity"].as<bool>();
+    }
     // companion: Wireless Module retention (power, Wi-Fi mode, whether one is fitted). Absent in older
     // files, or a value this firmware does not know: power off, mode off, none fitted. Never a reason to
     // refuse the file.
@@ -301,6 +305,7 @@ size_t PreferencesJson::encode(const Preferences &values, char *output, size_t c
     document["power"]["battery_offset_mv"] = int(values.batteryOffsetMv);
     if (values.idle.wake != IdleSettings::Wake::Off) document["power"]["wake"] = IdleSettings::WakeKeys[unsigned(values.idle.wake)];
     document["usb"]["controller"] = usbControllers[values.usbController];
+    if (!values.legacyIdentity) document["usb"]["legacy_identity"] = false;
     // companion: Wireless Module retention. Written only when it differs from the defaults (power off,
     // mode off, none fitted), so default settings and older files stay unchanged.
     if (values.companionState) {

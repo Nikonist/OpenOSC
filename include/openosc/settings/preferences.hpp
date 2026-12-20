@@ -89,6 +89,8 @@ struct Preferences {
     // Settings > Display > Swap CH1/CH2: 1 shows input CH1 as the on-screen CH2 and CH2 as CH1 in the
     // Scope view (plot::ChannelView); 0 (older files) as wired. In the padding after the 3-byte arrangement.
     uint8_t swapChannels = 0;
+    // Older clients expect the SCPI profile in the model field of *IDN? (#551).
+    bool legacyIdentity = true;
     uint32_t generatorAmplitudeMillivolts = 3000; // ZT706S module; ZT703S keeps level/codes.
     ScopePreferences scope;
     MeterPreferences meter;

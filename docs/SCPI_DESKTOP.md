@@ -16,8 +16,27 @@ session even when the capability query is sent over Wi-Fi.
 `DATA` and `CAL` are semicolon-separated lists. Data kinds include `WAVE`,
 `ENV`, `VIEW`, `MEAS`, `TONE`, `SPEC`, `BODE`, and `DEC`. `CONT`, `MENU`, `LOOKS`,
 and `BODECTL` advertise the menu, action, appearance, and Bode control commands.
+`PROF` advertises `SYST:PROF?`.
 Both models list `INT` for interleave offset calibration alongside `ZERO` and `GAIN`.
 Clients should ignore keys and kinds they do not recognize.
+
+## Identity and profile
+
+By default, `*IDN?` keeps the original reply on USBTMC, USB CDC, Wi-Fi and
+Bluetooth LE. The second field is the command profile, `DS1052` for the scope
+or `XDM1041` for the DMM. Existing settings files keep this behaviour.
+
+To read the board model (`ZT703S` or `ZT706S`) without changing the identity,
+use the `MODEL` field of `SYST:CAP?`. To put the board model in `*IDN?` on
+all connections, send `SYST:SET "usb.legacy_identity",OFF`. This setting is
+saved. Send `SYST:SET "usb.legacy_identity",ON` to restore the default for
+clients that infer the profile from `*IDN?`, including older OpenOSC Panel versions.
+
+For new clients, check for `PROF` in the `DATA` list of `SYST:CAP?`. When
+present, use `SYST:PROF?` to read the profile for unprefixed commands after
+connecting and after each mode change. It returns `DS1052` or `XDM1041`
+regardless of the identity setting. Earlier firmware reports the profile in
+the second field of `*IDN?`. Use `SYST:MODE?` for the visible screen.
 
 ## Menu controls
 
@@ -342,8 +361,8 @@ chooses V/div and time/div. This is **Keep 0 V** under **Settings → Keys & tip
 AUTO vertical offset**. Use `OFF` to restore the default **Auto** behaviour.
 With 0 V at or beyond a grid edge, part of a waveform may stay outside the visible plot.
 
-The profile is the one in force when parallel mode turns on. `*IDN?` keeps that identity
-(`DS1052` or `XDM1041`), and the unprefixed commands keep following it. A new session on
+The profile is the one in force when parallel mode turns on. `SYST:PROF?` keeps reporting
+it (`DS1052` or `XDM1041`), and the unprefixed commands keep following it. A new session on
 the same device gets the same profile. While parallel mode is on, `SYST:MODE` changes only
 the screen and keeps the session. After `SYST:PAR OFF` the profile follows the selected
 measurement again. If that measurement differs from the profile, USB reconnects as it does

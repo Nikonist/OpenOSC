@@ -296,6 +296,9 @@ public:
     virtual SpectrumReading spectrumReading() const { return {}; }
     virtual BodeReading bodeReading() const { return {}; }
     virtual InstrumentFeatures instrumentFeatures() const { return {}; }
+    // usb.legacy_identity (GitHub #551): *IDN? names the session profile's legacy model (DS1052 or
+    // XDM1041) instead of the board.
+    virtual bool legacyIdentity() const { return true; }
     virtual const char *serial() const = 0;
     virtual const char *version() const = 0;
 };

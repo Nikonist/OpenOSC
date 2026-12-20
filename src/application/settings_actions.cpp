@@ -234,6 +234,7 @@ void ApplicationController::applySettings(const Preferences &chosen, uint32_t no
     prefs_.swapChannels = chosen.swapChannels; view_.channelView(plot::ChannelView{prefs_.swapChannels != 0});
     prefs_.tooltipsHidden = chosen.tooltipsHidden; view_.tooltips(prefs_.tooltipsHidden); // A notice of a kind hidden goes now.
     prefs_.scope.keys = chosen.scope.keys; // Scope key settings take effect on the next press.
+    prefs_.legacyIdentity = chosen.legacyIdentity; // The next *IDN? of every session (GitHub #551).
     if (idle) { idle_.configure(prefs_.idle, now); dimmed_ = false; }
     applyBrightness();
     changed(now);

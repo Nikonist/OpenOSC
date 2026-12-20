@@ -33,11 +33,20 @@ int parseBuzzer(const char *next, companion::BuzzerNote (&notes)[companion::MaxB
 }
 }
 
+const char *Engine::profileModel() const { return meterProfile() ? "XDM1041" : "DS1052"; }
+void Engine::identify() {
+    const auto board = backend_.instrumentFeatures().model;
+    const char *model = board && *board && !backend_.legacyIdentity() ? board : profileModel();
+    reply("OpenOSC,%s,%s,%s", model, backend_.serial(), backend_.version());
+}
 bool Engine::common(const Command &c) {
     const auto match = [&](const char *pattern) { return Header::matches(c.header, pattern); };
     if (match("*IDN")) {
         if (!c.query || *c.argument) error(-108, c.query);
-        else reply("OpenOSC,%s,%s,%s", meterProfile() ? "XDM1041" : "DS1052", backend_.serial(), backend_.version());
+        else identify();
+    } else if (match("SYSTem:PROFile")) { // The profile the unprefixed commands follow (GitHub #551).
+        if (!c.query || *c.argument) error(-108, c.query);
+        else reply("%s", profileModel());
     } else if (match("*CLS")) { if (c.query || *c.argument) error(-108, c.query); else errors_.clear(); }
     else if (match("*OPC") || match("*WAI")) {
         if (*c.argument || (match("*WAI") && c.query)) error(-108,c.query);
@@ -245,7 +254,7 @@ bool Engine::common(const Command &c) {
             else if (!backend_.screen(MeasurementMode(mode))) error(-221);
         }
     } else if (match("SYSTem:PARallel")) {
-        // Scope, DMM and generator together (off by default). On: this profile stays (*IDN?, the unprefixed
+        // Scope, DMM and generator together (off by default). On: this profile stays (SYST:PROF?, the unprefixed
         // commands) until it is off; off: the profile follows the measurement again, a different one ends
         // the USB session as SYST:MODE does.
         if (c.query) reply("%u", unsigned(backend_.parallel()));
