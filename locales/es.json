@@ -6,6 +6,7 @@
         "english": "Spanish"
     },
     "strings": {
+        "controls_generator_details": "Detalles del generador",
         "back": "Atrás",
         "on": "Sí",
         "off": "No",
@@ -2694,6 +2695,8 @@
         "meter_function_keys": {"full": "Teclas de función", "short": "Teclas F"},
         "meter_function_keys_title": {"full": "TECLAS DE FUNCIÓN", "short": "TECLAS F"},
         "meter_remember_function": "Recordar función",
+        "meter_f4_temperature": "F4 Temperatura",
+        "meter_f4_loop": "F4 4-20 mA",
         "meter_f2_priority": "Prioridad F2",
         "meter_key_log": "Registro",
         "meter_key_digits": "Dígitos",

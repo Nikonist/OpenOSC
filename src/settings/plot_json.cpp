@@ -34,6 +34,7 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
     root["glow"] = o.glow;
     root["peak_hold"] = o.peakHold;
     root["show_scale"] = o.showScale;
+    if (!o.showGeneratorDetails) root["show_generator_details"] = false;
     root["grid_brightness"] = o.gridBrightness;
     if (o.squareGrid) root["square_grid"] = true; // GitHub #223: older themes and firmware read 10 x 8.
     auto spectrum=root.createNestedObject("fft");

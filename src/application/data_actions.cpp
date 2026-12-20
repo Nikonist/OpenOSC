@@ -53,7 +53,7 @@ PreferencesResult ApplicationController::applyDataPreferences() {
     data_.meter().configureTemperature(prefs_.meter.temperature, data_.nowUs());
     data_.meter().configureCurrentLoop(prefs_.meter.currentLoop);
     if (result.meterRequested) {
-        result.meter = data_.selectDmmFunction(dmm::Function(prefs_.meterFunction));
+        result.meter = selectSavedMeterFunction();
         meterRestore_.arm(result.meter);
     }
     if (result.scope) InstrumentState::capture(data_.scopeRequest(), prefs_);
@@ -98,7 +98,7 @@ ApplicationController::ModeChange ApplicationController::selectMode(MeasurementM
         // Entering the DMM screen starts a new ampere-hour count (GitHub #132), also from GEN, where the
         // DMM kept measuring (DataAccess::select resets only when its own mode changes).
         data_.meter().resetCharge();
-        const bool requested = data_.selectDmmFunction(dmm::Function(prefs_.meterFunction));
+        const bool requested = selectSavedMeterFunction();
         meterRestore_.arm(requested);
         if (!requested && uiReady_) view_.notify(Tooltip::Critical, tr(TextId::MsgDmmFunctionSelectionFailed),now);
     }
@@ -114,7 +114,7 @@ bool ApplicationController::setParallel(bool enabled, uint32_t now) {
     const auto previous = data_.measurementMode();
     const bool meterWasEnabled = data_.meterEnabled();
     if (!data_.setParallel(enabled, state_.mode)) return false;
-    if (!meterWasEnabled) meterRestore_.arm(data_.selectDmmFunction(dmm::Function(prefs_.meterFunction)));
+    if (!meterWasEnabled) meterRestore_.arm(selectSavedMeterFunction());
     else if (!data_.meterEnabled()) meterRestore_.cancel();
     if (previous != data_.measurementMode() && usb_) usb_->profileChanged(now);
     dataRefresh_ = true;

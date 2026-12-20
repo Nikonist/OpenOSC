@@ -175,6 +175,7 @@ private:
     void beginGain(uint32_t now);
     void disableGain(uint32_t now);
     void gainKeys(uint32_t keys,uint32_t now);
+    void showGainPage(); // Settings > Gain on its Start measurement row (GitHub #642).
     void interleaveAction(ui::SettingsAction action,uint32_t now);
     ui::SettingsProperties settingsRows() const; // With the calibration pages' draft and status.
 #if defined(__arm__)
@@ -225,6 +226,7 @@ private:
     void pauseHiddenCapture(uint32_t now, bool enumerating);
     bool interleaveWatched_=false;
     bool zeroWatched_=false;
+    bool gainPage_=false; // The watched run is a gain started from Settings > Gain: it ends there.
     uint32_t zeroProgress_=UINT32_MAX;
     ConfirmHandler confirmationHandler_=nullptr;
     bool confirmationImages_=false, confirmationCaptures_=false;
@@ -431,6 +433,8 @@ private:
     void meterRangePress(uint32_t now); // AUTO/RANGE's qualified press on the DMM screen: the stroke's 20.
     bool meterRangeContext() const;     // The DMM screen takes AUTO/RANGE (no panel, menu, Remote).
     // The function pop-up (GitHub #395): armed by an accepted F1-F4, shown once the DMM reports another function.
+    dmm::Function recalledMeterFunction(dmm::Function function) const;
+    bool selectSavedMeterFunction();
     MeterFunctionPopup::Mode meterMode() const;
     bool meterFunctionChosen(bool accepted, MeterFunctionPopup::Mode origin, uint32_t now);
     void serviceMeterFunctionPopup(uint32_t now);
@@ -701,7 +705,7 @@ private:
     ui::MeterProperties meterEditor_{dmm::Result{}};
     ui::MeterMenu meterMenu_{meterEditor_}; // The page of meterEditor_ the DMM panel shows.
     ui::MeterMenu::Page meterSettingsPage_ = ui::MeterMenu::Page::Count; // The page Settings opened (Count: none).
-    uint8_t meterRootRow_ = 0;       // The first page's row a group or shortcut left from.
+    uint8_t meterRootEntry_ = 0; // F4 visibility can move a group's row before Back.
     bool meterDigitsShortcut_ = false; // F2 Digits' size list is open: its end returns to the first page.
     bool sessionsFromLogging_ = false, sessionsFromSettings_ = false;
     ui::MeterAppearanceProperties appearanceEditor_;

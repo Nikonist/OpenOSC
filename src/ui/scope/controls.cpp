@@ -117,6 +117,9 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
     case Average:
         cycle(options.averaging, direction, averages);
         break;
+    case GeneratorDetails:
+        options.showGeneratorDetails = !options.showGeneratorDetails;
+        break;
     case PeakHold:
         options.peakHold = !options.peakHold;
         break;

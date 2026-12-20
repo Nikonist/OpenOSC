@@ -6,6 +6,7 @@
         "english": "Italian"
     },
     "strings": {
+        "controls_generator_details": "Dettagli generatore",
         "back": "Indietro",
         "on": "On",
         "off": "Off",
@@ -1647,6 +1648,8 @@
         "meter_function_keys": "Tasti funzione",
         "meter_function_keys_title": "TASTI FUNZIONE",
         "meter_remember_function": "Ricorda funzione",
+        "meter_f4_temperature": "F4 Temperatura",
+        "meter_f4_loop": "F4 4-20 mA",
         "meter_f2_priority": "Priorità F2",
         "meter_key_log": {"full": "Registrazione", "short": "Registra"},
         "meter_key_digits": "Cifre",

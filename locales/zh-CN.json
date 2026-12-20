@@ -6,6 +6,7 @@
         "english": "Simplified Chinese"
     },
     "strings": {
+        "controls_generator_details": "发生器详情",
         "back": "返回",
         "on": "开",
         "off": "关",
@@ -1633,6 +1634,8 @@
         "meter_function_keys": "功能键",
         "meter_function_keys_title": "功能键",
         "meter_remember_function": "恢复上次功能",
+        "meter_f4_temperature": "F4 温度",
+        "meter_f4_loop": "F4 4-20 mA",
         "meter_f2_priority": "F2 默认功能",
         "meter_key_log": "记录",
         "meter_key_digits": "字号",

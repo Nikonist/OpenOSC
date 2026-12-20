@@ -105,9 +105,8 @@ constexpr Setting Settings[] = {
     {"power.battery_offset_mv", Kind::Number, 0, nullptr, nullptr, [](P &t, const P &f) { t.batteryOffsetMv = f.batteryOffsetMv; }, nullptr},
 };
 constexpr size_t PathBytes = 48, ValueBytes = 32;
-// Two texts in the one lease: the file in force, and the file with the new value.
-constexpr size_t Half = JsonWorkspace::TextCapacity / 2;
-static_assert(Half > PreferencesJson::MaxBytes, "a whole settings file in each half of the text lease");
+constexpr size_t FileBytes = PreferencesJson::MaxBytes + 1;
+static_assert(FileBytes <= JsonWorkspace::TextCapacity);
 using Tree = JsonWorkspace::Document<JSON_OBJECT_SIZE(PreferencesJson::DocumentSlots) + PreferencesJson::StringBytes>; // As PreferencesJson's.
 
 // A written value: its kind's JSON (typed for the tree) and its text as the file has it.
@@ -192,9 +191,10 @@ Status valueIn(JsonDocument &tree, const Setting &s, char *out, size_t size) {
     serializeJson(value, out, size);
     return Status::Ok;
 }
-// `use` on the tree of `values` as the file saves them (`work`: Half bytes of the text lease).
+// Parse from const input so the tree owns its strings. The callback can reuse the text buffer
+// for the edited file even when the original takes more than half the lease.
 template <class Use> Status withTree(const Preferences &values, char *work, Use use) {
-    const size_t bytes = PreferencesJson::encode(values, work, Half, false); // Before the tree: it leases the document too.
+    const size_t bytes = PreferencesJson::encode(values, work, FileBytes, false); // Before the tree: it leases the document too.
     if (!bytes) return Status::Busy;
     Tree tree;
     if (!tree || deserializeJson(*tree, static_cast<const char *>(work), bytes)) return Status::Busy;
@@ -234,7 +234,7 @@ SettingPaths::Status SettingPaths::choose(const Preferences &current, const Sett
     if (!JsonWorkspace::idle()) return Status::Busy; // Nothing else then refuses the parse below.
     JsonWorkspace::Text text;
     if (!text) return Status::Busy;
-    char *const work = text.data(), *const edited = work + Half;
+    char *const work = text.data();
     char before[ValueBytes];
     size_t bytes = 0;
     // The file in force with this one value (and its pair's other key false), as a host would write it.
@@ -245,17 +245,17 @@ SettingPaths::Status SettingPaths::choose(const Preferences &current, const Sett
         value.assign(s.kind, object[key]);
         if (s.clears && value.flag) object[s.clears] = false;
         bytes = measureJson(tree);
-        if (tree.overflowed() || bytes >= Half) return Status::Busy;
-        serializeJson(tree, edited, Half);
+        if (tree.overflowed() || bytes >= FileBytes) return Status::Busy;
+        serializeJson(tree, work, FileBytes);
         return Status::Ok;
     });
     if (edit != Status::Ok) return edit;
     changes = std::strcmp(before, value.text) != 0;
     const Status refused = s.kind == Kind::Number ? Status::Range : Status::Illegal;
     Preferences parsed;
-    if (!PreferencesJson::parse(edited, bytes, parsed)) return refused; // As at power-on.
+    if (!PreferencesJson::parse(work, bytes, parsed)) return refused; // As at power-on.
     // Read back as it would be saved: a value the file reads as another one (an unknown language as
-    // English, an F4 destination this board lacks) is refused, never taken as that other one.
+    // English, a shortcut this board lacks) is refused, never taken as that other one.
     char after[ValueBytes];
     if (valueOf(parsed, s, work, after, sizeof after) != Status::Ok || std::strcmp(after, value.text)) return refused;
     chosen = current;

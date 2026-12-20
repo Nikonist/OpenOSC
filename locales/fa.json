@@ -6,6 +6,7 @@
         "english": "Persian"
     },
     "strings": {
+        "controls_generator_details": "جزئیات مولد",
         "acquisition_title": {
             "full": "نمونه‌برداری"
         },
@@ -4699,6 +4700,8 @@
         "meter_remember_function": {
             "full": "یادآوری تابع"
         },
+        "meter_f4_temperature": "F4 دما",
+        "meter_f4_loop": "F4 4-20 mA",
         "meter_f2_priority": {
             "full": "اولویت F2"
         },

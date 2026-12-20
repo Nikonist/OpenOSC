@@ -29,11 +29,11 @@ void ApplicationController::plotKeys(uint32_t keys, uint32_t now, bool fine) {
         view_.properties(list, navigator_);
         return;
     }
-    if (list.listing()) { // Display's list: View taken at once, a page opens, F2 the cursor settings, Back goes up.
+    if (list.listing()) { // Display's list: fields applied at once, a page opens, F2 the cursor settings, Back goes up.
         if (scopeMenuKeys(keys, now)) return;
         const auto key = fieldKeys(keys, list, now);
         if (key == FieldKey::Committed) {
-            applyDisplay(plot::Controls::View, now);
+            applyDisplay(list.row(navigator_.row()), now);
             view_.properties(ui::DisplayProperties(plotControls_, fine), navigator_);
             return;
         }

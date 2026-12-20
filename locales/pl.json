@@ -6,6 +6,7 @@
         "english": "Polish"
     },
     "strings": {
+        "controls_generator_details": "Szczegóły generatora",
         "back": "Wstecz",
         "on": "Wł.",
         "off": "Wył.",
@@ -1725,6 +1726,8 @@
         "meter_function_keys": {"full": "Klawisze funkcyjne", "short": "Klawisze F"},
         "meter_function_keys_title": {"full": "KLAWISZE FUNKCYJNE", "short": "KLAWISZE F"},
         "meter_remember_function": "Pamiętaj funkcję",
+        "meter_f4_temperature": "F4 Temperatura",
+        "meter_f4_loop": "F4 4-20 mA",
         "meter_f2_priority": "Priorytet F2",
         "meter_key_log": "Zapis",
         "meter_key_digits": "Cyfry",
