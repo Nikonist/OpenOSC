@@ -1275,13 +1275,22 @@ int main(int argc, char **argv) {
             graph.begin(0, 60000000);
             graph.hold(0, 60000000, f.low, dmm::LogStatus::Ok);
             begin("recorder-dmm-warning"); recorder.show(f); shot(display);
-            f.browsing = true;
+            using Browser = ui::RecorderFrame::Browser;
+            f.phase = ui::RecorderFrame::Phase::Ready;
+            f.browser = Browser::List;
             f.warning = false;
             f.count = 2;
             f.files[0] = "REC00001.CSV";
             f.files[1] = "REC00002.TMP";
             f.selected = 1;
             begin("recorder-files"); recorder.show(f); shot(display);
+            f.browser = Browser::Delete;
+            begin("recorder-delete"); recorder.show(f); shot(display);
+            f.browser = Browser::DeleteAll;
+            begin("recorder-delete-all"); recorder.show(f); shot(display);
+            f.browser = Browser::Clearing;
+            f.progress = 1;
+            begin("recorder-clearing"); recorder.show(f); shot(display);
             recorder.destroy();
         }
         meterMenu.page(MeterPage::Statistics);

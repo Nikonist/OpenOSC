@@ -7,11 +7,13 @@ namespace openosc::ui {
 // Only references to the recorder's current window. A scan may replace it between frames.
 struct RecorderFrame {
     enum class Phase : uint8_t { Ready, Recording, Saving, Loading, Held, SourceHeld, Failed };
+    enum class Browser : uint8_t { Closed, List, Delete, DeleteAll, Clearing };
     Phase phase = Phase::Ready;
     static constexpr unsigned Page = 5;
     const char *files[Page]{};
     unsigned selected = 0;
-    bool browsing = false;
+    Browser browser = Browser::Closed;
+    bool browsing() const { return browser != Browser::Closed; }
     const TrendGraph *graph = nullptr;
     const char *input = "CH1", *field = "Vpp", *unit = "V", *file = "", *message = nullptr;
     double low = 0, high = 0;

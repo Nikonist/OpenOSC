@@ -495,7 +495,7 @@ private:
     void confirmClearLogs(dmm::LogFileKind kind, uint32_t now);
     void clearLogs(uint32_t now);
     void serviceClearLogs(uint32_t now, bool stop = false);
-    bool logsClearing() const { return sessions_ && sessions_->catalog().clearing(); }
+    bool logsClearing() const;
     bool logWriterActive(dmm::LogFileKind kind);
     void closeSessions(bool toPanel);   // toPanel: back to Session log on its Saved sessions row.
     [[gnu::noinline]] void sessionKeys(const KeyEvents &events, uint32_t keys, uint32_t now);

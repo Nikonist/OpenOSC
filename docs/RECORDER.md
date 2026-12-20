@@ -58,8 +58,25 @@ same column, the display shows their minimum and maximum.
 | MENU | Fit the full recording. |
 | HOLD or F3 | Return to live preview. |
 
-From **LIVE**, press **MENU** to browse saved files. Use Up or Down to select
-a file and **MENU** to open it. **F4** or a tap on **MODE** returns to the preview.
+## Manage recordings
+
+From **LIVE**, press **MENU** to browse saved recordings. Use the arrow keys
+to select a file.
+
+| Key | Action |
+| --- | --- |
+| F1, MENU or HOLD | Open the selected recording. |
+| F2 | Ask to delete all Recorder files, including interrupted recordings. |
+| F3 | Ask to delete the selected recording. |
+| F4 or MODE | Return to the preview. |
+
+Check the file name or file count before pressing **F1** to confirm deletion.
+Press **F4** or **MODE** to cancel. During **Delete All**, press **F4** to stop.
+Files already deleted stay deleted.
+
+**Delete All** covers only the listed `RECnnnnn.CSV` and `RECnnnnn.TMP`
+files. DMM logs, saved sessions and other files in the same folder are kept.
+Finish any file downloads before deleting recordings.
 
 ## Files
 

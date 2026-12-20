@@ -1,10 +1,8 @@
 #include "openosc/application/controller.hpp"
-#include "openosc/data/file_catalog.hpp"
 #include "openosc/data/memory.hpp"
-#include "openosc/data/trend_recorder.hpp"
+#include "openosc/data/recorder_files.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
-#include "openosc/storage/layout.hpp"
 #include "openosc/ui/components/recorder_view.hpp"
 #include <algorithm>
 #include <cstdio>
@@ -15,6 +13,7 @@ namespace openosc {
 namespace {
 using State = TrendRecorder::State;
 using Phase = ui::RecorderFrame::Phase;
+using Browser = ui::RecorderFrame::Browser;
 using Status = dmm::LogStatus;
 using Measurement = scope::Measurement;
 constexpr Measurement Fields[] = {Measurement::PeakToPeak, Measurement::Frequency, Measurement::Duty,
@@ -36,19 +35,14 @@ const char *meterField(dmm::Function function) {
     default: return "--";
     }
 }
-bool recorderFile(const char *name) {
-    if (std::strlen(name) != 12 || std::strncmp(name, TrendRecorder::Prefix, 3)) return false;
-    for (unsigned i = 3; i < 8; ++i) if (name[i] < '0' || name[i] > '9') return false;
-    return !std::strcmp(name + 8, ".CSV") || !std::strcmp(name + 8, ".TMP");
-}
-constexpr FileCatalog::Profile Files{storage::Layout::Logs, recorderFile, nullptr, {}};
 }
 
 // The instrument keeps acquiring behind the plot. Only this screen owns a trend, a
 // directory page and a file. Ordinary Scope and DMM screens pay no buffer cost.
 struct ApplicationController::RecorderScreen {
-    explicit RecorderScreen(Filesystem &fs) : log(fs), files(fs, Files) {}
+    explicit RecorderScreen(Filesystem &fs) : log(fs), files(fs, profile) {}
     TrendRecorder log;
+    const FileCatalog::Profile profile = recorderFileProfile();
     FileCatalog files;
     ui::RecorderView view;
     dmm::LogContext context;
@@ -58,7 +52,8 @@ struct ApplicationController::RecorderScreen {
     unsigned progress = 0;
     bool warning = false;
     uint8_t warningColor = 0;
-    bool browsing = false, leaving = false, dirty = true, sourceHeld = false;
+    Browser browser = Browser::Closed;
+    bool leaving = false, dirty = true, sourceHeld = false;
     MeasurementMode exitMode = MeasurementMode::Count;
     const char *notice = nullptr;
 
@@ -84,9 +79,46 @@ struct ApplicationController::RecorderScreen {
         log.preview(app.data_.nowUs(), silence(app.data_));
         context = {};
         sequence = 0;
-        browsing = false;
+        browser = Browser::Closed;
         notice = nullptr;
         dirty = true;
+    }
+    void stopClear() {
+        files.cancelClear();
+        browser = Browser::List;
+        files.refresh(); // Discard rows already deleted, including after a partial failure.
+        dirty = true;
+    }
+    void browseKeys(ApplicationController &app, uint32_t keys, uint32_t repeat) {
+        if (!keys) return;
+        const bool back = keys & (Keypad::F4 | Keypad::Mode);
+        if (browser == Browser::Clearing) {
+            if (back) stopClear();
+            return;
+        }
+        if (browser == Browser::Delete || browser == Browser::DeleteAll) {
+            if (back) browser = Browser::List;
+            // A screenshot can defer painting. Never accept F1 while the prompt is still pending.
+            else if (keys == Keypad::F1 && !repeat && !dirty) {
+                const bool all = browser == Browser::DeleteAll;
+                browser = Browser::List;
+                if (app.fs_.readOnly()) notice = tr(TextId::LogDeleteFailed);
+                else if (!(all ? files.beginClear() : files.eraseSelected())) notice = files.error();
+                else if (files.clearing()) browser = Browser::Clearing;
+            }
+            return;
+        }
+        notice = nullptr;
+        if (back) preview(app);
+        else if (!files.count()) return;
+        else if (keys & (Keypad::Up | Keypad::Left)) files.move(-1);
+        else if (keys & (Keypad::Down | Keypad::Right)) files.move(1);
+        else if (!repeat && keys == Keypad::F2) browser = Browser::DeleteAll;
+        else if (!repeat && keys == Keypad::F3) browser = Browser::Delete;
+        else if (keys & (Keypad::Menu | Keypad::F1 | Keypad::HoldSave)) {
+            char path[TrendRecorder::PathBytes];
+            if (files.path(path, sizeof path)) { browser = Browser::Closed; log.open(path); }
+        }
     }
     void start(ApplicationController &app) {
         auto &data = app.data_;
@@ -152,13 +184,14 @@ struct ApplicationController::RecorderScreen {
         f.message = notice;
         f.warning = warning;
         f.warningColor = warningColor;
-        if (browsing) {
+        if (browser != Browser::Closed) {
             static_assert(ui::RecorderFrame::Page == FileCatalog::PageSize);
-            f.browsing = true;
+            f.browser = browser;
+            f.progress = files.erased();
             f.selected = files.selected() - files.first();
             f.count = files.count();
             for (unsigned i = 0; i < files.visible(); ++i) f.files[i] = files.entry(i).name;
-            if (!files.listed()) f.message = tr(TextId::MsgLogsDirectoryReadFailed);
+            if (!files.listed()) f.message = files.error();
             else if (!files.count()) f.message = tr(TextId::MsgNoCsvFiles);
             view.show(f);
             return;
@@ -249,8 +282,11 @@ void ApplicationController::closeRecorder() {
 bool ApplicationController::recorderBusy() const {
     return recorder_ && (recorder_->log.recording() || recorder_->log.busy());
 }
+bool ApplicationController::logsClearing() const {
+    return (recorder_ && recorder_->files.clearing()) || (sessions_ && sessions_->catalog().clearing());
+}
 bool ApplicationController::recorderLive() const {
-    return recorder_ && recorder_->log.live() && !recorder_->browsing && !recorder_->sourceHeld;
+    return recorder_ && recorder_->log.live() && recorder_->browser == Browser::Closed && !recorder_->sourceHeld;
 }
 void ApplicationController::finishRecorderExit(uint32_t now) {
     const auto target = recorder_->exitMode;
@@ -276,14 +312,20 @@ void ApplicationController::serviceRecorder(uint32_t now) {
     const uint64_t us = data_.nowUs();
     const bool warning = data_.meterEnabled() && meterWarning_.update(prefs_.meter.voltageWarning, data_.meter().latest());
     if (r.warning != warning) { r.warning = warning; r.warningColor = prefs_.meter.voltageWarningColor; r.dirty = true; }
-    if (r.log.state() == State::Preview && !r.browsing && r.sourceHeld != r.manualHold(data_))
+    if (r.log.state() == State::Preview && r.browser == Browser::Closed && r.sourceHeld != r.manualHold(data_))
         r.preview(*this); // A host may change HOLD while the preview is visible.
     if (recorderLive()) r.sample(*this, now, us);
     if (!recorderLive() || r.source == Meter) {
         if (readouts_.recordRunning()) readouts_.reset(data_);
         if (data_.scopeEnabled()) data_.skipScopeDisplayFrame();
     }
-    if (!r.browsing && !(r.log.state() == State::Preview && r.sourceHeld)) r.log.service(us);
+    if (r.browser == Browser::Clearing) {
+        if (!r.files.clearStep()) {
+            r.notice = r.files.error();
+            r.stopClear();
+        } else if (!r.files.clearing()) r.browser = Browser::List;
+        r.dirty = true;
+    } else if (r.browser == Browser::Closed && !(r.log.state() == State::Preview && r.sourceHeld)) r.log.service(us);
     if (r.leaving && r.log.state() != State::Committing) {
         if (r.log.state() != State::Failed || shutdown_ != Shutdown::None) { finishRecorderExit(now); return; }
         r.leaving = false;
@@ -294,17 +336,12 @@ void ApplicationController::recorderKeys(const KeyEvents &events, uint32_t keys,
     auto &r = *recorder_;
     auto &log = r.log;
     if (r.leaving) return;
-    r.dirty = true;
-    if (r.browsing) {
-        if (keys & (Keypad::F4 | Keypad::Mode)) r.preview(*this);
-        else if (keys & (Keypad::Up | Keypad::Left | Keypad::F1)) r.files.move(-1);
-        else if (keys & (Keypad::Down | Keypad::Right | Keypad::F2)) r.files.move(1);
-        else if (keys & (Keypad::Menu | Keypad::F3 | Keypad::HoldSave)) {
-            char path[TrendRecorder::PathBytes];
-            if (r.files.path(path, sizeof path)) { r.browsing = false; log.open(path); }
-        }
+    if (r.browser != Browser::Closed) {
+        r.browseKeys(*this, keys, events.repeat);
+        r.dirty = true;
         return;
     }
+    r.dirty = true;
     if (events.longPress & Keypad::Mode) { leaveRecorder(now, MeasurementMode::Generator); return; }
     if (keys & (Keypad::Mode | Keypad::F4)) { leaveRecorder(now, state_.mode); return; }
     if (log.busy()) return;
@@ -331,7 +368,8 @@ void ApplicationController::recorderKeys(const KeyEvents &events, uint32_t keys,
     if (keys & Keypad::Menu) {
         readouts_.reset(data_);
         if (r.files.refresh() && r.files.count() && !r.files.selected()) r.files.move(-1);
-        r.browsing = true;
+        r.notice = nullptr;
+        r.browser = Browser::List;
     } else if (keys & Keypad::F1) {
         const auto channels = view_.channelView();
         unsigned next = (r.source + 1) % 3;

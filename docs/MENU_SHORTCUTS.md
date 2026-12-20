@@ -45,6 +45,12 @@ an earlier part of the record and positive values a later part. Under
 to show the label only while shifted, **Off** to hide it, or **Always on**
 to show **D 0** in the original view. The trigger can be off center at **D 0**.
 
+To see individual samples, select **Analyze → Display → Trace → Trace style →
+Points** and zoom in until the samples are separated. Each dot marks a captured
+sample at its time position. Choose **Vectors** to connect samples using the
+selected interpolation. When several samples share a column, the sample
+reduction setting still applies.
+
 | Task | Path from Analyze |
 | --- | --- |
 | Set record memory or interleaving | Acquisition |

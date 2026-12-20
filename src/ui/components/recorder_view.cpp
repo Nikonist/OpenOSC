@@ -15,6 +15,7 @@
 namespace openosc::ui {
 namespace {
 using Phase = RecorderFrame::Phase;
+using Browser = RecorderFrame::Browser;
 using T = TextId;
 constexpr int Left = 6, Right = 313, Top = 51, Bottom = 163;
 // Map the same time bins as the file reader and cursor onto the full plot.
@@ -95,7 +96,7 @@ void RecorderView::header(lv_layer_t *layer) const {
     const auto color = traceColor(t, f);
     fill(layer, 0, 0, 320, 21, t.panel);
     fill(layer, 3, 2, 54, 17, rec || f.phase == Phase::Failed ? Recording : Stopped);
-    const char *state = f.browsing ? "CSV" : rec ? "REC" : (held || f.phase == Phase::SourceHeld) ? "HOLD" : busy ? "..." : f.phase == Phase::Failed ? "ERR" : "LIVE";
+    const char *state = f.browsing() ? "CSV" : rec ? "REC" : (held || f.phase == Phase::SourceHeld) ? "HOLD" : busy ? "..." : f.phase == Phase::Failed ? "ERR" : "LIVE";
     label(layer, state, 3, 10, 54, 0xffffff, 12, LV_TEXT_ALIGN_CENTER);
     label(layer, T::Recorder, 63, 10, 109, t.foreground, 14);
     char buffer[56];
@@ -104,7 +105,7 @@ void RecorderView::header(lv_layer_t *layer) const {
         label(layer, buffer, f.warning ? 192 : 174, 10, f.warning ? 40 : 58, t.muted, 12, LV_TEXT_ALIGN_RIGHT);
     }
     if (f.warning) FunctionSymbols::danger(layer, 170, 1, 19);
-    if (f.browsing) return;
+    if (f.browsing()) return;
     if (f.phase == Phase::SourceHeld) {
         label(layer, f.input, 6, 37, 48, color, 14);
         return;
@@ -131,9 +132,22 @@ void RecorderView::graph(lv_layer_t *layer) const {
     const auto &f = frame_;
     const auto &t = *theme_;
     const auto color = traceColor(t, f);
-    if (f.browsing) {
+    if (f.browsing()) {
         label(layer, "/openosc/LOGS", 10, 37, 296, t.muted, 14);
-        if (f.message) label(layer, f.message, 8, 115, 304, t.foreground, 14, LV_TEXT_ALIGN_CENTER);
+        if (f.browser != Browser::List) {
+            const bool single = f.browser == Browser::Delete;
+            fill(layer, 6, 67, 308, 92, t.panel);
+            fill(layer, 6, 67, 3, 92, Recording);
+            label(layer, single ? T::MsgDelete : T::LogDeleteAll, 12, 93, 296, t.foreground, 24, LV_TEXT_ALIGN_CENTER);
+            char detail[96];
+            if (f.browser == Browser::Clearing)
+                i18n::format<T::LogDeleted>(detail, sizeof detail, i18n::Integer(f.progress), i18n::Integer(f.count));
+            else if (!single)
+                i18n::format<T::LogDeleteNotice>(detail, sizeof detail, i18n::Integer(f.count), "REC#####.CSV / .TMP");
+            label(layer, single ? f.files[f.selected] : detail, 12, 131, 296, t.accent, 14, LV_TEXT_ALIGN_CENTER);
+            return;
+        }
+        if (f.message) label(layer, f.message, 8, f.count ? 194 : 115, 304, f.count ? Recording : t.foreground, 14, LV_TEXT_ALIGN_CENTER);
         for (unsigned i = 0; i < f.Page && f.files[i]; ++i) {
             const int y = 52 + 27 * i;
             fill(layer, 6, y, 308, 25, i == f.selected ? t.panel : t.background);
@@ -224,7 +238,7 @@ void RecorderView::footer(lv_layer_t *layer) const {
     const bool held = f.phase == Phase::Held, rec = f.phase == Phase::Recording;
     const bool busy = f.phase == Phase::Loading || f.phase == Phase::Saving;
     const auto color = traceColor(t, f);
-    if (!f.browsing) {
+    if (!f.browsing()) {
         if (held && f.message) label(layer, f.message, 6, 192, 119, Recording);
         else label(layer, *f.file ? f.file : "MENU    CSV", 6, 192, 119, t.muted);
     }
@@ -234,7 +248,7 @@ void RecorderView::footer(lv_layer_t *layer) const {
         label(layer, text, 126, 192, 58, t.accent);
         label(layer, T::CardCursor, 187, 192, 87, t.muted, 12, LV_TEXT_ALIGN_RIGHT);
         label(layer, "<  >", 279, 192, 35, t.foreground, 12, LV_TEXT_ALIGN_CENTER);
-    } else if (!f.browsing && f.phase != Phase::SourceHeld) label(layer, f.phase == Phase::Loading ? TextRef("CSV") : busy ? TextRef(T::LogSaving) : rec ? TextRef("CSV") : TextRef(T::Ready),
+    } else if (!f.browsing() && f.phase != Phase::SourceHeld) label(layer, f.phase == Phase::Loading ? TextRef("CSV") : busy ? TextRef(T::LogSaving) : rec ? TextRef("CSV") : TextRef(T::Ready),
                  148, 192, 164, t.muted, 12, LV_TEXT_ALIGN_RIGHT);
     const auto card = [&](int i, TextRef top, TextRef bottom, bool enabled, bool primary = false) {
         const int x = 1 + 80 * i;
@@ -243,10 +257,19 @@ void RecorderView::footer(lv_layer_t *layer) const {
         label(layer, top, x + 3, 215, 72, enabled ? t.foreground : t.muted, 12, LV_TEXT_ALIGN_CENTER);
         label(layer, bottom, x + 3, 230, 72, enabled ? color : t.muted, 12, LV_TEXT_ALIGN_CENTER);
     };
-    if (f.browsing) {
-        card(0, "CSV", "<", f.count > 1);
-        card(1, "CSV", ">", f.count > 1);
-        card(2, T::MsgOpen, "MENU", f.count, true);
+    if (f.browsing()) {
+        if (f.browser == Browser::Clearing) {
+            card(3, T::MsgStop, "", true, true);
+            return;
+        }
+        if (f.browser != Browser::List) {
+            card(0, T::MsgDelete, f.browser == Browser::DeleteAll ? TextRef(T::MsgAll) : TextRef(""), true);
+            card(3, T::Cancel, "", true, true);
+            return;
+        }
+        card(0, T::MsgOpen, "MENU", f.count, f.count);
+        card(1, T::MsgDelete, T::MsgAll, f.count);
+        card(2, T::MsgDelete, "", f.count);
     } else if (held || f.phase == Phase::Failed) {
         card(0, T::MsgZoom, "-", f.zoom > 1);
         card(1, T::MsgZoom, "+", held);
@@ -257,6 +280,6 @@ void RecorderView::footer(lv_layer_t *layer) const {
         card(1, T::Field, f.field, ready && !f.meter);
         card(2, rec ? T::MsgStop : T::MsgRun, "HOLD", ready || rec, ready || rec);
     }
-    card(3, T::Back, f.browsing ? "LIVE" : f.returnToMeter ? "DMM" : "Scope", true, f.phase == Phase::SourceHeld);
+    card(3, T::Back, f.browsing() ? "LIVE" : f.returnToMeter ? "DMM" : "Scope", true, f.phase == Phase::SourceHeld);
 }
 } // namespace openosc::ui
