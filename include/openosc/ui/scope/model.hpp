@@ -101,9 +101,9 @@ public:
     bool agePersistence(uint32_t now);
     // HOLD (GitHub #85): no record steps or ages a density plane, and the time held ages nothing after.
     void hold(bool held, uint32_t now);
-    // Reduction::Adaptive decides the next projection from its record alone (a record taken while held,
-    // Single). Only the Auto HD/Peak choice: the history and the density planes stay.
-    void resetAdaptive() { for (auto &choice : adaptive_) choice.reset(); }
+    // A new Single has its own adaptive decision and Phosphor exposure.
+    // Colors and Mono still count this acquisition in their history.
+    void prepareSingle();
     // Whether the record has a trigger position to mark: its trigger, or (untriggered: Auto's newest
     // points, an edge Noise reject refused, a forced record) its configured pretrigger point (#65).
     bool triggerPlaced() const { return metadata_.triggered || metadata_.pretriggerKnown; }
@@ -146,6 +146,7 @@ private:
     bool projectPhosphor(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache);
     // Reduction::Adaptive: each trace's columns become their averages unless they hold a whole
     // swing or a narrow excursion (excursion: the largest high - low - |last - first| of a column).
+    void resetAdaptive() { for (auto &choice : adaptive_) choice.reset(); }
     void adapt(const int32_t (&excursion)[2], bool fresh, uint32_t now);
     // bands: the robust estimate of each channel, from the columns when aggregated; completed here.
     void screenSeries(const scope::FrameView &frame, const Source &source, scope::BandEstimate (&bands)[2]);

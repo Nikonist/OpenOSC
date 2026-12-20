@@ -21,7 +21,7 @@ enum class Focus : uint8_t { Scale, Position, Trigger, Cursor, Zoom };
 enum class CursorLine : uint8_t { None, TimeA, TimeB, LevelA, LevelB };
 // Density grading (GitHub #85): a channel drawn by how often its recent fresh records crossed each
 // pixel (Persistence keeps the levels), in heat colours or one colour's intensity.
-// Phosphor grades the distribution within the displayed record. The first three
+// Phosphor grades dwell within each column and integrates aligned live vectors. The first three
 // values are the original channel menu and remote control indices.
 enum class Grade : uint8_t { Off, Colors, Mono, Phosphor, PhosphorAuto, PhosphorSoft, Count };
 struct DensityDuration {

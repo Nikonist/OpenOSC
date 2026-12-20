@@ -45,6 +45,9 @@ struct SpectrumStorage {
         // Transient time-view raster data. A row index fits in a byte.
         uint16_t rowQ4[2][256];
         uint32_t strip[2][256], rows[256];
+        // Short vector columns retain sample order for the segment dwell integral.
+        int32_t delta[256];
+        uint8_t codes[2][64];
     };
     static_assert(sizeof(Distributions) <= Capacity * sizeof(float));
     union {
