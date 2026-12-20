@@ -46,11 +46,13 @@ void KeyGuide::name(unsigned row, char *output, size_t capacity) {
     if (row & 1) i18n::format<T::KeyGuideHold>(output, capacity, label);
     else utf8::copy(output, capacity, label);
 }
-void KeyGuide::value(unsigned row, MeasurementMode mode, const ScopeKeys &keys, char *output, size_t capacity) {
+void KeyGuide::value(unsigned row, MeasurementMode mode, const ScopeKeys &keys, char *output, size_t capacity, MeterF4 f4) {
     if (row >= Rows) { if (capacity) *output = 0; return; }
     const Action action = mode == MeasurementMode::Multimeter ? Meter[row] : mode == MeasurementMode::Generator ? Generator[row]
                         : scopeShortcut(row, keys);
-    if (action.raw) utf8::copy(output, capacity, action.raw);
+    if (action.id == T::KeyGuideDmmLow && !f4.temperature)
+        utf8::copy(output, capacity, f4.currentLoop ? "mV / mA / 4-20 mA" : "mV / mA");
+    else if (action.raw) utf8::copy(output, capacity, action.raw);
     else i18n::copy(output, capacity, action.id);
 }
 TextId KeyGuide::modeName(MeasurementMode mode) {

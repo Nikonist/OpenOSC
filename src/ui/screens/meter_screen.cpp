@@ -270,12 +270,13 @@ void MeterScreen::arrangement(const DigitalArrangement &digital, const AnalogArr
     digital_ = digital; analogOrder_ = analog;
     if (shown) layout(analog_);
 }
-void MeterScreen::cards(dmm::Function function, bool beeper, bool currentInput, unsigned focus, const char *unit) {
+void MeterScreen::cards(dmm::Function function, bool beeper, bool currentInput, unsigned focus, const char *unit, MeterF4 f4) {
     // The zones stand over F1..F4: their signs say the functions, the selected one its unit; no key names.
     auto &bar = host_.parameters();
     for (unsigned i = 0; i < ParameterBar::Count; ++i) bar.item(i, "", i == focus ? unit : "");
     bar.select(focus);
-    host_.meterCards().show(function, beeper, currentInput, look_.color(MeterRole::CardActive), look_.color(MeterRole::CardInactive));
+    host_.meterCards().show(function, beeper, currentInput, look_.color(MeterRole::CardActive), look_.color(MeterRole::CardInactive),
+                            currentInput ? f4.currentLoop : f4.temperature);
     host_.meterCards().visible(true);
 }
 void MeterScreen::reading(const char *text, DataStatus state, bool standalone) {
@@ -473,7 +474,7 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
                                ? ParameterBar::Count : groups[unsigned(group)];
     char value[24];
     std::snprintf(value, sizeof value, "%s%s", (loopScaled || loopOpenScaled) && *loopCurrent ? "mA" : shownUnit, vfc ? " VFC" : "");
-    cards(function, result.kind == dmm::Kind::DiodeWithBeeper, result.currentInput || function == dmm::Function::CurrentLoop, focus, value);
+    cards(function, result.kind == dmm::Kind::DiodeWithBeeper, result.currentInput || function == dmm::Function::CurrentLoop, focus, value, context.f4);
     elements.text(ElementId::Measurements, "");
     host_.meterSummary().visible(true);
     host_.meterTrend().visible(context.display == 2);

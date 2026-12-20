@@ -1579,6 +1579,8 @@
     "meter_function_keys": "기능 키",
     "meter_function_keys_title": "기능 키",
     "meter_remember_function": "기능 저장",
+    "meter_f4_temperature": "F4 온도",
+    "meter_f4_loop": "F4 4-20 mA",
     "meter_f2_priority": "F2 우선순위",
     "meter_key_log": "기록",
     "meter_key_digits": "숫자",

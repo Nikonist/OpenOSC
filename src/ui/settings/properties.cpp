@@ -289,7 +289,8 @@ void SettingsProperties::value(unsigned row, char *output, size_t capacity) cons
                        action(row) == Action::BacklightTimeout ? "s" : "%", output, capacity);
         break;
     default:
-        if (const unsigned key = guideRow(action(row)); key < KeyGuide::Rows) KeyGuide::value(key, mode_, prefs_.scope.keys, output, capacity);
+        if (const unsigned key = guideRow(action(row)); key < KeyGuide::Rows)
+            KeyGuide::value(key, mode_, prefs_.scope.keys, output, capacity, prefs_.meter.f4);
         else PropertyList::value(row, output, capacity);
         break;
     }

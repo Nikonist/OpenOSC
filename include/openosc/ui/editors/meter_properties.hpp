@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/settings/meter_f4.hpp"
 #include "openosc/board/current.hpp"
 #include "openosc/ui/editors/property_list.hpp"
 #include "openosc/measurement/dmm/current_loop.hpp"
@@ -16,12 +17,12 @@ public:
     // menu shows them in groups (MeterMenu). Hold: its own list (MeterHoldProperties), the mode as its
     // value. VoltageWarning: its own list (MeterVoltageWarningProperties), On/Off as its value.
     // CurrentLoop: its own list (MeterCurrentLoopProperties), its span summary as its value.
-    // ReadingSize, RememberFunction and F2Priority are preferences also reached from Settings.
+    // ReadingSize and the function key settings are preferences also reached from Settings.
     // SerialOutput and DiodeTones (GitHub #49) are the board's own rows, last: shown only where the
     // board has them.
     enum Row { Range, Display, Colors, Digits, Appearance, Layout, Statistics, BarGraph, BarUnit, Relative, Hold, VoltageWarning,
                CurrentLoop, ResetStatistics, Logging, SessionLog, ThermocoupleType, JunctionSource, ColdJunction, TemperatureUnit,
-               ReadingSize, RememberFunction, F2Priority, SerialOutput, DiodeTones, Count };
+               ReadingSize, RememberFunction, F2Priority, F4Temperature, F4CurrentLoop, SerialOutput, DiodeTones, Count };
     static constexpr auto Features = board::Current::Features;
     static_assert(!Features.diodeTones || Features.dmmSerialOutput, "the shown rows are a prefix of Row");
     static constexpr unsigned VisibleRows = Features.diodeTones ? Count : Features.dmmSerialOutput ? DiodeTones : SerialOutput;
@@ -50,6 +51,8 @@ public:
     MeterProperties &readingLarge(bool large) { large_ = large; return *this; }
     bool rememberFunction() const { return remember_; }
     MeterProperties &rememberFunction(bool enabled) { remember_ = enabled; return *this; }
+    MeterF4 f4() const { return f4_; }
+    MeterProperties &f4(MeterF4 options) { f4_ = options; return *this; }
     unsigned f2Priority() const { return f2Priority_; } // MeterPreferences::f2Priority.
     MeterProperties &f2Priority(unsigned priority) { f2Priority_ = uint8_t(priority); return *this; }
     MeterProperties &voltageWarning(bool enabled) { warning_ = enabled; return *this; } // Voltage warning's value.
@@ -89,6 +92,7 @@ private:
     bool statistics_, relative_, logging_,serial_,jackBusy_, bar_ = true, barUnit_ = true, session_ = false, warning_ = true, diodeTones_ = false;
     bool large_ = true, remember_ = false, tonesSilent_ = false;
     uint8_t f2Priority_ = 0;
+    MeterF4 f4_;
     uint32_t elapsedS_ = 0;
     const Theme *theme_;
     dmm::HoldMode hold_;

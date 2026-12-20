@@ -1763,6 +1763,8 @@
     "meter_function_keys": "Funktionstasten",
     "meter_function_keys_title": "FUNKTIONSTASTEN",
     "meter_remember_function": "Funktion merken",
+    "meter_f4_temperature": "F4 Temperatur",
+    "meter_f4_loop": "F4 4-20 mA",
     "meter_f2_priority": "F2-Priorität",
     "meter_key_log": {"full": "Aufzeichnung", "short": "Aufzeichn."},
     "meter_key_digits": "Ziffern",

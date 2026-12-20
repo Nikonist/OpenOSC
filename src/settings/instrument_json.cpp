@@ -440,6 +440,9 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
         !boolean(meter, "bar_scale_unit", output.meter.barUnit) || !boolean(meter,"auto",output.meter.automatic) ||
         !number(meter,"range_index",output.meter.range) || !choice(meter, "face", output.meter.face, faces) ||
         !choice(meter, "palette", output.meter.palette, palettes) || !choice(meter, "appearance_preset", output.meter.preset, presets)) return false;
+    // Old files and unrecognised values keep both F4 functions available.
+    output.meter.f4.temperature = meter["f4_temperature"] | true;
+    output.meter.f4.currentLoop = meter["f4_current_loop"] | true;
     // A Statistics display saved with the statistics on (no longer offered) opens as Primary.
     if (!MeterPreferences::displayOffered(output.meter.display, output.meter.statistics)) output.meter.display = 0;
     if (meter["appearance"].is<JsonObjectConst>()) appearance(meter["appearance"].as<JsonObjectConst>(), output.meter.appearance);
@@ -615,6 +618,8 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
     encodeBode(scope, values.bode);
     meter["display"] = displays[values.meter.display]; meter["statistics"] = bool(values.meter.statistics); meter["bar_graph"] = bool(values.meter.bar);
     meter["large_reading"] = values.meter.largeReading;
+    if (!values.meter.f4.temperature) meter["f4_temperature"] = false;
+    if (!values.meter.f4.currentLoop) meter["f4_current_loop"] = false;
     if (values.meterRememberFunction) meter["remember_function"] = true; // Older builds never see the key while it is off.
     if (values.meter.f2Priority && values.meter.f2Priority < MeterPreferences::F2Priorities)
         meter["f2_priority"] = f2Priorities[values.meter.f2Priority]; // Only a chosen function: Default is the key absent.

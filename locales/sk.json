@@ -1848,6 +1848,8 @@
         "meter_function_keys": "Funkčné klávesy",
         "meter_function_keys_title": "FUNKČNÉ KLÁVESY",
         "meter_remember_function": "Zapamätať funkciu",
+        "meter_f4_temperature": "F4 Teplota",
+        "meter_f4_loop": "F4 4-20 mA",
         "meter_f2_priority": "Priorita F2",
         "meter_key_log": "Záznam",
         "meter_key_digits": "Číslice",

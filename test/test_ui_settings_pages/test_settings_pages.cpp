@@ -309,6 +309,17 @@ void test_dmm_function_memory_setting_round_trip() {
             TEST_ASSERT_EQUAL_UINT(priority, decoded.meter.f2Priority);
         }
     }
+    TEST_ASSERT_TRUE(initial.meter.f4.temperature && initial.meter.f4.currentLoop);
+    for (const MeterF4 f4 : {MeterF4{false, true}, MeterF4{true, false}, MeterF4{false, false}, MeterF4{}}) {
+        initial.meter.f4 = f4;
+        const size_t bytes = PreferencesJson::encode(initial, json, sizeof json);
+        TEST_ASSERT_GREATER_THAN_UINT(0, bytes);
+        TEST_ASSERT_EQUAL(!f4.temperature, std::strstr(json, "\"f4_temperature\"") != nullptr);
+        TEST_ASSERT_EQUAL(!f4.currentLoop, std::strstr(json, "\"f4_current_loop\"") != nullptr);
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, bytes, decoded));
+        TEST_ASSERT_EQUAL(f4.temperature, decoded.meter.f4.temperature);
+        TEST_ASSERT_EQUAL(f4.currentLoop, decoded.meter.f4.currentLoop);
+    }
     initial.meter.f2Priority = MeterPreferences::F2Priorities;
     TEST_ASSERT_FALSE(initial.valid());
 }

@@ -1893,6 +1893,8 @@
         "meter_function_keys": {"full": "Функціональні клавіші", "short": "Клавіші F"},
         "meter_function_keys_title": {"full": "ФУНКЦІОНАЛЬНІ КЛАВІШІ", "short": "КЛАВІШІ F"},
         "meter_remember_function": "Памʼятати функцію",
+        "meter_f4_temperature": "F4 Температура",
+        "meter_f4_loop": "F4 4-20 mA",
         "meter_f2_priority": "Пріоритет F2",
         "meter_key_log": "Запис",
         "meter_key_digits": "Цифри",

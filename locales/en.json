@@ -2097,6 +2097,8 @@
         "meter_function_keys": "Function keys",
         "meter_function_keys_title": "FUNCTION KEYS",
         "meter_remember_function": "Remember function",
+        "meter_f4_temperature": "F4 Temperature",
+        "meter_f4_loop": "F4 4-20 mA",
         "meter_f2_priority": "F2 priority",
         "meter_key_log": "Log",
         "meter_key_digits": "Digits",

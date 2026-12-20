@@ -433,6 +433,8 @@ private:
     void meterRangePress(uint32_t now); // AUTO/RANGE's qualified press on the DMM screen: the stroke's 20.
     bool meterRangeContext() const;     // The DMM screen takes AUTO/RANGE (no panel, menu, Remote).
     // The function pop-up (GitHub #395): armed by an accepted F1-F4, shown once the DMM reports another function.
+    dmm::Function recalledMeterFunction(dmm::Function function) const;
+    bool selectSavedMeterFunction();
     MeterFunctionPopup::Mode meterMode() const;
     bool meterFunctionChosen(bool accepted, MeterFunctionPopup::Mode origin, uint32_t now);
     void serviceMeterFunctionPopup(uint32_t now);
@@ -703,7 +705,7 @@ private:
     ui::MeterProperties meterEditor_{dmm::Result{}};
     ui::MeterMenu meterMenu_{meterEditor_}; // The page of meterEditor_ the DMM panel shows.
     ui::MeterMenu::Page meterSettingsPage_ = ui::MeterMenu::Page::Count; // The page Settings opened (Count: none).
-    uint8_t meterRootRow_ = 0;       // The first page's row a group or shortcut left from.
+    uint8_t meterRootEntry_ = 0; // F4 visibility can move a group's row before Back.
     bool meterDigitsShortcut_ = false; // F2 Digits' size list is open: its end returns to the first page.
     bool sessionsFromLogging_ = false, sessionsFromSettings_ = false;
     ui::MeterAppearanceProperties appearanceEditor_;

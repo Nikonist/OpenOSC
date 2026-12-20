@@ -20,14 +20,14 @@ void ApplicationController::serviceInstruments(uint32_t now) {
     if (data_.dmmRestarts() != dmmRestarts_) { // The chip restarted in its default function.
         dmmRestarts_ = data_.dmmRestarts();
         if (data_.meterEnabled()) {
-            meterRestore_.arm(data_.selectDmmFunction(dmm::Function(prefs_.meterFunction)));
+            meterRestore_.arm(selectSavedMeterFunction());
             if (visible) view_.notify(Tooltip::Critical, tr(TextId::MsgDmmStoppedRespondingRestarted), now);
         }
     }
     if (data_.dmmReselects() != dmmReselects_) {
         dmmReselects_ = data_.dmmReselects();
         if (data_.meterEnabled())
-            meterRestore_.arm(data_.selectDmmFunction(dmm::Function(prefs_.meterFunction)));
+            meterRestore_.arm(selectSavedMeterFunction());
     }
     const auto selection = data_.dmmCommandStatus();
     if (serialWatched_ && !data_.meterSerial().enabled()) {

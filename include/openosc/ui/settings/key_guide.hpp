@@ -2,6 +2,7 @@
 #include "openosc/i18n/text.hpp"
 #include "openosc/instrument/mode.hpp"
 #include "openosc/settings/scope_keys.hpp"
+#include "openosc/settings/meter_f4.hpp"
 #include <cstddef>
 
 namespace openosc::ui {
@@ -14,7 +15,7 @@ public:
     enum class Key : uint8_t { F1, F2, F3, F4, Mode, Menu, Hold, Rel, Auto, Count };
     static constexpr unsigned Rows = 2 * unsigned(Key::Count);
     static void name(unsigned row, char *output, size_t capacity);    // "F2", "F2 hold" (the key as printed).
-    static void value(unsigned row, MeasurementMode mode, const ScopeKeys &keys, char *output, size_t capacity);
+    static void value(unsigned row, MeasurementMode mode, const ScopeKeys &keys, char *output, size_t capacity, MeterF4 f4 = {});
     static TextId modeName(MeasurementMode mode);                      // The page's header: whose keys.
     static TextId resetName(ScopeKeys::Reset reset);                   // The F2 hold's destinations,
     static TextId shortcutName(ScopeKeys::Shortcut shortcut);          // the F4 hold's.

@@ -1690,6 +1690,8 @@
         "meter_function_keys": "Functietoetsen",
         "meter_function_keys_title": "FUNCTIETOETSEN",
         "meter_remember_function": "Functie onthouden",
+        "meter_f4_temperature": "F4 Temperatuur",
+        "meter_f4_loop": "F4 4-20 mA",
         "meter_f2_priority": "F2-prioriteit",
         "meter_key_log": "Logging",
         "meter_key_digits": "Cijfers",

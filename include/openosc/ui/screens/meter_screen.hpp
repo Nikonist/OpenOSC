@@ -57,7 +57,7 @@ private:
     int signBaseline() const;
     void centre(); // Digital: the digits (and the AC frequency) centred under the sign row.
     void meta(); // Digital: the meta group left of the unit above the digits (or at the edge), the jacks clear of it.
-    void cards(dmm::Function function, bool beeper, bool currentInput, unsigned focus, const char *unit);
+    void cards(dmm::Function function, bool beeper, bool currentInput, unsigned focus, const char *unit, MeterF4 f4 = {});
     unsigned face_ = 0, palette_ = 0;
     MeterAppearance appearance_;
     MeterLook look_;

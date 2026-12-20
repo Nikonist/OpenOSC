@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/settings/meter_f4.hpp"
 #include "openosc/measurement/meter_function.hpp"
 #include "openosc/measurement/dmm/current_loop.hpp"
 #include "openosc/measurement/dmm/hold.hpp"
@@ -71,6 +72,7 @@ struct MeterPreferences {
     // then Resistance, Continuity, Diode and Capacitance (dmm::Function from Resistance on).
     static constexpr uint8_t F2Priorities = 5;
     uint8_t f2Priority = 0;
+    MeterF4 f4;
     uint8_t face = 0, palette = 0; // ui::MeterStyles: IBM/Mono/Segment, Dark/Amber/Paper.
     // The Statistics display is offered only with the `statistics` setting off: with it on, Primary
     // already shows MIN/MAX/AVG.
