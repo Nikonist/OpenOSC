@@ -96,14 +96,16 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
     uint32_t mathPoints = 0;
     // Columns reduced ahead (ColumnCache, while the display waited) for this frame and window.
     const unsigned ready = cache ? cache->ready(frame.metadata(), viewport_) : 0;
+    const bool aggregate = viewport_.aggregates();
+    const bool points = !aggregate && options_.style == Style::Points;
     for (unsigned c = 0; c < 3; ++c) {
         auto &trace = storage_.traces[c];
         trace.enabled = source.enabled(c);
+        trace.sparsePoints = points;
         trace.clippedTop = trace.clippedBottom = false;
         trace.adcClipped = false;
         trace.zero = axes_[c].origin;
     }
-    const bool aggregate = viewport_.aggregates();
     const bool pairsMath = source.enabled(math) && frame.pairs();
     const bool showFirst = source.enabled(0), showSecond = source.enabled(1);
     // A Roll record keeps its envelope: Adaptive decides from the whole screen's noise, so a change of
@@ -203,7 +205,17 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
     // Compute each column boundary once.
     std::optional<Viewport::Columns> columns;
     if (aggregate) columns.emplace(viewport_, 0, frame.metadata().samples);
+    else {
+        // The readouts and Points use the same inclusive window. Clip before mapping to
+        // pixels so that a sample just outside the record window cannot round onto an edge.
+        const int64_t first = -Viewport::floorSample(-viewport_.startQ16);
+        const int64_t end = Viewport::floorSample(viewport_.startQ16 + int64_t(viewport_.spanQ16)) + 1;
+        screen.first = uint32_t(std::clamp<int64_t>(first, 0, frame.metadata().samples));
+        screen.last = uint32_t(std::clamp<int64_t>(end, 0, frame.metadata().samples));
+    }
     uint32_t boundary = columns ? columns->boundary() : 0;
+    uint32_t sample = screen.first;
+    unsigned nextX = points && sample < screen.last ? viewport_.sampleX(sample) : viewport_.width;
     for (unsigned x = 0; x < viewport_.width; ++x) {
         Bucket bucket[3];
         if (aggregate) {
@@ -212,12 +224,15 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
             const uint32_t last = boundary = columns->boundary();
             if (!collect(x, first, last, bucket)) return false;
             readout(first, last, bucket);
-        } else {
+        } else if (!points || x == nextX) {
             int32_t values[3];
-            if (source.interpolate(viewport_.position(x), values))
+            // A sparse window has at most one acquired point per column. Use the exact
+            // sample at its own X, leaving intervening columns Missing (#673).
+            if (points ? source.sample(sample, values) : source.interpolate(viewport_.position(x), values))
                 for (unsigned c = 0; c < 3; ++c)
                     if (source.enabled(c))
                         bucket[c].push(values[c]);
+            if (points && ++sample < screen.last) nextX = viewport_.sampleX(sample);
         }
         if (adaptive)
             for (unsigned c = 0; c < 2; ++c) if (source.enabled(c) && bucket[c].count) {
@@ -354,9 +369,6 @@ void Model::screenSeries(const scope::FrameView &frame, const Source &source, sc
     if (screen.aggregated) {
         screen.samplesPerSecond = rate * viewport_.width * 65536.0 / double(viewport_.spanQ16 + 65536);
     } else {
-        const int64_t a = std::max<int64_t>(0, -Viewport::floorSample(-viewport_.startQ16));
-        const int64_t b = std::min<int64_t>(m.samples, Viewport::floorSample(viewport_.startQ16 + int64_t(viewport_.spanQ16)) + 1);
-        screen.first = uint32_t(std::min<int64_t>(a, m.samples)); screen.last = uint32_t(std::max<int64_t>(a, b));
         screen.samplesPerSecond = rate;
         for (unsigned c = 0; c < 2; ++c) {
             if (!source.enabled(c)) continue;

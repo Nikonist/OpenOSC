@@ -84,7 +84,8 @@ void Painter::traces() {
         return;
     }
     if (model_.hasReference())
-        trace(s.reference, palette_.reference, 160, 1, Style::Vectors, model_.referenceOffset(), true);
+        trace(s.reference, palette_.reference, 160, 1, s.reference.sparsePoints ? Style::Points : Style::Vectors,
+              model_.referenceOffset(), true);
     // Each layer back to front: the selected channel last, over the other.
     const auto order = model_.traceOrder();
     if (o.glow)

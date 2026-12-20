@@ -173,5 +173,6 @@ struct Trace {
     int16_t zero = 0;
     bool enabled = false, clippedTop = false, clippedBottom = false, adcClipped = false;
     bool mean = false; // Its columns show the average of their samples (HD or frame averaging), not their extremes.
+    bool sparsePoints = false; // A captured reference must still draw isolated samples after a style change.
 };
 } // namespace openosc::plot

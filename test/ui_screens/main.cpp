@@ -823,6 +823,54 @@ int main(int argc, char **argv) {
         }
         std::puts("Auto HD/Peak: a clean Single after a noisy RUN shows aHD, graded and not, after a repaint too");
     }
+    { // #673: 16 MHz at 100 MS/s and 25 ns/div. Only 25 ADC samples fall in this window.
+        static uint16_t sine[Samples];
+        for (unsigned i = 0; i < Samples; ++i)
+            sine[i] = uint8_t(std::lround(80 * std::sin(2 * 3.141592653589793 * i * 16 / 100)));
+        const uint16_t *input[] = {sine, nullptr, nullptr, nullptr};
+        auto fast = metadata;
+        fast.channels[1].enabled = false;
+        fast.channels[0].millivoltsPerDivision = 200;
+        fast.channels[0].voltsPerCode = .005;
+        fast.samplesPerSecond = {100000000, 1};
+        fast.timebaseNs = 25;
+        fast.triggerIndex = Samples / 2;
+        const scope::FrameView record(fast, input, Samples);
+        view.build(theme);
+        view.measurement(ApplicationState{});
+        view.scopeSettings(fast, 0);
+        auto options = view.waveform().options();
+        options.interpolation = plot::Interpolation::Linear;
+        options.lockTrigger = true;
+        options.centerHeldTrigger = true;
+        const auto &model = view.waveform().model();
+        for (auto style : {plot::Style::Vectors, plot::Style::Points, plot::Style::Envelope}) {
+            options.style = style;
+            if (!view.waveform().configure(options)) return 1;
+            view.capture(record, true, 0, DataStatus::Ok);
+            lv_refr_now(display);
+            const auto &window = model.viewport();
+            const auto &trace = model.storage().traces[0];
+            unsigned count = 0;
+            for (unsigned x = 0; x < window.width; ++x) count += trace.columns[x].first != plot::Missing;
+            if (!model.hasFrame() || count != (style == plot::Style::Points ? 25u : window.width)) {
+                std::printf("16 MHz trace style %u FAILED: %u occupied columns\n", unsigned(style), count);
+                return 1;
+            }
+            if (style == plot::Style::Points) {
+                for (unsigned i = Samples / 2 - 12; i <= Samples / 2 + 12; ++i) {
+                    const int x = window.sampleX(i);
+                    if (x < 0 || unsigned(x) >= window.width ||
+                        trace.columns[x].last != model.axis(0).pixel(int8_t(sine[i]) * 256)) {
+                        std::printf("16 MHz Points FAILED at sample %u, x=%d\n", i, x);
+                        return 1;
+                    }
+                }
+            }
+            if (screenshots) bmp(directory + "/scope-16MHz-" +
+                (style == plot::Style::Points ? "points" : style == plot::Style::Vectors ? "vectors" : "envelope") + ".bmp");
+        }
+    }
     if (!waterfallView(view, display, theme, metadata, banks, Samples)) return 1;
     if (!meterPalettes(view, display, theme)) return 1;
     if (!generatorStates(view, theme)) return 1;

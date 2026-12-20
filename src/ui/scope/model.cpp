@@ -52,8 +52,12 @@ bool Model::configure(const Options &options) {
         if (!options_.sameTransform(options)) {
             clearHistory();
             reference_ = false;
+        } else if (options_.persistenceMs != options.persistenceMs ||
+                   (valid_ && !viewport_.aggregates() && (options.mode == Mode::Time || options.mode == Mode::SpectrumOverlay) &&
+                    (options_.style == Style::Points) != (options.style == Style::Points))) {
+            // Interpolated columns and isolated samples cannot share trails, peaks or averages.
+            clearHistory();
         }
-        if (options_.persistenceMs != options.persistenceMs) clearHistory();
     }
     if (options_.peakHold != options.peakHold)
         for (auto &trace : storage_.peaks)
