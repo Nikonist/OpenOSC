@@ -1374,7 +1374,7 @@
         "arbitrary_module_codes": "Códigos 8 bits",
         "arbitrary_module_codes_detail": {
             "full": "AWG 0-4095 en bytes del módulo 0-255",
-            "short": "AWG: códigos 0-4095 como bytes 0-255"
+            "short": "AWG 0-4095 en bytes 0-255"
         },
         "level_module_nominal": {
             "full": "Amplitud {volts} V, nominal del módulo",
