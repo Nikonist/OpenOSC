@@ -108,6 +108,9 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
     case GridBrightness:
         options.gridBrightness = Brightness::step(options.gridBrightness, direction, Brightness::LowestGrid);
         break;
+    case TriggerLines:
+        options.triggerLinesOnFocus = !options.triggerLinesOnFocus;
+        break;
     case SquareGrid:
         options.squareGrid = !options.squareGrid;
         break;
@@ -116,6 +119,9 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
         break;
     case Average:
         cycle(options.averaging, direction, averages);
+        break;
+    case GeneratorDetails:
+        options.showGeneratorDetails = !options.showGeneratorDetails;
         break;
     case PeakHold:
         options.peakHold = !options.peakHold;
@@ -129,6 +135,9 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
         break;
     case Visible: case Invert: case Gain: case Position:
         adjustChannel(c, row, direction);
+        break;
+    case PairedCursors:
+        cursor.paired = !cursor.paired;
         break;
     case TimeCursors:
         cursor.time = !cursor.time;

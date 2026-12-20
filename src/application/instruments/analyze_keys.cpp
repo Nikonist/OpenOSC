@@ -133,7 +133,7 @@ bool ApplicationController::scopeMenuBack() {
     }
     if (popScopeReturn()) return true;
     if (scopeFromSettings_) { scopeFromSettings_ = false; returnToSettings(); return true; }
-    // The F4 hold's cursor settings (the section alone, nothing under it): the Cursor card on return.
+    // The cursor settings shortcut (the section alone, nothing under it): the Cursor card on return.
     const bool cursorShortcut = panel_ == Panel::Display && sectionDirect_ && plotControls_.group == Group::Cursors;
     closePanel();
     if (cursorShortcut) focusCursors();
@@ -328,11 +328,6 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
     case Actions::Acquisition: pushScopeReturn(); openAcquisition(ui::AcquisitionEditor::Timebase); return;
     case Actions::Decoder: pushScopeReturn(); openDecoder(0); return; // Protocol: Off until chosen.
     case Actions::Bode: openBode(now); return; // Its own panel (its Back: openAnalyze), or a notice why not.
-    case Actions::Waveforms: // Files & USB's list of saved waveforms; its Back returns here (leaveCaptures).
-        pushScopeReturn();
-        openCaptures(now);
-        if (panel_ != Panel::Captures) popScopeReturn(); // Refused (said): the page stays, on its row.
-        return;
     default:
         if (analyzeAction(action, now)) closePanel();
         return;
@@ -345,7 +340,9 @@ bool ApplicationController::analyzeAction(unsigned row, uint32_t now, const Menu
     case Actions::ResetPan: resetPan(now); return true;
     case Actions::TriggerMidpoint: return triggerMidpoint(now, false, remote);
     case Actions::CenterTrigger: return centerTrigger(now, remote);
-    case Actions::ResetZoom: return resetView(now); // As the F2 hold: Home view or Reset zoom & pan.
+    case Actions::ResetZoom:
+        // Keep the original Home behaviour unless the user explicitly chose the zoom-only reset.
+        return resetView(prefs_.scope.keys.destination(ScopeKeys::F2) != ScopeKeys::Shortcut::ZoomPan, now);
     case Actions::ArmSingle: {
         auto request = data_.scopeRequest(); request.trigger.mode = scope::TriggerMode::Single;
         if (remote) remote->releaseCapture(); // Arming starts another capture in either trigger mode.
@@ -366,7 +363,7 @@ bool ApplicationController::analyzeAction(unsigned row, uint32_t now, const Menu
     default: return false;
     }
 }
-// Both channels' zero lines to the middle of the plot: Analyze -> Center channels and the F2 hold,
+// Both channels' zero lines to the middle of the plot: Analyze -> Center channels and Home view,
 // as on the factory firmware: both analog zeros to the middle (80) and both digital positions to
 // 500. HOLD (issue #501): both are staged for the next capture, and the view RUN returns to takes
 // 500. The record on show is not re-captured and its metadata never change, so its digital

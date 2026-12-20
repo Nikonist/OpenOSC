@@ -136,6 +136,12 @@ bool PreferencesJson::parse(const char *input, size_t bytes, Preferences &output
         if (index == 3) return false;
         candidate.batteryDisplay = index;
     }
+    // display.battery_color (GitHub #502): a ColorCatalog key; absent, "default" or an unknown name:
+    // the screen's own colour, as the DMM voltage warning's colour reads.
+    if (const char *name = indicators["battery_color"].as<const char *>()) {
+        const uint8_t named = ColorCatalog::byKey(name);
+        candidate.batteryColor = named < ColorCatalog::Swatches ? named : ColorValue::Inherit;
+    }
     { // power: the battery display trim (GitHub #107); absent in older files: none.
         int gain = 0, offset = 0;
         const auto power = root["power"].as<JsonObjectConst>();
@@ -150,6 +156,10 @@ bool PreferencesJson::parse(const char *input, size_t bytes, Preferences &output
         while (index < Preferences::UsbControllerCount && std::strcmp(name, usbControllers[index])) ++index;
         if (index == Preferences::UsbControllerCount) return false;
         candidate.usbController = index;
+    }
+    if (usb.containsKey("legacy_identity")) { // GitHub #551: older files keep the profile identity.
+        if (!usb["legacy_identity"].is<bool>()) return false;
+        candidate.legacyIdentity = usb["legacy_identity"].as<bool>();
     }
     // companion: Wireless Module retention (power, Wi-Fi mode, whether one is fitted). Absent in older
     // files, or a value this firmware does not know: power off, mode off, none fitted. Never a reason to
@@ -297,10 +307,12 @@ size_t PreferencesJson::encode(const Preferences &values, char *output, size_t c
     if (values.utcOffsetQuarters) document["utc_offset_minutes"] = companion::TimeZone::minutes(values.utcOffsetQuarters); // UTC: as older files.
     document["hold_ms"] = values.holdMs();
     document["display"]["battery"] = batteryDisplays[values.batteryDisplay];
+    if (values.batteryColor < ColorCatalog::Swatches) document["display"]["battery_color"] = ColorCatalog::swatch(values.batteryColor).key;
     document["power"]["battery_gain_permille"] = int(values.batteryGainPermille);
     document["power"]["battery_offset_mv"] = int(values.batteryOffsetMv);
     if (values.idle.wake != IdleSettings::Wake::Off) document["power"]["wake"] = IdleSettings::WakeKeys[unsigned(values.idle.wake)];
     document["usb"]["controller"] = usbControllers[values.usbController];
+    if (!values.legacyIdentity) document["usb"]["legacy_identity"] = false;
     // companion: Wireless Module retention. Written only when it differs from the defaults (power off,
     // mode off, none fitted), so default settings and older files stay unchanged.
     if (values.companionState) {

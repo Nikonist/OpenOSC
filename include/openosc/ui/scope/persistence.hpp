@@ -22,12 +22,15 @@ public:
     // The graded channels (bit 0 CH1, bit 1 CH2): a change clears every plane (the layout may change).
     void grade(uint8_t channels, uint8_t phosphor = 0);
     bool graded(unsigned channel) const { return channel<2 && (graded_&(1U<<channel)); }
-    // These planes are replaced on each projection, including a reprojected HOLD.
+    // Phosphor uses the same packed plane for a short, trigger-aligned exposure.
     bool phosphor() const { return phosphor_ != 0; }
     bool phosphor(unsigned channel) const { return channel < 2 && (phosphor_ & (1U << channel)); }
     bool accumulates() const { return graded_ != phosphor_; }
-    void clearPhosphor(unsigned channel) { if (phosphor(channel)) clearPlane(channel); }
-    void writePhosphor(unsigned channel, unsigned word, unsigned top, unsigned bottom, uint32_t *strip);
+    void clearPhosphor(unsigned channel) {
+        if (phosphor(channel)) { clearPlane(channel); restartDensityClock(channel); }
+    }
+    unsigned beginPhosphor(unsigned channel, bool stream, uint32_t now);
+    void writePhosphor(unsigned channel, unsigned word, unsigned top, unsigned bottom, uint32_t *strip, unsigned shift);
     // Density levels: 0 never crossed; a first crossing sets 2, and level n counts about 2^(n-2)
     // crossings. Each fresh record draws one gate (3..15, gate g with probability 2^-(g-2)): every
     // pixel it crosses below the gate steps up by one. So a path every record crosses climbs one

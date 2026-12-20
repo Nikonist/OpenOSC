@@ -29,15 +29,17 @@ unsigned MeterCards::signs(unsigned index, S (&output)[MaximumSigns]) const {
     case 1: output[0] = S::Ohm; output[1] = S::Continuity; output[2] = S::Diode; output[3] = S::Capacitor; return 4;
     case 2: output[0] = S::AmpsDc; output[1] = S::AmpsAc; return 2;
     case 3:
-        if (currentInput_) { output[0] = S::MilliampsDc; output[1] = S::MilliampsAc; output[2] = S::CurrentLoop; return 3; }
-        output[0] = S::MillivoltsDc; output[1] = S::MillivoltsAc; output[2] = S::Temperature;
-        return 3;
+        output[0] = currentInput_ ? S::MilliampsDc : S::MillivoltsDc;
+        output[1] = currentInput_ ? S::MilliampsAc : S::MillivoltsAc;
+        output[2] = currentInput_ ? S::CurrentLoop : S::Temperature;
+        return showExtra_ || output[2] == active_ ? 3 : 2;
     default: return 0;
     }
 }
-void MeterCards::show(dmm::Function active, bool beeper, bool currentInput, uint32_t highlight, uint32_t muted) {
+void MeterCards::show(dmm::Function active, bool beeper, bool currentInput, uint32_t highlight, uint32_t muted, bool showExtra) {
     const auto symbol = FunctionSymbols::of(active, beeper);
-    if (symbol == active_ && currentInput == currentInput_ && highlight == highlight_ && muted == muted_) return;
+    if (symbol == active_ && showExtra == showExtra_ && currentInput == currentInput_ && highlight == highlight_ && muted == muted_) return;
+    showExtra_ = showExtra;
     active_ = symbol; currentInput_ = currentInput; highlight_ = highlight; muted_ = muted;
     for (auto *row : rows_) if (row) lv_obj_invalidate(row);
 }

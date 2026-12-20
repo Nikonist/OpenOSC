@@ -40,10 +40,12 @@ public:
         return a.millivoltsPerDivision != b.millivoltsPerDivision || a.probeNumerator != b.probeNumerator ||
                a.probeDenominator != b.probeDenominator;
     }
-    // Whether the next capture's time/div differs from the one the record is shown at: a held record
-    // already follows the next time/div (Options::heldTimebaseNs, issue #7), so that one is not pending.
-    static bool timePending(const scope::FrameMetadata &record, const Options &options, const scope::FrameMetadata &next) {
-        return (options.heldTimebaseNs ? options.heldTimebaseNs : record.timebaseNs) != next.timebaseNs;
+    // HOLD follows the next time/div (#7), except when the record cannot show such a short
+    // window. Keep the actual axis and identify the staged preset separately (#628).
+    static bool timePending(const scope::FrameMetadata &record, const Options &options, const scope::FrameMetadata &next,
+                            const Viewport &view) {
+        if (!options.heldTimebaseNs) return record.timebaseNs != next.timebaseNs;
+        return options.heldTimebaseNs != next.timebaseNs || view.sampleLimited(record, options);
     }
 };
 } // namespace openosc::plot

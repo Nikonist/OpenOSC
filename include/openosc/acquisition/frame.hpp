@@ -238,6 +238,14 @@ struct ColumnStats {
     int16_t first = 0, last = 0, low = 0, high = 0;
     int32_t sum = 0; // 524288 codes of 128 fit.
     uint32_t lowAt = 0, highAt = 0, count = 0;
+    [[gnu::always_inline]] void add(int16_t code) {
+        if (!count) first = low = high = code;
+        if (code < low) { low = code; lowAt = count; }
+        if (code > high) { high = code; highAt = count; }
+        last = code;
+        sum += code;
+        ++count;
+    }
 };
 class FrameView::Cursor {
     friend class FrameView;

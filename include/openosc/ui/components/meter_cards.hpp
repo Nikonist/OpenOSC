@@ -15,7 +15,7 @@ public:
     static constexpr int SignHeight = 14, Inset = 4, Gap = 3, MaximumSigns = 4;
     void create(ParameterBar &bar);
     void visible(bool value);
-    void show(dmm::Function active, bool beeper, bool currentInput, uint32_t highlight, uint32_t muted);
+    void show(dmm::Function active, bool beeper, bool currentInput, uint32_t highlight, uint32_t muted, bool showExtra = true);
     // The signs of card `index` (tests: what is drawn where).
     unsigned signs(unsigned index, FunctionSymbols::Symbol (&output)[MaximumSigns]) const;
     lv_obj_t *row(unsigned index) const { return index < ParameterBar::Count ? rows_[index] : nullptr; }
@@ -26,7 +26,7 @@ private:
     lv_obj_t *rows_[ParameterBar::Count]{};
     ParameterBar *bar_ = nullptr; // Shows and hides the rows (under a context: at its release).
     FunctionSymbols::Symbol active_ = FunctionSymbols::Symbol::Unknown;
-    bool currentInput_ = false;
+    bool currentInput_ = false, showExtra_ = true;
     uint32_t highlight_ = 0, muted_ = 0;
 };
 } // namespace openosc::ui

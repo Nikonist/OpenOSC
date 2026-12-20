@@ -6,6 +6,7 @@
         "english": "Ukrainian"
     },
     "strings": {
+        "controls_generator_details": "Дані генератора",
         "back": "Назад",
         "on": "Увімк.",
         "off": "Вимк.",
@@ -134,6 +135,7 @@
             "short": "Лічильник угорі"
         },
         "settings_battery": "Батарея",
+        "settings_battery_color": "Колір батареї",
         "settings_clock_indicator": {
             "full": "Індикатор тактової частоти",
             "short": "Індикатор такту"
@@ -170,6 +172,7 @@
         "settings_f2_hold": "Утримання F2",
         "settings_f4_hold": "Утримання F4",
         "settings_keep_scope_zoom": "Зберігати масштаб",
+        "settings_channel_menu_cycle": "MENU змінює параметри каналу",
         "settings_invert_scale_keys": {
             "full": "Інверсія стрілок V/под і час/под",
             "short": "Інверсія стрілок F1"
@@ -412,8 +415,8 @@
             "short": "Зміщення АЦП HIGH"
         },
         "header_scope_keys": {
-            "full": "AUTO і утримання F2/F4 на екрані осцилографа",
-            "short": "AUTO і утримання F2/F4"
+            "full": "AUTO і утримання F1-F4 на екрані осцилографа",
+            "short": "AUTO і утримання F1-F4"
         },
         "storage_nor": "Зовнішня NOR: {size} MiB",
         "storage_fat_mounted": "FAT: підключено",
@@ -1532,6 +1535,8 @@
         "controls_trace": "Промінь",
         "controls_grid": "Сітка",
         "controls_grid_brightness": "Яскравість сітки",
+        "controls_trigger_lines": "Лінії тригера",
+        "controls_only_f3": "Лише F3",
         "controls_square_grid": "Квадратна сітка",
         "controls_persistence": "Післясвічення",
         "controls_average": "Усереднення",
@@ -1546,6 +1551,7 @@
         "controls_invert": "CH{channel} інверсія",
         "controls_digital_gain": "CH{channel} цифр. підсилення",
         "controls_digital_offset": "CH{channel} цифр. зміщення",
+        "controls_paired_cursors": "F4 за парами A/B",
         "controls_time_cursors": "Курсори часу",
         "controls_frequency_cursors": "Курсори частоти",
         "controls_voltage_cursors": "Курсори напруги",
@@ -1892,6 +1898,8 @@
         "meter_function_keys": {"full": "Функціональні клавіші", "short": "Клавіші F"},
         "meter_function_keys_title": {"full": "ФУНКЦІОНАЛЬНІ КЛАВІШІ", "short": "КЛАВІШІ F"},
         "meter_remember_function": "Памʼятати функцію",
+        "meter_f4_temperature": "F4 Температура",
+        "meter_f4_loop": "F4 4-20 mA",
         "meter_f2_priority": "Пріоритет F2",
         "meter_key_log": "Запис",
         "meter_key_digits": "Цифри",
@@ -1959,6 +1967,7 @@
         "key_guide_dmm_low": "mV, температура або mA",
         "clear_screenshots_notice": "Знімки PNG/BMP у {directory}: {count}",
         "clear_waveforms_notice": "Осцилограми CSV/RAW у {directory}: {count}; інші файли залишаться",
+        "scope_card_next_pair": "Наст. пара",
         "scope_card_next_line": {"full": "Наступна лінія", "short": "Наст. лінія"},
         "scope_analog_zero_hint": "Апаратний нуль входу. Зсуває діапазон АЦП для нових записів.",
         "scope_analog_zero_hint_held": "Апаратний нуль входу. Застосується після RUN.",

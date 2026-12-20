@@ -21,7 +21,7 @@ constexpr int MarkDash = 2, MarkGap = 2; // A HOLD's two dashed lines: their das
 constexpr unsigned ValueDivisions = 4; // About this many round value steps over the window's range.
 constexpr uint8_t BreakFlag = 0x80; // An overload with valid readings in the same column.
 constexpr uint8_t BreakRow = 254; // An overload with no valid readings.
-static_assert(MeterTrend::PlotHeight < BreakRow - BreakFlag);
+static_assert(MeterTrend::PlotHeight + MeterTrend::ExtraHeight < BreakRow - BreakFlag);
 void duration(unsigned seconds, char *output, size_t capacity) { // "2 s", "5 min", "1 h".
     if (seconds >= 3600 && seconds % 3600 == 0) std::snprintf(output, capacity, "%u h", seconds / 3600);
     else if (seconds >= 60 && seconds % 60 == 0) std::snprintf(output, capacity, "%u min", seconds / 60);
@@ -51,7 +51,8 @@ void MeterTrend::drawPlot(lv_event_t *event) {
     auto *layer = lv_event_get_layer(event);
     lv_area_t whole;
     lv_obj_get_coords(self.plot_, &whole);
-    const lv_area_t area = {whole.x1, whole.y1, whole.x2, whole.y1 + PlotHeight - 1};
+    const int plotHeight = lv_area_get_height(&whole) - LabelHeight + AxisOverlap;
+    const lv_area_t area = {whole.x1, whole.y1, whole.x2, whole.y1 + plotHeight - 1};
     const Texts &texts = *self.texts_;
     lv_draw_rect_dsc_t background;
     lv_draw_rect_dsc_init(&background);
@@ -60,7 +61,7 @@ void MeterTrend::drawPlot(lv_event_t *event) {
     lv_draw_line_dsc_t line;
     lv_draw_line_dsc_init(&line);
     line.color = lv_color_hex(self.gridColor_); line.width = 1;
-    const int top = area.y1 + Inset, height = PlotHeight - 2 * Inset;
+    const int top = area.y1 + Inset, height = plotHeight - 2 * Inset;
     const auto draw = [&](int y, int32_t from) {
         line.p1 = {lv_value_precise_t(from), lv_value_precise_t(y)};
         line.p2 = {lv_value_precise_t(area.x2), lv_value_precise_t(y)};
@@ -156,11 +157,11 @@ void MeterTrend::drawPlot(lv_event_t *event) {
     extremum(texts.maximum, area.y1 + 1);
     extremum(texts.minimum, area.y2 - LabelHeight);
     if (texts.empty)
-        text(tr(TextId::TrendNoSamples), area.x1, area.x2, area.y1 + (PlotHeight - LabelHeight) / 2, LV_TEXT_ALIGN_CENTER, self.zeroColor_);
-    const int axis = whole.y1 + AxisY; // The time axis: the span, the grid's steps (centred), Now.
+        text(tr(TextId::TrendNoSamples), area.x1, area.x2, area.y1 + (plotHeight - LabelHeight) / 2, LV_TEXT_ALIGN_CENTER, self.zeroColor_);
+    const int axis = whole.y1 + plotHeight - AxisOverlap; // The time axis: the span, the grid's steps (centred), Now.
     text(texts.span, left(texts.span, whole.x1), whole.x2, axis, LV_TEXT_ALIGN_LEFT, self.zeroColor_);
     text(texts.scale, whole.x1, whole.x2, axis, LV_TEXT_ALIGN_CENTER, self.zeroColor_);
-    text(tr(TextId::TrendNow), whole.x1, whole.x2, axis, LV_TEXT_ALIGN_RIGHT, self.zeroColor_);
+    text(*texts.end ? texts.end : tr(TextId::TrendNow), whole.x1, whole.x2, axis, LV_TEXT_ALIGN_RIGHT, self.zeroColor_);
 }
 // Column c of the window across the inside of the side borders, a column clear each side.
 int MeterTrend::columnX(const lv_area_t &area, unsigned c) {
@@ -267,19 +268,37 @@ void MeterTrend::palette(const MeterLook &look) {
 // The scale is in the value as shown (REL's offset, degF), from the window's lowest to its highest
 // reading; the curve's rows are kept (rows_) and redrawn only on a change.
 void MeterTrend::update(const dmm::History *history, uint64_t nowUs, Quantity quantity, double reference, bool relative,
-                        bool peerRelative, const char *temperatureUnit) {
+                        bool peerRelative, const char *temperatureUnit, const dmm::TrendArchive *archive) {
     const unsigned seconds = dmm::History::SpanSeconds[history ? history->span() : dmm::History::DefaultSpan];
     const unsigned timeLines = timeDivisions(seconds) + 1;
     char text[64], step[24]; // text: the scale's two steps at their longest.
-    spanText(seconds, text, sizeof text);
+    const int plotHeight = PlotHeight + (archive ? ExtraHeight : 0);
+    if (bool(*texts_->end) != bool(archive)) lv_obj_set_height(plot_, plotHeight - AxisOverlap + LabelHeight);
+    const uint64_t span = uint64_t(seconds) * 1000000;
+    const uint64_t end = archive ? archive->end(nowUs, span) : nowUs;
+    if (archive) {
+        const auto age = [&](unsigned ago) {
+            std::snprintf(text, sizeof text, "-%02u:%02u:%02u", ago / 3600, (ago / 60) % 60, ago % 60);
+        };
+        const unsigned offset = unsigned((nowUs - end) / 1000000);
+        age(offset);
+        this->text(texts_->end, sizeof texts_->end, text);
+        age(offset + seconds);
+    } else {
+        this->text(texts_->end, sizeof texts_->end, "");
+        spanText(seconds, text, sizeof text);
+    }
     this->text(texts_->span, sizeof texts_->span, text);
     duration(seconds / (timeLines - 1), step, sizeof step);
     // The window's envelope.
     bool any = false;
     double low = 0, high = 0;
     dmm::History::Column column;
+    const auto read = [&](unsigned index) {
+        return archive ? archive->column(index, end, span, column) : history->column(index, nowUs, column);
+    };
     for (unsigned c = 0; history && c < dmm::History::Columns; ++c) {
-        if (!history->column(c, nowUs, column) || column.empty()) continue;
+        if (!read(c) || column.empty()) continue;
         if (!any || column.minimum < low) low = column.minimum;
         if (!any || column.maximum > high) high = column.maximum;
         any = true;
@@ -297,21 +316,21 @@ void MeterTrend::update(const dmm::History *history, uint64_t nowUs, Quantity qu
     // Rows from the plot's top: the highest reading on the top dashed line, the lowest on the bottom one.
     const auto row = [&](double si) {
         const double normalized = scale > 0 && std::isfinite(scale) ? (shown(si) - bottom) / scale : .5;
-        return uint8_t(Inset + std::lround((1 - std::clamp(normalized, 0.0, 1.0)) * (PlotHeight - 2 * Inset)));
+        return uint8_t(Inset + std::lround((1 - std::clamp(normalized, 0.0, 1.0)) * (plotHeight - 2 * Inset)));
     };
     // The HOLD marks in the window: drawPlot draws them and breaks the curve at each.
     int16_t marks[dmm::History::MaxMarks];
     unsigned markCount = 0;
     for (unsigned i = 0; history && i < dmm::History::MaxMarks; ++i) {
         unsigned c;
-        if (history->markColumn(i, nowUs, c)) marks[markCount++] = int16_t(c);
+        if (archive ? archive->markColumn(i, end, span, c) : history->markColumn(i, nowUs, c)) marks[markCount++] = int16_t(c);
     }
     std::sort(marks, marks + markCount);
     holdMarks(marks, markCount);
     bool changed = false;
     for (unsigned c = 0; c < dmm::History::Columns; ++c) {
         uint8_t low = NoRow, high = NoRow;
-        if (any && history->column(c, nowUs, column)) {
+        if (any && read(c)) {
             if (column.empty()) low = BreakRow;
             else {
                 low = row(column.minimum) | (column.overload ? BreakFlag : 0);
@@ -343,7 +362,7 @@ void MeterTrend::update(const dmm::History *history, uint64_t nowUs, Quantity qu
         if (!Decimal::fixed(value, decimals, digits, sizeof digits)) Decimal::number(value, digits, sizeof digits, precision);
         std::snprintf(output, capacity, "%s %s", digits, MeterText::unit(temperatureUnit));
     };
-    if (!(valueStep > 0) || !std::isfinite(valueStep)) {
+    if (archive || !(valueStep > 0) || !std::isfinite(valueStep)) {
         std::snprintf(text, sizeof text, "%s/div", step);
     } else {
         char value[24];

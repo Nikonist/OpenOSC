@@ -59,9 +59,12 @@ private:
     bool meterProfileCommand(const Command &command); // The DMM profile's own: CONF:..., MEAS?, READ?, FUNC?, AUTO, RANG...
     bool meterPrefixed(const Command &command);       // DMM:<profile command>, the profile command's name in parallel.
     bool meterHoldCommand(const Command &command); // SYSTem:DMM:HOLD:MODE ... :STATe? (meter.cpp).
-    // The profile this session answers as (*IDN?, unprefixed commands): the measurement, or while
-    // SYSTem:PARallel is on the one it had when parallel went on (SYST:MODE then changes only the screen).
+    // The profile this session answers as (SYST:PROF?, unprefixed commands, *IDN? with the legacy identity):
+    // the measurement, or while SYSTem:PARallel is on the one it had when parallel went on (SYST:MODE then
+    // changes only the screen).
     bool meterProfile() const { return parallelLatched_ ? parallelMeter_ : backend_.multimeter(); }
+    const char *profileModel() const;     // The profile's legacy model: DS1052 or XDM1041 (GitHub #551).
+    [[gnu::noinline]] void identify();    // *IDN?: the board, or with usb.legacy_identity profileModel().
     // The scope runs (its commands, SINGle in *OPC?): its own profile, or parallel.
     bool scopeRuns() const { return parallelLatched_ || !backend_.multimeter(); }
     void followParallel(); // Latches the profile when parallel goes on (here or in another session), drops it when off.

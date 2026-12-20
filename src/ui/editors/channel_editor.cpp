@@ -61,6 +61,17 @@ unsigned ChannelEditor::options(unsigned row) const {
     default: return 0;
     }
 }
+bool ChannelEditor::cycle(unsigned row) {
+    switch (row) {
+    case Channel: case Coupling: return choose(row, option(row) ^ 1);
+    case Probe: {
+        using Probe = scope::ProbeAttenuation;
+        const auto next = Probe::cycle(request_.probeNumerator[channel_], request_.probeDenominator[channel_]);
+        return choose(row, Probe::index(next));
+    }
+    default: return false;
+    }
+}
 unsigned ChannelEditor::option(unsigned row) const {
     const auto &f = request_.frontend;
     switch (row) {
@@ -68,9 +79,8 @@ unsigned ChannelEditor::option(unsigned row) const {
     case Enabled: return f.enabled[channel_];
     case Coupling: return unsigned(f.coupling[channel_]);
     case Probe: // A ratio outside the list (an older setting) is none of the options until one is chosen.
-        for (unsigned i = 0; i < scope::ProbeAttenuation::Count; ++i)
-            if (request_.probeDenominator[channel_] == 1 && request_.probeNumerator[channel_] == scope::ProbeAttenuation::Values[i]) return i;
-        return scope::ProbeAttenuation::Count;
+        return request_.probeDenominator[channel_] == 1 ? scope::ProbeAttenuation::index(request_.probeNumerator[channel_])
+                                                       : scope::ProbeAttenuation::Count;
     case Scale: return f.range[channel_];
     case Invert: return plot_.channels[channel_].invert;
     case Visible: return plot_.channels[channel_].visible;

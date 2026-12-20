@@ -81,8 +81,7 @@ void Persistence::clearPlane(unsigned c) {
     if (c<2) peak_[c]=0;
     const auto bit=uint8_t(1U<<c);
     if (!(activeChannels_&bit)) return;
-    // Phosphor replaces its plane on every projection. Only the band
-    // touched by the previous sweep needs clearing in uncached AXI RAM.
+    // Only the band touched by Phosphor needs clearing in uncached AXI RAM.
     unsigned first=0, end=MaximumHeight;
     if (phosphor(c)) {
         while (first<end && !(activeRows_[first]&bit)) ++first;

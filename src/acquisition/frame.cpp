@@ -500,15 +500,6 @@ struct Lane {
     }
 };
 
-__attribute__((always_inline)) inline void addPoint(ColumnStats &out, int16_t code) {
-    if (!out.count) out.first = out.low = out.high = code;
-    if (code < out.low) { out.low = code; out.lowAt = out.count; }
-    if (code > out.high) { out.high = code; out.highAt = out.count; }
-    out.last = code;
-    out.sum += code;
-    ++out.count;
-}
-
 #if defined(OPENOSC_PAIR_SIMD)
 // A tile holds 16 points. Reading one word per bank gives offsets
 // 0,4,8,12 then 1,5,9,13 etc. Each SIMD lane still advances in time.
@@ -709,7 +700,7 @@ uint32_t FrameView::Cursor::packedColumn(uint32_t n, ColumnStats &out, Read read
             int16_t code = 0;
             next(code);
             if (histogram) ++histogram->hits[uint8_t(code)];
-            addPoint(out, code);
+            out.add(code);
         } while (--scalar);
     }
     return n;
@@ -742,7 +733,7 @@ uint32_t FrameView::Cursor::reduceColumn(uint32_t n, ColumnStats &out, Histogram
     ColumnStats scalar;
     const uint32_t count = run(n, [&](int16_t code) __attribute__((always_inline)) {
         if constexpr (Count) ++histogram->hits[uint8_t(code)];
-        addPoint(scalar, code);
+        scalar.add(code);
     });
     out = scalar;
     return count;

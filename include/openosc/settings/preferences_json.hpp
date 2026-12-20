@@ -5,13 +5,10 @@
 namespace openosc {
 class PreferencesJson {
 public:
-    // The file as saved (encodeFile): pretty, or compact, within PrettyBytes as v0.23.21 and earlier saved
-    // every file, so a file that fit then is written byte for byte as then; a longer one compact within
-    // MaxBytes. Compact fits all custom appearances, decoders, Scope shortcuts and DMM options (4854 bytes
-    // at the longest). Earlier firmware refuses a file above PrettyBytes and falls back to its previous
-    // copies. Storage uses the shared JSON text lease (JsonWorkspace::TextCapacity, 10241 bytes;
-    // preferences_file.cpp asserts one file fits, setting_paths.cpp one in each half).
-    static constexpr size_t PrettyBytes = 4800, MaxBytes = 5000;
+    // Keep the original pretty-print threshold. A compact file with all four shortcuts, custom
+    // appearances, decoders and optional meter settings can exceed the previous 5000-byte limit.
+    // Both storage and SCPI use the existing shared JSON text buffer.
+    static constexpr size_t PrettyBytes = 4800, MaxBytes = 5500;
     // The slot and string budgets share one pool within the existing STM32 allocation.
     // The reference setting uses one more slot and its key from the previous string reserve, as do the
     // Scope's and the DMM's Adjustment pop-ups (GitHub #395, #418): their slots take 48 string bytes.

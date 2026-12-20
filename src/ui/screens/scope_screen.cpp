@@ -39,6 +39,7 @@ void ScopeScreen::context(unsigned channel, plot::Focus focus, bool panReverse, 
     mathSelected_ = math;
     select(channel);
     focus_ = focus; panReverse_ = panReverse;
+    host_.waveform().triggerFocus(focus_ == plot::Focus::Trigger); // F3's card: its optional lines (#625).
     cards();
     if (focus_ == plot::Focus::Zoom) zoomNote();
 }
@@ -47,8 +48,8 @@ void ScopeScreen::select(unsigned channel) {
     host_.waveform().frontChannel(mathSelected_ ? plot::MathView::TraceIndex : channel_);
 }
 // The generator running beside the capture; while its DAC stream loads the bus, ", ADC max /2": the
-// next captures' maximum sample rate is halved (a held record stays as it was captured). A view away
-// from home (zoom, pan) keeps its marker in front of it (issue #111), in the GEN note's colour when
+// next captures' maximum sample rate is halved (a held record stays as it was captured). The view
+// marker (zoom and delay) stays in front of it, in the GEN note's colour when
 // both are on; a GEN note too wide for the plot beside it leaves out the ADC remark, then the shape.
 void ScopeScreen::generator(const generator::Snapshot &output, bool captureHalved) {
     if (focus_ == plot::Focus::Zoom) { zoomNote(); return; }
@@ -56,10 +57,10 @@ void ScopeScreen::generator(const generator::Snapshot &output, bool captureHalve
     char text[128], frequency[24]; // The view marker first, the GEN note after it: no buffer of its own (stack).
     plot::ViewZoom::marker(widget.options(), widget.model(), text, sizeof text);
     const size_t view = std::strlen(text);
-    const bool gen = output.enabled && output.applied.actualHz.valid() &&
+    const bool gen = widget.options().showGeneratorDetails && output.enabled && output.applied.actualHz.valid() &&
                      plot::Format::quantity(output.applied.actualHz.value(), "Hz", frequency, sizeof frequency, 3);
     const unsigned shape = unsigned(output.requested.shape);
-    const int room = widget.noteRoom();
+    const int room = gen ? widget.noteRoom() : 0;
     for (unsigned detail = 3; detail-- > 0;) { // GEN as it is, without ", ADC max /2", without the shape.
         if (!gen) break;
         const char *name = shape < generator::ShapeCount ? tr(generator::ShapeTexts[shape]) : "?";
@@ -77,7 +78,17 @@ void ScopeScreen::zoomNote() {
     auto &widget = host_.waveform();
     char factor[16], text[128];
     plot::ViewZoom::shownFactor(widget.options(), widget.model(), factor, sizeof factor);
-    i18n::format<TextId::ZoomNote>(text, sizeof text, factor, tr(panReverse_ ? TextId::ZoomLaterEarlier : TextId::ZoomEarlierLater));
+    plot::ViewZoom::delay(widget.options(), widget.model(), text, sizeof text);
+    size_t used = std::strlen(text);
+    if (used) { text[used++] = ' '; text[used++] = ' '; }
+    const char *direction = tr(panReverse_ ? TextId::ZoomLaterEarlier : TextId::ZoomEarlierLater);
+    const int room = widget.noteRoom();
+    i18n::format<TextId::ZoomNote>(text + used, sizeof text - used, factor, direction);
+    if (Elements::textWidth(text) > room) {
+        std::snprintf(text + used, sizeof text - used, "ZOOM %s  %s", factor, direction);
+        if (Elements::textWidth(text) > room)
+            std::snprintf(text + used, sizeof text - used, "ZOOM %s", factor);
+    }
     widget.note(text, host_.theme().cursor);
 }
 void ScopeScreen::cards() {
@@ -111,9 +122,9 @@ void ScopeScreen::cards() {
     }
     // Keep the value row at the plotted scale. A waiting record can still be on screen after its
     // range changes. Show the next setting in the title until a record at that scale arrives.
-    if (framed && !mathSelected_) {
-        const bool volts = plot::DisplayScale::voltsPending(shown, widget.options(), next_, channel_);
-        const bool seconds = plot::DisplayScale::timePending(shown, widget.options(), next_);
+    if (framed && (!mathSelected_ || widget.options().heldTimebaseNs)) {
+        const bool volts = !mathSelected_ && plot::DisplayScale::voltsPending(shown, widget.options(), next_, channel_);
+        const bool seconds = plot::DisplayScale::timePending(shown, widget.options(), next_, model.viewport());
         char pendingVolts[16] = "", pendingTime[16] = "", both[40];
         if (volts) {
             const auto scaleNext = plot::DisplayScale::channel(next_.channels[channel_], plot::ChannelOptions{});
@@ -123,7 +134,9 @@ void ScopeScreen::cards() {
         if (volts || seconds) {
             std::snprintf(both, sizeof both, "%s%s%s", pendingVolts, volts && seconds ? " " : "", pendingTime);
             i18n::format<TextId::NextScale>(next, sizeof next, both);
-            const char *first = volts ? pendingVolts : pendingTime;
+            // At the sample limit the title is the only visible feedback for a time step.
+            const bool preferTime = seconds && widget.options().heldTimebaseNs;
+            const char *first = volts && !preferTime ? pendingVolts : pendingTime;
             if (Elements::textWidth(next, 12) <= ScreenLayout::ButtonWidth - 8)
                 std::snprintf(title, sizeof title, "%s", next);
             else
@@ -131,7 +144,7 @@ void ScopeScreen::cards() {
         }
     }
     const char *mathCoupling = widget.options().mathView.removeDc ? "AC" : "DC";
-    if (mathSelected_) std::snprintf(details, sizeof details, "MATH %s  %s %s", mathCoupling, scale, time);
+    if (mathSelected_) std::snprintf(details, sizeof details, "MATH %s  %s %s%s%s", mathCoupling, scale, time, *next ? "  " : "", next);
     else std::snprintf(details, sizeof details, "CH%u %s %s  %s %s%s%s", view.number(channel_), plot::DisplayScale::coupling(selected), probe, scale, time, *next ? "  " : "", next);
     // Keep the font fixed. A wide pair uses two significant digits, then coarser unit prefixes
     // if needed (for example, "500mcnt" becomes "0.5cnt").
@@ -163,9 +176,10 @@ void ScopeScreen::cards() {
         plot::ViewZoom::shownFactor(widget.options(), model, factor, sizeof factor);
         i18n::format<TextId::CardZoom>(value, sizeof value, factor);
         bar.item(3, TextId::Back, value);
-    } else if (focus_ == plot::Focus::Cursor && model.cursorFocus() != plot::CursorLine::None)
-        bar.item(3, TextId::ScopeCardNextLine, plot::CursorControl::lineName(plot::CursorControl::following(model.cursorFocus(), cursors), spectrum));
-    else if (plot::CursorControl::available(widget.options()))
+    } else if (focus_ == plot::Focus::Cursor && model.cursorFocus() != plot::CursorLine::None) {
+        const auto titleId = plot::CursorControl::pairs(cursors) ? TextId::ScopeCardNextPair : TextId::ScopeCardNextLine;
+        bar.item(3, titleId, plot::CursorControl::lineName(plot::CursorControl::following(model.cursorFocus(), cursors), spectrum));
+    } else if (plot::CursorControl::available(widget.options()))
         bar.item(3, TextId::CardCursor, plot::CursorControl::lineName(plot::CursorControl::first(cursors), spectrum));
     else
         bar.item(3, TextId::CardAnalyze, widget.options().mode == plot::Mode::XY ? TextRef("XY")
@@ -192,8 +206,8 @@ void ScopeScreen::update(const scope::FrameView &frame, bool held, unsigned sele
     frameSeen_ = true; frameSequence_ = m.sequence; frameTimestampUs_ = m.timestampUs;
     // Single delivers a new acquisition already marked held. Count it before freezing the history.
     const bool freezeAfterFrame = held && newFrame_ && widget.options().graded();
-    // It is projected unheld to count it, yet it is a held record: Auto HD/Peak decides it alone.
-    if (freezeAfterFrame) widget.resetAdaptive();
+    // Project it unheld for Colors and Mono, with an independent Phosphor trace.
+    if (freezeAfterFrame) widget.prepareSingle();
     widget.held(held && !freezeAfterFrame);
     widget.setFrame(frame);
     if (freezeAfterFrame) widget.held(true);

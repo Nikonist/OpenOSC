@@ -6,6 +6,7 @@
         "english": "Persian"
     },
     "strings": {
+        "controls_generator_details": "جزئیات مولد",
         "acquisition_title": {
             "full": "نمونه‌برداری"
         },
@@ -1004,9 +1005,12 @@
         "controls_spline": {
             "full": "Spline"
         },
+        "controls_trigger_lines": "خطوط تریگر",
+        "controls_only_f3": "فقط F3",
         "controls_square_grid": {
             "full": "شبکه مربعی"
         },
+        "controls_paired_cursors": "F4 جفت‌های A/B",
         "controls_time_cursors": {
             "full": "نشانگرهای زمان"
         },
@@ -1838,7 +1842,7 @@
             "full": "USB / خروجی فعال: مانع خاموشی خودکار"
         },
         "header_scope_keys": {
-            "full": "AUTO و نگه‌داشتن با F2/F4 در صفحه اسکوپ"
+            "full": "AUTO و نگه‌داشتن با F1-F4 در صفحه اسکوپ"
         },
         "hold_delay": {
             "full": "تأخیر"
@@ -3976,6 +3980,9 @@
         "settings_battery": {
             "full": "باتری"
         },
+        "settings_battery_color": {
+            "full": "رنگ باتری"
+        },
         "settings_battery_gain": {
             "full": "گین باتری"
         },
@@ -4060,6 +4067,7 @@
         "settings_interleave_offset": {
             "full": "آفست اینترلیو"
         },
+        "settings_channel_menu_cycle": "تغییر تنظیمات کانال با MENU",
         "settings_invert_scale_keys": {
             "full": "معکوس کردن کلیدهای مقیاس"
         },
@@ -4699,6 +4707,8 @@
         "meter_remember_function": {
             "full": "یادآوری تابع"
         },
+        "meter_f4_temperature": "F4 دما",
+        "meter_f4_loop": "F4 4-20 mA",
         "meter_f2_priority": {
             "full": "اولویت F2"
         },
@@ -4929,6 +4939,7 @@
         "clear_waveforms_notice": {
             "full": "{count} شکل موج CSV/RAW در {directory}؛ سایر فایل‌ها نگه داشته می‌شوند"
         },
+        "scope_card_next_pair": "جفت بعدی",
         "scope_card_next_line": {
             "full": "خط بعدی"
         },

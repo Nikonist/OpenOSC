@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/settings/meter_f4.hpp"
 #include "openosc/measurement/meter_function.hpp"
 #include "openosc/measurement/dmm/current_loop.hpp"
 #include "openosc/measurement/dmm/hold.hpp"
@@ -47,7 +48,7 @@ struct ScopePreferences {
     // The protocol decoder (docs/SCOPE_PROTOCOL_DECODERS_PLAN.md): off by default; files before it, or
     // an unreadable "decoder" object: the defaults, the rest of the file as it is.
     decoding::Settings decoder;
-    ScopeKeys keys; // AUTO and the F2/F4 holds on the waveform screen (Settings > Display > Scope shortcuts).
+    ScopeKeys keys; // AUTO and the F1-F4 holds on the waveform screen (Settings > Keys & tips > Scope shortcuts).
     // The video trigger's event (bits 0-2) and standard (bit 3), packed into the tail padding so that
     // Preferences does not grow.
     uint8_t triggerVideo = 0;
@@ -71,6 +72,7 @@ struct MeterPreferences {
     // then Resistance, Continuity, Diode and Capacitance (dmm::Function from Resistance on).
     static constexpr uint8_t F2Priorities = 5;
     uint8_t f2Priority = 0;
+    MeterF4 f4;
     uint8_t face = 0, palette = 0; // ui::MeterStyles: IBM/Mono/Segment, Dark/Amber/Paper.
     // The Statistics display is offered only with the `statistics` setting off: with it on, Primary
     // already shows MIN/MAX/AVG.

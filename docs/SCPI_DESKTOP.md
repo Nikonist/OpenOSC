@@ -16,8 +16,27 @@ session even when the capability query is sent over Wi-Fi.
 `DATA` and `CAL` are semicolon-separated lists. Data kinds include `WAVE`,
 `ENV`, `VIEW`, `MEAS`, `TONE`, `SPEC`, `BODE`, and `DEC`. `CONT`, `MENU`, `LOOKS`,
 and `BODECTL` advertise the menu, action, appearance, and Bode control commands.
+`PROF` advertises `SYST:PROF?`.
 Both models list `INT` for interleave offset calibration alongside `ZERO` and `GAIN`.
 Clients should ignore keys and kinds they do not recognize.
+
+## Identity and profile
+
+By default, `*IDN?` keeps the original reply on USBTMC, USB CDC, Wi-Fi and
+Bluetooth LE. The second field is the command profile, `DS1052` for the scope
+or `XDM1041` for the DMM. Existing settings files keep this behaviour.
+
+To read the board model (`ZT703S` or `ZT706S`) without changing the identity,
+use the `MODEL` field of `SYST:CAP?`. To put the board model in `*IDN?` on
+all connections, send `SYST:SET "usb.legacy_identity",OFF`. This setting is
+saved. Send `SYST:SET "usb.legacy_identity",ON` to restore the default for
+clients that infer the profile from `*IDN?`, including older OpenOSC Panel versions.
+
+For new clients, check for `PROF` in the `DATA` list of `SYST:CAP?`. When
+present, use `SYST:PROF?` to read the profile for unprefixed commands after
+connecting and after each mode change. It returns `DS1052` or `XDM1041`
+regardless of the identity setting. Earlier firmware reports the profile in
+the second field of `*IDN?`. Use `SYST:MODE?` for the visible screen.
 
 ## Menu controls
 
@@ -86,6 +105,11 @@ a theme for firmware that predates these choices.
 
 For example, `SYST:SET "display.brightness",65` adjusts the backlight and
 `SYST:SET:KEYS? "display.language"` lists languages supported by this build.
+
+Use `SYST:SET:KEYS? "display.battery_color"` to list the available colors.
+`SYST:SET "display.battery_color","cyan"` changes the voltage and percentage
+text. Use `"default"` to restore the current screen's color. The battery icon
+and low-battery warning retain their usual colors.
 
 **Settings → Device → Power → Generator → 1 kHz reference** controls the automatic probe compensation signal
 while the scope is active and the manual generator output is off. The default is enabled, including
@@ -311,14 +335,39 @@ An unknown `DMM:` command answers `-113`. Use `DMM:AUTO` for the DMM's automatic
 `AUToscale` for the scope's Auto Setup. In the scope profile `AUTO` is the short form of
 `AUToscale`. In the DMM profile it selects the DMM's automatic range, as it always has.
 
+Under **Analyze → Display → Grid → Trigger lines**, select **F3 only**
+(`DISP:CONT TRIGGERLINES,1`) to show the dashed level and time lines only
+while the Trigger card is selected. Both edge markers stay visible.
+**Always on** (`DISP:CONT TRIGGERLINES,0`) is the default.
+
+Enable **Analyze → Display → Cursor settings → F4 pairs A/B** or send
+`DISP:CONT PAIREDCURSORS,1` to switch between A and B with F4 when both axes
+are enabled. Left/Right move the selected time cursor (frequency in FFT).
+Up/Down move its level cursor. With only one axis enabled, F4 still switches
+between its two lines. The default (`DISP:CONT PAIREDCURSORS,0`) cycles through
+each visible line separately.
+
+In **Settings → Keys & tips → Scope shortcuts**, choose what holding F1, F2, F3 or F4 does on the
+waveform screen. The defaults are Probe / MATH, Home view, Pretrigger + Level 50%, and Cursor settings.
+For example, `SYST:SET "scope.keys.f1_hold","coupling"` lets you hold F1 to toggle AC/DC on the selected
+channel. In HOLD the change applies on the next RUN. With MATH selected, the shortcut opens MATH settings.
+Use `SYST:SET:KEYS? "scope.keys.f1_hold"` to list available actions. All four keys accept the same names.
+
+To change channel settings with a single press, enable **Settings → Keys & tips →
+Scope shortcuts → MENU cycles channel settings** (`SYST:SET "scope.keys.channel_menu_cycle",ON`).
+In the Channel menu, tap MENU to switch channels, toggle AC/DC coupling or cycle
+the probe ratio through 1:1, 10:1 and 100:1. **Enabled** toggles in either mode.
+Press **F2** for the full probe list. The arrow keys keep their usual functions.
+Use `OFF` to restore the default MENU behaviour of opening the choice list.
+
 By default, scope Auto Setup can move each channel's vertical 0 V reference to centre its waveform.
 `SYST:SET "scope.keys.keep_offset",ON` keeps the vertical 0 V position set for each channel while Auto Setup
 chooses V/div and time/div. This is **Keep 0 V** under **Settings → Keys & tips → Scope shortcuts →
 AUTO vertical offset**. Use `OFF` to restore the default **Auto** behaviour.
 With 0 V at or beyond a grid edge, part of a waveform may stay outside the visible plot.
 
-The profile is the one in force when parallel mode turns on. `*IDN?` keeps that identity
-(`DS1052` or `XDM1041`), and the unprefixed commands keep following it. A new session on
+The profile is the one in force when parallel mode turns on. `SYST:PROF?` keeps reporting
+it (`DS1052` or `XDM1041`), and the unprefixed commands keep following it. A new session on
 the same device gets the same profile. While parallel mode is on, `SYST:MODE` changes only
 the screen and keeps the session. After `SYST:PAR OFF` the profile follows the selected
 measurement again. If that measurement differs from the profile, USB reconnects as it does

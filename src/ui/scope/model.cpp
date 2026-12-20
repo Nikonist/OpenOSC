@@ -6,6 +6,7 @@
 
 namespace openosc::plot {
 void Model::reset() {
+    triggerFocus_ = false;
     valid_ = false;
     previewPositions(nullptr);
     dirty_ = true;
@@ -57,9 +58,12 @@ bool Model::configure(const Options &options) {
     if (options_.peakHold != options.peakHold)
         for (auto &trace : storage_.peaks)
             trace.enabled = false;
-    for (unsigned c = 0; c < 2; ++c)
+    for (unsigned c = 0; c < 2; ++c) {
+        if (options_.style != options.style || options_.channels[c].grade != options.channels[c].grade)
+            storage_.persistence.clearPhosphor(c);
         if (options_.densityHistoryMs(c) != options.densityHistoryMs(c))
             storage_.persistence.restartDensityClock(c); // The new rate starts with the next fade or record.
+    }
     const bool spectrumChanged = options_.spectrum.channel != options.spectrum.channel ||
         options_.spectrum.window != options.spectrum.window || options_.spectrum.removeDc != options.spectrum.removeDc ||
         options_.spectrum.fullRate != options.spectrum.fullRate;
@@ -115,6 +119,17 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     waterfallContext &= waterfallView;
     bool reset = context || width != viewport_.width || height != viewport_.height;
     const auto &edge = m.triggerEdge, &before = metadata_.triggerEdge; // What the crossing is found for (#34).
+    if (storage_.persistence.phosphor()) {
+        // Trigger shifts move the record origin but keep the crossing fixed on screen.
+        const bool moved = int64_t(m.triggerIndex) - m.triggerShift != int64_t(metadata_.triggerIndex) - metadata_.triggerShift;
+        for (unsigned c = 0; c < 2; ++c) {
+            if (m.layout != metadata_.layout || moved || edge.known != before.known ||
+                m.channels[c].calibrationCrc != metadata_.channels[c].calibrationCrc) {
+                storage_.persistence.clearPhosphor(c);
+                dirty_ = true;
+            }
+        }
+    }
     const bool alignment = m.origin != metadata_.origin || m.layout != metadata_.layout ||
                            m.triggered != metadata_.triggered || m.triggerIndex != metadata_.triggerIndex ||
                            edge.known != before.known || edge.level != before.level || edge.rising != before.rising ||
@@ -166,7 +181,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     spectrumDirty_ = spectrumDirty_ || spectrumInput;
     storage_.persistence.resize(width,height); // Before any projection: a new size clears the waterfall too.
     storage_.persistence.advance(now, options_.persistenceMs);
-    if (fresh && held_) resetAdaptive(); // A record taken while held (Single) has no stream behind it.
+    if (fresh && held_) prepareSingle(); // A record taken while held (Single) has no stream behind it.
     bool success = true;
     if (options_.mode == Mode::XY) success = projectXY(frame);
     else if (storage_.persistence.phosphor()) success = projectPhosphor(frame, fresh, now, cache);
@@ -197,9 +212,19 @@ bool Model::agePersistence(uint32_t now) {
     }
     return changed;
 }
+void Model::prepareSingle() {
+    resetAdaptive();
+    if (storage_.persistence.phosphor()) dirty_ = true;
+    for (unsigned c = 0; c < 2; ++c) storage_.persistence.clearPhosphor(c);
+}
 void Model::hold(bool held, uint32_t now) {
     if (held && !held_) heldAt_ = now;
-    if (!held && held_) storage_.persistence.delayDensity(now - heldAt_);
+    if (!held && held_) {
+        auto &plane = storage_.persistence;
+        plane.delayDensity(now - heldAt_);
+        // Keep the frozen image until RUN delivers its first new record.
+        for (unsigned c = 0; c < 2; ++c) if (plane.phosphor(c)) plane.restartDensityClock(c);
+    }
     held_ = held;
 }
 void Model::trigger(scope::Channel channel, double codes) {
@@ -228,6 +253,16 @@ bool Model::previewPositions(const scope::FrameMetadata *next) {
         positionOffsets_[c] = offset;
     }
     return changed;
+}
+bool Model::triggerMarkersVisible() const {
+    const unsigned source = unsigned(triggerChannel_);
+    return valid_ && options_.showTrigger && !metadata_.rolling && options_.mode != Mode::XY && !options_.spectrumOnly() &&
+           metadata_.channels[source].enabled && options_.channels[source].visible;
+}
+bool Model::triggerFocus(bool focused) {
+    if (triggerFocus_ == focused) return false;
+    triggerFocus_ = focused;
+    return options_.triggerLinesOnFocus && triggerMarkersVisible();
 }
 bool Model::cursorLines(const CursorOptions &cursors) {
     auto candidate = options_;

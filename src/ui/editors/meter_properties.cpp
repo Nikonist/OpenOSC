@@ -41,7 +41,7 @@ TextId MeterProperties::nameId(unsigned row) const {
                                   T::CurrentLoopRow, T::MeterResetStatistics,
                                   T::MeterCsvLogging, T::MeterSessionLog, T::MeterThermocoupleType, T::MeterJunctionSource, T::MeterManualJunction,
                                   T::MeterTemperatureUnits, T::SettingsReadingDigitsSize, T::MeterRememberFunction, T::MeterF2Priority,
-                                  T::MeterSerial, T::MeterDiodeTones};
+                                  T::MeterF4Temperature, T::MeterF4Loop, T::MeterSerial, T::MeterDiodeTones};
     static_assert(sizeof names / sizeof *names == Count);
     if (row == CurrentLoop && currentLoop_.zeroBased()) return T::CurrentLoopZeroRow;
     return row < Count ? names[row] : T::Count;
@@ -74,6 +74,8 @@ unsigned MeterProperties::option(unsigned row) const {
     case ReadingSize: return large_;
     case RememberFunction: return remember_;
     case F2Priority: return f2Priority_;
+    case F4Temperature: return f4_.temperature;
+    case F4CurrentLoop: return f4_.currentLoop;
     case ThermocoupleType: return unsigned(temperature_.type);
     case JunctionSource: return unsigned(temperature_.source);
     case TemperatureUnit: return temperature_.fahrenheit;
@@ -166,6 +168,8 @@ bool MeterProperties::choose(unsigned row, unsigned index) {
     case ReadingSize: large_ = index != 0; break;
     case RememberFunction: remember_ = index != 0; break;
     case F2Priority: f2Priority_ = uint8_t(index); break;
+    case F4Temperature: f4_.temperature = index != 0; break;
+    case F4CurrentLoop: f4_.currentLoop = index != 0; break;
     case ThermocoupleType: temperature_.type = dmm::ThermocoupleType(index); break;
     case JunctionSource: temperature_.source = dmm::JunctionSource(index); break;
     case TemperatureUnit: temperature_.fahrenheit = index != 0; break;

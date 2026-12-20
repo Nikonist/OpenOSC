@@ -51,6 +51,9 @@ public:
         FftAverages,     // GitHub #335: Off, 4, 16 or 64 frames in the FFT's power mean.
         FftThd,
         ResetPan,        // Zoom & pan: the horizontal shift back to the trigger reference (Analyze > Position & reset too).
+        GeneratorDetails,
+        PairedCursors,
+        TriggerLines,
         Section,
         Count
     };

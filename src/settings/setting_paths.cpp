@@ -35,13 +35,12 @@ template <class T, class V, size_t N> bool listed(T &field, unsigned index, cons
     field = T(values[index]);
     return true;
 }
-// Settings > Display > Scope shortcuts > F4 hold: the destinations this board offers, in their order.
-bool shortcut(ScopeKeys::Shortcut &field, unsigned index) {
-    for (unsigned i = 0; i < unsigned(ScopeKeys::Shortcut::Count); ++i)
-        if (ScopeKeys::available(ScopeKeys::Shortcut(i)) && !index--) { field = ScopeKeys::Shortcut(i); return true; }
-    return false;
-}
 using P = Preferences;
+template <ScopeKeys::Function Key> constexpr Setting hold(const char *path, const char *absent = nullptr) {
+    return {path, Kind::Name, 0, absent, nullptr,
+            [](P &t, const P &f) { t.scope.keys.holds[Key] = f.scope.keys.holds[Key]; },
+            [](P &v, unsigned i) { return indexed(v.scope.keys.holds[Key], i, ScopeKeys::shortcutCount()); }};
+}
 // The Settings pages' rows that take a value, in the menu's order: Language, Display (and its Scope
 // shortcuts and Tooltips), Files & USB, Device > Performance and Power.
 constexpr Setting Settings[] = {
@@ -52,6 +51,13 @@ constexpr Setting Settings[] = {
     {"display.show_sample_rate", Kind::Bool, 0, nullptr, "show_fps", [](P &t, const P &f) { t.showFps = f.showFps; }, nullptr},
     {"display.battery", Kind::Name, 0, nullptr, nullptr, [](P &t, const P &f) { t.batteryDisplay = f.batteryDisplay; },
      [](P &v, unsigned i) { return indexed(v.batteryDisplay, i, 3); }},
+    // GitHub #502: "default" (the screen's own colour), then the named colours in ColorCatalog's order.
+    {"display.battery_color", Kind::Name, 0, "\"default\"", nullptr, [](P &t, const P &f) { t.batteryColor = f.batteryColor; },
+     [](P &v, unsigned i) {
+         if (i > ColorCatalog::Swatches) return false;
+         v.batteryColor = i ? uint8_t(i - 1) : ColorValue::Inherit;
+         return true;
+     }},
     {"display.clock_indicator", Kind::Bool, 0, nullptr, nullptr, [](P &t, const P &f) { t.clockIndicator = f.clockIndicator; }, nullptr},
     {"display.pan_moves_waveform", Kind::Bool, 0, nullptr, nullptr, [](P &t, const P &f) { t.panReverse = f.panReverse; }, nullptr},
     {"display.menu_left_step", Kind::Bool, 0, "false", nullptr, [](P &t, const P &f) { t.menuLeftStep = f.menuLeftStep; }, nullptr},
@@ -64,10 +70,8 @@ constexpr Setting Settings[] = {
      [](P &v, unsigned i) { return indexed(v.scope.keys.automatic, i, unsigned(ScopeKeys::Auto::Count)); }},
     {"scope.keys.keep_offset", Kind::Bool, 0, "false", nullptr,
      [](P &t, const P &f) { t.scope.keys.keepOffset = f.scope.keys.keepOffset; }, nullptr},
-    {"scope.keys.f2_hold", Kind::Name, 0, nullptr, nullptr, [](P &t, const P &f) { t.scope.keys.reset = f.scope.keys.reset; },
-     [](P &v, unsigned i) { return indexed(v.scope.keys.reset, i, unsigned(ScopeKeys::Reset::Count)); }},
-    {"scope.keys.f4_hold", Kind::Name, 0, nullptr, nullptr, [](P &t, const P &f) { t.scope.keys.shortcut = f.scope.keys.shortcut; },
-     [](P &v, unsigned i) { return shortcut(v.scope.keys.shortcut, i); }},
+    hold<ScopeKeys::F1>("scope.keys.f1_hold", "\"probe\""), hold<ScopeKeys::F2>("scope.keys.f2_hold"),
+    hold<ScopeKeys::F3>("scope.keys.f3_hold", "\"trigger_midpoint\""), hold<ScopeKeys::F4>("scope.keys.f4_hold"),
     {"scope.keys.keep_zoom", Kind::Bool, 0, "false", nullptr, [](P &t, const P &f) { t.scope.keys.keepZoom = f.scope.keys.keepZoom; }, nullptr},
     {"scope.keys.invert_scale", Kind::Bool, 0, "false", nullptr,
      [](P &t, const P &f) { t.scope.keys.invertScale = f.scope.keys.invertScale; }, nullptr},
@@ -103,11 +107,13 @@ constexpr Setting Settings[] = {
     {"power.battery_gain_permille", Kind::Number, 0, nullptr, nullptr,
      [](P &t, const P &f) { t.batteryGainPermille = f.batteryGainPermille; }, nullptr},
     {"power.battery_offset_mv", Kind::Number, 0, nullptr, nullptr, [](P &t, const P &f) { t.batteryOffsetMv = f.batteryOffsetMv; }, nullptr},
+    {"scope.keys.channel_menu_cycle", Kind::Bool, 0, "false", nullptr,
+     [](P &t, const P &f) { t.scope.keys.channelMenuCycle = f.scope.keys.channelMenuCycle; }, nullptr},
+    {"usb.legacy_identity", Kind::Bool, 0, "true", nullptr, [](P &t, const P &f) { t.legacyIdentity = f.legacyIdentity; }, nullptr},
 };
 constexpr size_t PathBytes = 48, ValueBytes = 32;
-// Two texts in the one lease: the file in force, and the file with the new value.
-constexpr size_t Half = JsonWorkspace::TextCapacity / 2;
-static_assert(Half > PreferencesJson::MaxBytes, "a whole settings file in each half of the text lease");
+constexpr size_t FileBytes = PreferencesJson::MaxBytes + 1;
+static_assert(FileBytes <= JsonWorkspace::TextCapacity);
 using Tree = JsonWorkspace::Document<JSON_OBJECT_SIZE(PreferencesJson::DocumentSlots) + PreferencesJson::StringBytes>; // As PreferencesJson's.
 
 // A written value: its kind's JSON (typed for the tree) and its text as the file has it.
@@ -192,9 +198,10 @@ Status valueIn(JsonDocument &tree, const Setting &s, char *out, size_t size) {
     serializeJson(value, out, size);
     return Status::Ok;
 }
-// `use` on the tree of `values` as the file saves them (`work`: Half bytes of the text lease).
+// Parse from const input so the tree owns its strings. The callback can reuse the text buffer
+// for the edited file even when the original takes more than half the lease.
 template <class Use> Status withTree(const Preferences &values, char *work, Use use) {
-    const size_t bytes = PreferencesJson::encode(values, work, Half, false); // Before the tree: it leases the document too.
+    const size_t bytes = PreferencesJson::encode(values, work, FileBytes, false); // Before the tree: it leases the document too.
     if (!bytes) return Status::Busy;
     Tree tree;
     if (!tree || deserializeJson(*tree, static_cast<const char *>(work), bytes)) return Status::Busy;
@@ -234,7 +241,7 @@ SettingPaths::Status SettingPaths::choose(const Preferences &current, const Sett
     if (!JsonWorkspace::idle()) return Status::Busy; // Nothing else then refuses the parse below.
     JsonWorkspace::Text text;
     if (!text) return Status::Busy;
-    char *const work = text.data(), *const edited = work + Half;
+    char *const work = text.data();
     char before[ValueBytes];
     size_t bytes = 0;
     // The file in force with this one value (and its pair's other key false), as a host would write it.
@@ -245,17 +252,17 @@ SettingPaths::Status SettingPaths::choose(const Preferences &current, const Sett
         value.assign(s.kind, object[key]);
         if (s.clears && value.flag) object[s.clears] = false;
         bytes = measureJson(tree);
-        if (tree.overflowed() || bytes >= Half) return Status::Busy;
-        serializeJson(tree, edited, Half);
+        if (tree.overflowed() || bytes >= FileBytes) return Status::Busy;
+        serializeJson(tree, work, FileBytes);
         return Status::Ok;
     });
     if (edit != Status::Ok) return edit;
     changes = std::strcmp(before, value.text) != 0;
     const Status refused = s.kind == Kind::Number ? Status::Range : Status::Illegal;
     Preferences parsed;
-    if (!PreferencesJson::parse(edited, bytes, parsed)) return refused; // As at power-on.
+    if (!PreferencesJson::parse(work, bytes, parsed)) return refused; // As at power-on.
     // Read back as it would be saved: a value the file reads as another one (an unknown language as
-    // English, an F4 destination this board lacks) is refused, never taken as that other one.
+    // English, a shortcut this board lacks) is refused, never taken as that other one.
     char after[ValueBytes];
     if (valueOf(parsed, s, work, after, sizeof after) != Status::Ok || std::strcmp(after, value.text)) return refused;
     chosen = current;

@@ -110,9 +110,11 @@ export const Operations = [
       const idn = await io.query('*IDN?');
       const parts = idn.split(',');
       if (parts.length < 4) throw badReply('Unexpected *IDN? reply');
+      const model = parts[1];
+      const profile = /^ZT70[36]S$/.test(model) ? await io.query('SYST:PROF?') : model;
       const mode = await io.query('SYST:MODE?');
       await io.check();
-      return { json: { manufacturer: parts[0], profile: parts[1], serial: parts[2], firmware: parts.slice(3).join(','),
+      return { json: { manufacturer: parts[0], model, profile, serial: parts[2], firmware: parts.slice(3).join(','),
         mode: { SCOP: 'scope', DMM: 'dmm', GEN: 'generator' }[mode] || mode } };
     },
   },

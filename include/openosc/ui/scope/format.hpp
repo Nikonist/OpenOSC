@@ -12,6 +12,8 @@ public:
     // prefer: a prefix index (used: the one taken) kept within 5% past its range ("1020kHz", "0.98MHz").
     static bool quantity(double value, const char *unit, char *output, size_t capacity, unsigned precision = 4,
                          bool coarse = false, int prefer = -1, int *used = nullptr);
+    // Adjustment popup and persistent delay. Use the micro sign on screen, keeping quantity() ASCII.
+    static bool adjustment(double value, const char *unit, char *output, size_t capacity);
     // "64K" for a whole number of 1024 points, the plain count otherwise.
     static void points(uint32_t points, char *output, size_t capacity);
     // A count in at most five characters: exact below 1024, else three significant digits of

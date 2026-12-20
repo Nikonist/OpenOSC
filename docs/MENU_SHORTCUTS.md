@@ -3,6 +3,10 @@
 Hold **MENU** to open **Settings**. Choose **Keys & tips → Key guide** to see what
 each key does in the active instrument, including long presses and your assigned shortcuts.
 
+Under **Settings → Display → Status bar**, set **Battery** to volts or percent.
+**Battery color** changes the digits in all three instruments. **Default** uses
+the screen's usual color. The low-battery warning keeps its alert color.
+
 ## While browsing a menu
 
 | Open menu | F1 | F2 | F3 | F4 |
@@ -22,6 +26,12 @@ Press **MENU** with Scale or Position selected to edit the channel. With Trigger
 **MENU** opens the trigger controls. **F4** opens **Analyze** from the standard waveform view.
 When cursors are active, **F4** selects a cursor line and **MENU** opens Analyze from that line.
 
+With **Position** selected, use **Left** and **Right** to pan the trace. On a
+time trace, **D** keeps showing the same delay as the horizontal position
+pop-up. Negative values show an earlier part of the record, positive values a
+later part. **D 0** means the original view, even if the trigger was set away
+from the center.
+
 | Task | Path from Analyze |
 | --- | --- |
 | Set record memory or interleaving | Acquisition |
@@ -29,9 +39,11 @@ When cursors are active, **F4** selects a cursor line and **MENU** opens Analyze
 | Configure FFT or the [waterfall](SCOPE_WATERFALL.md) | Display → FFT settings |
 | Change persistence or capture a reference | Display → History |
 | Move or center traces | Position & reset |
-| Browse saved records | Save waveform → Waveforms |
+| Save a waveform | Save waveform → Save CSV.gz or Save RAW.gz |
 | Set up a decoder | Decoder → Protocol, then Protocol settings |
 | Configure a frequency sweep | Bode (FRA) → Drive or Sampling |
+
+To browse saved waveforms, open **Settings → Files & USB → Waveforms**.
 
 ## Multimeter and generator
 

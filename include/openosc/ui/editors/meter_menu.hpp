@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/measurement/dmm/function.hpp"
 #include "openosc/ui/editors/mapped_list.hpp"
 #include "openosc/ui/editors/meter_properties.hpp"
 
@@ -16,9 +17,16 @@ public:
     enum Entry : uint8_t { Group = 0x40, SavedSessions = 0x80, CsvFiles, None = 0xFF };
     static constexpr unsigned group(Page page) { return Group + unsigned(page); }
 
-    explicit MeterMenu(MeterProperties &source) : MappedList(source), meter_(source) {}
+    explicit MeterMenu(MeterProperties &source) : MappedList(source), meter_(source), visible_(source.f4()) {}
     Page page() const { return page_; }
-    void page(Page page) { page_ = page < Page::Count ? page : Page::Root; }
+    // Keep the active overlay configurable until the next function change. Take a snapshot
+    // when opening the menu so a late reading cannot move rows under the cursor.
+    void page(Page page, dmm::Function active = dmm::Function::Unknown) {
+        page_ = page < Page::Count ? page : Page::Root;
+        visible_ = meter_.f4();
+        if (active == dmm::Function::Temperature) visible_.temperature = true;
+        if (active == dmm::Function::CurrentLoop) visible_.currentLoop = true;
+    }
     unsigned entry(unsigned row) const; // None past the last row.
     unsigned row(unsigned entry) const; // Its shown row on this page; 0 when the page has no such row.
     bool opensGroup(unsigned row, Page &page) const; // The row opens one of the pages below the first.
@@ -38,5 +46,6 @@ private:
     bool own(unsigned row) const { return entry(row) >= Group; }
     MeterProperties &meter_;
     Page page_ = Page::Root;
+    MeterF4 visible_;
 };
 } // namespace openosc::ui

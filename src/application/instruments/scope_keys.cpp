@@ -96,10 +96,12 @@ void ApplicationController::enterCursors(uint32_t now) {
 void ApplicationController::moveCursor(uint32_t keys, uint32_t now, bool fine) {
     const auto &view = view_.waveform().model().viewport();
     auto cursors = view_.waveform().options().cursors;
-    if (!cursors_.move(cursors, axis(keys, Keypad::Left, Keypad::Right), axis(keys, Keypad::Up, Keypad::Down), fine, view.width, view.height)) return;
+    const auto moved = cursors_.move(cursors, axis(keys, Keypad::Left, Keypad::Right),
+                                     axis(keys, Keypad::Up, Keypad::Down), fine, view.width, view.height);
+    if (moved == plot::CursorLine::None) return;
     view_.waveform().cursorLines(cursors);
     queuePlotSave(now);
-    if (scopeAdjustmentsEnabled()) scopeCursorAdjustment(now);
+    if (scopeAdjustmentsEnabled()) scopeCursorAdjustment(moved, now);
 }
 void ApplicationController::resetPan(uint32_t now) {
     if (!view_.waveform().options().panPpb) return;
@@ -326,7 +328,7 @@ void ApplicationController::scopeKeys(uint32_t keys, uint32_t now, bool fine, ui
     if (keys & Keypad::F4) {
         const auto &cursors = view_.waveform().options().cursors;
         if (focus_ == plot::Focus::Zoom) leaveZoom(); // Back, the view as zoomed and panned.
-        else if (focus_ == plot::Focus::Cursor) { // Next line, as on the factory firmware.
+        else if (focus_ == plot::Focus::Cursor) { // Next line or A/B pair.
             cursors_.next(cursors);
             setScopeFocus(plot::Focus::Cursor);
         } else if (plot::CursorControl::available(view_.waveform().options())) enterCursors(now);
@@ -475,14 +477,9 @@ bool ApplicationController::scopeHoldKeys(uint32_t holds, uint32_t now) {
     if (autoBusy() || data_.zeroBusy()) return true; // Taken: the stroke is spent, nothing happens.
     followShownChannel();
     syncCursorFocus();
-    beginScopeMenu(); // A menu a hold opens: Back returns to the waveform.
-    if (holds & Keypad::F1) {
-        if (mathSelected_) openMath();
-        else openProbe(now);
-    }
-    else if (holds & Keypad::F2) resetView(now);
-    else if (holds & Keypad::F3) triggerMidpoint(now, true); // Level 50 %, as on the factory firmware, and pretrigger 50 % (#123).
-    else openShortcut(now);
+    const auto key = holds & Keypad::F1 ? ScopeKeys::F1 : holds & Keypad::F2 ? ScopeKeys::F2 :
+                     holds & Keypad::F3 ? ScopeKeys::F3 : ScopeKeys::F4;
+    runShortcut(prefs_.scope.keys.destination(key), now);
     dataRefresh_ = true;
     return true;
 }
@@ -492,7 +489,7 @@ void ApplicationController::openChannel(unsigned row) {
     channelEditor_.channelView(view_.channelView());
     const auto page = ui::ChannelMenu::pageOf(row);
     scopePage_ = uint8_t(page);
-    probeShortcut_ = false; // The F1 hold's Probe list ends on the Probe row, as a MENU on it.
+    probeShortcut_ = false; // The Probe shortcut's list ends on the Probe row, as a MENU on it.
     const auto menu = channelMenu(page);
     const unsigned index = menu.index(row);
     openPanel(Panel::Channel, menu, index < menu.count() ? index : 0);
@@ -502,11 +499,17 @@ void ApplicationController::openProbe(uint32_t now) {
     auto menu = channelMenu(ui::ChannelMenu::Page::Root);
     fieldKeys(Keypad::Menu, menu, now); // Its choices open: Up/Down, MENU takes one, F4 keeps the ratio.
 }
-// The editor of the saved destination, opened for review: nothing is applied until a field is
-// committed there, and Back returns to the waveform.
-void ApplicationController::openShortcut(uint32_t) {
+void ApplicationController::runShortcut(ScopeKeys::Shortcut destination, uint32_t now) {
     using Shortcut = ScopeKeys::Shortcut;
-    switch (const auto destination = prefs_.scope.keys.destination()) {
+    beginScopeMenu(); // Back from any editor opened by a shortcut returns to the waveform.
+    switch (destination) {
+    case Shortcut::Probe: case Shortcut::Coupling:
+        if (mathSelected_) openMath();
+        else if (destination == Shortcut::Coupling) toggleScopeCoupling(now);
+        else openProbe(now);
+        return;
+    case Shortcut::Home: case Shortcut::ZoomPan: resetView(destination == Shortcut::Home, now); return;
+    case Shortcut::Midpoint: triggerMidpoint(now, true); return; // Level and pretrigger to 50% (#123).
     case Shortcut::Measurements: openMeasurements(); return;
     case Shortcut::Acquisition: case Shortcut::RecordMemory:
         openAcquisition(destination == Shortcut::RecordMemory ? ui::AcquisitionEditor::Memory : ui::AcquisitionEditor::Timebase);
@@ -517,16 +520,16 @@ void ApplicationController::openShortcut(uint32_t) {
         navigator_.reset(settingsMenu_.selected());
         showSettings();
         return;
-    default: // Cursor settings: Analyze > Display > Cursor settings, its section only (Back: the Cursor card).
+    case Shortcut::Cursors: // Cursor settings: Analyze > Display > Cursor settings, its section only (Back: the Cursor card).
         openDisplaySection(plot::Controls::Group::Cursors);
         return;
+    case Shortcut::Count: return;
     }
 }
-// F2 hold, an explicit reset: Home view centres both zero lines too (as Analyze > Center channels);
+// An explicit reset: Home view centres both zero lines too (as Analyze > Center channels);
 // both reset the zoom to 1x and the pan to the trigger reference at the time/div in force. In HOLD it
 // is also the view RUN returns to, unlike exploring the record.
-bool ApplicationController::resetView(uint32_t now) {
-    const bool home = prefs_.scope.keys.reset == ScopeKeys::Reset::Home;
+bool ApplicationController::resetView(bool home, uint32_t now) {
     const bool held = data_.scopeHeld();
     if (held) beginHeldView();
     if (home && !centerChannels(now)) return false;

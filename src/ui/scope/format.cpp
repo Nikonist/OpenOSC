@@ -5,6 +5,16 @@
 #include <cstring>
 
 namespace openosc::plot {
+bool Format::adjustment(double value, const char *unit, char *output, size_t capacity) {
+    if (!quantity(value, unit, output, capacity, 5)) return false;
+    const auto length = std::strlen(output), suffix = std::strlen(unit);
+    if (length > suffix && output[length - suffix - 1] == 'u' && length + 1 < capacity) {
+        char *prefix = output + length - suffix - 1;
+        std::memmove(prefix + 2, prefix + 1, suffix + 1);
+        std::memcpy(prefix, "µ", 2);
+    }
+    return true;
+}
 bool Format::quantity(double value, const char *unit, char *output, size_t capacity, unsigned precision, bool coarse, int prefer,
                       int *used) {
     if (!output || !capacity || !unit || !std::isfinite(value) || !precision || precision>8)

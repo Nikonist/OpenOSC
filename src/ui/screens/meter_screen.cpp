@@ -149,7 +149,13 @@ void MeterScreen::layout(bool analog) {
         const bool full = statistics_ && (bar_ || trend_);
         int top = -1, digits = 0; // The reading's top inside its block (-1: centred) and its digit size.
         int centred = 0; // Nothing below the reading: centre() uses only these rows of its block (0: all).
-        if (full) ScreenLayout::digital(digital_, statistics_, bar_, digitalSpans_);
+        if (browsing_) {
+            using L = ScreenLayout;
+            constexpr int height = L::DigitalMeasurements + MeterTrend::ExtraHeight;
+            const int heights[] = {L::Body - height - L::ButtonsHeight, height, L::ButtonsHeight};
+            L::stack(digital_, heights, digitalSpans_);
+            digits = L::Digits - MeterTrend::ExtraHeight;
+        } else if (full) ScreenLayout::digital(digital_, statistics_, bar_, digitalSpans_);
         else {
             using L = ScreenLayout;
             const int content = statistics_ ? MeterSummary::StatisticsRows : bar_ ? MeterBar::Rows : 0;
@@ -270,12 +276,13 @@ void MeterScreen::arrangement(const DigitalArrangement &digital, const AnalogArr
     digital_ = digital; analogOrder_ = analog;
     if (shown) layout(analog_);
 }
-void MeterScreen::cards(dmm::Function function, bool beeper, bool currentInput, unsigned focus, const char *unit) {
+void MeterScreen::cards(dmm::Function function, bool beeper, bool currentInput, unsigned focus, const char *unit, MeterF4 f4) {
     // The zones stand over F1..F4: their signs say the functions, the selected one its unit; no key names.
     auto &bar = host_.parameters();
     for (unsigned i = 0; i < ParameterBar::Count; ++i) bar.item(i, "", i == focus ? unit : "");
     bar.select(focus);
-    host_.meterCards().show(function, beeper, currentInput, look_.color(MeterRole::CardActive), look_.color(MeterRole::CardInactive));
+    host_.meterCards().show(function, beeper, currentInput, look_.color(MeterRole::CardActive), look_.color(MeterRole::CardInactive),
+                            currentInput ? f4.currentLoop : f4.temperature);
     host_.meterCards().visible(true);
 }
 void MeterScreen::reading(const char *text, DataStatus state, bool standalone) {
@@ -285,7 +292,7 @@ void MeterScreen::reading(const char *text, DataStatus state, bool standalone) {
     auto &elements = host_.elements();
     auto *label = elements.get(ElementId::Reading);
     // The theme's default Digits takes the block's size (digitsFor); a larger Reading font is kept up to it.
-    const int font = analog_ || box.font < ScreenLayout::Digits ? box.font : box.font == ScreenLayout::Digits ? digits_ : std::min<int>(box.font, digits_);
+    const int font = analog_ ? box.font : box.font == ScreenLayout::Digits ? digits_ : std::min<int>(box.font, digits_);
     const auto fonts = MeterStyles::reading(look_.face, decltype(box.font)(font));
     const bool changed = std::strcmp(lv_label_get_text(label), text) != 0;
     const bool centred = standalone || state == DataStatus::Overload;
@@ -377,10 +384,12 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     const bool statisticsRows = context.display == 2 || context.showStatistics || context.display == 1;
     // The trend takes the whole measurements block: no bar graph there.
     const bool showBar = context.showBar && context.display != 2;
-    if ((context.display == AnalogDisplay) != analog_ || statisticsRows != statistics_ || showBar != bar_ || (context.display == 2) != trend_) {
+    const bool browsing = context.display == 2 && context.archive;
+    if (browsing != browsing_ || (context.display == AnalogDisplay) != analog_ || statisticsRows != statistics_ || showBar != bar_ || (context.display == 2) != trend_) {
         statistics_ = statisticsRows;
         bar_ = showBar;
         trend_ = context.display == 2;
+        browsing_ = browsing;
         layout(context.display == AnalogDisplay);
     }
     const bool relative = context.relative && context.relative->matches(result);
@@ -473,11 +482,11 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
                                ? ParameterBar::Count : groups[unsigned(group)];
     char value[24];
     std::snprintf(value, sizeof value, "%s%s", (loopScaled || loopOpenScaled) && *loopCurrent ? "mA" : shownUnit, vfc ? " VFC" : "");
-    cards(function, result.kind == dmm::Kind::DiodeWithBeeper, result.currentInput || function == dmm::Function::CurrentLoop, focus, value);
+    cards(function, result.kind == dmm::Kind::DiodeWithBeeper, result.currentInput || function == dmm::Function::CurrentLoop, focus, value, context.f4);
     elements.text(ElementId::Measurements, "");
     host_.meterSummary().visible(true);
     host_.meterTrend().visible(context.display == 2);
-    if (context.display == 2) host_.meterTrend().update(context.history, context.nowUs, result.primary.quantity, reference, relative, result.peerRelative, result.unit);
+    if (context.display == 2) host_.meterTrend().update(context.history, context.nowUs, result.primary.quantity, reference, relative, result.peerRelative, result.unit, context.archive);
     // Secondary readout under the digits: in 4-20 mA mode the mapped value and its tag (or, with the
     // mapped value in the digits, the loop current and its tag), and for a custom span the input
     // span's percentage on the right; otherwise DC current shows Ah.

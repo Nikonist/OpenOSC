@@ -134,7 +134,7 @@ Errors come back as `{"error": {"code", "message"}}`. For example, `409 device_b
 
 | Name | Permission | Parameters | SCPI |
 |---|---|---|---|
-| `identify` | read | | `*IDN?`, `SYST:MODE?` |
+| `identify` | read | | `*IDN?`, `SYST:PROF?` for board identities, `SYST:MODE?` |
 | `scope_status` | read | | `ACQ:STAT?`, `ACQ:SETT?` |
 | `measurements` | read | `channel` 1–2, `basis` `screen` or `record` | `WAV:SOUR`, `WAV:SNAP`, `WAV:MEAS?` |
 | `dmm_reading` | read | | `DMM:FUNC?`, `DMM:READ?` |

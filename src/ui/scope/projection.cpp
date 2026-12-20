@@ -132,7 +132,15 @@ bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now,
                     if (!pairsMath) return int32_t(0);
                     return op.narrowRatio() ? op.narrow(a, b) : op(a, b);
                 };
-                if (!pairedMath<true>(reader, n, combine, showFirst, showSecond, bucket, light)) return false;
+                if (light->ordered(n)) {
+                    unsigned index = 0;
+                    if (reader.run(n, [&](int16_t a, int16_t b) {
+                            light->samplePair(index++, a, b);
+                            if (showFirst) bucket[0].push(a * 256);
+                            if (showSecond) bucket[1].push(b * 256);
+                            if (pairsMath) bucket[math].push(combine(a * 256, b * 256));
+                        }) != n) return false;
+                } else if (!pairedMath<true>(reader, n, combine, showFirst, showSecond, bucket, light)) return false;
                 if (!pairsMath) bucket[math] = {};
                 statistics_.sourceReads += 2 * n;
             }

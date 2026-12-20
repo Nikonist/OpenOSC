@@ -219,7 +219,23 @@ The file is read in bounded slices between screen updates, first to index it and
 of it. A line that does not parse is skipped and
 counted. A file that is not a session, or is empty, says so and can still be deleted.
 
-The live trend of the DMM screen (**Display → Trend**) is unchanged.
+## Reviewing the live trend
+
+On the DMM screen, choose **Display → Trend**. Press **Down** to shorten the
+time window, then **Left** to look back through the retained history. The plot
+grows taller and both ends show the time before the current reading. The large
+digits still show the current reading.
+
+- Press **Left** or **Right** to scroll. Hold an arrow to repeat.
+- Press **Down** to zoom in or **Up** to zoom out around the middle of the view.
+- Scroll right to **Now** or restore the original window to follow new readings.
+  Press **Right** again to change the meter display.
+
+The wider window continues recording, so the oldest data eventually expires.
+Manual HOLD pauses the trend clock. The history stores minimum and maximum
+readings in 240 time intervals. At 12 hours each interval covers three minutes.
+Zooming shows the range within that interval but cannot recover the exact time
+or shape of a spike. For individual readings, use session logging.
 
 ## Settings file
 

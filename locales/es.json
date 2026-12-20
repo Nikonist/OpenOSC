@@ -6,6 +6,7 @@
         "english": "Spanish"
     },
     "strings": {
+        "controls_generator_details": "Detalles del generador",
         "back": "Atrás",
         "on": "Sí",
         "off": "No",
@@ -173,6 +174,10 @@
             "short": "Contador superior"
         },
         "settings_battery": "Batería",
+        "settings_battery_color": {
+            "full": "Color de batería",
+            "short": "Color batería"
+        },
         "settings_clock_indicator": {
             "full": "Indicador de reloj",
             "short": "Indicador reloj"
@@ -212,6 +217,7 @@
         "settings_f2_hold": "F2 mantenida",
         "settings_f4_hold": "F4 mantenida",
         "settings_keep_scope_zoom": "Conservar zoom",
+        "settings_channel_menu_cycle": "MENU cambia ajustes de canal",
         "settings_invert_scale_keys": "Invertir teclas de escala",
         "settings_usage_tips": "Consejos de uso",
         "settings_action_unavailable": {
@@ -512,8 +518,8 @@
             "short": "Offset ADC HIGH"
         },
         "header_scope_keys": {
-            "full": "AUTO y F2/F4 mantenidas en Osciloscopio",
-            "short": "AUTO y F2/F4 mantenidas"
+            "full": "AUTO y F1-F4 mantenidas en Osciloscopio",
+            "short": "AUTO y F1-F4 mantenidas"
         },
         "storage_nor": "NOR externa: {size} MiB",
         "storage_fat_mounted": "FAT: montado",
@@ -2044,6 +2050,8 @@
             "full": "Brillo de retícula",
             "short": "Brillo retícula"
         },
+        "controls_trigger_lines": "Líneas de disparo",
+        "controls_only_f3": "Solo F3",
         "controls_square_grid": "Retícula cuadrada",
         "controls_persistence": "Persistencia",
         "controls_average": "Promedio",
@@ -2061,6 +2069,7 @@
         "controls_invert": "CH{channel} invertir",
         "controls_digital_gain": "CH{channel} ganancia digital",
         "controls_digital_offset": "CH{channel} offset digital",
+        "controls_paired_cursors": "F4 por pares A/B",
         "controls_time_cursors": {
             "full": "Cursores de tiempo",
             "short": "Cursores tiempo"
@@ -2694,6 +2703,8 @@
         "meter_function_keys": {"full": "Teclas de función", "short": "Teclas F"},
         "meter_function_keys_title": {"full": "TECLAS DE FUNCIÓN", "short": "TECLAS F"},
         "meter_remember_function": "Recordar función",
+        "meter_f4_temperature": "F4 Temperatura",
+        "meter_f4_loop": "F4 4-20 mA",
         "meter_f2_priority": "Prioridad F2",
         "meter_key_log": "Registro",
         "meter_key_digits": "Dígitos",
@@ -2761,6 +2772,7 @@
         "key_guide_dmm_low": "mV, temperatura o mA",
         "clear_screenshots_notice": "{count} capturas PNG/BMP en {directory}",
         "clear_waveforms_notice": "{count} formas de onda CSV/RAW en {directory}; se conservan los demás archivos",
+        "scope_card_next_pair": "Sig. par",
         "scope_card_next_line": {"full": "Siguiente línea", "short": "Sig. línea"},
         "scope_analog_zero_hint": "Cero de entrada por hardware. Desplaza el rango del ADC en las capturas nuevas.",
         "scope_analog_zero_hint_held": "Cero de entrada por hardware. Se aplica tras RUN.",

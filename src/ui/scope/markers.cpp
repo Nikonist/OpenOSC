@@ -7,7 +7,7 @@ namespace {
 // The triangle rasterizer centers a tip between columns. This alpha mask centers it on the guide's pixel.
 constexpr int PositionHalfWidth = 4;
 constexpr int PositionWidth = 2 * PositionHalfWidth + 1;
-constexpr int PositionHeight = 7;
+constexpr int PositionHeight = PlotFrame::TriggerHeight;
 constexpr uint8_t PositionAlpha[] = {
     128, 255, 255, 255, 255, 255, 255, 255, 128,
       0, 232, 255, 255, 255, 255, 255, 232,   0,
@@ -80,8 +80,8 @@ void Painter::markers() {
         if (traces[math].clippedBottom) text("v", w - 36, h - 13 - bottomInset_, palette_.math, 12);
     }
     const unsigned source = unsigned(model_.triggerChannel());
-    if (model_.metadata().rolling || !o.showTrigger || !model_.metadata().channels[source].enabled || !o.channels[source].visible)
-        return;
+    if (!model_.triggerMarkersVisible()) return;
+    const bool guides = model_.triggerLinesEnabled();
     const auto color = palette_.triggerColor(source); // The Trigger role, else the source channel's colour.
     // Trigger level: right margin, pointing at the plot edge.
     const int right = w + 1, outer = w + PlotFrame::Right;
@@ -90,7 +90,7 @@ void Painter::markers() {
     if (y < 0) triangle({int16_t(right), int16_t(offPlotHeight)}, {int16_t(outer), int16_t(offPlotHeight)}, {int16_t((right + outer) / 2), 0}, color);
     else if (y > h) triangle({int16_t(right), int16_t(h - offPlotHeight)}, {int16_t(outer), int16_t(h - offPlotHeight)}, {int16_t((right + outer) / 2), int16_t(h)}, color);
     else {
-        line(0, y, w, y, color, 65, true);
+        if (guides) line(0, y, w, y, color, 65, true);
         const int half = trigger_.pulse ? 7 : 4; // A press against a limit: taller, still only in the margin.
         triangle({int16_t(outer), int16_t(y - half)}, {int16_t(right), int16_t(y)}, {int16_t(outer), int16_t(y + half)}, color);
     }
@@ -103,7 +103,7 @@ void Painter::markers() {
     if (x < 0) triangle({6, 0}, {6, PositionHeight}, {0, PositionHeight / 2}, markerColor);
     else if (x > w) triangle({int16_t(w - 6), 0}, {int16_t(w - 6), PositionHeight}, {int16_t(w), PositionHeight / 2}, markerColor);
     else {
-        line(x, 0, x, h, color, 55, true);
+        if (guides) line(x, 0, x, h, color, 55, true);
         lv_draw_image_dsc_t marker;
         lv_draw_image_dsc_init(&marker);
         marker.src = &PositionImage;

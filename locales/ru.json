@@ -6,6 +6,7 @@
         "english": "Russian"
     },
     "strings": {
+        "controls_generator_details": "Данные генератора",
         "back": "Назад",
         "on": "Вкл",
         "off": "Выкл",
@@ -131,6 +132,7 @@
             "short": "Счётчик сверху"
         },
         "settings_battery": "Батарея",
+        "settings_battery_color": "Цвет батареи",
         "settings_clock_indicator": {
             "full": "Индикатор тактовой частоты",
             "short": "Индикатор такта"
@@ -164,6 +166,7 @@
         "settings_f2_hold": "Удержание F2",
         "settings_f4_hold": "Удержание F4",
         "settings_keep_scope_zoom": "Сохранять зум",
+        "settings_channel_menu_cycle": "MENU меняет параметры канала",
         "settings_invert_scale_keys": "Инверсия клавиш масштаба",
         "settings_usage_tips": "Советы по работе",
         "settings_action_unavailable": "Действие недоступно",
@@ -382,8 +385,8 @@
             "short": "Смещение АЦП HIGH"
         },
         "header_scope_keys": {
-            "full": "AUTO и удержания F2/F4 на экране осциллографа",
-            "short": "AUTO и удержания F2/F4"
+            "full": "AUTO и удержания F1-F4 на экране осциллографа",
+            "short": "AUTO и удержания F1-F4"
         },
         "storage_nor": "Внешняя NOR: {size} MiB",
         "storage_fat_mounted": "FAT: подключена",
@@ -1475,6 +1478,8 @@
         "controls_trace": "Луч",
         "controls_grid": "Сетка",
         "controls_grid_brightness": "Яркость сетки",
+        "controls_trigger_lines": "Линии триггера",
+        "controls_only_f3": "Только F3",
         "controls_square_grid": "Квадратная сетка",
         "controls_persistence": "Послесвечение",
         "controls_average": "Усреднение",
@@ -1489,6 +1494,7 @@
         "controls_invert": "CH{channel} инверсия",
         "controls_digital_gain": "CH{channel} цифр. усиление",
         "controls_digital_offset": "CH{channel} цифр. смещение",
+        "controls_paired_cursors": "F4 по парам A/B",
         "controls_time_cursors": "Курсоры времени",
         "controls_frequency_cursors": "Курсоры частоты",
         "controls_voltage_cursors": "Курсоры напряжения",
@@ -1840,6 +1846,8 @@
         "meter_function_keys": {"full": "Функциональные клавиши", "short": "Клавиши F"},
         "meter_function_keys_title": {"full": "ФУНКЦИОНАЛЬНЫЕ КЛАВИШИ", "short": "КЛАВИШИ F"},
         "meter_remember_function": "Запоминать функцию",
+        "meter_f4_temperature": "F4 Температура",
+        "meter_f4_loop": "F4 4-20 mA",
         "meter_f2_priority": "Приоритет F2",
         "meter_key_log": "Запись",
         "meter_key_digits": "Цифры",
@@ -1910,6 +1918,7 @@
         "key_guide_dmm_low": "mV, температура или mA",
         "clear_screenshots_notice": "Снимки PNG/BMP в {directory}: {count}",
         "clear_waveforms_notice": "Осциллограммы CSV/RAW в {directory}: {count}; другие файлы останутся",
+        "scope_card_next_pair": "След. пара",
         "scope_card_next_line": {"full": "Следующая линия", "short": "След. линия"},
         "scope_analog_zero_hint": "Аппаратный ноль входа. Сдвигает диапазон АЦП для новых записей.",
         "scope_analog_zero_hint_held": "Аппаратный ноль входа. Применится после RUN.",

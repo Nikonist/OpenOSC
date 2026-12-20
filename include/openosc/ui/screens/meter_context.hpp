@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/settings/meter_f4.hpp"
 #include "openosc/measurement/dmm/current_loop.hpp"
 #include "openosc/measurement/dmm/session.hpp"
 #include "openosc/settings/meter_appearance.hpp"
@@ -32,5 +33,7 @@ struct MeterContext {
     // 4-20 mA current-loop mode (GitHub #276): active when Session::currentLoop() is on for mA DC.
     bool currentLoop = false;
     dmm::CurrentLoopSettings loopSettings{};
+    MeterF4 f4{};
+    const dmm::TrendArchive *archive = nullptr; // Only while browsing an older interval.
 };
 } // namespace openosc::ui

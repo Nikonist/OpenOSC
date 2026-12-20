@@ -63,6 +63,10 @@ public:
     bool previewPositions(const scope::FrameMetadata *next);
     int positionOffset(unsigned channel) const { return positionOffsets_[channel]; }
     bool cursorLines(const CursorOptions &cursors); // Only the overlay changes: nothing is re-projected.
+    // Transient focus only affects guide visibility, never the captured frame or its projection.
+    bool triggerFocus(bool focused); // Returns true when the plot needs repainting.
+    bool triggerMarkersVisible() const;
+    bool triggerLinesEnabled() const { return !options_.triggerLinesOnFocus || triggerFocus_; }
     void cursorFocus(CursorLine line) { cursorFocus_ = line; }
     CursorLine cursorFocus() const { return cursorFocus_; }
     // The selected channel's trace is drawn over the other's (GitHub #81): a view choice, the
@@ -101,9 +105,9 @@ public:
     bool agePersistence(uint32_t now);
     // HOLD (GitHub #85): no record steps or ages a density plane, and the time held ages nothing after.
     void hold(bool held, uint32_t now);
-    // Reduction::Adaptive decides the next projection from its record alone (a record taken while held,
-    // Single). Only the Auto HD/Peak choice: the history and the density planes stay.
-    void resetAdaptive() { for (auto &choice : adaptive_) choice.reset(); }
+    // A new Single has its own adaptive decision and Phosphor exposure.
+    // Colors and Mono still count this acquisition in their history.
+    void prepareSingle();
     // Whether the record has a trigger position to mark: its trigger, or (untriggered: Auto's newest
     // points, an edge Noise reject refused, a forced record) its configured pretrigger point (#65).
     bool triggerPlaced() const { return metadata_.triggered || metadata_.pretriggerKnown; }
@@ -146,6 +150,7 @@ private:
     bool projectPhosphor(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache);
     // Reduction::Adaptive: each trace's columns become their averages unless they hold a whole
     // swing or a narrow excursion (excursion: the largest high - low - |last - first| of a column).
+    void resetAdaptive() { for (auto &choice : adaptive_) choice.reset(); }
     void adapt(const int32_t (&excursion)[2], bool fresh, uint32_t now);
     // bands: the robust estimate of each channel, from the columns when aggregated; completed here.
     void screenSeries(const scope::FrameView &frame, const Source &source, scope::BandEstimate (&bands)[2]);
@@ -177,6 +182,7 @@ private:
     int16_t triggerX_ = 0; // In the padding before triggerLevel_: Model keeps its size (the stack budget).
     double triggerLevel_ = 0;
     CursorLine cursorFocus_ = CursorLine::None;
+    bool triggerFocus_ = false;
     unsigned frontChannel_ = 0; // As the controller's first selection.
     bool valid_ = false, dirty_ = true, reference_ = false, held_ = false;
     uint32_t heldAt_ = 0;

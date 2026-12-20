@@ -12,6 +12,27 @@ constexpr double Pi=3.14159265358979323846;
 constexpr unsigned CicOrder=SpectrumPeak::CicOrder; // Plain averaging leaves alias lobes at only -13 dB.
 static_assert(CicOrder == 4); // The sample loop below unrolls the four integrator stages.
 double fourthPower(double v) { const double squared=v*v; return squared*squared; }
+// Three-bin complex interpolation fits an isolated rectangular-window tone.
+// The imaginary residual and both neighbour magnitudes guard against blended lobes.
+bool rectangularOffset(const SpectrumResult &r, const float *magnitudes, const float *bins, double &offset) {
+    constexpr unsigned EdgeGuard=16;
+    if (r.decimation != 1 || r.peakBin < EdgeGuard ||
+        r.peakBin + EdgeGuard >= r.bins) return false;
+    const unsigned k=r.peakBin;
+    const double ar=bins[2*(k-1)],ai=bins[2*(k-1)+1],br=bins[2*k],bi=bins[2*k+1],
+        cr=bins[2*(k+1)],ci=bins[2*(k+1)+1];
+    const double nr=ar-cr,ni=ai-ci,dr=2*br-ar-cr,di=2*bi-ai-ci;
+    const double power=dr*dr+di*di;
+    if (!(power>0)) return false;
+    const double d=(nr*dr+ni*di)/power, residual=(ni*dr-nr*di)/power;
+    const double span=std::abs(d);
+    if (span > .505 || std::abs(residual) > .015) return false;
+    const double centre=magnitudes[k],strong=std::max(magnitudes[k-1],magnitudes[k+1])/centre,
+        weak=std::min(magnitudes[k-1],magnitudes[k+1])/centre;
+    if (std::abs(strong-span/(1-span))>.025 || std::abs(weak-span/(1+span))>.015) return false;
+    offset=std::clamp(d,-.5,.5);
+    return true;
+}
 // The CIC correction visits contiguous bins. Generate sin(k * angle) using the
 // recurrence in double precision; the amplitude array ultimately stores floats.
 class BinSine {
@@ -202,11 +223,18 @@ bool Spectrum::calculate(SpectrumStorage &s,const FrameView &frame,const Spectru
     r.hasPeak=r.peakBin!=0;
     double bin=r.peakBin;
     if (r.hasPeak && r.peakBin+1<r.bins) {
-        const double a=std::log(std::max(r.peakBin==lobeEnd ? s.lobe[lobeEnd-2] : s.amplitude[r.peakBin-1],1e-12f));
-        const double b=std::log(std::max(s.amplitude[r.peakBin],1e-12f));
-        const double c=std::log(std::max(s.amplitude[r.peakBin+1],1e-12f));
-        const double divisor=a-2*b+c;
-        if (std::abs(divisor)>1e-12) bin+=std::clamp(.5*(a-c)/divisor,-.5,.5);
+        double d;
+        // Keep one estimator throughout averaging, including the first frame after a restart.
+        if (options.window==SpectrumWindow::Rectangular && options.averages==1 &&
+            rectangularOffset(r,s.amplitude,packed,d))
+            bin+=d;
+        else {
+            const double a=std::log(std::max(r.peakBin==lobeEnd ? s.lobe[lobeEnd-2] : s.amplitude[r.peakBin-1],1e-12f));
+            const double b=std::log(std::max(s.amplitude[r.peakBin],1e-12f));
+            const double c=std::log(std::max(s.amplitude[r.peakBin+1],1e-12f));
+            const double divisor=a-2*b+c;
+            if (std::abs(divisor)>1e-12) bin+=std::clamp(.5*(a-c)/divisor,-.5,.5);
+        }
     }
     r.peakHz=bin*r.binHz; r.valid=true;
     return true;

@@ -178,7 +178,7 @@ Each name authorizes its exact HTTP origin on the default port for new WebSocket
 - Send newline-terminated SCPI commands as text or binary. Keep client messages at or below 1,024 bytes.
 - Append each binary reply to the existing SCPI receive buffer. One reply can span several messages, and one message can contain parts of multiple replies. Parse line terminators and IEEE 488.2 binary block lengths from the accumulated bytes.
 - For live waveforms, try `WAV:POIN:MODE PEAK`, `WAV:POIN 300` and `WAV:FRAM?`. Increase the point count for more detail. Wait for the complete reply before sending the next query.
-- After switching instrument profiles, poll `*IDN?` on the same connection until the expected identity appears. Reconnect if the socket closes.
+- After switching instrument profiles, poll `SYST:PROF?` on the same connection until it returns the expected profile (`DS1052` or `XDM1041`). See [identity and profile](../../docs/SCPI_DESKTOP.md#identity-and-profile) for older clients and firmware. Reconnect if the socket closes.
 
 When a hosted page connects to the module, the browser may prompt for local network access. Enter the module's IPv4 address and allow the request if prompted. [Chrome local network access guide](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)
 

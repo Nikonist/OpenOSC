@@ -57,14 +57,14 @@ private:
     int signBaseline() const;
     void centre(); // Digital: the digits (and the AC frequency) centred under the sign row.
     void meta(); // Digital: the meta group left of the unit above the digits (or at the edge), the jacks clear of it.
-    void cards(dmm::Function function, bool beeper, bool currentInput, unsigned focus, const char *unit);
+    void cards(dmm::Function function, bool beeper, bool currentInput, unsigned focus, const char *unit, MeterF4 f4 = {});
     unsigned face_ = 0, palette_ = 0;
     MeterAppearance appearance_;
     MeterLook look_;
     bool analog_ = false, held_ = false, styled_ = false;
     bool statistics_ = true; // The measurements block has its statistics' rows (or the trend).
     bool recording_ = false;
-    bool bar_ = true, largeReading_ = true, trend_ = false, currentLoop_ = false;
+    bool bar_ = true, largeReading_ = true, trend_ = false, browsing_ = false, currentLoop_ = false;
     dmm::CurrentLoopSettings loopSettings_; // The bar's and dial's span with currentLoop_ (GitHub #276).
     dmm::TemperatureAxis temperatureAxis_;
     DataStatus shownState_ = DataStatus::NoData; // Of the reading shown (its row is placed again on a layout).

@@ -20,6 +20,12 @@ void ApplicationController::scopeEditorKeys(uint32_t keys, uint32_t now) {
     const bool probe = probeShortcut_ && navigator_.mode() == ui::PropertyNavigator::Mode::Choice;
     probeShortcut_ = probe;
     auto menu = channelMenu(ui::ChannelMenu::Page(scopePage_));
+    // Only a tap while browsing cycles values. F2 and the Probe hold open the full list via fieldKeys.
+    if (keys == Keypad::Menu && prefs_.scope.keys.channelMenuCycle && navigator_.mode() == ui::PropertyNavigator::Mode::Browse &&
+        channelEditor_.cycle(menu.map(navigator_.row()))) {
+        commitScopeEditor(channelEditor_, now);
+        return;
+    }
     const auto key = fieldKeys(keys, menu, now);
     if (key == FieldKey::Open) { // Trace or Digital adjustments: its page from its first row.
         scopePage_ = uint8_t(ui::ChannelMenu::opens(menu.map(navigator_.row())));
@@ -56,6 +62,19 @@ bool ApplicationController::applyScopeEditor(const ui::ScopeEditor &editor, uint
     if (changedPlot) { view_.waveform().configure(editor.plot()); queuePlotSave(now); }
     dataRefresh_ = true;
     return true;
+}
+// A held record can still show an input already switched off for the next RUN.
+void ApplicationController::toggleScopeCoupling(uint32_t now) {
+    const auto &request = data_.scopeRequest();
+    if (!request.frontend.enabled[selectedChannel_]) {
+        char label[40];
+        i18n::format<TextId::ChannelOff>(label, sizeof label, i18n::Integer(long(view_.channelView().number(selectedChannel_))));
+        view_.notify(Tooltip::Unavailable, label, now);
+        return;
+    }
+    channelEditor_.begin(request, view_.waveform().options(), selectedChannel_);
+    channelEditor_.adjust(ui::ChannelEditor::Coupling, 1);
+    if (applyScopeEditor(channelEditor_, now)) scopeCouplingAdjustment(selectedChannel_, now);
 }
 // A committed Channel/Acquisition field (applyScopeEditor). Refused, the editor shows the request in
 // force again and the scale/position selection stays.

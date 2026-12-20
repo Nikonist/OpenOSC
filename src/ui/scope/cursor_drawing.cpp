@@ -1,4 +1,5 @@
 #include "openosc/ui/components/elements.hpp"
+#include "openosc/ui/scope/cursor_control.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include "openosc/ui/scope/painter.hpp"
 #include <algorithm>
@@ -7,7 +8,7 @@
 namespace openosc::plot {
 void Painter::cursorLine(CursorLine name, const char *label, int x1, int y1, int x2, int y2, int tagX, int tagY) {
     const uint32_t color = palette_.cursor; // Both pairs follow Analyze -> Colors -> Cursor (#433).
-    const bool active = model_.cursorFocus() == name;
+    const bool active = CursorControl::moves(model_.cursorFocus(), name); // A selected pair marks both of its lines.
     line(x1, y1, x2, y2, color, active ? 255 : 170, !active, active ? 2 : 1);
     if (active) tag(label, tagX, tagY, palette_.tagInk(color), color); // Plain lines carry no box: it marks the active one.
     else text(label, tagX + 2, tagY, color, 12);
@@ -31,7 +32,7 @@ void Painter::cursors() {
     };
     if (c.time && (readout.timeValid || readout.frequencyValid)) {
         const int a = cursorPixel(c.xA, w), b = cursorPixel(c.xB, w);
-        const int y = readout.frequencyValid ? spectrumLabels_.noteRows + 32 : 12; // Under the FFT caption.
+        const int y = readout.frequencyValid ? spectrumLabels_.noteRows + 32 : std::max(12, noteHeight_); // Below the caption or delay.
         const int ta = std::min(a + 2, w - 12), tb = std::min(b + 2, w - 12);
         const bool spectrumTags = readout.frequencyValid || thdOverlay;
         cursorLine(CursorLine::TimeA, "A", a, 0, a, h, ta, spectrumTags ? spectrumLabels_.frequencyY(ta, y, 12) : y);

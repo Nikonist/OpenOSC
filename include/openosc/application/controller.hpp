@@ -175,6 +175,7 @@ private:
     void beginGain(uint32_t now);
     void disableGain(uint32_t now);
     void gainKeys(uint32_t keys,uint32_t now);
+    void showGainPage(); // Settings > Gain on its Start measurement row (GitHub #642).
     void interleaveAction(ui::SettingsAction action,uint32_t now);
     ui::SettingsProperties settingsRows() const; // With the calibration pages' draft and status.
 #if defined(__arm__)
@@ -225,6 +226,7 @@ private:
     void pauseHiddenCapture(uint32_t now, bool enumerating);
     bool interleaveWatched_=false;
     bool zeroWatched_=false;
+    bool gainPage_=false; // The watched run is a gain started from Settings > Gain: it ends there.
     uint32_t zeroProgress_=UINT32_MAX;
     ConfirmHandler confirmationHandler_=nullptr;
     bool confirmationImages_=false, confirmationCaptures_=false;
@@ -363,7 +365,7 @@ private:
     void scopePositionAdjustment(unsigned channel, const plot::Options &options, bool held, uint32_t now);
     void scopePanAdjustment(int32_t pan, uint32_t now);
     bool scopePretriggerAdjustment(unsigned position, uint32_t now);
-    void scopeCursorAdjustment(uint32_t now);
+    void scopeCursorAdjustment(plot::CursorLine line, uint32_t now);
     void scopeTriggerAdjustment(unsigned channel, int level, uint32_t now);
     void scopeMathScaleAdjustment(const plot::MathView &math, uint32_t now);
     // Pan and zoom change the view of the Y-T record on show: false when no view of it can follow.
@@ -379,13 +381,13 @@ private:
     // gone ends the stroke. scopeAutoHint: the countdown's text.
     [[gnu::noinline]] int scopeAutoCountdown(uint32_t now, bool powerHeld);
     const char *scopeAutoHint() const;
-    // F1-F4 held to their long press on that screen (issues #95, #96): Probe, the F2 reset, 50 %, the
-    // F4 shortcut. Once a stroke (KeyGestures). True when the screen took the holds.
+    // Each F1-F4 hold runs its saved shortcut once on the waveform screen (KeyGestures).
     [[gnu::noinline]] bool scopeHoldKeys(uint32_t holds, uint32_t now);
     void openChannel(unsigned row = ui::ChannelEditor::Channel);
-    void openProbe(uint32_t now);    // F1 hold: the selected channel's Probe choices.
-    void openShortcut(uint32_t now); // F4 hold: the saved destination's editor, nothing changed by opening it.
-    bool resetView(uint32_t now);    // F2 hold: Home view or Reset zoom & pan; explicit, so RUN keeps it.
+    void openProbe(uint32_t now);
+    [[gnu::noinline]] void toggleScopeCoupling(uint32_t now);
+    void runShortcut(ScopeKeys::Shortcut shortcut, uint32_t now);
+    bool resetView(bool home, uint32_t now); // An explicit reset also sets the view RUN returns to.
     // Zoom 1x and the pan at the trigger reference, saved; also in the view RUN returns to from HOLD.
     void homeZoom(uint32_t now, bool keepZoom = false);
     // Zoom & Pan (issue #96, ViewZoom): a focus of its own; F4 returns to the card it came from.
@@ -415,7 +417,7 @@ private:
     // The Trigger panel's Level row marks a level at either end of its range: the panel can cover
     // the plot and its draft is not applied before MENU. True when that mark changed.
     bool markTriggerEditor();
-    bool centerChannels(uint32_t now, const MenuRequest *remote = nullptr); // Analyze and the F2 hold's Home view.
+    bool centerChannels(uint32_t now, const MenuRequest *remote = nullptr); // Analyze and the Home view shortcut.
     bool applyGenerator(const generator::Settings &settings, uint32_t now);
     // A staged Arbitrary waveform taken (SOUR:ARB:DATA, the CSV loader: docs/AWG.md): true when it is the
     // loaded one now (playing at once while Arbitrary is on), false when the stage was lost or the
@@ -431,6 +433,8 @@ private:
     void meterRangePress(uint32_t now); // AUTO/RANGE's qualified press on the DMM screen: the stroke's 20.
     bool meterRangeContext() const;     // The DMM screen takes AUTO/RANGE (no panel, menu, Remote).
     // The function pop-up (GitHub #395): armed by an accepted F1-F4, shown once the DMM reports another function.
+    dmm::Function recalledMeterFunction(dmm::Function function) const;
+    bool selectSavedMeterFunction();
     MeterFunctionPopup::Mode meterMode() const;
     bool meterFunctionChosen(bool accepted, MeterFunctionPopup::Mode origin, uint32_t now);
     void serviceMeterFunctionPopup(uint32_t now);
@@ -701,7 +705,7 @@ private:
     ui::MeterProperties meterEditor_{dmm::Result{}};
     ui::MeterMenu meterMenu_{meterEditor_}; // The page of meterEditor_ the DMM panel shows.
     ui::MeterMenu::Page meterSettingsPage_ = ui::MeterMenu::Page::Count; // The page Settings opened (Count: none).
-    uint8_t meterRootRow_ = 0;       // The first page's row a group or shortcut left from.
+    uint8_t meterRootEntry_ = 0; // F4 visibility can move a group's row before Back.
     bool meterDigitsShortcut_ = false; // F2 Digits' size list is open: its end returns to the first page.
     bool sessionsFromLogging_ = false, sessionsFromSettings_ = false;
     ui::MeterAppearanceProperties appearanceEditor_;

@@ -7,6 +7,11 @@
 namespace openosc {
 namespace {
 constexpr int NotePadding = 2, NotePlotRight = 30;
+int noteTop(const plot::Options &options) {
+    if (options.mode == plot::Mode::Time || options.mode == plot::Mode::SpectrumOverlay)
+        return plot::PlotFrame::TriggerHeight + 1;
+    return options.showsSpectrum() ? 0 : 1;
+}
 }
 lv_obj_t *WaveformWidget::create(lv_obj_t *parent) {
     held_ = false;
@@ -63,7 +68,7 @@ void WaveformWidget::roles(uint32_t trigger, uint32_t tagText, uint32_t readout)
 }
 bool WaveformWidget::configure(const plot::Options &options) {
     const bool geometryChanged = options.usesSquareGrid() != model_.options().usesSquareGrid() ||
-                                 options.showsSpectrum() != model_.options().showsSpectrum();
+                                 options.mode != model_.options().mode;
     if (!model_.configure(options))
         return false;
     if (geometryChanged) placeLabels();
@@ -113,6 +118,11 @@ void WaveformWidget::triggerMark(plot::TriggerMark mark) {
     margin.x1 = plotArea().x2 + 1;
     lv_obj_invalidate_area(object_, &margin);
 }
+void WaveformWidget::triggerFocus(bool focused) {
+    if (!model_.triggerFocus(focused) || !object_) return;
+    const lv_area_t inside = plotArea(); // The lines lie inside the plot; the margin markers stay as they are.
+    lv_obj_invalidate_area(object_, &inside);
+}
 void WaveformWidget::triggerLimit(int limit) {
     if (!limit) pulsing_ = false;
     triggerMark({int8_t(limit > 0 ? 1 : limit < 0 ? -1 : 0), pulsing_ && triggerMark_.pulse});
@@ -140,13 +150,15 @@ void WaveformWidget::note(const char *text, uint32_t color) {
     if (!note_) return;
     const bool wasVisible = !lv_obj_is_hidden(note_);
     if (overlayLabel(note_, text, color, palette_.background)) sizeNote();
-    if (wasVisible != bool(*text) && options().showsSpectrum()) lv_obj_invalidate(object_);
+    if (wasVisible != bool(*text) && (options().showsSpectrum() || options().cursors.time)) lv_obj_invalidate(object_);
 }
 int WaveformWidget::noteRoom() const {
     const auto area = plotArea();
     const int width = object_ ? lv_area_get_width(&area) : plot::PlotFrame::PlotWidth;
     const int inset = options().showsSpectrum() ? 0 : plot::PlotFrame::Right + NotePlotRight + plot::PlotFrame::Left;
-    return std::max(0, width - inset - 2 * NotePadding);
+    const int counter = counter_ && !lv_obj_is_hidden(counter_)
+        ? ui::Elements::textWidth(lv_label_get_text(counter_), 14) + 6 : 0;
+    return std::max(0, width - inset - counter - 2 * NotePadding);
 }
 void WaveformWidget::sizeNote() {
     const int width = std::min(ui::Elements::textWidth(lv_label_get_text(note_)), noteRoom()) + 2 * NotePadding;
@@ -241,8 +253,8 @@ void WaveformWidget::placeLabels() {
     const auto area = plot::Painter::plotArea(frame, model_.options());
     const int left = area.x1 - frame.x1 + 1, top = area.y1 - frame.y1 + 1;
     sizeNote();
-    if (options().showsSpectrum()) lv_obj_align(note_, LV_ALIGN_TOP_RIGHT, area.x2 - frame.x2, top - 1);
-    else lv_obj_align(note_, LV_ALIGN_TOP_RIGHT, area.x2 - frame.x2 - NotePlotRight, top);
+    const int right = options().showsSpectrum() ? 0 : NotePlotRight;
+    lv_obj_align(note_, LV_ALIGN_TOP_RIGHT, area.x2 - frame.x2 - right, top - 1 + noteTop(options()));
     lv_obj_align(counter_, LV_ALIGN_TOP_LEFT, left, top);
 }
 void WaveformWidget::draw(lv_event_t *event) {
@@ -252,7 +264,7 @@ void WaveformWidget::draw(lv_event_t *event) {
     int counterHeight = 0;
     if (self.model_.options().math != plot::Math::Off && self.counter_ && !lv_obj_is_hidden(self.counter_))
         counterHeight = lv_obj_get_height(self.counter_);
-    const int noteHeight = self.note_ && !lv_obj_is_hidden(self.note_) ? lv_obj_get_height(self.note_) : 0;
+    const int noteHeight = self.note_ && !lv_obj_is_hidden(self.note_) ? noteTop(self.options()) + lv_obj_get_height(self.note_) : 0;
     plot::Painter(lv_event_get_layer(event), area, self.model_, self.palette_, self.inlineScales_, self.triggerMark_,
                   counterHeight, noteHeight, self.bottomInset_).draw();
 }

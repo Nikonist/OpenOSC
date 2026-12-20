@@ -230,8 +230,8 @@ void ApplicationView::decoderResults(const ui::DecodeTable::Content &table, cons
     if (strip.visible()) strip.show(traced, table.sets, table.revision, host_.waveform().model().viewport(),
                                     table.settings && table.settings->uart.ascii);
 }
-void ApplicationView::batteryDisplay(uint32_t mode) {
-    battery_.display(mode);
+void ApplicationView::batteryDisplay(uint8_t mode, uint8_t color) {
+    battery_.display(mode, color);
     refreshIndicators();
 }
 void ApplicationView::drawChannelTag(lv_event_t *event) {
