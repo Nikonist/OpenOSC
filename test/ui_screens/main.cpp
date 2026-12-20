@@ -1131,6 +1131,7 @@ int main(int argc, char **argv) {
             qc.qcVerdict = dmm::QcVerdict::Pass;
             qc.qcLimits = "950.0 \xCE\xA9 .. 1.050 k\xCE\xA9";
             qc.qcCounts = "PASS 12  FAIL 3";
+            qc.qcTag = "QC \xC2\xB1" "5%"; // The pill after LIVE.
             begin("dmm-qc-pass");
             view.multimeter(part, false, DataStatus::Ok, qc);
             shot(display);
@@ -1149,7 +1150,15 @@ int main(int argc, char **argv) {
             qc.qcLimits = "950.0 \xCE\xA9 .. 1.050 k\xCE\xA9";
             view.multimeter(part, false, DataStatus::Ok, qc);
             shot(display);
-            {   // The analog dial: the tag says the check is on and its method, in the verdict's colours (also over HOLD).
+            {   // The trend view: no band, the pill after LIVE.
+                ui::MeterContext trend = qc;
+                trend.display = 2;
+                trend.qcVerdict = dmm::QcVerdict::Fail;
+                begin("dmm-qc-trend");
+                view.multimeter(part, false, DataStatus::Ok, trend);
+                shot(display);
+            }
+            {   // The analog dial: the pill after LIVE (or HOLD) says the check is on and its method, in the verdict's colours.
                 ui::MeterContext analog{&statistics, nullptr, nullptr, 3, true, 0, 0};
                 analog.qcActive = true;
                 analog.qcVerdict = dmm::QcVerdict::Pass;
@@ -1177,6 +1186,15 @@ int main(int argc, char **argv) {
             begin("dmm-qc-menu");
             view.properties(editor, navigator);
             shot(display);
+            { // The cursor on Nominal: the hint how to take it from the probes.
+                ui::PropertyNavigator onNominal;
+                onNominal.reset(editor.index(ui::MeterQcProperties::Row::Nominal));
+                editor.focus(onNominal.row());
+                begin("dmm-qc-hint");
+                view.properties(editor, onNominal);
+                shot(display);
+                editor.focus(0);
+            }
             ui::MeterQcProperties live(settings);
             live.counts(12, 3).capture(ui::MeterQcProperties::Row::Nominal, true, 1003.5);
             begin("dmm-qc-capture");

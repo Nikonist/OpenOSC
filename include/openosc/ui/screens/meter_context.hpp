@@ -41,6 +41,6 @@ struct MeterContext {
     bool qcActive = false;
     dmm::QcVerdict qcVerdict = dmm::QcVerdict::None;
     const char *qcLimits = nullptr, *qcCounts = nullptr;
-    const char *qcTag = nullptr; // "QC ±5%" or "QC Min-Max": the analog dial has no band, this tag says the check and its method.
+    const char *qcTag = nullptr; // "QC ±5%" or "QC Min-Max": the pill after LIVE / HOLD on every DMM view (ScreenHost::qc).
 };
 } // namespace openosc::ui

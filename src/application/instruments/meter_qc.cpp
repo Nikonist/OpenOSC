@@ -41,6 +41,7 @@ ui::MeterQcProperties ApplicationController::meterQc() const {
 void ApplicationController::openMeterQc(bool fromHold, unsigned row) {
     qcFromHold_ = fromHold;
     qcEditor_ = meterQc();
+    qcEditor_.focus(row);
     openPanel(Panel::MeterQc, qcEditor_, row);
 }
 // The live reading of the function the check is on, for the fields taken from the probes.
@@ -101,7 +102,7 @@ void ApplicationController::meterQcKeys(uint32_t keys, uint32_t now) {
     using Outcome = ui::PropertyNavigator::Outcome;
     using Row = ui::MeterQcProperties::Row;
     if (qcEditor_.capturing()) {
-        if (keys & Keypad::Menu) { // The second Enter keeps what the field shows.
+        if (keys & Keypad::Menu) { // The second MENU keeps what the field shows.
             const Row row = qcEditor_.row(navigator_.row());
             double si = 0;
             if (!qcLive(si)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgQcNeedsReading), now); return; }
@@ -115,7 +116,7 @@ void ApplicationController::meterQcKeys(uint32_t keys, uint32_t now) {
             ui::QcText::value(qc_.function, si, value, sizeof value);
             i18n::format<TextId::MsgQcValueSaved>(text, sizeof text, value);
             view_.notify(Tooltip::Done, text, now);
-            view_.properties(qcEditor_, navigator_);
+            qcEditor_.focus(navigator_.row()); view_.properties(qcEditor_, navigator_);
             return;
         }
         qcEditor_ = meterQc(); // Any other key leaves the capture and acts as usual.
@@ -133,7 +134,7 @@ void ApplicationController::meterQcKeys(uint32_t keys, uint32_t now) {
         applyMeterQc(qcEditor_.settings(), now);
         qcEditor_ = meterQc();
     }
-    view_.properties(qcEditor_, navigator_);
+    qcEditor_.focus(navigator_.row()); view_.properties(qcEditor_, navigator_);
 }
 // The one path for new QC settings: valid ones are kept, saved a moment later and used by the next reading.
 void ApplicationController::applyMeterQc(const dmm::QcSettings &settings, uint32_t now) {
@@ -150,7 +151,7 @@ void ApplicationController::applyMeterQc(const dmm::QcSettings &settings, uint32
 }
 void ApplicationController::meterQcAction(ui::MeterQcProperties::Row row, uint32_t now) {
     using Row = ui::MeterQcProperties::Row;
-    if (row == Row::Nominal || row == Row::Low || row == Row::High) { // Enter: the live reading in the field.
+    if (row == Row::Nominal || row == Row::Low || row == Row::High) { // MENU: the live reading in the field.
         if (!qc_.enabled) { // From the menu with the check off: the values are for the mode in use now.
             const auto f = meterMode().function;
             if (f == dmm::Function::Unknown) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgQcNeedsReading), now); return; }
@@ -261,7 +262,7 @@ void ApplicationController::serviceMeterQc(uint32_t now) {
         if (key != qcLiveSequence_) {
             qcLiveSequence_ = key;
             qcEditor_ = meterQc().capture(qcEditor_.row(navigator_.row()), valid, si);
-            view_.properties(qcEditor_, navigator_);
+            qcEditor_.focus(navigator_.row()); view_.properties(qcEditor_, navigator_);
         }
     }
     auto verdict = dmm::QcVerdict::None;

@@ -402,9 +402,10 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
         qc.limits = context.qcLimits ? context.qcLimits : "";
         qc.counts = context.qcCounts ? context.qcCounts : "";
         host_.meterSummary().qc(qc);
-        // The analog dial has no band: a tag centred under AUTO says that the check is on and its method.
-        const bool tagged = context.qcActive && analog_ && context.qcTag && *context.qcTag;
-        host_.dial().qcTag(tagged ? context.qcTag : "", MeterQcBanner::color(context.qcVerdict), MeterQcBanner::band(context.qcVerdict));
+        // On every view (digital, analog, trend): a pill after LIVE / HOLD says that the check is on and its
+        // method, in the verdict's colours (ScreenHost::qc).
+        const bool tagged = context.qcActive && context.qcTag && *context.qcTag;
+        host_.qc(tagged ? context.qcTag : "", MeterQcBanner::band(context.qcVerdict), MeterQcBanner::color(context.qcVerdict));
     }
     feed(context.gauge ? *context.gauge : result, status, context.relative);
     const double reference = relative ? context.relative->reference().si : 0;

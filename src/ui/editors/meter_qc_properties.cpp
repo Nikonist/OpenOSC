@@ -26,7 +26,9 @@ const char *MeterQcProperties::title() const {
 }
 const char *MeterQcProperties::notice() const {
     if (capturing()) return tr(TextId::QcNoticeCapture);
-    return tr(settings_.enabled ? TextId::QcNotice : TextId::QcNoticeOff);
+    // How to take a value from the probes: only on the rows that take one (Nominal, Min, Max).
+    const Row r = row(focus_);
+    return r == Row::Nominal || r == Row::Low || r == Row::High ? tr(TextId::QcNotice) : nullptr;
 }
 PropertyKind MeterQcProperties::kind(unsigned index) const {
     switch (row(index)) {

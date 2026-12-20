@@ -16,14 +16,15 @@ temperature) on the multimeter screen, with a log of every check.
 ## Parameters
 
 * **Method**: Nominal ± tolerance, or Min and Max.
-* **Nominal** (tolerance method): press Enter, the field shows the live reading; probe the reference part and,
-  keeping it connected, press Enter again to keep the value. Then **Tolerance** (0.1 % to 50 %).
+* **Nominal** (tolerance method): press MENU, the field shows the live reading; probe the reference part or source
+  and, keeping it connected, press MENU again to save the value. The hint over the list says so while the cursor is
+  on Nominal, Min or Max. Then **Tolerance** (0.1 % to 50 %).
 * **Min** and **Max** (limits method): the same, one after the other (either order).
 * **Beep**: a short tone for a pass, a double tone for a fail (ZT703S with the Wireless Module).
 * F4 (Back) returns to the DMM screen, which shows the QC band: PASS or FAIL in large letters, the limits and
-  the counts; the reading takes the colour of the verdict. The analog display has no band: a tag centred under the
-  range (AUTO) and above MIN/MAX/AVG ("QC ±5%" or "QC Min-Max", coloured by the verdict) says that QC is on and
-  which method it uses.
+  the counts; the reading takes the colour of the verdict. On every DMM view (digital, analog and trend) a pill at
+  the top left, right after LIVE (or HOLD), says that QC is on and which method it uses ("QC ±5%" or
+  "QC Min-Max"), coloured by the verdict. The analog and trend views have no band.
 
 Values are shown in the unit of the mode in use: V and A in the V and A modes (0.4987 V, not 498.7 mV), mV and
 mA in the mV and mA modes; resistance and capacitance take the prefix that fits (1.003 kΩ, 4.700 nF).
@@ -42,7 +43,7 @@ DMM menu (centre key) > QC check opens the same parameters whether QC is on or o
 function they are for). With QC off, taking Nominal, Min or Max sets them for the mode in use. The page also has:
 
 * **Reset settings**: method, tolerance, values and beep back to the defaults.
-* **Log files**: the saved logs; Enter opens one to read its checks (number, PASS or FAIL, value), F3 deletes
+* **Log files**: the saved logs; MENU opens one to read its checks (number, PASS or FAIL, value), F3 deletes
   the selected file, F2 deletes all of them.
 
 Every check is appended to /openosc/LOGS/QCWORK.TMP as it happens, so nothing is lost on a power cut; the file

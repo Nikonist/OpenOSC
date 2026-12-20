@@ -5,8 +5,8 @@
 namespace openosc::ui {
 // Measurement > QC check, made by Nikonist (dmm::QcSettings): the parameters of the check, the same rows
 // with the check on or off (from a hold of a mode key, F1-F4, one second, or from the DMM menu). Method:
-// nominal with a tolerance, or Min and Max. Nominal, Min and Max are taken from the live reading: Enter
-// shows it in the field, Enter again keeps it (the controller drives that with capture()). The rows after
+// nominal with a tolerance, or Min and Max. Nominal, Min and Max are taken from the live reading: MENU
+// shows it in the field, MENU again keeps it (the controller drives that with capture()). The rows after
 // them: the beep, the state and counts of the session, Reset settings and the list of the saved QC log
 // files. The log itself is saved when the check is turned off.
 class MeterQcProperties final : public PropertyList {
@@ -18,6 +18,8 @@ public:
     // The field being taken from the live reading (Count: none), with that reading.
     MeterQcProperties &capture(Row row, bool valid = false, double live = 0) { capture_ = row; liveValid_ = valid; live_ = live; return *this; }
     bool capturing() const { return capture_ != Row::Count; }
+    // The row the cursor is on (the controller sets it before each draw): the hint shows on Nominal, Min and Max only.
+    MeterQcProperties &focus(unsigned index) { focus_ = index; return *this; }
     Row capturing(unsigned index) const { return row(index) == capture_ ? capture_ : Row::Count; }
     Row row(unsigned index) const; // The kind of row shown at `index`.
     unsigned index(Row row) const;
@@ -37,6 +39,7 @@ private:
     mutable char title_[64]{};
     uint32_t passes_ = 0, fails_ = 0;
     Row capture_ = Row::Count;
+    unsigned focus_ = 0;
     bool liveValid_ = false;
     double live_ = 0;
 };
