@@ -4,7 +4,7 @@
 #include <cstdint>
 
 namespace openosc::i18n {
-inline constexpr unsigned TextCount = 1675;
+inline constexpr unsigned TextCount = 1707;
 enum class TextId : uint16_t {
     AcquisitionTitle,
     AdcCodes, // {value}
@@ -1128,6 +1128,7 @@ enum class TextId : uint16_t {
     MsgNoInterleaveOffsetOnThisModel,
     MsgNoInterleavedCaptureOnThisModel,
     MsgNoMarkersInThisSweepYet,
+    MsgNoQcFiles,
     MsgNoRecordToMove,
     MsgNoRecordToZoom,
     MsgNoRecords,
@@ -1155,6 +1156,17 @@ enum class TextId : uint16_t {
     MsgProfileFileInvalid,
     MsgProfileSavedRestartToApply,
     MsgProtocol,
+    MsgQcFilesCleared,
+    MsgQcNeedsReading,
+    MsgQcNotHere,
+    MsgQcOff,
+    MsgQcOffSaved, // {name}
+    MsgQcOn, // {function}
+    MsgQcOtherKey,
+    MsgQcReset,
+    MsgQcSaveFailed,
+    MsgQcSaved, // {name}
+    MsgQcValueSaved, // {value}
     MsgRangeCommandBusy,
     MsgRawUnavailableJumpNeedsTheDecodedRecord,
     MsgRecordingCancelledOpeningRecovery,
@@ -1337,6 +1349,26 @@ enum class TextId : uint16_t {
     PretriggerForRun, // {value}
     PretriggerValue, // {value}
     Probe,
+    QcBeep,
+    QcFail,
+    QcFiles,
+    QcFilesTitle,
+    QcHigh,
+    QcLimits,
+    QcLow,
+    QcModeLimits,
+    QcModeTolerance,
+    QcNoLimits,
+    QcNominal,
+    QcNotice,
+    QcNoticeCapture,
+    QcNoticeOff,
+    QcOtherFunction, // {function}
+    QcPass,
+    QcReset,
+    QcResults,
+    QcTitle,
+    QcTolerance,
     RangeAuto,
     RangeManual,
     RangeUnknown,
@@ -1721,12 +1753,13 @@ inline constexpr uint8_t ArgumentCounts[TextCount] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 1, 1, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 1, 2, 1, 2, 2, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 1, 1, 2, 2, 0, 0, 1, 1, 0, 2, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,

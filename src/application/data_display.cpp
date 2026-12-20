@@ -93,6 +93,7 @@ void ApplicationController::refreshSoftKeys() {
     else if (panel_ == Panel::Images) keys = imageSoftKeys();
     else if (panel_ == Panel::Captures) keys = captureSoftKeys();
     else if (panel_ == Panel::Sessions) keys = sessionSoftKeys();
+    else if (panel_ == Panel::QcFiles) keys = qcFilesSoftKeys();
     else if (panel_ == Panel::AwgFiles) keys = awgSoftKeys();
     else if (panel_ == Panel::Generator || panel_ == Panel::Frequency) {
         using Generator = ui::GeneratorKeys::Panel;
@@ -163,7 +164,7 @@ void ApplicationController::nominalNotice(uint32_t now) {
 // Bode (#72): the sweep's own service takes its records. Settings and these panels: no readouts, no
 // decoder, no trace meanwhile.
 bool ApplicationController::scopeDataPaused() const {
-    return state_.settingsOpen || panel_ == Panel::Images || panel_ == Panel::Captures || panel_ == Panel::Sessions ||
+    return state_.settingsOpen || panel_ == Panel::Images || panel_ == Panel::Captures || panel_ == Panel::Sessions || panel_ == Panel::QcFiles ||
            panel_ == Panel::AwgFiles || panel_ == Panel::Zero || panel_ == Panel::InterleaveMatch ||
            panel_ == Panel::GainMatch || panel_ == Panel::Bode;
 }
@@ -351,14 +352,18 @@ void ApplicationController::displayData(uint32_t now) {
         const bool currentLoop = meter.currentLoop();
         if (dataRefresh_ || lastMeterSequence_ != reading.sequence || lastMeterGaugeSequence_ != gauge.sequence || lastMeterSelecting_ != selecting ||
             lastMeterHold_ != meter.holding() || lastMeterStatus_ != status || lastMeterCharge_ != charge || lastMeterWarning_ != warning ||
-            lastMeterCurrentLoop_ != currentLoop) {
-            const ui::MeterContext context{&meter.statistics(), &meter.history(), &meter.relative(), prefs_.meter.display,
+            lastMeterCurrentLoop_ != currentLoop || lastQcVerdict_ != qcVerdict_ || lastQcChecks_ != qcPasses_ + qcFails_) {
+            ui::MeterContext context{&meter.statistics(), &meter.history(), &meter.relative(), prefs_.meter.display,
                                           bool(prefs_.meter.statistics), prefs_.meter.shownFace(), prefs_.meter.shownPalette(),
                                           &prefs_.meter.shownAppearance(), word, bool(prefs_.meter.bar),
                                           data_.meterLogger().active() || data_.meterSession().recording(),
                                           selecting, &meter.charge(), prefs_.meter.barUnit, prefs_.meter.largeReading, meter.trendTime(data_.nowUs()),
                                           warning, prefs_.meter.voltageWarningColor, &gauge, currentLoop, prefs_.meter.currentLoop, prefs_.meter.f4, meter.trendArchive()};
+            context.qcActive = qc_.enabled;
+            context.qcVerdict = qcVerdict_;
+            if (qc_.enabled) { qcPrepare(reading); context.qcLimits = qcLimits_; context.qcCounts = qcCounts_; context.qcTag = qcTag_; }
             view_.multimeter(reading, meter.holding(), status, context);
+            lastQcVerdict_ = qcVerdict_; lastQcChecks_ = qcPasses_ + qcFails_;
             lastMeterSelecting_ = selecting;
             lastMeterSequence_ = reading.sequence;
             lastMeterGaugeSequence_ = gauge.sequence;

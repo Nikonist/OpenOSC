@@ -7,6 +7,7 @@
 // outside its parent or the screen, no text shortened by its buffer (i18n::truncations).
 // argv[1]: the output directory (report.tsv; with --screenshots, <code>-<screen>.bmp).
 #include "openosc/ui/components/recorder_view.hpp"
+#include "openosc/ui/editors/meter_qc_properties.hpp"
 #include "openosc/decode/protocols/types.hpp"
 #include "openosc/decode/result.hpp"
 #include "openosc/decode/table_history.hpp"
@@ -1119,6 +1120,95 @@ int main(int argc, char **argv) {
         begin("dmm-high-voltage");
         view.multimeter(mains, false, DataStatus::Ok, warningContext);
         shot(display);
+        {   // QC check: PASS, FAIL and "no limits", with the statistics shown and off.
+            auto part = result;
+            part.kind = dmm::Kind::Resistance;
+            part.primary = {1012, Quantity::Resistance, DataStatus::Ok};
+            std::strcpy(part.unit, "Ohm"); std::strcpy(part.mainText, "1.012"); part.rawMagnitude = 1012; part.decimals = 3;
+            ui::MeterContext qc;
+            qc.statistics = &statistics;
+            qc.qcActive = true;
+            qc.qcVerdict = dmm::QcVerdict::Pass;
+            qc.qcLimits = "950.0 \xCE\xA9 .. 1.050 k\xCE\xA9";
+            qc.qcCounts = "PASS 12  FAIL 3";
+            begin("dmm-qc-pass");
+            view.multimeter(part, false, DataStatus::Ok, qc);
+            shot(display);
+            begin("dmm-qc-fail");
+            qc.qcVerdict = dmm::QcVerdict::Fail;
+            view.multimeter(part, false, DataStatus::Ok, qc);
+            shot(display);
+            begin("dmm-qc-nolimits");
+            qc.qcVerdict = dmm::QcVerdict::None;
+            qc.qcLimits = tr(TextId::QcNoLimits);
+            view.multimeter(part, false, DataStatus::Ok, qc);
+            shot(display);
+            begin("dmm-qc-nostats");
+            qc.showStatistics = false;
+            qc.qcVerdict = dmm::QcVerdict::Pass;
+            qc.qcLimits = "950.0 \xCE\xA9 .. 1.050 k\xCE\xA9";
+            view.multimeter(part, false, DataStatus::Ok, qc);
+            shot(display);
+            {   // The analog dial: the tag says the check is on and its method, in the verdict's colours (also over HOLD).
+                ui::MeterContext analog{&statistics, nullptr, nullptr, 3, true, 0, 0};
+                analog.qcActive = true;
+                analog.qcVerdict = dmm::QcVerdict::Pass;
+                analog.qcTag = "QC \xC2\xB1" "5%";
+                begin("dmm-qc-analog-pass");
+                view.multimeter(part, false, DataStatus::Ok, analog);
+                shot(display);
+                analog.qcVerdict = dmm::QcVerdict::Fail;
+                analog.qcTag = tr(TextId::QcLow) ? "QC Min-Max" : "";
+                begin("dmm-qc-analog-fail");
+                view.multimeter(part, false, DataStatus::Ok, analog);
+                shot(display);
+                analog.qcVerdict = dmm::QcVerdict::None;
+                begin("dmm-qc-analog-hold");
+                view.multimeter(part, true, DataStatus::Ok, analog);
+                shot(display);
+            }
+            dmm::QcSettings settings;
+            settings.enabled = true;
+            settings.function = dmm::Function::Resistance;
+            settings.nominal = 1000; settings.nominalSet = true;
+            ui::MeterQcProperties editor(settings);
+            editor.counts(12, 3);
+            ui::PropertyNavigator navigator;
+            begin("dmm-qc-menu");
+            view.properties(editor, navigator);
+            shot(display);
+            ui::MeterQcProperties live(settings);
+            live.counts(12, 3).capture(ui::MeterQcProperties::Row::Nominal, true, 1003.5);
+            begin("dmm-qc-capture");
+            view.properties(live, navigator);
+            shot(display);
+            settings.mode = dmm::QcMode::Limits;
+            settings.low = 900; settings.lowSet = true;
+            ui::MeterQcProperties limits(settings);
+            begin("dmm-qc-menu-limits");
+            view.properties(limits, navigator);
+            shot(display);
+            settings.enabled = false;
+            ui::MeterQcProperties off(settings);
+            begin("dmm-qc-menu-off");
+            view.properties(off, navigator);
+            shot(display);
+            begin("dmm-qc-files");
+            ui::ImageList list;
+            static const char *names[] = {"QC00007.CSV", "QC00006.CSV", "QC00004.CSV"};
+            static const char *none[] = {"", "", ""};
+            for (unsigned i = 0; i < 3; ++i) { list.names[i] = names[i]; list.values[i] = none[i]; }
+            list.visible = 3; list.total = 3; list.location = "/openosc/LOGS";
+            view.sessions(list, tr(TextId::QcFilesTitle));
+            shot(display);
+            begin("dmm-qc-log");
+            static const char *checks[] = {"#0 \xC2\xB1" "5.0%", "#1 PASS", "#2 FAIL", "#3 PASS"}; // Line 0: the parameters.
+            static const char *values[] = {"950.0 \xCE\xA9..1.050 k\xCE\xA9", "1.003 k\xCE\xA9", "1.113 k\xCE\xA9", "998.0 \xCE\xA9"};
+            for (unsigned i = 0; i < 4; ++i) { list.names[i] = checks[i]; list.values[i] = values[i]; }
+            list.visible = 4; list.total = 14; list.first = 0; list.selected = 1; list.location = "";
+            view.sessions(list, "QC00007.CSV");
+            shot(display);
+        }
         begin("dmm-high-voltage-analog"); // The default: the sign only.
         warningContext.warningColor = MeterPreferences::DefaultWarningColor;
         warningContext.display = 3;

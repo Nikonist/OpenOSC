@@ -28,6 +28,9 @@
 #include "openosc/ui/editors/meter_menu.hpp"
 #include "openosc/ui/editors/meter_appearance_properties.hpp"
 #include "openosc/ui/editors/meter_hold_properties.hpp"
+#include "openosc/application/qc_file_browser.hpp"
+#include "openosc/ui/editors/meter_qc_properties.hpp"
+#include "openosc/measurement/dmm/qc_check.hpp"
 #include "openosc/ui/editors/meter_log_properties.hpp"
 #include "openosc/ui/editors/meter_current_loop_properties.hpp"
 #include "openosc/ui/editors/meter_voltage_warning_properties.hpp"
@@ -611,7 +614,7 @@ private:
     bool restoreAuto();
     void serviceInstruments(uint32_t now);
     void queuePlotSave(uint32_t now);
-    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion, Recorder };
+    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterQc, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, QcFiles, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion, Recorder };
     Panel panel_ = Panel::None;
     // Menus over SCPI (GitHub #333, remote/menus.cpp): a host reads a menu's row by its token and sets it
     // through the panel's own list and apply path (MenuRows), and runs Analyze's and the Bode panel's
@@ -722,6 +725,41 @@ private:
     bool sessionsFromLogging_ = false, sessionsFromSettings_ = false;
     ui::MeterAppearanceProperties appearanceEditor_;
     ui::MeterHoldProperties holdEditor_;
+    // Measurement > QC check (meter_qc.cpp, docs/DMM_QC_CHECK.md): the check of the mode the user holds the
+    // key of, its limits, the verdict of the reading now and the counts of the session. Every settled
+    // check is appended to a working log file and Save log (or leaving QC) makes it a QCnnnnn.CSV, so
+    // nothing of the results is kept in RAM. The saved files' list is QcFileBrowser (LVGL heap, only
+    // while its panel is open).
+    ui::MeterQcProperties qcEditor_;
+    dmm::QcSettings qc_;
+    dmm::QcTracker qcTracker_;
+    dmm::QcVerdict qcVerdict_ = dmm::QcVerdict::None, lastQcVerdict_ = dmm::QcVerdict::None;
+    uint32_t qcPasses_ = 0, qcFails_ = 0, qcSequence_ = 0, qcChangedAt_ = 0, lastQcChecks_ = 0, qcLogRows_ = 0, qcLiveSequence_ = 0;
+    bool qcDirty_ = false, qcFromHold_ = false, confirmationQcFiles_ = false, qcSetupLogged_ = false;
+    uint8_t qcLoaded_ = 0;
+    char qcLimits_[56] = "", qcCounts_[32] = "", qcTag_[24] = "";
+    QcFileBrowser *qcFiles_ = nullptr;
+    ui::MeterQcProperties meterQc() const;
+    void openMeterQc(bool fromHold, unsigned row = 0);
+    void meterQcKeys(uint32_t keys, uint32_t now);
+    bool meterQcHold(uint32_t holds, uint32_t now);
+    void applyMeterQc(const dmm::QcSettings &settings, uint32_t now);
+    void meterQcAction(ui::MeterQcProperties::Row row, uint32_t now);
+    bool qcLive(double &si) const;
+    void qcExit(uint32_t now);
+    bool commitQcLog(char *name, size_t size);
+    bool appendQcRow(uint32_t number, dmm::Function function, bool pass, double value, double low, double high);
+    void loadQc();
+    void storeQc();
+    void qcPrepare(const dmm::Result &reading);
+    [[gnu::noinline]] void serviceMeterQc(uint32_t now); // Settings loaded and saved; the reading's verdict; a settled part counted.
+    void openQcFiles(uint32_t now);
+    void closeQcFiles(bool toPanel);
+    void showQcFiles();
+    void qcFilesKeys(const KeyEvents &events, uint32_t keys, uint32_t now);
+    void deleteQcFile(uint32_t now);
+    void clearQcFiles(uint32_t now);
+    ui::SoftKeys qcFilesSoftKeys() const;
     ui::MeterVoltageWarningProperties warningEditor_;
     ui::MeterCurrentLoopProperties currentLoopEditor_;
     ui::MeterLogProperties logEditor_;
