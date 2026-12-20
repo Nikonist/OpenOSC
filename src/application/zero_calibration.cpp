@@ -19,7 +19,7 @@ void ApplicationController::beginZero(uint32_t now,bool hardware) {
             tr(TextId::MsgCannotStopGenerator) : tr(TextId::MsgZeroCalibrationUnavailableBusy),now);
         panel_=Panel::None; dataRefresh_=true; view_.measurement(state_); return;
     }
-    state_.settingsOpen=false; panel_=Panel::Zero; zeroWatched_=true; zeroProgress_=UINT32_MAX;
+    state_.settingsOpen=false; panel_=Panel::Zero; zeroWatched_=true; gainPage_=false; zeroProgress_=UINT32_MAX;
     dataRefresh_=true;
     serviceZeroUi(now);
 }
@@ -38,17 +38,19 @@ void ApplicationController::zeroKeys(uint32_t keys,uint32_t now) {
     using Phase=calibration::ZeroOperation::Phase;
     const auto phase=data_.zeroOperation().phase();
     if (data_.gainRunning() && (phase==Phase::Applying || phase==Phase::Collecting)) { gainKeys(keys,now); return; }
+    if (keys&Keypad::Mode) gainPage_=false; // MODE leaves for the instrument once the run has ended.
     if (keys&(Keypad::F4|Keypad::Mode|Keypad::Menu)) data_.cancelZero(now);
 }
 // The gain's own rows: Up/Down choose, MENU acts (Reference applied, Save, Cancel).
-// F4, MODE and Left in Back mode cancel. Only Save keeps a result.
+// F4, MODE and Left in Back mode cancel. Only Save keeps a result. Afterwards Settings > Gain
+// shows again, except after MODE, which leaves for the instrument (GitHub #642).
 // Its own frame: the rows (GainProgress and its notice) stay off onKeys(), under every key path.
 [[gnu::noinline]] void ApplicationController::gainKeys(uint32_t keys,uint32_t now) {
     if (!keys) return;
     using Outcome=ui::PropertyNavigator::Outcome;
     using Action=ui::GainProgress::Action;
     ui::GainProgress rows(data_.gainCalibration());
-    if (keys&Keypad::Mode) { data_.cancelZero(now); return; }
+    if (keys&Keypad::Mode) { gainPage_=false; data_.cancelZero(now); return; }
     const auto outcome=navigator_.keys(keys,rows);
     if (outcome==Outcome::Back) data_.cancelZero(now);
     else if (outcome==Outcome::Activate) {
@@ -82,11 +84,19 @@ void ApplicationController::beginGain(uint32_t now) {
             status==DataStatus::Uncalibrated || result==Result::Uncalibrated ? tr(TextId::MsgFactoryCalibrationUnavailable) :
             result==Result::IoError ? tr(TextId::MsgGainJsonUnreadOrDiskUnavailable) : result==Result::HardwareError ? tr(TextId::MsgCannotStopGenerator) :
             tr(TextId::MsgGainCalibrationUnavailableBusy),now);
-        panel_=Panel::None; dataRefresh_=true; view_.measurement(state_); return;
+        showGainPage(); return; // Refused: the same row, to try again or change the reference.
     }
-    state_.settingsOpen=false; panel_=Panel::Zero; zeroWatched_=true; zeroProgress_=UINT32_MAX;
+    state_.settingsOpen=false; panel_=Panel::Zero; zeroWatched_=true; gainPage_=true; zeroProgress_=UINT32_MAX;
     dataRefresh_=true;
     serviceZeroUi(now);
+}
+// Its Settings trail stays as it was opened (the confirmation and the run leave it alone); a menu on
+// another page opens the canonical path to it.
+void ApplicationController::showGainPage() {
+    panel_=Panel::None; dataRefresh_=true; state_.settingsOpen=true;
+    if (settingsMenu_.page()!=ui::SettingsPage::Gain) settingsMenu_.open(ui::SettingsPage::Gain,ui::SettingsAction::CalibrateGain);
+    navigator_.reset(settingsMenu_.selected());
+    showSettings();
 }
 void ApplicationController::disableGain(uint32_t now) {
     confirmationHandler_=nullptr; panel_=Panel::None;
@@ -112,7 +122,7 @@ void ApplicationController::interleaveAction(ui::SettingsAction action,uint32_t 
 }
 void ApplicationController::serviceZeroUi(uint32_t now) {
     if (!zeroWatched_) return;
-    if (shutdown_!=Shutdown::None) { zeroWatched_=false; return; }
+    if (shutdown_!=Shutdown::None) { zeroWatched_=false; gainPage_=false; return; }
     const auto &operation=data_.zeroOperation();
     if (operation.busy()) {
         const uint32_t progress=(operation.calibration().percent()<<8)|unsigned(operation.phase())|
@@ -133,10 +143,13 @@ void ApplicationController::serviceZeroUi(uint32_t now) {
         return;
     }
     zeroWatched_=false;
+    const bool gainPage=gainPage_;
+    gainPage_=false;
     if (panel_!=Panel::Zero) return;
-    panel_=Panel::None; dataRefresh_=true; view_.measurement(state_);
     using Result=calibration::ZeroOperation::Result;
     const auto result=operation.result();
+    if (gainPage && ui::GainProgress::returnsToPage(result)) showGainPage();
+    else { panel_=Panel::None; dataRefresh_=true; view_.measurement(state_); }
     const char *reason=operation.calibration().reason();
     const char *outcome=result==Result::Complete ? tr(TextId::OutcomeSaved) : result==Result::Cancelled ? tr(TextId::OutcomeCancelled) :
         result==Result::InvalidInput ? (reason ? reason : tr(TextId::ZeroFailedInput)) : result==Result::IoError ? tr(TextId::OutcomeSaveFailed) :

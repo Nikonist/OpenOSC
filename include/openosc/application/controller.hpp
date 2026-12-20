@@ -175,6 +175,7 @@ private:
     void beginGain(uint32_t now);
     void disableGain(uint32_t now);
     void gainKeys(uint32_t keys,uint32_t now);
+    void showGainPage(); // Settings > Gain on its Start measurement row (GitHub #642).
     void interleaveAction(ui::SettingsAction action,uint32_t now);
     ui::SettingsProperties settingsRows() const; // With the calibration pages' draft and status.
 #if defined(__arm__)
@@ -225,6 +226,7 @@ private:
     void pauseHiddenCapture(uint32_t now, bool enumerating);
     bool interleaveWatched_=false;
     bool zeroWatched_=false;
+    bool gainPage_=false; // The watched run is a gain started from Settings > Gain: it ends there.
     uint32_t zeroProgress_=UINT32_MAX;
     ConfirmHandler confirmationHandler_=nullptr;
     bool confirmationImages_=false, confirmationCaptures_=false;
