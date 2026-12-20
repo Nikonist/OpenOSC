@@ -6,6 +6,7 @@
         "english": "Dutch"
     },
     "strings": {
+        "controls_generator_details": "Generatordetails",
         "back": "Terug",
         "on": "Aan",
         "off": "Uit",

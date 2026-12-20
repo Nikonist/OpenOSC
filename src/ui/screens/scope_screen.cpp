@@ -56,7 +56,7 @@ void ScopeScreen::generator(const generator::Snapshot &output, bool captureHalve
     char text[128], frequency[24]; // The view marker first, the GEN note after it: no buffer of its own (stack).
     plot::ViewZoom::marker(widget.options(), widget.model(), text, sizeof text);
     const size_t view = std::strlen(text);
-    const bool gen = output.enabled && output.applied.actualHz.valid() &&
+    const bool gen = widget.options().showGeneratorDetails && output.enabled && output.applied.actualHz.valid() &&
                      plot::Format::quantity(output.applied.actualHz.value(), "Hz", frequency, sizeof frequency, 3);
     const unsigned shape = unsigned(output.requested.shape);
     const int room = widget.noteRoom();

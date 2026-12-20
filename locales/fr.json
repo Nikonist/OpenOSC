@@ -6,6 +6,7 @@
         "english": "French"
     },
     "strings": {
+        "controls_generator_details": "Détails du générateur",
         "back": "Retour",
         "on": "Actif",
         "off": "Inactif",

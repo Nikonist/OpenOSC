@@ -6,6 +6,7 @@
     "english": "German"
   },
   "strings": {
+        "controls_generator_details": "Generatordetails",
     "back": "Zurück",
     "on": "Ein",
     "off": "Aus",

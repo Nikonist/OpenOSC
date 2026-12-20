@@ -6,6 +6,7 @@
         "english": "Polish"
     },
     "strings": {
+        "controls_generator_details": "Szczegóły generatora",
         "back": "Wstecz",
         "on": "Wł.",
         "off": "Wył.",

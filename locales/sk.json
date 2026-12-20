@@ -6,6 +6,7 @@
         "english": "Slovak"
     },
     "strings": {
+        "controls_generator_details": "Podrobnosti generátora",
         "back": "Späť",
         "on": "Zap.",
         "off": "Vyp.",

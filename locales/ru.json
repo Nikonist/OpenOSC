@@ -6,6 +6,7 @@
         "english": "Russian"
     },
     "strings": {
+        "controls_generator_details": "Данные генератора",
         "back": "Назад",
         "on": "Вкл",
         "off": "Выкл",

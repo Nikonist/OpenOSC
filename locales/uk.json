@@ -6,6 +6,7 @@
         "english": "Ukrainian"
     },
     "strings": {
+        "controls_generator_details": "Дані генератора",
         "back": "Назад",
         "on": "Увімк.",
         "off": "Вимк.",

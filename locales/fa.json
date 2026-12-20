@@ -6,6 +6,7 @@
         "english": "Persian"
     },
     "strings": {
+        "controls_generator_details": "جزئیات مولد",
         "acquisition_title": {
             "full": "نمونه‌برداری"
         },

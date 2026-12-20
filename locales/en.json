@@ -1648,6 +1648,7 @@
         "controls_persistence": "Persistence",
         "controls_average": "Average",
         "controls_peak_hold": "Peak hold",
+        "controls_generator_details": "Generator details",
         "controls_glow": "Glow",
         "controls_zoom": "Zoom",
         "controls_pan": "Horizontal position",

@@ -6,6 +6,7 @@
         "english": "Simplified Chinese"
     },
     "strings": {
+        "controls_generator_details": "发生器详情",
         "back": "返回",
         "on": "开",
         "off": "关",
