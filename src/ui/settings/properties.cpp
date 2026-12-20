@@ -22,25 +22,11 @@ constexpr unsigned DimCount = sizeof IdleSettings::DimLevels / sizeof *IdleSetti
 constexpr unsigned OffCount = sizeof IdleSettings::OffChoices / sizeof *IdleSettings::OffChoices;
 constexpr TextId Batteries[] = {TextId::BatteryIcon, TextId::BatteryVolts, TextId::BatteryPercent};
 constexpr int32_t BatteryOffsetStepMv = 5;
-// Settings > Display > Scope shortcuts (ScopeKeys), in the order of their enums.
+// Settings > Keys & tips > Scope shortcuts (ScopeKeys), in the order of their enums.
 constexpr TextId AutoKeys[] = {TextId::AutoKeyQuick, TextId::AutoKeyClassic};
-static_assert(sizeof AutoKeys / sizeof *AutoKeys == unsigned(ScopeKeys::Auto::Count)); // F2/F4 holds: KeyGuide's names.
-// The F4 hold's options are the destinations this board offers, in their order (Interleave last).
-unsigned shortcutCount() {
-    unsigned n = 0;
-    for (unsigned i = 0; i < unsigned(ScopeKeys::Shortcut::Count); ++i) n += ScopeKeys::available(ScopeKeys::Shortcut(i));
-    return n;
-}
-ScopeKeys::Shortcut shortcutAt(unsigned index) {
-    for (unsigned i = 0; i < unsigned(ScopeKeys::Shortcut::Count); ++i)
-        if (ScopeKeys::available(ScopeKeys::Shortcut(i)) && !index--) return ScopeKeys::Shortcut(i);
-    return ScopeKeys::Shortcut::Count;
-}
-unsigned shortcutIndex(ScopeKeys::Shortcut shortcut) {
-    unsigned n = 0;
-    for (unsigned i = 0; i < unsigned(shortcut) && i < unsigned(ScopeKeys::Shortcut::Count); ++i) n += ScopeKeys::available(ScopeKeys::Shortcut(i));
-    return n;
-}
+static_assert(sizeof AutoKeys / sizeof *AutoKeys == unsigned(ScopeKeys::Auto::Count));
+static_assert(unsigned(Action::F4Hold) - unsigned(Action::F1Hold) + 1 == ScopeKeys::FunctionCount);
+unsigned holdKey(Action action) { return unsigned(action) - unsigned(Action::F1Hold); }
 // Key guide's rows: KeyGuide's row of the action (KeyGuide::Rows for any other).
 unsigned guideRow(Action action) {
     return action >= Action::GuideF1 && action <= Action::GuideAutoHold ? unsigned(action) - unsigned(Action::GuideF1) : KeyGuide::Rows;
@@ -68,6 +54,7 @@ PropertyKind SettingsProperties::kind(unsigned row) const {
     const auto &entry = menu_.entry(row);
     if (entry.child != SettingsPage::Count) return PropertyKind::Page;
     if (CalibrationRows::handles(entry.action)) return calibration_.kind(entry.action);
+    if (holdKey(entry.action) < ScopeKeys::FunctionCount) return PropertyKind::Choice;
     switch (entry.action) {
     case Action::Brightness: case Action::BatteryGain: case Action::BatteryOffset: return PropertyKind::Number;
     case Action::SwapChannels: case Action::KeepScopeZoom:
@@ -76,9 +63,9 @@ PropertyKind SettingsProperties::kind(unsigned row) const {
     case Action::BatteryDisplay: case Action::RunProfile: case Action::BufferSize:
     case Action::BacklightTimeout: case Action::BacklightIdleLevel: case Action::PowerOffTimeout: case Action::MeasurementWake:
     case Action::GeneratorStartup: case Action::UsbController: case Action::Interleave:
-    case Action::AutoKey: case Action::AutoOffset: case Action::ResetHold: case Action::ShortcutHold: case Action::MeterReadingSize: case Action::Language:
+    case Action::AutoKey: case Action::AutoOffset: case Action::MeterReadingSize: case Action::Language:
         return PropertyKind::Choice;
-    case Action::TooltipCritical: case Action::F1Hold: case Action::F3Hold: return PropertyKind::Info; // Nothing to choose.
+    case Action::TooltipCritical: return PropertyKind::Info; // Nothing to choose.
     // A way into another screen's editor or the Wireless Module menu: opened as a page, Back returns here.
     case Action::ScopeLayout: case Action::ScopeColors: case Action::MeterAppearance: case Action::MeterFunctionKeys:
     case Action::GeneratorLayout: case Action::Companion: return PropertyKind::Page;
@@ -93,6 +80,7 @@ void SettingsProperties::name(unsigned row, char *output, size_t capacity) const
     else PropertyList::name(row, output, capacity);
 }
 unsigned SettingsProperties::options(unsigned row) const {
+    if (holdKey(action(row)) < ScopeKeys::FunctionCount) return ScopeKeys::shortcutCount();
     if (CalibrationRows::handles(action(row))) return calibration_.options(action(row));
     switch (action(row)) {
     case Action::Language: return i18n::languageCount();
@@ -114,12 +102,11 @@ unsigned SettingsProperties::options(unsigned row) const {
     case Action::UsbController: return Preferences::UsbControllerCount; // Disabled, Enabled, Auto (GitHub #170).
     case Action::Interleave: return board::Current::Features.interleaveControl() ? 3 : 2; // Off, On, Auto.
     case Action::AutoKey: return unsigned(ScopeKeys::Auto::Count);
-    case Action::ResetHold: return unsigned(ScopeKeys::Reset::Count);
-    case Action::ShortcutHold: return shortcutCount();
     default: return tooltipRow(action(row)) ? 2 : 0; // Off, On.
     }
 }
 unsigned SettingsProperties::option(unsigned row) const {
+    if (const auto key = holdKey(action(row)); key < ScopeKeys::FunctionCount) return unsigned(prefs_.scope.keys.destination(key));
     if (CalibrationRows::handles(action(row))) return calibration_.option(action(row));
     switch (action(row)) {
     case Action::Language: return prefs_.language;
@@ -147,12 +134,11 @@ unsigned SettingsProperties::option(unsigned row) const {
     case Action::UsbController: return prefs_.usbController;
     case Action::Interleave: return prefs_.scope.interleave;
     case Action::AutoKey: return unsigned(prefs_.scope.keys.automatic);
-    case Action::ResetHold: return unsigned(prefs_.scope.keys.reset);
-    case Action::ShortcutHold: return shortcutIndex(prefs_.scope.keys.destination());
     default: return tooltipRow(action(row)) && Tooltips::shown(prefs_.tooltipsHidden, tooltipOf(action(row)));
     }
 }
 void SettingsProperties::optionName(unsigned row, unsigned index, char *output, size_t capacity) const {
+    if (holdKey(action(row)) < ScopeKeys::FunctionCount) return KeyGuide::shortcutName(index, output, capacity);
     if (CalibrationRows::handles(action(row))) { calibration_.optionName(action(row), index, output, capacity); return; }
     const auto text = [&](TextId id) { i18n::copy(output, capacity, id); };
     switch (action(row)) {
@@ -200,13 +186,6 @@ void SettingsProperties::optionName(unsigned row, unsigned index, char *output, 
              : index ? TextId::InterleaveOnAlone : TextId::Off);
         break;
     case Action::AutoKey: text(AutoKeys[index % unsigned(ScopeKeys::Auto::Count)]); break;
-    case Action::ResetHold: text(KeyGuide::resetName(ScopeKeys::Reset(index))); break;
-    case Action::ShortcutHold: {
-        const auto shortcut = shortcutAt(index);
-        if (shortcut < ScopeKeys::Shortcut::Count) text(KeyGuide::shortcutName(shortcut));
-        else if (capacity) output[0] = 0;
-        break;
-    }
     case Action::UsbController: { // Enabled and Auto say where they run; Auto, that it needs a computer.
         const i18n::Integer mhz{long(megahertz(usb::ClockPolicy::Mode))};
         if (index == Preferences::UsbAuto) i18n::format<TextId::UsbAutoOnly>(output, capacity, mhz);
@@ -223,8 +202,6 @@ void SettingsProperties::value(unsigned row, char *output, size_t capacity) cons
     switch (action(row)) {
     case Action::Brightness: std::snprintf(output, capacity, "%lu%%", (unsigned long)prefs_.brightness); break;
     case Action::TooltipCritical: text(TextId::AlwaysOn); break;
-    case Action::F1Hold: text(TextId::HoldProbeOrMath); break;          // The selected channel's Probe, or MATH's settings.
-    case Action::F3Hold: text(TextId::HoldPretriggerAndLevel); break;   // Level 50 % where a record gives one (issue #123).
     case Action::BatteryGain: { // +1.5 %: 0.1 % steps.
         const int gain = prefs_.batteryGainPermille;
         std::snprintf(output, capacity, "%s%d.%d %%", gain < 0 ? "-" : gain ? "+" : "", std::abs(gain) / 10, std::abs(gain) % 10);
@@ -297,6 +274,10 @@ void SettingsProperties::value(unsigned row, char *output, size_t capacity) cons
 }
 bool SettingsProperties::choose(unsigned row, unsigned index) {
     if (index >= options(row)) return false;
+    if (const auto key = holdKey(action(row)); key < ScopeKeys::FunctionCount) {
+        prefs_.scope.keys.holds[key] = ScopeKeys::Shortcut(index);
+        return true;
+    }
     if (CalibrationRows::handles(action(row))) return calibration_.choose(action(row), index);
     switch (action(row)) {
     case Action::Language: prefs_.language = uint8_t(index); break;
@@ -327,8 +308,6 @@ bool SettingsProperties::choose(unsigned row, unsigned index) {
     case Action::UsbController: prefs_.usbController = index; break;
     case Action::Interleave: prefs_.scope.interleave = index; break;
     case Action::AutoKey: prefs_.scope.keys.automatic = ScopeKeys::Auto(index); break;
-    case Action::ResetHold: prefs_.scope.keys.reset = ScopeKeys::Reset(index); break;
-    case Action::ShortcutHold: prefs_.scope.keys.shortcut = shortcutAt(index); break;
     default:
         if (!tooltipRow(action(row))) return false;
         prefs_.tooltipsHidden = Tooltips::set(prefs_.tooltipsHidden, tooltipOf(action(row)), index != 0);

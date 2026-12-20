@@ -35,13 +35,12 @@ template <class T, class V, size_t N> bool listed(T &field, unsigned index, cons
     field = T(values[index]);
     return true;
 }
-// Settings > Display > Scope shortcuts > F4 hold: the destinations this board offers, in their order.
-bool shortcut(ScopeKeys::Shortcut &field, unsigned index) {
-    for (unsigned i = 0; i < unsigned(ScopeKeys::Shortcut::Count); ++i)
-        if (ScopeKeys::available(ScopeKeys::Shortcut(i)) && !index--) { field = ScopeKeys::Shortcut(i); return true; }
-    return false;
-}
 using P = Preferences;
+template <ScopeKeys::Function Key> constexpr Setting hold(const char *path, const char *absent = nullptr) {
+    return {path, Kind::Name, 0, absent, nullptr,
+            [](P &t, const P &f) { t.scope.keys.holds[Key] = f.scope.keys.holds[Key]; },
+            [](P &v, unsigned i) { return indexed(v.scope.keys.holds[Key], i, ScopeKeys::shortcutCount()); }};
+}
 // The Settings pages' rows that take a value, in the menu's order: Language, Display (and its Scope
 // shortcuts and Tooltips), Files & USB, Device > Performance and Power.
 constexpr Setting Settings[] = {
@@ -64,10 +63,8 @@ constexpr Setting Settings[] = {
      [](P &v, unsigned i) { return indexed(v.scope.keys.automatic, i, unsigned(ScopeKeys::Auto::Count)); }},
     {"scope.keys.keep_offset", Kind::Bool, 0, "false", nullptr,
      [](P &t, const P &f) { t.scope.keys.keepOffset = f.scope.keys.keepOffset; }, nullptr},
-    {"scope.keys.f2_hold", Kind::Name, 0, nullptr, nullptr, [](P &t, const P &f) { t.scope.keys.reset = f.scope.keys.reset; },
-     [](P &v, unsigned i) { return indexed(v.scope.keys.reset, i, unsigned(ScopeKeys::Reset::Count)); }},
-    {"scope.keys.f4_hold", Kind::Name, 0, nullptr, nullptr, [](P &t, const P &f) { t.scope.keys.shortcut = f.scope.keys.shortcut; },
-     [](P &v, unsigned i) { return shortcut(v.scope.keys.shortcut, i); }},
+    hold<ScopeKeys::F1>("scope.keys.f1_hold", "\"probe\""), hold<ScopeKeys::F2>("scope.keys.f2_hold"),
+    hold<ScopeKeys::F3>("scope.keys.f3_hold", "\"trigger_midpoint\""), hold<ScopeKeys::F4>("scope.keys.f4_hold"),
     {"scope.keys.keep_zoom", Kind::Bool, 0, "false", nullptr, [](P &t, const P &f) { t.scope.keys.keepZoom = f.scope.keys.keepZoom; }, nullptr},
     {"scope.keys.invert_scale", Kind::Bool, 0, "false", nullptr,
      [](P &t, const P &f) { t.scope.keys.invertScale = f.scope.keys.invertScale; }, nullptr},

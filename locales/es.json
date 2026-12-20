@@ -513,8 +513,8 @@
             "short": "Offset ADC HIGH"
         },
         "header_scope_keys": {
-            "full": "AUTO y F2/F4 mantenidas en Osciloscopio",
-            "short": "AUTO y F2/F4 mantenidas"
+            "full": "AUTO y F1-F4 mantenidas en Osciloscopio",
+            "short": "AUTO y F1-F4 mantenidas"
         },
         "storage_nor": "NOR externa: {size} MiB",
         "storage_fat_mounted": "FAT: montado",

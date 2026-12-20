@@ -57,7 +57,16 @@ void ApplicationController::dismissDisabledAdjustment() {
     constexpr unsigned row = ui::ChannelEditor::Coupling;
     char value[8];
     channelEditor_.optionName(row, channelEditor_.option(row), value, sizeof value);
-    scopeChoiceAdjustment(tr(TextId::Coupling), value, now, true, channel);
+    if (prefs_.scopeAdjustmentPopups) {
+        scopeChoiceAdjustment(tr(TextId::Coupling), value, now, panel_ == Panel::Channel, channel);
+    } else {
+        // Confirm a direct shortcut even without the large adjustment pop-up.
+        char label[16], message[80];
+        std::snprintf(label, sizeof label, "CH%u %s", view_.channelView().number(channel), value);
+        const bool held = data_.scopeHeld();
+        if (held) i18n::format<TextId::AdjustmentForRun>(message, sizeof message, label);
+        view_.notify(Tooltip::Done, held ? message : label, now);
+    }
 }
 
 [[gnu::noinline]] void ApplicationController::scopeTriggerChoiceAdjustment(unsigned row, uint32_t now) {

@@ -413,8 +413,8 @@
             "short": "Зміщення АЦП HIGH"
         },
         "header_scope_keys": {
-            "full": "AUTO і утримання F2/F4 на екрані осцилографа",
-            "short": "AUTO і утримання F2/F4"
+            "full": "AUTO і утримання F1-F4 на екрані осцилографа",
+            "short": "AUTO і утримання F1-F4"
         },
         "storage_nor": "Зовнішня NOR: {size} MiB",
         "storage_fat_mounted": "FAT: підключено",

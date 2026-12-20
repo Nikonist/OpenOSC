@@ -57,6 +57,19 @@ bool ApplicationController::applyScopeEditor(const ui::ScopeEditor &editor, uint
     dataRefresh_ = true;
     return true;
 }
+// A held record can still show an input already switched off for the next RUN.
+void ApplicationController::toggleScopeCoupling(uint32_t now) {
+    const auto &request = data_.scopeRequest();
+    if (!request.frontend.enabled[selectedChannel_]) {
+        char label[40];
+        i18n::format<TextId::ChannelOff>(label, sizeof label, i18n::Integer(long(view_.channelView().number(selectedChannel_))));
+        view_.notify(Tooltip::Unavailable, label, now);
+        return;
+    }
+    channelEditor_.begin(request, view_.waveform().options(), selectedChannel_);
+    channelEditor_.adjust(ui::ChannelEditor::Coupling, 1);
+    if (applyScopeEditor(channelEditor_, now)) scopeCouplingAdjustment(selectedChannel_, now);
+}
 // A committed Channel/Acquisition field (applyScopeEditor). Refused, the editor shows the request in
 // force again and the scale/position selection stays.
 void ApplicationController::commitScopeEditor(ui::ScopeEditor &editor, uint32_t now) {

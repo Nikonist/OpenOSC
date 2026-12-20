@@ -305,7 +305,7 @@
         "header_calibration": "Zéro : entrées à la masse. Gain : réf. DC",
         "header_gain": "Volts en pointe de sonde, rapport une fois",
         "header_interleave": "Décalage ADC HIGH, nouvelles acquis. CH1",
-        "header_scope_keys": "Appuis longs AUTO et F2/F4 sur écran oscillo",
+        "header_scope_keys": "Appuis longs AUTO et F1-F4 sur écran oscillo",
         "storage_nor": "NOR externe : {size} MiB",
         "storage_nor_unavailable": "NOR externe indisponible",
         "storage_fat_mounted": "FAT : monté",

@@ -262,7 +262,7 @@
     "header_calibration": "영점: 입력 접지. 게인: DC 기준",
     "header_gain": "프로브 팁 전압, 비율은 한 번",
     "header_interleave": "HIGH ADC 오프셋, 새 CH1 기록",
-    "header_scope_keys": "스코프 화면의 AUTO 및 F2/F4 길게",
+    "header_scope_keys": "스코프 화면의 AUTO 및 F1-F4 길게",
     "storage_nor": "외부 NOR: {size} MiB",
     "storage_nor_unavailable": "외부 NOR 사용 불가",
     "storage_fat_mounted": "FAT: 마운트됨",

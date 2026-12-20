@@ -262,7 +262,7 @@
         "header_calibration": "Zero: ingressi a massa. Guadagno: riferimento DC",
         "header_gain": "Volt in punta alla sonda, rapporto una volta",
         "header_interleave": "Offset ADC ALTO, nuovi record CH1",
-        "header_scope_keys": "AUTO e F2/F4 premuti sullo scope",
+        "header_scope_keys": "AUTO e F1-F4 premuti sullo scope",
         "storage_nor": "NOR esterna: {size} MiB",
         "storage_nor_unavailable": "NOR esterna non disponibile",
         "storage_fat_mounted": "FAT: montata",

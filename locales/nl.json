@@ -295,7 +295,7 @@
         "header_calibration": "Nul: ingangen aarden. Versterking: DC-referentie",
         "header_gain": "Volt op de probetip, verhouding eenmalig",
         "header_interleave": "HIGH ADC-offset, nieuwe CH1-opnames",
-        "header_scope_keys": "AUTO en F2/F4 lang indrukken op het Scope-scherm",
+        "header_scope_keys": "AUTO en F1-F4 lang indrukken op het Scope-scherm",
         "storage_nor": "Externe NOR: {size} MiB",
         "storage_nor_unavailable": "Externe NOR niet beschikbaar",
         "storage_fat_mounted": "FAT: gekoppeld",

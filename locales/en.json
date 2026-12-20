@@ -345,7 +345,7 @@
         "header_calibration": "Zero: ground inputs. Gain: DC reference",
         "header_gain": "Volts at the probe tip, ratio once",
         "header_interleave": "HIGH ADC offset, new CH1 records",
-        "header_scope_keys": "AUTO and F2/F4 holds on the Scope screen",
+        "header_scope_keys": "AUTO and F1-F4 holds on the Scope screen",
         "storage_nor": "External NOR: {size} MiB",
         "storage_nor_unavailable": "External NOR unavailable",
         "storage_fat_mounted": "FAT: Mounted",

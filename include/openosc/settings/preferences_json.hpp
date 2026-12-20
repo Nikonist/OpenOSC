@@ -5,7 +5,7 @@
 namespace openosc {
 class PreferencesJson {
 public:
-    // Keep the original pretty-print threshold. A compact file with shortcuts, custom
+    // Keep the original pretty-print threshold. A compact file with all four shortcuts, custom
     // appearances, decoders and optional meter settings can exceed the previous 5000-byte limit.
     // Both storage and SCPI use the existing shared JSON text buffer.
     static constexpr size_t PrettyBytes = 4800, MaxBytes = 5500;

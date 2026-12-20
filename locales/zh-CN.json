@@ -266,7 +266,7 @@
         "header_calibration": "零点：输入接地。增益：直流基准",
         "header_gain": "探头端电压，衰减比仅一次",
         "header_interleave": "HIGH ADC 偏移，新的 CH1 记录",
-        "header_scope_keys": "示波器画面的 AUTO 与长按 F2/F4",
+        "header_scope_keys": "示波器画面的 AUTO 与长按 F1-F4",
         "storage_nor": "外部 NOR：{size} MiB",
         "storage_fat_mounted": "FAT：已挂载",
         "storage_mount_failed": "FAT 挂载失败（{code}）",

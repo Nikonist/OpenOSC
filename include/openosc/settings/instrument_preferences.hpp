@@ -48,7 +48,7 @@ struct ScopePreferences {
     // The protocol decoder (docs/SCOPE_PROTOCOL_DECODERS_PLAN.md): off by default; files before it, or
     // an unreadable "decoder" object: the defaults, the rest of the file as it is.
     decoding::Settings decoder;
-    ScopeKeys keys; // AUTO and the F2/F4 holds on the waveform screen (Settings > Display > Scope shortcuts).
+    ScopeKeys keys; // AUTO and the F1-F4 holds on the waveform screen (Settings > Keys & tips > Scope shortcuts).
     // The video trigger's event (bits 0-2) and standard (bit 3), packed into the tail padding so that
     // Preferences does not grow.
     uint8_t triggerVideo = 0;

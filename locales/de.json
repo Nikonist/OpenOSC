@@ -841,7 +841,7 @@
     "header_calibration": "Nullpunkt: Eingänge an Masse. Gain: DC-Referenz",
     "header_gain": "Spannung an der Tastkopfspitze, Verhältnis einmalig",
     "header_interleave": "HIGH-ADC-Offset, neue CH1-Aufzeichnungen",
-    "header_scope_keys": "AUTO und F2/F4 halten auf dem Scope-Bildschirm",
+    "header_scope_keys": "AUTO und F1-F4 halten auf dem Scope-Bildschirm",
     "storage_nor": "Externer NOR-Speicher: {size} MiB",
     "storage_nor_unavailable": "Externer NOR-Speicher nicht verfügbar",
     "storage_fat_mounted": "FAT: Eingebunden",

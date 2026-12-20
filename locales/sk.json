@@ -319,7 +319,7 @@
         "header_calibration": "Nula: uzemniť vstupy. Zisk: DC referencia",
         "header_gain": "Volty na hrote sondy, pomer raz",
         "header_interleave": "Ofset HIGH ADC, nové záznamy CH1",
-        "header_scope_keys": "Podržanie AUTO a F2/F4 na obrazovke Osciloskopu",
+        "header_scope_keys": "Podržanie AUTO a F1-F4 na obrazovke Osciloskopu",
         "storage_nor": "Externá NOR: {size} MiB",
         "storage_nor_unavailable": "Externá NOR nedostupná",
         "storage_fat_mounted": "FAT: Pripojené",

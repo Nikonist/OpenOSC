@@ -301,7 +301,7 @@
         "header_calibration": "Zero: zewrzyj wejścia. Wzmocn.: wzorzec DC",
         "header_gain": "Napięcie na końcówce sondy, dzielnik raz",
         "header_interleave": "Offset ADC HIGH, nowe rekordy CH1",
-        "header_scope_keys": "Przytrzymanie AUTO i F2/F4 na ekranie oscyloskopu",
+        "header_scope_keys": "Przytrzymanie AUTO i F1-F4 na ekranie oscyloskopu",
         "storage_nor": "Zewnętrzny NOR: {size} MiB",
         "storage_nor_unavailable": "Zewnętrzny NOR niedostępny",
         "storage_fat_mounted": "FAT: zamontowany",

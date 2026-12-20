@@ -18,7 +18,7 @@ enum class SettingsAction : uint8_t {
     GainChannel,GainRange,GainReference,GainReferenceStep,GainProbe,GainSpan,GainInForce,CalibrateGain,FactoryGain,
     InterleaveOffset,InterleaveInForce,InterleaveSaved,SaveInterleave,CancelInterleave,ResetInterleave,
     GeneratorStartup, GeneratorLayout, PanDirection, HoldTime, UsbController, Interleave, CalibrateInterleave, CalibrateInterleaveMatch, ClockIndicator,
-    GainFactory, MatchGain, AutoKey, ResetHold, ShortcutHold, BatteryGain, BatteryOffset, SwapChannels,
+    GainFactory, MatchGain, AutoKey, BatteryGain, BatteryOffset, SwapChannels,
     // Settings > Display > Tooltips (GitHub #108): a row each, in Tooltip order, then the critical ones (always on).
     TooltipUsage, TooltipUnavailable, TooltipProgress, TooltipDone, TooltipAdvisory, TooltipCritical,
     MenuLeftKey,
@@ -36,7 +36,7 @@ enum class SettingsAction : uint8_t {
     // Display > Appearance: the instruments' own editors, opened from Settings and back to their row here.
     ScopeLayout, ScopeColors, MeterAppearance,
     MeterFunctionKeys, // Keys & tips > DMM function keys: Measurement > Function keys, back to its row here.
-    F1Hold, F3Hold,    // Keys & tips > Scope shortcuts: what the fixed F1 and F3 holds do (read only).
+    F1Hold, F2Hold, F3Hold, F4Hold, // ScopeKeys::Function order.
     // Keys & tips > Key guide: each key tapped, then held, in KeyGuide's row order (read only).
     GuideF1, GuideF1Hold, GuideF2, GuideF2Hold, GuideF3, GuideF3Hold, GuideF4, GuideF4Hold, GuideMode, GuideModeHold,
     GuideMenu, GuideMenuHold, GuideHold, GuideHoldHold, GuideRel, GuideRelHold, GuideAuto, GuideAutoHold,
