@@ -5,6 +5,10 @@ namespace openosc {
 struct KeyEvents {
     // Keypad masks (13 keys, bits 0..12): 16 bits each, so KeyInput's queue of 128 stays at its size.
     using Mask = uint16_t;
+    // One synthetic tap beyond the 13 physical keys. Both releases are consumed. When a wake or
+    // reset took the stroke of one held chord key, the other one pressed while it is held gives
+    // no event of its own (neither tap nor hold) for that stroke.
+    static constexpr Mask HoldMode = 1U << 13;
     Mask shortPress = 0;
     Mask longPress = 0;
     Mask repeat = 0;

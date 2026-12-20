@@ -6,6 +6,9 @@
         "english": "Italian"
     },
     "strings": {
+        "recorder_release_hold": "F4, poi disattiva HOLD",
+        "recorder_memory": "Memoria insufficiente per il registratore",
+        "recorder": "Registratore",
         "controls_generator_details": "Dettagli generatore",
         "back": "Indietro",
         "on": "On",

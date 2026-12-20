@@ -91,7 +91,7 @@ bool write(const MenuRequest &request) { return request.op == MenuRequest::Op::W
 } // namespace
 
 bool ApplicationController::remoteBusy() const {
-    return shutdown_ != Shutdown::None || bodeOwns() || data_.zeroBusy() || data_.interleaveMeasurement().active() || autoBusy() ||
+    return recorder_ || shutdown_ != Shutdown::None || bodeOwns() || data_.zeroBusy() || data_.interleaveMeasurement().active() || autoBusy() ||
            panel_ == Panel::GainMatch || panel_ == Panel::InterleaveMatch;
 }
 void ApplicationController::cancelPanelEdit(Panel panel, ui::PropertyList &list) {

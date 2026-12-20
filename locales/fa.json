@@ -6,6 +6,9 @@
         "english": "Persian"
     },
     "strings": {
+        "recorder_release_hold": "F4 و سپس لغو HOLD",
+        "recorder_memory": "حافظه برای ثبت داده کافی نیست",
+        "recorder": "ثبت داده",
         "controls_generator_details": "جزئیات مولد",
         "acquisition_title": {
             "full": "نمونه‌برداری"

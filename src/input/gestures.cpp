@@ -6,6 +6,7 @@ static_assert(KeyGestures::PressKeys == Keypad::AutoRange, "press: AUTO/RANGE on
 static_assert(Keypad::Relative < (1U << 16) && sizeof(KeyEvents) == 14, "every key in KeyEvents::Mask, no padding");
 KeyEvents KeyGestures::poll(uint32_t keys, uint32_t now) {
     KeyEvents events;
+    uint32_t pressedNow = 0; // Keys whose debounced press began in this poll.
     for (unsigned i = 0; i < sizeof buttons_ / sizeof *buttons_; ++i) {
         auto& b = buttons_[i];
         const KeyEvents::Mask bit = KeyEvents::Mask(1U << i);
@@ -29,6 +30,7 @@ KeyEvents KeyGestures::poll(uint32_t keys, uint32_t now) {
                 b.qualified = false;
                 b.repeatAt = now + RepeatDelayMs;
                 b.emitted = false;
+                pressedNow |= bit;
                 if (arrow && b.armed) {
                     events.shortPress |= bit;
                     b.emitted = true; // Arrows act on press, never again on release.
@@ -64,6 +66,23 @@ KeyEvents KeyGestures::poll(uint32_t keys, uint32_t now) {
         if (!arrow && b.down && pressed && b.armed && !b.emitted && now - b.pressedAt >= holdMs) {
             events.longPress |= bit;
             b.emitted = true;
+        }
+    }
+    // Recognize overlap only after both presses have debounced. Neither key
+    // may be a wake stroke or have already fired its own long action.
+    constexpr uint32_t chord = Keypad::HoldSave | Keypad::Mode;
+    auto &hold = buttons_[index(Keypad::HoldSave)];
+    auto &mode = buttons_[index(Keypad::Mode)];
+    // A wake or reset took the stroke of a chord key still held. The other chord key joining it
+    // completes the reserved chord: its own tap and hold are suppressed for this stroke.
+    const auto taken = [](const Button &b) { return b.down && !b.armed; };
+    if ((pressedNow & Keypad::HoldSave) && taken(mode)) hold.emitted = true;
+    if ((pressedNow & Keypad::Mode) && taken(hold)) mode.emitted = true;
+    if ((keys & chord) == chord) {
+        const auto ready = [](const Button &b) { return b.down && b.armed && !b.emitted && !b.shortless; };
+        if (ready(hold) && ready(mode)) {
+            hold.emitted = mode.emitted = true;
+            events.shortPress |= KeyEvents::HoldMode;
         }
     }
     initialized_ = true;

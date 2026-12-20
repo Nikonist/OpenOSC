@@ -6,6 +6,9 @@
         "english": "Ukrainian"
     },
     "strings": {
+        "recorder_release_hold": "Натисніть F4, потім вимкніть HOLD",
+        "recorder_memory": "Недостатньо пам’яті для реєстратора",
+        "recorder": "Реєстратор",
         "controls_generator_details": "Дані генератора",
         "back": "Назад",
         "on": "Увімк.",

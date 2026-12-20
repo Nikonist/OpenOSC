@@ -6,6 +6,9 @@
         "english": "Simplified Chinese"
     },
     "strings": {
+        "recorder_release_hold": "按 F4 后解除 HOLD",
+        "recorder_memory": "记录仪内存不足",
+        "recorder": "记录仪",
         "controls_generator_details": "发生器详情",
         "back": "返回",
         "on": "开",

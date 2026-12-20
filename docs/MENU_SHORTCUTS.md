@@ -3,6 +3,12 @@
 Hold **MENU** to open **Settings**. Choose **Keys & tips → Key guide** to see what
 each key does in the active instrument, including long presses and your assigned shortcuts.
 
+Tap **MODE** to switch between Scope and DMM. Hold **MODE** to open GEN.
+From GEN, tap for Scope or hold for DMM.
+
+Press **HOLD + MODE** together on the Scope or DMM screen to open
+[Recorder](RECORDER.md). It plots a measurement over time and can save it as CSV.
+
 Under **Settings → Display → Status bar**, set **Battery** to volts or percent.
 **Battery color** changes the digits in all three instruments. **Default** uses
 the screen's usual color. The low-battery warning keeps its alert color.

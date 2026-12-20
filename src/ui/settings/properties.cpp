@@ -30,7 +30,7 @@ static_assert(unsigned(Action::F4Hold) - unsigned(Action::F1Hold) + 1 == ScopeKe
 unsigned holdKey(Action action) { return unsigned(action) - unsigned(Action::F1Hold); }
 // Key guide's rows: KeyGuide's row of the action (KeyGuide::Rows for any other).
 unsigned guideRow(Action action) {
-    return action >= Action::GuideF1 && action <= Action::GuideAutoHold ? unsigned(action) - unsigned(Action::GuideF1) : KeyGuide::Rows;
+    return action >= Action::GuideF1 && action <= Action::GuideHoldMode ? unsigned(action) - unsigned(Action::GuideF1) : KeyGuide::Rows;
 }
 // The Tooltips page's rows, in Tooltip order (TooltipUsage..TooltipAdvisory).
 bool tooltipRow(Action action) { return action >= Action::TooltipUsage && action <= Action::TooltipAdvisory; }

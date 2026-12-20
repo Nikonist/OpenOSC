@@ -79,6 +79,7 @@ bool ApplicationController::selectInterleave(scope::InterleaveMode mode, uint32_
 // The MODE key and SYST:MODE: one path. A different measurement changes the USB profile (the device
 // reconnects); the DMM restores its saved function. Also in Remote and headless (SCPI): no UI then.
 ApplicationController::ModeChange ApplicationController::selectMode(MeasurementMode next, uint32_t now) {
+    if (panel_ == Panel::Recorder) return ModeChange::Busy;
     if (next == state_.mode) return ModeChange::Selected;
     if (!data_.parallel() && !cancelAuto(now)) return ModeChange::Busy;
     if (panel_ == Panel::Bode) finishBode(now, Tooltip::Done, nullptr); // Any path (SCPI too): the instrument restored first.

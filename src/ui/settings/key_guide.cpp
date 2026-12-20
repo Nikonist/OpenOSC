@@ -12,15 +12,15 @@ static_assert(sizeof Labels / sizeof *Labels == unsigned(Key::Count));
 // Each mode's keys, tapped then held, where the saved shortcuts do not decide (Scope's F1-F4 holds, AUTO).
 // The F keys held do nothing in the DMM and the generator (KeyGestures' long press goes unused there);
 // MENU held is Settings, HOLD/SAVE held a screenshot and REL held the power-off everywhere (onKeys).
-constexpr Action Scope[KeyGuide::Rows] = {
+constexpr Action Scope[KeyGuide::HoldMode] = {
     {T::KeyGuideScale}, {T::Count}, {T::CardPosition}, {T::Count}, {T::CardTrigger}, {T::Count},
     {T::CardAnalyze}, {T::Count}, {T::WakeMeter}, {T::SettingsGenerator}, {T::KeyGuideCardMenu}, {T::SettingsPath},
     {T::Count, "RUN / HOLD"}, {T::KeyGuideScreenshot}, {T::KeyGuideNextReadings}, {T::ConfirmPowerOff}, {T::Count}, {T::Count}};
-constexpr Action Meter[KeyGuide::Rows] = {
+constexpr Action Meter[KeyGuide::HoldMode] = {
     {T::Count, "V DC / AC"}, {T::NoneValue}, {T::KeyGuideDmmResistance}, {T::NoneValue}, {T::Count, "A DC / AC"}, {T::NoneValue},
     {T::KeyGuideDmmLow}, {T::NoneValue}, {T::WakeScope}, {T::SettingsGenerator}, {T::MeterMeasurement}, {T::SettingsPath},
     {T::KeyGuideHoldReading}, {T::KeyGuideScreenshot}, {T::KeyGuideRelStop}, {T::ConfirmPowerOff}, {T::MeterRangeRow}, {T::RangeAuto}};
-constexpr Action Generator[KeyGuide::Rows] = {
+constexpr Action Generator[KeyGuide::HoldMode] = {
     {T::Wave}, {T::NoneValue}, {T::Frequency}, {T::NoneValue}, {T::CardParameters}, {T::NoneValue},
     {T::CardOutput}, {T::NoneValue}, {T::WakeScope}, {T::WakeMeter}, {T::Frequency}, {T::SettingsPath},
     {T::CardOutput}, {T::KeyGuideScreenshot}, {T::NoneValue}, {T::ConfirmPowerOff}, {T::NoneValue}, {T::NoneValue}};
@@ -44,11 +44,12 @@ Action scopeShortcut(unsigned row, const ScopeKeys &keys) {
 }
 } // namespace
 void KeyGuide::name(unsigned row, char *output, size_t capacity) {
-    const char *label = row < Rows ? Labels[row / 2] : "";
+    const char *label = row == HoldMode ? "HOLD + MODE" : row < HoldMode ? Labels[row / 2] : "";
     if (row & 1) i18n::format<T::KeyGuideHold>(output, capacity, label);
     else utf8::copy(output, capacity, label);
 }
 void KeyGuide::value(unsigned row, MeasurementMode mode, const ScopeKeys &keys, char *output, size_t capacity, MeterF4 f4) {
+    if (row == HoldMode) { write({mode == MeasurementMode::Generator ? T::NoneValue : T::Recorder}, output, capacity); return; }
     if (row >= Rows) { if (capacity) *output = 0; return; }
     const Action action = mode == MeasurementMode::Multimeter ? Meter[row] : mode == MeasurementMode::Generator ? Generator[row]
                         : scopeShortcut(row, keys);

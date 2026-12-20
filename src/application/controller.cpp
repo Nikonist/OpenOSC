@@ -199,11 +199,12 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         serviceImages(now);
         serviceCaptures(now);
         serviceMeterLog(now);
+        if (recorder_) serviceRecorder(now);
         serviceAwgFiles(now);
         // Step the decoder before displayData() so a newly published ResultSet is handed to
         // DecodeTable/DecodeStrip with its matching revision before render() draws (avoids a
         // one-frame stale-revision flash where DecodeTable::draw() resets c.set to nullptr).
-        if (prefs_.scope.decoder.enabled && !shots_.busy()) serviceDecoder(now);
+        if (!recorder_ && prefs_.scope.decoder.enabled && !shots_.busy()) serviceDecoder(now);
         if (uiReady_ && !shots_.busy()) {
             const uint32_t start = DWT->CYCCNT;
             displayData(now);
@@ -373,6 +374,12 @@ void ApplicationController::onKeys(const KeyEvents& events, uint32_t now) {
     // every screen, menu, dialog, Remote or headless; it saves settings and files and stops the
     // instruments, and says why when it cannot.
     if (events.longPress & Keypad::Relative) { powerOff(now); return; }
+    if (events.shortPress & KeyEvents::HoldMode) { openRecorder(now); return; }
+    if (recorder_) {
+        if (events.longPress & Keypad::HoldSave) startScreenshot(now);
+        else recorderKeys(events, keys, now);
+        return;
+    }
     if (panel_==Panel::Zero) { zeroKeys(keys,now); return; }
     if (panel_ == Panel::GainMatch) { gainMatchKeys(keys, now); return; }
 #if OPENOSC_BOARD == 703

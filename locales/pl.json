@@ -6,6 +6,9 @@
         "english": "Polish"
     },
     "strings": {
+        "recorder_release_hold": "F4, następnie wyłącz HOLD",
+        "recorder_memory": "Za mało pamięci dla rejestratora",
+        "recorder": "Rejestrator",
         "controls_generator_details": "Szczegóły generatora",
         "back": "Wstecz",
         "on": "Wł.",

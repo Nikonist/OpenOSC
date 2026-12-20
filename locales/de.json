@@ -6,6 +6,9 @@
     "english": "German"
   },
   "strings": {
+        "recorder_release_hold": "F4, dann HOLD aufheben",
+        "recorder_memory": "Zu wenig Speicher für den Rekorder",
+        "recorder": "Rekorder",
         "controls_generator_details": "Generatordetails",
     "back": "Zurück",
     "on": "Ein",

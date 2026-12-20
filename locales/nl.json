@@ -6,6 +6,9 @@
         "english": "Dutch"
     },
     "strings": {
+        "recorder_release_hold": "F4, daarna HOLD uitschakelen",
+        "recorder_memory": "Onvoldoende geheugen voor de recorder",
+        "recorder": "Recorder",
         "controls_generator_details": "Generatordetails",
         "back": "Terug",
         "on": "Aan",

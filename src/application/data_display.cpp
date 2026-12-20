@@ -43,13 +43,15 @@ void ApplicationController::pauseHiddenCapture(uint32_t now, bool enumerating) {
         || (panel_ == Panel::InterleaveMatch && interleaveMatch_.step() == calibration::InterleaveMatchWizard::Step::Measuring)
 #endif
         || panel_ == Panel::GainMatch // Live capture is the wizard's source.
+        || (recorder_ && recorderLive() && state_.mode == MeasurementMode::Oscilloscope)
         || bodeRunning() // A sweep takes records behind its own plot.
         ;
     if (uiReady_ && view_.overlayActive() && !wirelessIdle && !data_.zeroBusy() && !measuring && !autoBusy() &&
         data_.scopeRequest().trigger.mode == scope::TriggerMode::Auto) hiddenAt_ = now;
     const bool settling = (!measuring && !wirelessIdle && uint32_t(now - hiddenAt_) < OverlaySettleMs) || enumerating;
     const bool pause = state_.mode == MeasurementMode::Oscilloscope ? settling : data_.parallel() && enumerating;
-    data_.pauseCapture(pause && data_.fullRateCapture(), now);
+    const bool readingFile = recorder_ && !recorderLive() && !data_.scopeRecording();
+    data_.pauseCapture(readingFile || (pause && data_.fullRateCapture()), now);
 }
 // The level belongs to the next capture; its marker sits on the scale of the record on screen.
 void ApplicationController::showTrigger(const scope::FrameMetadata *shown) {
@@ -67,6 +69,7 @@ void ApplicationController::showTrigger(const scope::FrameMetadata *shown) {
 // calibration Cancel; the image list Deletes (when there is an image) and goes Back, the preview also
 // changes its size (F2); the generator's panels keep their own keys. Nothing in front: the screen's.
 void ApplicationController::refreshSoftKeys() {
+    if (recorder_) return;
     if (!uiReady_) return;
     using Keys = ui::SoftKeys;
     const bool editing = navigator_.mode() != ui::PropertyNavigator::Mode::Browse;
@@ -165,6 +168,7 @@ bool ApplicationController::scopeDataPaused() const {
            panel_ == Panel::GainMatch || panel_ == Panel::Bode;
 }
 void ApplicationController::displayData(uint32_t now) {
+    if (recorder_) return;
     refreshSoftKeys();
     nominalNotice(now);
     const bool rolled = uint32_t(now-fpsAt_) >= 1000; // FPS over each second, whatever is shown.

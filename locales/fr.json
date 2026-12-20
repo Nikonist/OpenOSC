@@ -6,6 +6,9 @@
         "english": "French"
     },
     "strings": {
+        "recorder_release_hold": "F4, puis désactivez HOLD",
+        "recorder_memory": "Mémoire insuffisante pour l’enregistreur",
+        "recorder": "Enregistreur",
         "controls_generator_details": "Détails du générateur",
         "back": "Retour",
         "on": "Actif",

@@ -6,6 +6,9 @@
         "english": "Slovak"
     },
     "strings": {
+        "recorder_release_hold": "Stlačte F4 a vypnite HOLD",
+        "recorder_memory": "Nedostatok pamäte pre záznamník",
+        "recorder": "Záznamník",
         "controls_generator_details": "Podrobnosti generátora",
         "back": "Späť",
         "on": "Zap.",

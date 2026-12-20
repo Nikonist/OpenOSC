@@ -6,6 +6,9 @@
     "english": "Korean"
   },
   "strings": {
+        "recorder_release_hold": "F4를 누른 후 HOLD 해제",
+        "recorder_memory": "기록계 메모리 부족",
+        "recorder": "기록계",
         "controls_generator_details": "발생기 세부 정보",
     "back": "뒤로",
     "on": "켜짐",

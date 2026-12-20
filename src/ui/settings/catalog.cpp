@@ -89,6 +89,7 @@ constexpr SettingsEntry keyGuide[] = {
     {TextId::Count, Action::GuideModeHold}, {TextId::Count, Action::GuideMenu}, {TextId::Count, Action::GuideMenuHold},
     {TextId::Count, Action::GuideHold}, {TextId::Count, Action::GuideHoldHold}, {TextId::Count, Action::GuideRel},
     {TextId::Count, Action::GuideRelHold}, {TextId::Count, Action::GuideAuto}, {TextId::Count, Action::GuideAutoHold},
+    {TextId::Count, Action::GuideHoldMode},
     {TextId::Back, Action::Back},
 };
 constexpr SettingsEntry files[] = {
@@ -240,7 +241,7 @@ constexpr SettingsPageDefinition pages[] = {
 };
 static_assert(sizeof pages / sizeof *pages == unsigned(Page::Count));
 static_assert(sizeof keyGuide / sizeof *keyGuide == KeyGuide::Rows + 1 &&
-              unsigned(Action::GuideAutoHold) - unsigned(Action::GuideF1) + 1 == KeyGuide::Rows);
+              unsigned(Action::GuideHoldMode) - unsigned(Action::GuideF1) + 1 == KeyGuide::Rows);
 }
 const SettingsPageDefinition &SettingsMenu::definition(SettingsPage page) {
     return pages[unsigned(page)];

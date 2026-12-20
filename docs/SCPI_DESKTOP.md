@@ -40,6 +40,13 @@ the second field of `*IDN?`. Use `SYST:MODE?` for the visible screen.
 
 ## Menu controls
 
+Send `SYST:KEY HOLD+MODE` to press both keys together and open
+[Recorder](RECORDER.md) on the main Scope or DMM screen. The command returns
+error `-221` when the shortcut is unavailable, including in Remote mode, in
+GEN and while a menu is open. While Recorder is open, `SYST:MODE?` reports
+the active measurement source (`SCOP` or `DMM`). Exit Recorder before
+changing instruments with `SYST:MODE`.
+
 | Command | Result |
 | --- | --- |
 | `<menu>:CONT? <row>` | A choice replies with `index,"name"`. A number replies with its current integer value. |

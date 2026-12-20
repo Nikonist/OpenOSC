@@ -45,9 +45,12 @@ The file is written as `SESnnnnn.TMP`, synced to the storage once a minute, and 
 power is lost, or the shutdown runs out of time before the verification ends, the `.TMP` file stays with
 everything synced so far. The session list shows it as unfinished and opens it like any other.
 
-The per-packet **CSV logging** under **Measurement → Logging** writes `DMMnnnnn.CSV`.
-It can run alongside a session. Tap **REL/POWER** on the DMM screen during `REC` to stop
-and save both recordings. Use the individual controls under **Logging** to stop just one.
+For a live step plot with file-backed history, press **HOLD + MODE** together
+on the DMM screen to open [Recorder](RECORDER.md).
+The per-packet logger remains available over SCPI
+with `SYST:DMM:CONT LOGGING,1` to start and `SYST:DMM:CONT LOGGING,0` to stop.
+It writes `DMMnnnnn.CSV` and can run alongside a session. Tap **REL/POWER** on
+the DMM screen during `REC` to stop and save both background recordings.
 Outside recording, a tap toggles REL. Holding the button powers off the instrument.
 
 ## Viewing and deleting CSV logs

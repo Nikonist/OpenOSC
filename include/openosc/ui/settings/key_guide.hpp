@@ -13,7 +13,7 @@ namespace openosc::ui {
 class KeyGuide {
 public:
     enum class Key : uint8_t { F1, F2, F3, F4, Mode, Menu, Hold, Rel, Auto, Count };
-    static constexpr unsigned Rows = 2 * unsigned(Key::Count);
+    static constexpr unsigned HoldMode = 2 * unsigned(Key::Count), Rows = HoldMode + 1;
     static void name(unsigned row, char *output, size_t capacity);    // "F2", "F2 hold" (the key as printed).
     static void value(unsigned row, MeasurementMode mode, const ScopeKeys &keys, char *output, size_t capacity, MeterF4 f4 = {});
     static TextId modeName(MeasurementMode mode);                      // The page's header: whose keys.

@@ -58,7 +58,7 @@ The DMM menu row shows the span, for example `-40..100 °C`.
 
 ## CSV logging
 
-**Measurement → Logging → CSV logging** (`DMMnnnnn.CSV`) adds four columns to the per-packet file.
+[Per-packet CSV logging](DMM_SESSION_LOGGING.md) over SCPI (`DMMnnnnn.CSV`) adds four columns to the per-packet file.
 
 | Column | Content |
 | --- | --- |

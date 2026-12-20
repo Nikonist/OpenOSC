@@ -611,7 +611,7 @@ private:
     bool restoreAuto();
     void serviceInstruments(uint32_t now);
     void queuePlotSave(uint32_t now);
-    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion };
+    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion, Recorder };
     Panel panel_ = Panel::None;
     // Menus over SCPI (GitHub #333, remote/menus.cpp): a host reads a menu's row by its token and sets it
     // through the panel's own list and apply path (MenuRows), and runs Analyze's and the Bode panel's
@@ -684,6 +684,17 @@ private:
     ui::MeasurementEditor measurementEditor_;
     ui::GeneratorEditor generatorEditor_;
     scope::AutoSetup autoSetup_;
+    struct RecorderScreen;
+    RecorderScreen *recorder_ = nullptr;
+    bool canOpenRecorder() const;
+    void openRecorder(uint32_t now);
+    void serviceRecorder(uint32_t now);
+    void recorderKeys(const KeyEvents &events, uint32_t keys, uint32_t now);
+    bool recorderBusy() const;
+    bool recorderLive() const;
+    void leaveRecorder(uint32_t now, MeasurementMode target);
+    void finishRecorderExit(uint32_t now);
+    void closeRecorder();
     ReadoutScheduler readouts_;
     bool autoWasHeld_ = false;
     bool autoCancelled_ = false;

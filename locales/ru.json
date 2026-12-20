@@ -6,6 +6,9 @@
         "english": "Russian"
     },
     "strings": {
+        "recorder_release_hold": "Нажмите F4, затем снимите HOLD",
+        "recorder_memory": "Недостаточно памяти для регистратора",
+        "recorder": "Регистратор",
         "controls_generator_details": "Данные генератора",
         "back": "Назад",
         "on": "Вкл",

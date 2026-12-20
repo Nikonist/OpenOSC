@@ -19,6 +19,8 @@ public:
     // job's percent is painted again at most this often; its start, end and revocation at once.
     static constexpr uint32_t PeriodMs = 250, SlicePoints = 32768, ProgressMs = 100;
     void service(DataAccess &data, ApplicationView &view, const scope::ReadoutSelection &selection, uint32_t now);
+    // The full-screen Recorder owns the same bounded readout job while the trace is hidden.
+    void sample(DataAccess &data, unsigned channel, scope::Measurement measurement, uint32_t now);
     // A display pass that does not service readouts (panel, settings, hidden waveform): the
     // running job stops and its lease is given back; finished results stay and are painted again
     // when readouts are serviced next.
@@ -33,7 +35,7 @@ public:
 
 private:
     void publish(ApplicationView &view, uint32_t now);
-    void record(DataAccess &data, ApplicationView &view, const scope::ReadoutSelection &selection, uint32_t now, bool due);
+    void record(DataAccess &data, ApplicationView *view, const scope::ReadoutSelection &selection, uint32_t now, bool due);
     // GitHub #171 (Short window f/T: From the counter): the f/T a just computed shown_ cannot resolve,
     // from the count of its record's moment (CounterFallback, its timestampUs), once: a cached result
     // (HOLD pan, a record done) keeps what its moment had, a new one is judged by its own.

@@ -6,6 +6,9 @@
         "english": "English"
     },
     "strings": {
+        "recorder_release_hold": "F4, then release HOLD",
+        "recorder_memory": "Not enough memory for Recorder",
+        "recorder": "Recorder",
         "back": "Back",
         "on": "On",
         "off": "Off",

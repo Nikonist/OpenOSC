@@ -205,6 +205,11 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     // The newest frame a reader is given (acquireScope's rule): finite records and Roll snapshots
     // alike, once serviceScopeFrames accepted them (Auto, an edge, forced). Takes no lease.
     uint32_t scopeFrameSequence() const { return acceptedSequence_; }
+    // When the full record became available, on the same monotonic clock as DMM packets.
+    uint64_t scopeFrameTimeUs() const {
+        const uint64_t age = uint64_t(uint32_t(previousTick_ - acceptedAt_)) * 1000;
+        return age <= timeUs_ ? timeUs_ - age : 0;
+    }
     // The USB sessions' claims on the accepted record on show (FrameHosts): their backends report
     // demand and what they leased; reserveCapture keeps an owed record's memory.
     FrameHosts &frameHosts() { return frameHosts_; }

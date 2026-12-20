@@ -39,6 +39,7 @@ public:
     // after it.
     bool prepare() override {
         a_.imageReader_.cancel(); a_.images_.cancelClear(); a_.upload_.cancel();
+        a_.leaveRecorder(0, MeasurementMode::Count);
         a_.closeCaptures();
         a_.closeSessions(false);
         a_.closeAwgFiles(false);
@@ -68,9 +69,10 @@ public:
         if (a_.shutdownSequence_.action() != ShutdownAction::PowerOff &&
             (link.active() || link.state() == companion::Link::State::Stopping)) return false;
 #endif
-        return a_.data_.shutdownReady();
+        return !a_.recorder_ && a_.data_.shutdownReady();
     }
     void cancelRecorders() override {
+        a_.closeRecorder();
         a_.data_.scopeRecorder().cancel(true); a_.data_.meterLogger().cancel(true); // Out of time: the .TMPs stay.
         a_.data_.meterSession().cancel(true);
         cancelCsvFiles(); // Already ended in prepare(): idempotent.
