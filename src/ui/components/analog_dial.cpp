@@ -138,7 +138,7 @@ lv_obj_t *AnalogDial::create(lv_obj_t *parent) {
     lv_obj_add_event_cb(object_, draw, LV_EVENT_DRAW_MAIN, this);
     lv_obj_add_event_cb(object_, [](lv_event_t *event) {
         auto &self = *static_cast<AnalogDial *>(lv_event_get_user_data(event));
-        self.object_ = self.hold_ = self.qc_ = nullptr; // HOLD's and QC's labels go with the screen's root, as the dial.
+        self.object_ = self.hold_ = nullptr; // HOLD's label goes with the screen's root, as the dial.
     }, LV_EVENT_DELETE, this);
     lv_obj_set_hidden(object_, true);
     // After the dial: drawn over its top edge, where the function sign's row is.
@@ -146,16 +146,6 @@ lv_obj_t *AnalogDial::create(lv_obj_t *parent) {
     lv_obj_set_size(hold_, LV_SIZE_CONTENT, Elements::font(HoldFont)->line_height);
     lv_obj_set_style_text_font(hold_, Elements::font(HoldFont), 0);
     lv_obj_set_hidden(hold_, true);
-    // The QC check's tag: a small band with its text, hidden until a check is on.
-    qc_ = Elements::label(parent, "", 0, 0);
-    lv_obj_set_size(qc_, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_style_text_font(qc_, Elements::font(12), 0);
-    lv_obj_set_style_radius(qc_, 3, 0);
-    lv_obj_set_style_bg_opa(qc_, LV_OPA_COVER, 0);
-    lv_obj_set_style_pad_hor(qc_, 4, 0);
-    lv_obj_set_style_pad_ver(qc_, 0, 0);
-    lv_obj_set_hidden(qc_, true);
-    qcText_[0] = 0;
     decimals_ = 256;
     marking_[0] = 0;
     dbm_[0] = 0;
@@ -177,39 +167,9 @@ void AnalogDial::visible(bool value) {
         drawn_ = 0;
     }
     showHold();
-    showQc();
 }
 void AnalogDial::holdPlace(int x, int y) {
     if (hold_ && (lv_obj_get_style_x(hold_, LV_PART_MAIN) != x || lv_obj_get_style_y(hold_, LV_PART_MAIN) != y)) lv_obj_set_pos(hold_, x, y);
-}
-void AnalogDial::qcTag(const char *text, uint32_t ink, uint32_t band) {
-    text = text ? text : "";
-    if (!std::strcmp(qcText_, text) && qcInk_ == ink && qcBand_ == band) return;
-    utf8::copy(qcText_, sizeof qcText_, text);
-    qcInk_ = ink; qcBand_ = band;
-    showQc();
-}
-// Shown with the dial and a text: centred under the range mode and range (AUTO), and under the REL reference
-// or the shared marking row when those show, above MIN/MAX/AVG.
-void AnalogDial::showQc() {
-    if (!qc_ || !object_) return;
-    const bool hidden = !(shown() && qcText_[0]);
-    if (lv_obj_is_hidden(qc_) != hidden) lv_obj_set_hidden(qc_, hidden);
-    if (hidden) return;
-    if (std::strcmp(lv_label_get_text(qc_), qcText_)) lv_label_set_text(qc_, qcText_);
-    Elements::textColor(qc_, qcInk_);
-    lv_obj_set_style_bg_color(qc_, lv_color_hex(qcBand_), 0);
-    lv_area_t area, parent;
-    lv_obj_get_coords(object_, &area);
-    lv_obj_get_coords(lv_obj_get_parent(qc_), &parent);
-    int top = area.y1 + RangeTop;
-    if (*mode_ || *range_) top += RangeHeight;
-    if (*relative_) top += RangeHeight;
-    else if (*dbm_) top += MarkingHeight; // The secondary reading and dBm share the row under the range.
-    lv_obj_update_layout(qc_);
-    const int width = lv_obj_get_width(qc_);
-    const int x = int(std::lround(geometry().px)) - width / 2 - parent.x1, y = top + QcGap - parent.y1;
-    if (lv_obj_get_style_x(qc_, LV_PART_MAIN) != x || lv_obj_get_style_y(qc_, LV_PART_MAIN) != y) lv_obj_set_pos(qc_, x, y);
 }
 void AnalogDial::showHold() {
     if (!hold_) return;
@@ -244,7 +204,6 @@ void AnalogDial::reading(const dmm::BarReading &value, bool held, bool repositio
         state_ = state; negative_ = negative; held_ = held; caption_ = caption; alert_ = alert;
         if (shown()) lv_obj_invalidate(object_); // Colours and captions change.
         showHold();
-        showQc(); // After HOLD, or in its place.
     }
 }
 bool AnalogDial::scale(unsigned decimals, const char *unit, dmm::CountScale counts) {
@@ -269,7 +228,6 @@ void AnalogDial::marking(const char *text, uint32_t color, const char *dbm) {
     utf8::copy(marking_, sizeof marking_, text);
     utf8::copy(dbm_, sizeof dbm_, dbm);
     markingColor_ = color;
-    showQc();
     if (shown()) lv_obj_invalidate(object_);
 }
 void AnalogDial::range(const char *mode, uint32_t modeColor, const char *range, uint32_t rangeColor, const char *relative) {
@@ -280,7 +238,6 @@ void AnalogDial::range(const char *mode, uint32_t modeColor, const char *range, 
     std::snprintf(range_, sizeof range_, "%s", range);
     std::snprintf(relative_, sizeof relative_, "%s", relative);
     modeColor_ = modeColor; rangeColor_ = rangeColor;
-    showQc(); // Its row follows the range's and REL's rows.
     if (shown()) lv_obj_invalidate(object_);
 }
 lv_area_t AnalogDial::markingArea() const {

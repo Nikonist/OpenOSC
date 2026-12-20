@@ -25,7 +25,7 @@ public:
     unsigned index(Row row) const;
     const char *title() const override;
     const char *notice() const override;
-    unsigned count() const override { return 7; }
+    unsigned count() const override; // 7, or 6 with the check off (no Results row).
     PropertyKind kind(unsigned row) const override;
     TextId nameId(unsigned row) const override;
     void value(unsigned row, char *output, size_t capacity) const override;

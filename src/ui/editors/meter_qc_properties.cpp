@@ -7,11 +7,14 @@
 
 namespace openosc::ui {
 using Row = MeterQcProperties::Row;
-// The shown order: the method's own rows after the method, the same place in both, and the same rows with the check on or off.
+// The shown order: the method's own rows after the method, the same place in both. Results (the PASS and FAIL
+// counts) only while the check is on: with it off the row said nothing ("QC check: Off").
+unsigned MeterQcProperties::count() const { return settings_.enabled ? 7 : 6; }
 Row MeterQcProperties::row(unsigned index) const {
     static constexpr Row tolerance[7] = {Row::Method, Row::Nominal, Row::Tolerance, Row::Beep, Row::Results, Row::Reset, Row::Files};
     static constexpr Row limits[7] = {Row::Method, Row::Low, Row::High, Row::Beep, Row::Results, Row::Reset, Row::Files};
     if (index >= count()) return Row::Count;
+    if (!settings_.enabled && index >= 4) ++index; // Past Results.
     return settings_.mode == dmm::QcMode::Limits ? limits[index] : tolerance[index];
 }
 unsigned MeterQcProperties::index(Row wanted) const {
@@ -46,7 +49,7 @@ TextId MeterQcProperties::nameId(unsigned index) const {
     case Row::Low: return TextId::QcLow;
     case Row::High: return TextId::QcHigh;
     case Row::Beep: return TextId::QcBeep;
-    case Row::Results: return settings_.enabled ? TextId::QcResults : TextId::QcTitle; // Off: the state alone.
+    case Row::Results: return TextId::QcResults;
     case Row::Reset: return TextId::QcReset;
     default: return TextId::QcFiles;
     }
@@ -67,8 +70,7 @@ void MeterQcProperties::value(unsigned index, char *output, size_t capacity) con
     case Row::Low: number(s.lowSet, s.low); break;
     case Row::High: number(s.highSet, s.high); break;
     case Row::Results:
-        if (!s.enabled) utf8::copy(output, capacity, tr(TextId::Off));
-        else std::snprintf(output, capacity, "%s %lu  %s %lu", tr(TextId::QcPass), (unsigned long)passes_, tr(TextId::QcFail), (unsigned long)fails_);
+        std::snprintf(output, capacity, "%s %lu  %s %lu", tr(TextId::QcPass), (unsigned long)passes_, tr(TextId::QcFail), (unsigned long)fails_);
         break;
     case Row::Beep: case Row::Method: case Row::Tolerance: PropertyList::value(index, output, capacity); break;
     default: output[0] = 0; break;

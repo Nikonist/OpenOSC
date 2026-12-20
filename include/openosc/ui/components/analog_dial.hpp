@@ -76,11 +76,6 @@ public:
     void holdPlace(int x, int y);
     lv_obj_t *holdLabel() const { return hold_; }
     static constexpr unsigned HoldFont = 14;
-    // The QC check's tag (Nikonist): "QC ±5%" or "QC Min-Max" in the verdict's colour on its band, centred under
-    // the range mode and range (AUTO) and above MIN/MAX/AVG; "" hides it.
-    void qcTag(const char *text, uint32_t ink, uint32_t band);
-    static constexpr int QcGap = 2; // Below the last row under the arc's unit.
-    lv_obj_t *qcLabel() const { return qc_; }
     bool negative() const { return negative_; }
     // The needle's angle (degrees clockwise from vertical) at a scale fraction.
     static float angle(float fraction) { return (fraction * 2 - 1) * HalfAngle; }
@@ -105,10 +100,7 @@ private:
     MeterLook look_{};
     State state_ = State::NoData;
     void showHold();
-    void showQc();
-    lv_obj_t *hold_ = nullptr, *qc_ = nullptr;
-    char qcText_[24]{};
-    uint32_t qcInk_ = 0xffffff, qcBand_ = 0;
+    lv_obj_t *hold_ = nullptr;
     const char *caption_ = nullptr; // MeterText::caption and ::alert of the reading's status (null: no data yet).
     bool alert_ = false;
     bool negative_ = false, held_ = false;
