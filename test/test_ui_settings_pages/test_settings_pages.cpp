@@ -685,6 +685,35 @@ void test_power_generator_reference_setting_round_trip() {
     TEST_ASSERT_FALSE(rows.choose(row, 2));
 }
 
+// Backlight timeout (GitHub #436): minutes after the seconds, shown and saved as chosen.
+void test_backlight_timeout_minutes_round_trip() {
+    using Action = ui::SettingsAction;
+    ui::SettingsMenu settings;
+    settings.open(ui::SettingsPage::Power, Action::BacklightTimeout);
+    const auto row = settings.selected();
+    TEST_ASSERT_EQUAL(int(Action::BacklightTimeout), int(settings.entry(row).action));
+    Preferences initial, decoded;
+    ui::SettingsProperties rows(settings, initial, initial.scope.runMode);
+    const char *names[] = {"Off", "30 s", "60 s", "120 s", "5 min", "10 min", "30 min"};
+    const uint32_t seconds[] = {0, 30, 60, 120, 300, 600, 1800};
+    TEST_ASSERT_EQUAL_UINT(7, rows.options(row));
+    static char json[PreferencesJson::MaxBytes + 1];
+    for (unsigned option = 0; option < 7; ++option) {
+        char name[32];
+        rows.optionName(row, option, name, sizeof name);
+        TEST_ASSERT_EQUAL_STRING(names[option], name);
+        TEST_ASSERT_TRUE(rows.choose(row, option));
+        TEST_ASSERT_EQUAL_UINT32(seconds[option], rows.preferences().idle.backlightSeconds);
+        rows.value(row, name, sizeof name);
+        TEST_ASSERT_EQUAL_STRING(names[option], name);
+        const size_t bytes = PreferencesJson::encode(rows.preferences(), json, sizeof json);
+        TEST_ASSERT_GREATER_THAN_UINT(0, bytes);
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, bytes, decoded));
+        TEST_ASSERT_EQUAL_UINT32(seconds[option], decoded.idle.backlightSeconds);
+    }
+    TEST_ASSERT_FALSE(rows.choose(row, 7));
+}
+
 void test_thermocouple_settings_keep_the_selected_curve() {
     using dmm::ThermocoupleType;
     Preferences settings, decoded;
@@ -827,6 +856,7 @@ int main() {
     RUN_TEST(test_scope_hold_assignments);
     RUN_TEST(test_scope_auto_offset_setting_round_trip);
     RUN_TEST(test_power_generator_reference_setting_round_trip);
+    RUN_TEST(test_backlight_timeout_minutes_round_trip);
     RUN_TEST(test_thermocouple_settings_keep_the_selected_curve);
     RUN_TEST(test_voltage_warning_settings_round_trip);
     RUN_TEST(test_diode_tones_settings_round_trip);

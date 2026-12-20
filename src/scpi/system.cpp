@@ -63,17 +63,16 @@ bool Engine::systemCommand(const Command &c) {
         return true;
     }
     const bool power = match("SYSTem:POWer:TIMeout"), timeout = match("SYSTem:DISPlay:TIMeout"), dim = match("SYSTem:DISPlay:DIM");
-    if (power || timeout || dim) { // Minutes (0, 15, 30, 60), seconds (0, 30, 60, 120), percent (0, 5..25 by 5); 0: off.
+    if (power || timeout || dim) { // Minutes, seconds and percent respectively.
         IdleSettings s;
         if (!backend_.idleSettings(s)) { error(-241, c.query); return true; }
         auto &value = power ? s.powerOffMinutes : timeout ? s.backlightSeconds : s.dimPercent;
         if (c.query) { reply("%lu", (unsigned long)value); return true; }
         double number;
         if (!argument(c, number)) return true;
-        bool offered = false;
-        if (power) for (uint32_t m : IdleSettings::OffChoices) offered |= number == m;
-        else if (dim) for (uint32_t m : IdleSettings::DimLevels) offered |= number == m;
-        else offered = number == 0 || number == 30 || number == 60 || number == 120;
+        const bool offered = power ? IdleSettings::offered(number, IdleSettings::OffChoices)
+                           : dim ? IdleSettings::offered(number, IdleSettings::DimLevels)
+                                 : IdleSettings::offered(number, IdleSettings::BacklightChoices);
         if (!offered) { error(-222); return true; }
         value = uint32_t(number);
         if (const int e = backend_.setIdle(s)) error(int16_t(e));

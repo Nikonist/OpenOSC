@@ -12,6 +12,9 @@
 namespace openosc {
 namespace {
 constexpr size_t DocumentBytes = JSON_OBJECT_SIZE(PreferencesJson::DocumentSlots) + PreferencesJson::StringBytes;
+// Older firmware rejects the whole file if the main timeout exceeds 120 seconds.
+constexpr uint32_t LegacyBacklightMax = 120;
+constexpr const char *ExactBacklight = "backlight_timeout_exact_s";
 constexpr const char *generatorShapes[] = {"sine",      "square",        "triangle",
                                            "half_sine", "positive_sine", "sawtooth", "arbitrary"};
 static_assert(sizeof generatorShapes / sizeof *generatorShapes == generator::ShapeCount);
@@ -75,6 +78,12 @@ bool PreferencesJson::parse(const char *input, size_t bytes, Preferences &output
         !number(root,"power_off_minutes",candidate.idle.powerOffMinutes))
         return false;
     const auto indicators = root["display"].as<JsonObjectConst>();
+    // A changed base value takes precedence. Ignore an invalid or unsupported extension.
+    if (candidate.idle.backlightSeconds == LegacyBacklightMax) {
+        const uint32_t exact = indicators[ExactBacklight] | uint32_t(0);
+        if (exact > LegacyBacklightMax && IdleSettings::offered(exact, IdleSettings::BacklightChoices))
+            candidate.idle.backlightSeconds = exact;
+    }
     if (indicators.containsKey("show_fps")) {
         if (!indicators["show_fps"].is<bool>()) return false;
         candidate.showFps = indicators["show_fps"].as<bool>();
@@ -310,7 +319,7 @@ bool PreferencesJson::parse(const char *input, size_t bytes, Preferences &output
     output = candidate;
     return true;
 }
-size_t PreferencesJson::encode(const Preferences &values, char *output, size_t capacity, bool pretty, const char *file) {
+size_t PreferencesJson::encode(const Preferences &values, char *output, size_t capacity, bool pretty, const char *file, Form form) {
     if (!values.valid())
         return 0;
     JsonWorkspace::Document<DocumentBytes> lease; // Off the stack (JsonWorkspace).
@@ -319,7 +328,10 @@ size_t PreferencesJson::encode(const Preferences &values, char *output, size_t c
     document["schema"] = 1;
     document["mode"] = InstrumentModeKeys[values.mode];
     document["display"]["brightness"] = values.brightness;
-    document["display"]["backlight_timeout_s"]=values.idle.backlightSeconds;
+    const uint32_t timeout = values.idle.backlightSeconds;
+    const bool extended = form == Form::File && timeout > LegacyBacklightMax;
+    document["display"]["backlight_timeout_s"] = extended ? LegacyBacklightMax : timeout;
+    if (extended) document["display"][ExactBacklight] = timeout;
     document["display"]["backlight_idle_percent"]=values.idle.dimPercent;
     document["power_off_minutes"]=values.idle.powerOffMinutes;
     document["display"]["theme"] = values.useBuiltinTheme() ? "builtin" : "custom";

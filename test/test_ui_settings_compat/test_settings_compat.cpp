@@ -1,6 +1,9 @@
-// Round-trip the loop extension while preserving the base function used by older firmware.
+// Round-trip extended settings while preserving values understood by older firmware.
 #include "openosc/measurement/dmm/function.hpp"
 #include "openosc/settings/preferences_json.hpp"
+#include "openosc/settings/setting_paths.hpp"
+#include <cstdlib>
+#include <initializer_list>
 #include <cstring>
 #include <string>
 #include <unity.h>
@@ -90,6 +93,69 @@ void test_current_loop_is_written_for_older_builds() {
     TEST_ASSERT_EQUAL_UINT32(loop, proto.meterFunction);
 }
 
+// Older firmware accepts at most 120 s and ignores the optional extension.
+void test_long_backlight_timeout_is_written_for_older_builds() {
+    Preferences prefs = changed();
+    prefs.idle.backlightSeconds = 600;
+    const auto json = encode(prefs);
+    TEST_ASSERT_TRUE(json.find("\"backlight_timeout_s\": 120") != std::string::npos);
+    TEST_ASSERT_TRUE(json.find("\"backlight_timeout_exact_s\": 600") != std::string::npos);
+    const auto read = parse(json);
+    assertKept(read);
+    TEST_ASSERT_EQUAL_UINT32(600, read.idle.backlightSeconds);
+    // What an older build takes from it: 120 s.
+    const auto older = parse(replaced(json, "\"backlight_timeout_exact_s\"", "\"backlight_timeout_exact_\""));
+    TEST_ASSERT_EQUAL_UINT32(120, older.idle.backlightSeconds);
+    // An older editor changed the timeout and left the exact key: its choice stands.
+    const auto edited = parse(replaced(json, "\"backlight_timeout_s\": 120", "\"backlight_timeout_s\": 30"));
+    TEST_ASSERT_EQUAL_UINT32(30, edited.idle.backlightSeconds);
+    // A newer build's timeout that this one does not offer: 120 s, the rest of the file kept.
+    const auto newer = parse(replaced(json, "\"backlight_timeout_exact_s\": 600", "\"backlight_timeout_exact_s\": 3600"));
+    assertKept(newer);
+    TEST_ASSERT_EQUAL_UINT32(120, newer.idle.backlightSeconds);
+    // Up to 120 s: the plain key alone, as before.
+    prefs.idle.backlightSeconds = 120;
+    TEST_ASSERT_TRUE(encode(prefs).find("backlight_timeout_exact_s") == std::string::npos);
+    for (const char *invalid : {"\"600\"", "null", "600.5", "-1", "30"}) {
+        const auto fallback = parse(replaced(json, "\"backlight_timeout_exact_s\": 600",
+                                             std::string("\"backlight_timeout_exact_s\": ") + invalid));
+        assertKept(fallback);
+        TEST_ASSERT_EQUAL_UINT32(120, fallback.idle.backlightSeconds);
+    }
+}
+
+// SYST:SET reads and writes a backlight timeout in minutes as itself, never as older builds' 120 s.
+void test_long_backlight_timeout_through_setting_paths() {
+    using Status = SettingPaths::Status;
+    const auto *setting = SettingPaths::find("display.backlight_timeout_s");
+    TEST_ASSERT_NOT_NULL(setting);
+    Preferences prefs = changed();
+    prefs.idle.backlightSeconds = 600;
+    char out[64];
+    TEST_ASSERT_EQUAL(int(Status::Ok), int(SettingPaths::read(prefs, *setting, out, sizeof out)));
+    TEST_ASSERT_EQUAL_STRING("600", out);
+    uint32_t count = 0, total = 0;
+    TEST_ASSERT_EQUAL(int(Status::Ok), int(SettingPaths::keys(prefs, "display.backlight_timeout_s", 0, out, sizeof out, count, total)));
+    TEST_ASSERT_EQUAL_STRING("0,30,60,120,300,600,1800", out);
+    TEST_ASSERT_EQUAL_UINT32(7, total);
+    TEST_ASSERT_EQUAL_UINT32(7, count);
+    Preferences chosen;
+    bool changes = false;
+    TEST_ASSERT_EQUAL(int(Status::Ok), int(SettingPaths::choose(prefs, *setting, "600", chosen, changes)));
+    TEST_ASSERT_FALSE(changes);
+    for (const char *value : {"300", "1800", "120", "600", "60", "0"}) {
+        TEST_ASSERT_EQUAL(int(Status::Ok), int(SettingPaths::choose(prefs, *setting, value, chosen, changes)));
+        TEST_ASSERT_TRUE(changes);
+        TEST_ASSERT_EQUAL_UINT32(std::strtoul(value, nullptr, 10), chosen.idle.backlightSeconds);
+        assertKept(chosen);
+        const auto saved = encode(chosen);
+        TEST_ASSERT_EQUAL(chosen.idle.backlightSeconds > 120, saved.find("backlight_timeout_exact_s") != std::string::npos);
+        prefs = parse(saved);
+        TEST_ASSERT_EQUAL_UINT32(chosen.idle.backlightSeconds, prefs.idle.backlightSeconds);
+    }
+    TEST_ASSERT_EQUAL(int(Status::Range), int(SettingPaths::choose(prefs, *setting, "3600", chosen, changes)));
+}
+
 void test_wrong_type_still_refuses_the_file() {
     Preferences prefs;
     const auto json = replaced(encode(changed()), "\"function\": \"resistance\"", "\"function\": 7");
@@ -101,6 +167,8 @@ int main() {
     RUN_TEST(test_unknown_base_function_is_rejected);
     RUN_TEST(test_stale_extension_cannot_override_the_base_function);
     RUN_TEST(test_current_loop_is_written_for_older_builds);
+    RUN_TEST(test_long_backlight_timeout_is_written_for_older_builds);
+    RUN_TEST(test_long_backlight_timeout_through_setting_paths);
     RUN_TEST(test_wrong_type_still_refuses_the_file);
     return UNITY_END();
 }

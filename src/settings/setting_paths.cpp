@@ -201,7 +201,7 @@ Status valueIn(JsonDocument &tree, const Setting &s, char *out, size_t size) {
 // Parse from const input so the tree owns its strings. The callback can reuse the text buffer
 // for the edited file even when the original takes more than half the lease.
 template <class Use> Status withTree(const Preferences &values, char *work, Use use) {
-    const size_t bytes = PreferencesJson::encode(values, work, FileBytes, false); // Before the tree: it leases the document too.
+    const size_t bytes = PreferencesJson::encode(values, work, FileBytes, false, nullptr, PreferencesJson::Form::Paths);
     if (!bytes) return Status::Busy;
     Tree tree;
     if (!tree || deserializeJson(*tree, static_cast<const char *>(work), bytes)) return Status::Busy;

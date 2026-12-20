@@ -861,8 +861,13 @@ DEC:RES?
 | Command | Units and choices |
 | --- | --- |
 | `SYST:POW:TIM[?]` | Minutes, 0 (off), 15, 30 or 60 |
-| `SYST:DISP:TIM[?]` | Seconds, 0 (off), 30, 60 or 120 |
+| `SYST:DISP:TIM[?]` | Seconds, 0 (off), 30, 60, 120, 300, 600 or 1800 |
 | `SYST:DISP:DIM[?]` | Percent of full brightness, 0, 5, 10, 15, 20 or 25 |
 
 These set the same values as the local settings menu. A USB host keeps
 idle dimming and automatic power-off suspended.
+
+The menu shows 300, 600 and 1800 seconds as 5, 10 and 30 minutes.
+Both `SYST:DISP:TIM?` and `SYST:SET? "display.backlight_timeout_s"` return seconds.
+For these longer timeouts, `settings.json` stores 120 seconds for older firmware
+and the selected duration in `display.backlight_timeout_exact_s`.

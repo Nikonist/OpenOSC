@@ -17,7 +17,7 @@
 namespace openosc::ui {
 namespace {
 using Action = SettingsAction;
-constexpr uint32_t Backlight[] = {0, 30, 60, 120};
+constexpr const auto &Backlight = IdleSettings::BacklightChoices;
 constexpr unsigned BacklightCount = sizeof Backlight / sizeof *Backlight;
 constexpr unsigned DimCount = sizeof IdleSettings::DimLevels / sizeof *IdleSettings::DimLevels;
 constexpr unsigned OffCount = sizeof IdleSettings::OffChoices / sizeof *IdleSettings::OffChoices;
@@ -177,7 +177,12 @@ void SettingsProperties::optionName(unsigned row, unsigned index, char *output, 
         i18n::format<TextId::TotalPoints>(output, capacity, points);
         break;
     }
-    case Action::BacklightTimeout: seconds(Backlight[index % BacklightCount], "s", output, capacity); break;
+    case Action::BacklightTimeout: {
+        const auto timeout = Backlight[index % BacklightCount];
+        const bool minutes = timeout > 120 && timeout % 60 == 0;
+        seconds(minutes ? timeout / 60 : timeout, minutes ? "min" : "s", output, capacity);
+        break;
+    }
     case Action::BacklightIdleLevel:
         if (IdleSettings::DimLevels[index % DimCount]) std::snprintf(output, capacity, "%lu%%", (unsigned long)IdleSettings::DimLevels[index % DimCount]);
         else text(TextId::Off);
