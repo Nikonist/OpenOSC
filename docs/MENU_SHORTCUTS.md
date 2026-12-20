@@ -29,9 +29,11 @@ When cursors are active, **F4** selects a cursor line and **MENU** opens Analyze
 | Configure FFT or the [waterfall](SCOPE_WATERFALL.md) | Display → FFT settings |
 | Change persistence or capture a reference | Display → History |
 | Move or center traces | Position & reset |
-| Browse saved records | Save waveform → Waveforms |
+| Save a waveform | Save waveform → Save CSV.gz or Save RAW.gz |
 | Set up a decoder | Decoder → Protocol, then Protocol settings |
 | Configure a frequency sweep | Bode (FRA) → Drive or Sampling |
+
+To browse saved waveforms, open **Settings → Files & USB → Waveforms**.
 
 ## Multimeter and generator
 

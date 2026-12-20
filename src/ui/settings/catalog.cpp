@@ -38,7 +38,6 @@ constexpr SettingsEntry appearance[] = {
     {TextId::SettingsScopeLayout, Action::ScopeLayout},
     {TextId::SettingsScopeColors, Action::ScopeColors},
     {TextId::SettingsDmmAppearance, Action::MeterAppearance},
-    {TextId::SettingsReadingDigitsSize, Action::MeterReadingSize},
     {TextId::SettingsGeneratorLayout, Action::GeneratorLayout},
     {TextId::Back, Action::Back},
 };

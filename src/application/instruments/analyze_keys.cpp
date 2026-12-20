@@ -328,11 +328,6 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
     case Actions::Acquisition: pushScopeReturn(); openAcquisition(ui::AcquisitionEditor::Timebase); return;
     case Actions::Decoder: pushScopeReturn(); openDecoder(0); return; // Protocol: Off until chosen.
     case Actions::Bode: openBode(now); return; // Its own panel (its Back: openAnalyze), or a notice why not.
-    case Actions::Waveforms: // Files & USB's list of saved waveforms; its Back returns here (leaveCaptures).
-        pushScopeReturn();
-        openCaptures(now);
-        if (panel_ != Panel::Captures) popScopeReturn(); // Refused (said): the page stays, on its row.
-        return;
     default:
         if (analyzeAction(action, now)) closePanel();
         return;
