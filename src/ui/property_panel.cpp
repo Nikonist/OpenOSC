@@ -145,7 +145,7 @@ void ApplicationView::frequencyEditor(const ui::FrequencyEditor &editor) {
     lv_obj_set_style_text_align(unit, LV_TEXT_ALIGN_RIGHT, 0);
     plot::Format::quantity(editor.step() / 1000.0, editor.baseUnit(), step, sizeof step);
     ui::MenuRow(menu_, 87, 25, TextId::MsgUnit, editor.unit(), false, menuPalette_);
-    ui::MenuRow(menu_, 113, 25, TextId::GainStep, step, true, menuPalette_);
+    ui::MenuRow(menu_, 113, 25, TextId::LeftKeyStep, step, true, menuPalette_);
     plot::Format::quantity(editor.value() / 1000.0, editor.baseUnit(), text, sizeof text);
     ui::MenuRow(menu_, 139, 25, TextId::FrequencyDraft, text, false, menuPalette_);
 }
