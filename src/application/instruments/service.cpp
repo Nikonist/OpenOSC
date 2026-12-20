@@ -47,12 +47,15 @@ void ApplicationController::serviceInstruments(uint32_t now) {
         if (visible) refreshMeterPanel();
     }
     // Decided once, or dropped when it can no longer happen (not the DMM, a failed selection).
-    const bool restoreDue = meterRestore_.due(data_.meterEnabled(), data_.dmmSelectionStatus(), data_.dmmBusy());
-    if (data_.meterEnabled() && data_.dmmSelectionStatus() == DataStatus::Ok && !data_.dmmBusy()) {
-        const auto &result = data_.meter().latest();
+    const bool enabled = data_.meterEnabled();
+    const auto functionStatus = data_.dmmSelectionStatus();
+    if (meterRestore_.owed() && !meterRestore_.pending(enabled, functionStatus)) meterRestore_.cancel();
+    if (enabled && functionStatus == DataStatus::Ok && !data_.dmmBusy()) {
         const auto &meter = data_.meter();
+        const auto &result = meter.latest();
         const auto function = meter.functionOf(result);
-        if (restoreDue) { // Another or an unknown function: restores() is false, nothing is sent, prefs stay.
+        const bool savedAuto = prefs_.meter.automatic && prefs_.meterFunction == unsigned(function);
+        if (meterRestore_.due(savedAuto, result, data_.nowUs())) { // Another or an unknown function: restores() is false, nothing is sent, prefs stay.
             if (MeterRangeMemory::restores(prefs_.meter, prefs_.meterFunction, function, result.range)) {
                 const bool accepted = prefs_.meter.automatic ? data_.setDmmAuto(true) : data_.setDmmRange(prefs_.meter.range);
                 if (!accepted && visible) view_.notify(Tooltip::Critical, tr(TextId::MsgSavedDmmRangeCouldNotBeApplied),now);
@@ -69,8 +72,8 @@ void ApplicationController::serviceInstruments(uint32_t now) {
             prefs_.meterFunction = state_.meter.function = unsigned(function); changed(now); dataRefresh_ = true;
             if (visible) refreshMeterPanel();
         }
-        // The confirmed range into prefs; not after a failed command (the saved choice stays).
-        if (data_.dmmCommandStatus() == DataStatus::Ok && MeterRangeMemory::mirror(prefs_.meter, function, result)) changed(now);
+        // Never mirror a transient range while an entry restore is pending, or after a failed command.
+        if (!meterRestore_.owed() && data_.dmmCommandStatus() == DataStatus::Ok && MeterRangeMemory::mirror(prefs_.meter, function, result)) changed(now);
     }
     serviceMeterFunctionPopup(now); // GitHub #395: the F1-F4 function pop-up, once the DMM reports it.
     if (recordWatched_ && !data_.scopeRecording()) {

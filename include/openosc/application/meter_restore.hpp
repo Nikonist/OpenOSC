@@ -15,27 +15,37 @@ namespace openosc {
 // when no DMM command is running yet; ChainMs bounds the whole chain for its deadline.
 class MeterRestore {
 public:
-    // Selection, then the range command (a key command, Auto/Manual, ends within 3 s, below it).
-    static constexpr uint32_t ChainMs = dmm::FunctionSelector::DeadlineMs + dmm::RangeSelector::DeadlineMs;
-    void arm(bool requested) { owed_ = requested; }
-    void cancel() { owed_ = false; }
-    bool owed() const { return owed_; }
+    // Only the 66000-count meter can defer a saved AUTO restore (#584).
+    static constexpr uint32_t SettleMs = board::Current::Features.dmmCounts == board::DmmCounts::Counts66000
+                                         ? dmm::RangeSelector::SettleMs : 0;
+    static constexpr uint32_t ChainMs = dmm::FunctionSelector::DeadlineMs + SettleMs + dmm::RangeSelector::DeadlineMs;
+    void arm(bool requested) { state_ = requested ? State::Armed : State::Idle; }
+    void cancel() { state_ = State::Idle; }
+    bool owed() const { return state_ != State::Idle; }
     // Still owed and still able to happen: the DMM measures and its selection has not failed.
     bool pending(bool meterEnabled, DataStatus selection) const {
-        return owed_ && meterEnabled &&
+        return owed() && meterEnabled &&
                (selection == DataStatus::Busy || selection == DataStatus::Ok);
     }
-    // serviceInstruments, each pass: drops a restore that can no longer happen. True once, when the
-    // decision is due (the selection confirmed, no DMM command running); it is then taken (no longer
-    // owed) whatever the reading shows.
-    bool due(bool meterEnabled, DataStatus selection, bool commandRunning) {
-        if (owed_ && !pending(meterEnabled, selection)) owed_ = false;
-        if (!owed_ || selection != DataStatus::Ok || commandRunning) return false;
-        owed_ = false;
+    // A single startup packet without AUTO can trigger an unnecessary AUTO/RANGE hold (#584).
+    // Give the ZT706S one more packet before acting on MANUAL. A stalled stream cannot block *OPC?.
+    bool due(bool savedAuto, const dmm::Result &result, uint64_t nowUs) {
+        if (!owed()) return false;
+        if constexpr (SettleMs) {
+            if (savedAuto && result.range == dmm::RangeMode::Manual && result.sequence) {
+                const auto packet = uint8_t(result.sequence);
+                if (state_ == State::Armed) { state_ = State::Confirming; packet_ = packet; }
+                if (packet == packet_ && nowUs - result.timestampUs < SettleMs * 1000U) return false;
+            }
+        }
+        cancel();
         return true;
     }
 
 private:
-    bool owed_ = false;
+    enum class State : uint8_t { Idle, Armed, Confirming };
+    State state_ = State::Idle;
+    // At 9600 baud an 18-byte packet takes at least 18 ms. One byte distinguishes all packets in 400 ms.
+    uint8_t packet_ = 0;
 };
 } // namespace openosc

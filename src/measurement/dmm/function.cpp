@@ -57,6 +57,11 @@ bool FunctionSelector::poll(const Result &latest, uint32_t now, CommandGroup &co
     const Function shown = latest.sequence ? Functions::identify(latest) : Function::Unknown;
     if (latest.sequence && shown == requested_) { status_ = DataStatus::Ok; return false; }
     if (!latest.sequence || int32_t(now - nextAt_) < 0) return false;
+    // The ZT706S powers up with a blank AUTO packet before it reports a function (#584).
+    // A group key here can toggle the very function we want. Keep the original deadline.
+    if constexpr (board::Current::Features.dmmCounts == board::DmmCounts::Counts66000) {
+        if (shown == Function::Unknown && latest.kind == Kind::Unknown && latest.range == RangeMode::Auto) return false;
+    }
     // Another key only once the last one has shown (see KeySettleMs); otherwise wait for the deadline.
     if (attempts_ && (latest.sequence == sequence_ || shown == Function::Unknown || shown == origin_)) return false;
     if (attempts_ >= 6) { status_ = DataStatus::Timeout; return false; }
