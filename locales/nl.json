@@ -132,6 +132,7 @@
         "settings_f2_hold": "F2 lang indrukken",
         "settings_f4_hold": "F4 lang indrukken",
         "settings_keep_scope_zoom": "Zoom behouden",
+        "settings_channel_menu_cycle": "MENU wisselt kanaalopties",
         "settings_invert_scale_keys": {
             "full": "Schaaltoetsen omkeren",
             "short": "Schaaltoetsen omk."

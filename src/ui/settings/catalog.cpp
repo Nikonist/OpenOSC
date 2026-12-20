@@ -68,6 +68,7 @@ constexpr SettingsEntry scopeKeys[] = {
     {TextId::SettingsPanDirection, Action::PanDirection},
     {TextId::SettingsInvertScaleKeys, Action::InvertScaleKeys},
     {TextId::SettingsSwapCh1Ch2, Action::SwapChannels}, // The Scope view's channel labels, colours and slots (plot::ChannelView).
+    {TextId::SettingsChannelMenuCycle, Action::ChannelMenuCycle},
     {TextId::Back, Action::Back},
 };
 // The transient notices each kind of Tooltip shows (GitHub #108); critical ones always show.

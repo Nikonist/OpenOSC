@@ -100,6 +100,8 @@ constexpr Setting Settings[] = {
     {"power.battery_gain_permille", Kind::Number, 0, nullptr, nullptr,
      [](P &t, const P &f) { t.batteryGainPermille = f.batteryGainPermille; }, nullptr},
     {"power.battery_offset_mv", Kind::Number, 0, nullptr, nullptr, [](P &t, const P &f) { t.batteryOffsetMv = f.batteryOffsetMv; }, nullptr},
+    {"scope.keys.channel_menu_cycle", Kind::Bool, 0, "false", nullptr,
+     [](P &t, const P &f) { t.scope.keys.channelMenuCycle = f.scope.keys.channelMenuCycle; }, nullptr},
 };
 constexpr size_t PathBytes = 48, ValueBytes = 32;
 constexpr size_t FileBytes = PreferencesJson::MaxBytes + 1;

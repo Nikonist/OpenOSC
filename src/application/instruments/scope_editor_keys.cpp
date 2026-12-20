@@ -20,6 +20,12 @@ void ApplicationController::scopeEditorKeys(uint32_t keys, uint32_t now) {
     const bool probe = probeShortcut_ && navigator_.mode() == ui::PropertyNavigator::Mode::Choice;
     probeShortcut_ = probe;
     auto menu = channelMenu(ui::ChannelMenu::Page(scopePage_));
+    // Only a tap while browsing cycles values. F2 and the Probe hold open the full list via fieldKeys.
+    if (keys == Keypad::Menu && prefs_.scope.keys.channelMenuCycle && navigator_.mode() == ui::PropertyNavigator::Mode::Browse &&
+        channelEditor_.cycle(menu.map(navigator_.row()))) {
+        commitScopeEditor(channelEditor_, now);
+        return;
+    }
     const auto key = fieldKeys(keys, menu, now);
     if (key == FieldKey::Open) { // Trace or Digital adjustments: its page from its first row.
         scopePage_ = uint8_t(ui::ChannelMenu::opens(menu.map(navigator_.row())));

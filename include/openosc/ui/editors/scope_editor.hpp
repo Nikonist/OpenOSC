@@ -31,6 +31,8 @@ public:
     enum Row : unsigned { Channel, Enabled, Coupling, Probe, Scale, Zero, Invert, TraceBrightness, Density, DensityDetail, Fields,
                           Visible = Fields, DigitalGain, DigitalOffset, Rows };
     void channelView(plot::ChannelView view) { view_ = view; }
+    // True when a short MENU applied a channel shortcut. Other rows use normal navigation.
+    bool cycle(unsigned row);
     const char *title() const override { return tr(TextId::ChannelTitle); }
     int softKey() const override { return 0; } // F1: the channel's card.
     void value(unsigned row, char *output, size_t capacity) const override;

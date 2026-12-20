@@ -126,6 +126,7 @@
         "settings_f2_hold": "长按 F2",
         "settings_f4_hold": "长按 F4",
         "settings_keep_scope_zoom": "保留缩放",
+        "settings_channel_menu_cycle": "MENU 切换通道设置",
         "settings_invert_scale_keys": "反转刻度键",
         "settings_usage_tips": "操作提示",
         "settings_action_unavailable": "操作不可用",

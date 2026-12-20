@@ -171,6 +171,7 @@
         "settings_f2_hold": "Утримання F2",
         "settings_f4_hold": "Утримання F4",
         "settings_keep_scope_zoom": "Зберігати масштаб",
+        "settings_channel_menu_cycle": "MENU змінює параметри каналу",
         "settings_invert_scale_keys": {
             "full": "Інверсія стрілок V/под і час/под",
             "short": "Інверсія стрілок F1"

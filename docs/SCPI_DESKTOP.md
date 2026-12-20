@@ -329,6 +329,13 @@ For example, `SYST:SET "scope.keys.f1_hold","coupling"` lets you hold F1 to togg
 channel. In HOLD the change applies on the next RUN. With MATH selected, the shortcut opens MATH settings.
 Use `SYST:SET:KEYS? "scope.keys.f1_hold"` to list available actions. All four keys accept the same names.
 
+To change channel settings with a single press, enable **Settings → Keys & tips →
+Scope shortcuts → MENU cycles channel settings** (`SYST:SET "scope.keys.channel_menu_cycle",ON`).
+In the Channel menu, tap MENU to switch channels, toggle AC/DC coupling or cycle
+the probe ratio through 1:1, 10:1 and 100:1. **Enabled** toggles in either mode.
+Press **F2** for the full probe list. The arrow keys keep their usual functions.
+Use `OFF` to restore the default MENU behaviour of opening the choice list.
+
 By default, scope Auto Setup can move each channel's vertical 0 V reference to centre its waveform.
 `SYST:SET "scope.keys.keep_offset",ON` keeps the vertical 0 V position set for each channel while Auto Setup
 chooses V/div and time/div. This is **Keep 0 V** under **Settings → Keys & tips → Scope shortcuts →
