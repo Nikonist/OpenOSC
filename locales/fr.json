@@ -136,6 +136,10 @@
         "settings_brightness": "Luminosité",
         "settings_top_bar_counter": "Compteur barre sup.",
         "settings_battery": "Batterie",
+        "settings_battery_color": {
+            "full": "Couleur de la batterie",
+            "short": "Couleur batterie"
+        },
         "settings_clock_indicator": "Indicateur horloge",
         "settings_pan_direction": "Sens déplacement",
         "settings_left_key_in_menus": "Touche gauche menus",

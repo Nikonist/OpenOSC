@@ -42,6 +42,8 @@ public:
     int32_t number(unsigned row) const override;
     void setNumber(unsigned row, int32_t value) override;
     bool range(unsigned row, int32_t &minimum, int32_t &maximum) const override;
+    bool optionSwatch(unsigned row, unsigned option, uint32_t &rgb) const override; // Battery color's named colours.
+    bool valueSwatch(unsigned row, uint32_t &rgb) const override;
 private:
     SettingsAction action(unsigned row) const { return menu_.entry(row).action; }
     const SettingsMenu &menu_;

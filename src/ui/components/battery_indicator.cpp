@@ -47,9 +47,12 @@ void BatteryIndicator::applyMode() {
     lv_obj_set_hidden(symbol_,!icon); lv_obj_set_hidden(text_,icon);
     cached_=0xffffffffU;
 }
-void BatteryIndicator::display(uint32_t mode) {
-    if (mode==mode_) return;
-    mode_=mode; applyMode(); update(state_);
+void BatteryIndicator::display(uint8_t mode, uint8_t color) {
+    if (mode == mode_ && color == textColor_) return;
+    textColor_ = color;
+    if (mode != mode_) { mode_ = mode; applyMode(); }
+    cached_ = 0xffffffffU;
+    update(state_);
 }
 void BatteryIndicator::colors(uint32_t outline, uint32_t fill, uint32_t alert) {
     if (outline == outline_ && fill == fill_ && alert == alert_) return;
@@ -70,12 +73,16 @@ void BatteryIndicator::update(const power::BatteryState &state) {
     const auto ink = state.low ? alert_ : outline_;
     if (mode_) {
         char text[12];
-        if (charging && (mode_!=2 || !state.measured || state.percent<100)) utf8::copy(text,sizeof text,tr(TextId::BatteryCharging));
+        const bool numeric = state.measured && (!charging || (mode_ == 2 && state.percent == 100));
+        if (charging && !numeric) utf8::copy(text,sizeof text,tr(TextId::BatteryCharging));
         else if (!state.measured) std::snprintf(text,sizeof text,mode_==1 ? "--V" : "--%%");
         else if (mode_==1) std::snprintf(text,sizeof text,"%u.%02uV",state.millivolts/1000U,(state.millivolts%1000U)/10U);
         else std::snprintf(text,sizeof text,"%u%%",state.percent);
         lv_label_set_text(text_,text);
-        lv_obj_set_style_text_color(text_,lv_color_hex(ink),0);
+        // Only customize the numeric readout. Keep the icon, charging state and low warning distinct.
+        const auto color = numeric && !state.low && textColor_ < ColorCatalog::Swatches
+            ? ColorCatalog::swatch(textColor_).rgb : ink;
+        lv_obj_set_style_text_color(text_, lv_color_hex(color), 0);
         return;
     }
     lv_bar_set_value(bar_,state.valid && !charging ? state.bars : 0,LV_ANIM_OFF);

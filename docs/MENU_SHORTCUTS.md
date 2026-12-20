@@ -3,6 +3,10 @@
 Hold **MENU** to open **Settings**. Choose **Keys & tips → Key guide** to see what
 each key does in the active instrument, including long presses and your assigned shortcuts.
 
+Under **Settings → Display → Status bar**, set **Battery** to volts or percent.
+**Battery color** changes the digits in all three instruments. **Default** uses
+the screen's usual color. The low-battery warning keeps its alert color.
+
 ## While browsing a menu
 
 | Open menu | F1 | F2 | F3 | F4 |

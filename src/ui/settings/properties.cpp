@@ -8,6 +8,7 @@
 #include "openosc/settings/tooltips.hpp"
 #include "openosc/acquisition/interleave.hpp"
 #include "openosc/i18n/utf8.hpp"
+#include "openosc/ui/editors/color_rows.hpp"
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -60,7 +61,7 @@ PropertyKind SettingsProperties::kind(unsigned row) const {
     case Action::SwapChannels: case Action::KeepScopeZoom:
     case Action::InvertScaleKeys: case Action::ChannelMenuCycle: case Action::GeneratorReference: return PropertyKind::Toggle;
     case Action::AdjustmentPopups: case Action::ShowFps: case Action::ClockIndicator: case Action::PanDirection: case Action::MenuLeftKey: case Action::MenuContrast: case Action::HoldTime:
-    case Action::BatteryDisplay: case Action::RunProfile: case Action::BufferSize:
+    case Action::BatteryDisplay: case Action::BatteryColor: case Action::RunProfile: case Action::BufferSize:
     case Action::BacklightTimeout: case Action::BacklightIdleLevel: case Action::PowerOffTimeout: case Action::MeasurementWake:
     case Action::GeneratorStartup: case Action::UsbController: case Action::Interleave:
     case Action::AutoKey: case Action::AutoOffset: case Action::Language:
@@ -93,6 +94,7 @@ unsigned SettingsProperties::options(unsigned row) const {
     case Action::MenuContrast: return MenuContrastCount;
     case Action::HoldTime: return 3;
     case Action::BatteryDisplay: return 3;
+    case Action::BatteryColor: return ColorRows::CustomOption; // Default and the named colours: no custom RGB.
     case Action::RunProfile: return RunModeCount;
     case Action::BufferSize: return scope::RecordBudget::StepCount;
     case Action::BacklightTimeout: return BacklightCount;
@@ -125,6 +127,7 @@ unsigned SettingsProperties::option(unsigned row) const {
     case Action::MenuContrast: return unsigned(prefs_.menuContrast);
     case Action::HoldTime: return prefs_.holdTime;
     case Action::BatteryDisplay: return prefs_.batteryDisplay;
+    case Action::BatteryColor: return ColorRows::option(ColorValue::named(prefs_.batteryColor));
     case Action::RunProfile: return activeRunMode_ < RunModeCount ? activeRunMode_ : prefs_.scope.runMode;
     case Action::BufferSize: return indexOf(prefs_.scope.recordPoints, scope::RecordBudget::Steps);
     case Action::BacklightTimeout: return indexOf(prefs_.idle.backlightSeconds, Backlight);
@@ -150,6 +153,7 @@ void SettingsProperties::optionName(unsigned row, unsigned index, char *output, 
         break;
     }
     case Action::BatteryDisplay: text(Batteries[index % 3]); break;
+    case Action::BatteryColor: utf8::copy(output, capacity, index < ColorRows::CustomOption ? ColorRows::optionName(index) : ""); break;
     case Action::ShowFps: { static constexpr TextId counters[] = {TextId::Off, TextId::CounterFps, TextId::CounterSampleRate}; text(counters[index % 3]); break; }
     case Action::PanDirection: text(index ? TextId::PanMoveWaveform : TextId::PanMoveView); break;
     case Action::MenuLeftKey: text(index ? TextId::LeftKeyStep : TextId::Back); break;
@@ -299,6 +303,7 @@ bool SettingsProperties::choose(unsigned row, unsigned index) {
     case Action::MenuContrast: prefs_.menuContrast = MenuContrast(index); break;
     case Action::HoldTime: prefs_.holdTime = index; break;
     case Action::BatteryDisplay: prefs_.batteryDisplay = index; break;
+    case Action::BatteryColor: prefs_.batteryColor = index ? uint8_t(index - 1) : ColorValue::Inherit; break;
     case Action::RunProfile: prefs_.scope.runMode = index; break;
     case Action::BufferSize: prefs_.scope.recordPoints = scope::RecordBudget::Steps[index]; break;
     case Action::BacklightTimeout: prefs_.idle.backlightSeconds = Backlight[index]; break;
@@ -366,5 +371,13 @@ bool SettingsProperties::range(unsigned row, int32_t &minimum, int32_t &maximum)
     if (action(row) != Action::Brightness) return false; // Calibration values need their signed text.
     minimum = 10; maximum = 100;
     return true;
+}
+// Battery color (GitHub #502): each named colour's swatch; Default has none (it differs per screen).
+bool SettingsProperties::optionSwatch(unsigned row, unsigned index, uint32_t &rgb) const {
+    return action(row) == Action::BatteryColor && index < ColorRows::CustomOption &&
+           ColorRows::optionSwatch(index, ColorValue::named(prefs_.batteryColor), ColorRows::Unknown, rgb);
+}
+bool SettingsProperties::valueSwatch(unsigned row, uint32_t &rgb) const {
+    return action(row) == Action::BatteryColor && ColorRows::valueSwatch(ColorValue::named(prefs_.batteryColor), ColorRows::Unknown, rgb);
 }
 } // namespace openosc::ui

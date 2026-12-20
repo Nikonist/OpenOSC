@@ -106,6 +106,11 @@ a theme for firmware that predates these choices.
 For example, `SYST:SET "display.brightness",65` adjusts the backlight and
 `SYST:SET:KEYS? "display.language"` lists languages supported by this build.
 
+Use `SYST:SET:KEYS? "display.battery_color"` to list the available colors.
+`SYST:SET "display.battery_color","cyan"` changes the voltage and percentage
+text. Use `"default"` to restore the current screen's color. The battery icon
+and low-battery warning retain their usual colors.
+
 **Settings → Device → Power → Generator → 1 kHz reference** controls the automatic probe compensation signal
 while the scope is active and the manual generator output is off. The default is enabled, including
 for settings saved before this option was added. The instrument saves the choice during a normal

@@ -206,6 +206,7 @@ void ApplicationController::applySettings(const Preferences &chosen, uint32_t no
     const bool idle = chosen.idle.backlightSeconds != prefs_.idle.backlightSeconds || chosen.idle.dimPercent != prefs_.idle.dimPercent ||
                       chosen.idle.powerOffMinutes != prefs_.idle.powerOffMinutes;
     prefs_.brightness = chosen.brightness; prefs_.showFps = chosen.showFps; prefs_.batteryDisplay = chosen.batteryDisplay;
+    prefs_.batteryColor = chosen.batteryColor; // Painted on the next servicePower pass (GitHub #502).
     prefs_.batteryGainPermille = chosen.batteryGainPermille; prefs_.batteryOffsetMv = chosen.batteryOffsetMv;
     battery_.trim(prefs_.batteryGainPermille, prefs_.batteryOffsetMv); // Shown at once, the low verdict untouched.
     prefs_.idle = chosen.idle;

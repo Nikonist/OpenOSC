@@ -3980,6 +3980,9 @@
         "settings_battery": {
             "full": "باتری"
         },
+        "settings_battery_color": {
+            "full": "رنگ باتری"
+        },
         "settings_battery_gain": {
             "full": "گین باتری"
         },

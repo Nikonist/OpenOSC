@@ -135,6 +135,7 @@
             "short": "Лічильник угорі"
         },
         "settings_battery": "Батарея",
+        "settings_battery_color": "Колір батареї",
         "settings_clock_indicator": {
             "full": "Індикатор тактової частоти",
             "short": "Індикатор такту"

@@ -51,6 +51,13 @@ constexpr Setting Settings[] = {
     {"display.show_sample_rate", Kind::Bool, 0, nullptr, "show_fps", [](P &t, const P &f) { t.showFps = f.showFps; }, nullptr},
     {"display.battery", Kind::Name, 0, nullptr, nullptr, [](P &t, const P &f) { t.batteryDisplay = f.batteryDisplay; },
      [](P &v, unsigned i) { return indexed(v.batteryDisplay, i, 3); }},
+    // GitHub #502: "default" (the screen's own colour), then the named colours in ColorCatalog's order.
+    {"display.battery_color", Kind::Name, 0, "\"default\"", nullptr, [](P &t, const P &f) { t.batteryColor = f.batteryColor; },
+     [](P &v, unsigned i) {
+         if (i > ColorCatalog::Swatches) return false;
+         v.batteryColor = i ? uint8_t(i - 1) : ColorValue::Inherit;
+         return true;
+     }},
     {"display.clock_indicator", Kind::Bool, 0, nullptr, nullptr, [](P &t, const P &f) { t.clockIndicator = f.clockIndicator; }, nullptr},
     {"display.pan_moves_waveform", Kind::Bool, 0, nullptr, nullptr, [](P &t, const P &f) { t.panReverse = f.panReverse; }, nullptr},
     {"display.menu_left_step", Kind::Bool, 0, "false", nullptr, [](P &t, const P &f) { t.menuLeftStep = f.menuLeftStep; }, nullptr},

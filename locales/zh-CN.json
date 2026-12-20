@@ -108,6 +108,7 @@
         "settings_brightness": "亮度",
         "settings_top_bar_counter": "状态栏计数",
         "settings_battery": "电池",
+        "settings_battery_color": "电池颜色",
         "settings_clock_indicator": "时钟指示",
         "settings_pan_direction": "平移方向",
         "settings_left_key_in_menus": "菜单中左键",

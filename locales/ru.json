@@ -132,6 +132,7 @@
             "short": "Счётчик сверху"
         },
         "settings_battery": "Батарея",
+        "settings_battery_color": "Цвет батареи",
         "settings_clock_indicator": {
             "full": "Индикатор тактовой частоты",
             "short": "Индикатор такта"

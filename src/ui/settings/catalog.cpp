@@ -29,6 +29,7 @@ constexpr SettingsEntry display[] = {
 constexpr SettingsEntry statusBar[] = {
     {TextId::SettingsTopBarCounter, Action::ShowFps},
     {TextId::SettingsBattery, Action::BatteryDisplay},
+    {TextId::SettingsBatteryColor, Action::BatteryColor},
     {TextId::SettingsClockIndicator, Action::ClockIndicator}, // The Scope top bar's L/M/H run profile glyph (GitHub #47).
     {TextId::Back, Action::Back},
 };
