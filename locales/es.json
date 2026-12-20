@@ -2045,6 +2045,8 @@
             "full": "Brillo de retícula",
             "short": "Brillo retícula"
         },
+        "controls_trigger_lines": "Líneas de disparo",
+        "controls_only_f3": "Solo F3",
         "controls_square_grid": "Retícula cuadrada",
         "controls_persistence": "Persistencia",
         "controls_average": "Promedio",
@@ -2062,6 +2064,7 @@
         "controls_invert": "CH{channel} invertir",
         "controls_digital_gain": "CH{channel} ganancia digital",
         "controls_digital_offset": "CH{channel} offset digital",
+        "controls_paired_cursors": "F4 por pares A/B",
         "controls_time_cursors": {
             "full": "Cursores de tiempo",
             "short": "Cursores tiempo"
@@ -2764,6 +2767,7 @@
         "key_guide_dmm_low": "mV, temperatura o mA",
         "clear_screenshots_notice": "{count} capturas PNG/BMP en {directory}",
         "clear_waveforms_notice": "{count} formas de onda CSV/RAW en {directory}; se conservan los demás archivos",
+        "scope_card_next_pair": "Sig. par",
         "scope_card_next_line": {"full": "Siguiente línea", "short": "Sig. línea"},
         "scope_analog_zero_hint": "Cero de entrada por hardware. Desplaza el rango del ADC en las capturas nuevas.",
         "scope_analog_zero_hint_held": "Cero de entrada por hardware. Se aplica tras RUN.",

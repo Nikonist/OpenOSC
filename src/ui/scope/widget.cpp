@@ -113,6 +113,11 @@ void WaveformWidget::triggerMark(plot::TriggerMark mark) {
     margin.x1 = plotArea().x2 + 1;
     lv_obj_invalidate_area(object_, &margin);
 }
+void WaveformWidget::triggerFocus(bool focused) {
+    if (!model_.triggerFocus(focused) || !object_) return;
+    const lv_area_t inside = plotArea(); // The lines lie inside the plot; the margin markers stay as they are.
+    lv_obj_invalidate_area(object_, &inside);
+}
 void WaveformWidget::triggerLimit(int limit) {
     if (!limit) pulsing_ = false;
     triggerMark({int8_t(limit > 0 ? 1 : limit < 0 ? -1 : 0), pulsing_ && triggerMark_.pulse});

@@ -39,6 +39,7 @@ void ScopeScreen::context(unsigned channel, plot::Focus focus, bool panReverse, 
     mathSelected_ = math;
     select(channel);
     focus_ = focus; panReverse_ = panReverse;
+    host_.waveform().triggerFocus(focus_ == plot::Focus::Trigger); // F3's card: its optional lines (#625).
     cards();
     if (focus_ == plot::Focus::Zoom) zoomNote();
 }
@@ -165,9 +166,10 @@ void ScopeScreen::cards() {
         plot::ViewZoom::shownFactor(widget.options(), model, factor, sizeof factor);
         i18n::format<TextId::CardZoom>(value, sizeof value, factor);
         bar.item(3, TextId::Back, value);
-    } else if (focus_ == plot::Focus::Cursor && model.cursorFocus() != plot::CursorLine::None)
-        bar.item(3, TextId::ScopeCardNextLine, plot::CursorControl::lineName(plot::CursorControl::following(model.cursorFocus(), cursors), spectrum));
-    else if (plot::CursorControl::available(widget.options()))
+    } else if (focus_ == plot::Focus::Cursor && model.cursorFocus() != plot::CursorLine::None) {
+        const auto titleId = plot::CursorControl::pairs(cursors) ? TextId::ScopeCardNextPair : TextId::ScopeCardNextLine;
+        bar.item(3, titleId, plot::CursorControl::lineName(plot::CursorControl::following(model.cursorFocus(), cursors), spectrum));
+    } else if (plot::CursorControl::available(widget.options()))
         bar.item(3, TextId::CardCursor, plot::CursorControl::lineName(plot::CursorControl::first(cursors), spectrum));
     else
         bar.item(3, TextId::CardAnalyze, widget.options().mode == plot::Mode::XY ? TextRef("XY")

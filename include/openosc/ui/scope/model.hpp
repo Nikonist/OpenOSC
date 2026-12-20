@@ -63,6 +63,10 @@ public:
     bool previewPositions(const scope::FrameMetadata *next);
     int positionOffset(unsigned channel) const { return positionOffsets_[channel]; }
     bool cursorLines(const CursorOptions &cursors); // Only the overlay changes: nothing is re-projected.
+    // Transient focus only affects guide visibility, never the captured frame or its projection.
+    bool triggerFocus(bool focused); // Returns true when the plot needs repainting.
+    bool triggerMarkersVisible() const;
+    bool triggerLinesEnabled() const { return !options_.triggerLinesOnFocus || triggerFocus_; }
     void cursorFocus(CursorLine line) { cursorFocus_ = line; }
     CursorLine cursorFocus() const { return cursorFocus_; }
     // The selected channel's trace is drawn over the other's (GitHub #81): a view choice, the
@@ -178,6 +182,7 @@ private:
     int16_t triggerX_ = 0; // In the padding before triggerLevel_: Model keeps its size (the stack budget).
     double triggerLevel_ = 0;
     CursorLine cursorFocus_ = CursorLine::None;
+    bool triggerFocus_ = false;
     unsigned frontChannel_ = 0; // As the controller's first selection.
     bool valid_ = false, dirty_ = true, reference_ = false, held_ = false;
     uint32_t heldAt_ = 0;

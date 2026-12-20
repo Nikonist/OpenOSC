@@ -129,12 +129,11 @@ void ApplicationController::dismissDisabledAdjustment() {
     } else scopeAdjustment("MATH", math.gainPercent, "%", now);
 }
 
-[[gnu::noinline]] void ApplicationController::scopeCursorAdjustment(uint32_t now) {
+[[gnu::noinline]] void ApplicationController::scopeCursorAdjustment(plot::CursorLine line, uint32_t now) {
     const auto &model = view_.waveform().model();
     const auto &options = model.options();
     const auto &frame = model.metadata();
     const auto &area = model.viewport();
-    const auto line = cursors_.line();
     if (!model.hasFrame() || line == plot::CursorLine::None) return;
     const auto &cursor = options.cursors;
     const bool time = line == plot::CursorLine::TimeA || line == plot::CursorLine::TimeB;

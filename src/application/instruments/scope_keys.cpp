@@ -96,10 +96,12 @@ void ApplicationController::enterCursors(uint32_t now) {
 void ApplicationController::moveCursor(uint32_t keys, uint32_t now, bool fine) {
     const auto &view = view_.waveform().model().viewport();
     auto cursors = view_.waveform().options().cursors;
-    if (!cursors_.move(cursors, axis(keys, Keypad::Left, Keypad::Right), axis(keys, Keypad::Up, Keypad::Down), fine, view.width, view.height)) return;
+    const auto moved = cursors_.move(cursors, axis(keys, Keypad::Left, Keypad::Right),
+                                     axis(keys, Keypad::Up, Keypad::Down), fine, view.width, view.height);
+    if (moved == plot::CursorLine::None) return;
     view_.waveform().cursorLines(cursors);
     queuePlotSave(now);
-    if (scopeAdjustmentsEnabled()) scopeCursorAdjustment(now);
+    if (scopeAdjustmentsEnabled()) scopeCursorAdjustment(moved, now);
 }
 void ApplicationController::resetPan(uint32_t now) {
     if (!view_.waveform().options().panPpb) return;
@@ -326,7 +328,7 @@ void ApplicationController::scopeKeys(uint32_t keys, uint32_t now, bool fine, ui
     if (keys & Keypad::F4) {
         const auto &cursors = view_.waveform().options().cursors;
         if (focus_ == plot::Focus::Zoom) leaveZoom(); // Back, the view as zoomed and panned.
-        else if (focus_ == plot::Focus::Cursor) { // Next line, as on the factory firmware.
+        else if (focus_ == plot::Focus::Cursor) { // Next line or A/B pair.
             cursors_.next(cursors);
             setScopeFocus(plot::Focus::Cursor);
         } else if (plot::CursorControl::available(view_.waveform().options())) enterCursors(now);

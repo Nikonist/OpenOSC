@@ -311,6 +311,18 @@ An unknown `DMM:` command answers `-113`. Use `DMM:AUTO` for the DMM's automatic
 `AUToscale` for the scope's Auto Setup. In the scope profile `AUTO` is the short form of
 `AUToscale`. In the DMM profile it selects the DMM's automatic range, as it always has.
 
+Under **Analyze → Display → Grid → Trigger lines**, select **F3 only**
+(`DISP:CONT TRIGGERLINES,1`) to show the dashed level and time lines only
+while the Trigger card is selected. Both edge markers stay visible.
+**Always on** (`DISP:CONT TRIGGERLINES,0`) is the default.
+
+Enable **Analyze → Display → Cursor settings → F4 pairs A/B** or send
+`DISP:CONT PAIREDCURSORS,1` to switch between A and B with F4 when both axes
+are enabled. Left/Right move the selected time cursor (frequency in FFT).
+Up/Down move its level cursor. With only one axis enabled, F4 still switches
+between its two lines. The default (`DISP:CONT PAIREDCURSORS,0`) cycles through
+each visible line separately.
+
 In **Settings → Keys & tips → Scope shortcuts**, choose what holding F1, F2, F3 or F4 does on the
 waveform screen. The defaults are Probe / MATH, Home view, Pretrigger + Level 50%, and Cursor settings.
 For example, `SYST:SET "scope.keys.f1_hold","coupling"` lets you hold F1 to toggle AC/DC on the selected

@@ -52,6 +52,8 @@ public:
         FftThd,
         ResetPan,        // Zoom & pan: the horizontal shift back to the trigger reference (Analyze > Position & reset too).
         GeneratorDetails,
+        PairedCursors,
+        TriggerLines,
         Section,
         Count
     };

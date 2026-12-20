@@ -1,4 +1,5 @@
 #include "openosc/ui/components/elements.hpp"
+#include "openosc/ui/scope/cursor_control.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include "openosc/ui/scope/painter.hpp"
 #include <algorithm>
@@ -7,7 +8,7 @@
 namespace openosc::plot {
 void Painter::cursorLine(CursorLine name, const char *label, int x1, int y1, int x2, int y2, int tagX, int tagY) {
     const uint32_t color = palette_.cursor; // Both pairs follow Analyze -> Colors -> Cursor (#433).
-    const bool active = model_.cursorFocus() == name;
+    const bool active = CursorControl::moves(model_.cursorFocus(), name); // A selected pair marks both of its lines.
     line(x1, y1, x2, y2, color, active ? 255 : 170, !active, active ? 2 : 1);
     if (active) tag(label, tagX, tagY, palette_.tagInk(color), color); // Plain lines carry no box: it marks the active one.
     else text(label, tagX + 2, tagY, color, 12);

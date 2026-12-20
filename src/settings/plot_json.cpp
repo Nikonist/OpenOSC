@@ -30,6 +30,7 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
     root["averaging"] = o.averaging;
     root["lock_trigger"] = o.lockTrigger;
     root["show_trigger"] = o.showTrigger;
+    if (o.triggerLinesOnFocus) root["trigger_lines_on_focus"] = true;
     root["show_zero"] = o.showZero;
     root["glow"] = o.glow;
     root["peak_hold"] = o.peakHold;
@@ -69,6 +70,7 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
     const auto &c = o.cursors;
     cursor["time"] = c.time;
     cursor["voltage"] = c.voltage;
+    if (c.paired) cursor["paired"] = true;
     cursor["channel"] = c.channel;
     cursor["a_x"] = c.xA;
     cursor["b_x"] = c.xB;

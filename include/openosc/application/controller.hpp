@@ -365,7 +365,7 @@ private:
     void scopePositionAdjustment(unsigned channel, const plot::Options &options, bool held, uint32_t now);
     void scopePanAdjustment(int32_t pan, uint32_t now);
     bool scopePretriggerAdjustment(unsigned position, uint32_t now);
-    void scopeCursorAdjustment(uint32_t now);
+    void scopeCursorAdjustment(plot::CursorLine line, uint32_t now);
     void scopeTriggerAdjustment(unsigned channel, int level, uint32_t now);
     void scopeMathScaleAdjustment(const plot::MathView &math, uint32_t now);
     // Pan and zoom change the view of the Y-T record on show: false when no view of it can follow.

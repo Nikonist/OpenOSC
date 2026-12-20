@@ -6,6 +6,7 @@
 
 namespace openosc::plot {
 void Model::reset() {
+    triggerFocus_ = false;
     valid_ = false;
     previewPositions(nullptr);
     dirty_ = true;
@@ -252,6 +253,16 @@ bool Model::previewPositions(const scope::FrameMetadata *next) {
         positionOffsets_[c] = offset;
     }
     return changed;
+}
+bool Model::triggerMarkersVisible() const {
+    const unsigned source = unsigned(triggerChannel_);
+    return valid_ && options_.showTrigger && !metadata_.rolling && options_.mode != Mode::XY && !options_.spectrumOnly() &&
+           metadata_.channels[source].enabled && options_.channels[source].visible;
+}
+bool Model::triggerFocus(bool focused) {
+    if (triggerFocus_ == focused) return false;
+    triggerFocus_ = focused;
+    return options_.triggerLinesOnFocus && triggerMarkersVisible();
 }
 bool Model::cursorLines(const CursorOptions &cursors) {
     auto candidate = options_;

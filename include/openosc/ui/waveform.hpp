@@ -42,6 +42,7 @@ public:
     void triggerPulse(uint32_t now);
     static constexpr uint32_t PulseMs = 500, PulseBeatMs = 125; // Taller, normal, taller, normal.
     const plot::TriggerMark &triggerMark() const { return triggerMark_; } // On show (tests).
+    void triggerFocus(bool focused);
     // The GEN or Zoom & Pan note. FFT views keep their headings clear of it.
     void note(const char *text, uint32_t color);
     int noteRoom() const; // Text width, excluding padding.

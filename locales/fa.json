@@ -1005,9 +1005,12 @@
         "controls_spline": {
             "full": "Spline"
         },
+        "controls_trigger_lines": "خطوط تریگر",
+        "controls_only_f3": "فقط F3",
         "controls_square_grid": {
             "full": "شبکه مربعی"
         },
+        "controls_paired_cursors": "F4 جفت‌های A/B",
         "controls_time_cursors": {
             "full": "نشانگرهای زمان"
         },
@@ -4932,6 +4935,7 @@
         "clear_waveforms_notice": {
             "full": "{count} شکل موج CSV/RAW در {directory}؛ سایر فایل‌ها نگه داشته می‌شوند"
         },
+        "scope_card_next_pair": "جفت بعدی",
         "scope_card_next_line": {
             "full": "خط بعدی"
         },
