@@ -15,8 +15,9 @@ static_assert(AcquisitionArena::RollRingPoints * 2 == AcquisitionArena::BankByte
 void lanes(CaptureBuffer &out, uint16_t *(*base)(unsigned), uint32_t offsetWords) {
     for (unsigned i = 0; i < 4; ++i) out.lanes[i] = base(i) + offsetWords;
 }
-// Lane i rings through quarter i of bank 0 (AHB SRAM1 holds lanes 0-1, SRAM2 lanes 2-3) in one
-// segment: the capture ring of the compact and split geometries and of Roll.
+// Lane i rings through quarter i of bank 0 (AHB SRAM1 holds lanes 0-1 and SRAM2 lanes 2-3 on the
+// STM32H7B0, SRAM0 and SRAM1 on the GD32H737) in one segment: the capture ring of the compact and
+// split geometries and of Roll.
 constexpr uint32_t QuarterWords = AcquisitionArena::BankBytes / 2 / 4;
 void ahbQuarters(CaptureBuffer &out) {
     for (unsigned i = 0; i < 4; ++i) out.lanes[i] = ahb + i * QuarterWords;
@@ -41,15 +42,15 @@ uint16_t *AcquisitionArena::trialMemory() { return trialArea; }
 uint16_t *AcquisitionArena::rollHistory() { return bank(1); }
 uint16_t *AcquisitionArena::rollSnapshot() { return bank(2); }
 unsigned AcquisitionArena::slots(uint32_t budget, Geometry geometry) {
-    // A balanced two-channel slot takes a half of AHB for its two AHB lanes: 128K and less.
+    // A balanced two-channel slot takes a half of AHB for its two AHB lanes: budgets up to one bank.
     if (geometry == Geometry::Balanced) return budget <= Bytes / 4 ? 2 : 1;
-    // Split and compact lanes ring through the whole of bank 0. A half of it would be a ring of 32768
-    // points per channel: a 64K record and no room for the full-speed headroom.
+    // Split and compact lanes ring through the whole of bank 0. A half of it would be a ring of
+    // BankBytes / 4 points per channel: a budget of half a bank and no room for the full-speed headroom.
     if (geometry == Geometry::Split || geometry == Geometry::Compact) return 1;
     return budget * 2 <= Bytes ? 2 : 1;
 }
 AcquisitionArena::Geometry AcquisitionArena::geometry(uint32_t budget, bool ch1, bool ch2, bool fast) {
-    // Two fast channels up to 128K take Compact, above it Split: both write only AHB SRAM with the
+    // Two fast channels up to one bank take Compact, above it Split: both write only AHB SRAM with the
     // capture DMA. Below half the full rate two channels of 64K stay balanced (two slots, the full
     // 32768 points), larger budgets standard.
     if (RecordBudget::channels(ch1, ch2) != 2) return Geometry::Standard;
@@ -66,7 +67,7 @@ bool AcquisitionArena::record(uint32_t budget, bool ch1, bool ch2, unsigned slot
     // Interleaving exists only for the full word rate, which needs every lane in AHB (fullRate).
     if (interleaved && used != Geometry::Compact && used != Geometry::Split) return false;
     const unsigned count = slots(budget, used);
-    // A compact ring holds 65536 points per channel: only for the budgets geometry() gives it, so a
+    // A compact ring holds BankBytes / 2 points per channel: only for the budgets geometry() gives it, so a
     // larger record is never shortened to it unnoticed.
     if (!depth || slot >= count || (used == Geometry::Compact && budget > BankBytes)) return false;
     CaptureBuffer result;
@@ -76,7 +77,7 @@ bool AcquisitionArena::record(uint32_t budget, bool ch1, bool ch2, unsigned slot
     if (used == Geometry::Split || used == Geometry::Compact) {
         ahbQuarters(result);
         if (used == Geometry::Split) {
-            // Lane i's history: words i*49152.. of banks 1-3 (one AXI block), so the ring spans the arena.
+            // Lane i's history: a quarter of banks 1-3 (one AXI block), so the ring spans the arena.
             const uint32_t history = (Banks - 1) * QuarterWords;
             for (unsigned i = 0; i < 4; ++i) result.history[i] = axi[0] + i * history;
             result.historyTransfers = history;

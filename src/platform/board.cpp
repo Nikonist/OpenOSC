@@ -31,6 +31,7 @@ bool Board::initialize(bool keepBootDisplay) {
     SysTick->CTRL = 0;
     __HAL_RCC_GPIOA_CLK_ENABLE(); __HAL_RCC_GPIOB_CLK_ENABLE();
     __HAL_RCC_GPIOC_CLK_ENABLE(); __HAL_RCC_GPIOE_CLK_ENABLE();
+#ifndef OPENOSC_GD32H737
     // Quiesce factory acquisition before reusing RAM and changing clocks.
     for (unsigned controller = 0; controller < 2; ++controller) {
         const uint32_t base = 0x40020000U + controller * 0x400;
@@ -38,6 +39,7 @@ bool Board::initialize(bool keepBootDisplay) {
             *reinterpret_cast<volatile uint32_t*>(base + 0x10 + stream * 0x18) &= ~1U;
     }
     TIM1->CR1 &= ~TIM_CR1_CEN; TIM3->CR1 &= ~TIM_CR1_CEN; TIM14->CR1 &= ~TIM_CR1_CEN;
+#endif
     // Take over power in both images before clock, display and storage initialization.
     ControlLatch::holdPowerAtBoot();
 #ifdef OPENOSC_APPLICATION
@@ -46,10 +48,12 @@ bool Board::initialize(bool keepBootDisplay) {
     // generatorPin stays at function scope: narrowing it changes the ZT703S stack layout.
     GPIO_InitTypeDef generatorPin;
     if (board::Current::Features.generator == board::GeneratorDriver::Dac) {
+#ifndef OPENOSC_GD32H737
         __HAL_RCC_TIM6_CLK_ENABLE(); __HAL_RCC_TIM13_CLK_ENABLE();
         __HAL_RCC_DAC2_CLK_ENABLE(); __HAL_RCC_BDMA2_CLK_ENABLE();
         TIM6->CR1 = 0; TIM13->CR1 = 0; TIM13->CCER = 0; DAC2->CR = 0;
         BDMA2_Channel0->CCR &= ~BDMA_CCR_EN;
+#endif
         generatorPin = {}; generatorPin.Pin=GPIO_PIN_6; generatorPin.Mode=GPIO_MODE_ANALOG;
         HAL_GPIO_Init(GPIOA,&generatorPin);
     }

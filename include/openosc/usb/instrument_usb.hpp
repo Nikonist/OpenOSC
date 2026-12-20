@@ -7,7 +7,9 @@
 #include "openosc/usb/host_presence.hpp"
 #include "openosc/usb/reattach_plan.hpp"
 #include "openosc/usb/tmc_pipe.hpp"
+#ifndef OPENOSC_GD32H737
 #include "usbd_core.h"
+#endif
 
 namespace openosc {
 class InstrumentUsb : public scope::BackgroundReader {

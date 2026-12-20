@@ -1,10 +1,16 @@
 ENTRY(Reset_Handler)
+/* One script for both MCUs: scripts/build.py passes --defsym=__openosc_gd32h737=1 for the GD32H737.
+   GD32H737 with its factory option bytes (ITCM_SZ_SHRRAM 0111, DTCM_SZ_SHRRAM 1000): ITCM 64 KiB, DTCM
+   128 KiB and 832 KiB of AXI SRAM from 0x24000000 (512 KiB AXI SRAM, then the 320 KiB of the shared RAM
+   left to AXI from 0x24080000); SRAM0 and SRAM1 (16 KiB each) at 0x30000000, where the STM32H7B0 has AHB
+   SRAM1-2; no SRAM4. Region AHB is record bank 0 on both. Region SRAM4 (generator tables and settings
+   workspace: CPU and DMA, no TCM) is the last 32 KiB of AXI SRAM on the GD32H737. */
 MEMORY {
     FLASH (rx) : ORIGIN = 0x08040400, LENGTH = __openosc_flash_end - 0x08040400
     RAM (rw) : ORIGIN = 0x20000000, LENGTH = 0x1FF00
-    AXI (rw) : ORIGIN = 0x24000000, LENGTH = 1M
-    AHB (rw) : ORIGIN = 0x30000000, LENGTH = 128K
-    SRAM4 (rw) : ORIGIN = 0x38000000, LENGTH = 32K
+    AXI (rw) : ORIGIN = 0x24000000, LENGTH = DEFINED(__openosc_gd32h737) ? 800K : 1M
+    AHB (rw) : ORIGIN = 0x30000000, LENGTH = DEFINED(__openosc_gd32h737) ? 32K : 128K
+    SRAM4 (rw) : ORIGIN = DEFINED(__openosc_gd32h737) ? 0x240C8000 : 0x38000000, LENGTH = 32K
     /* ITCM (64 KiB at 0; the CPU, the debugger and MDMA reach it, DMA1/2 and DMA2D do not): the
        decoder workspace and, in firmware_trace builds, the USB trace ring (sections below). The
        first 1 KiB stays unused, so no object has the null address. */
@@ -44,7 +50,7 @@ SECTIONS {
     .image_preview (NOLOAD) : { . = ALIGN(32); KEEP(*(.image_preview)) . = ALIGN(32); } > AXI
     /* Aligned by their 32-byte arrays: 8-byte DMA bursts then never cross a 1 KiB boundary. */
     .capture_trial (NOLOAD) : { KEEP(*(.capture_trial)) } > AXI
-    /* Record banks 1-3 (bank 0 is .acquisition in AHB): one block, the last in AXI. */
+    /* Record banks 1-3 (bank 0 is .acquisition in AHB): one block, the last record memory in AXI. */
     .capture_arena (NOLOAD) : { KEEP(*(.capture_arena)) } > AXI
     /* MDMA linked-list nodes of a split record (HistoryCopy): the MDMA cannot fetch them from DTCM. */
     .capture_nodes (NOLOAD) : { . = ALIGN(8); KEEP(*(.capture_nodes)) } > AXI
@@ -89,8 +95,12 @@ SECTIONS {
     ASSERT(SIZEOF(.dma_data) >= 1024, "Initialized USB DMA buffers were not linked")
     ASSERT(ADDR(.dma_data) + SIZEOF(.dma_data) <= 0x24080000, "USB DMA buffers exceed their qualified AXI region")
     ASSERT(SIZEOF(.lvgl_heap) == 61440, "LVGL DMA2D workspace must reside in AXI SRAM")
-    ASSERT(SIZEOF(.capture_arena) == 393216, "Record banks 1-3 must be 384 KiB of AXI SRAM")
-    ASSERT(SIZEOF(.acquisition) == 131072, "Record bank 0 must be the 128 KiB AHB SRAM")
+    /* Record banks (AcquisitionArena::BankBytes): 128 KiB each on the STM32H7B0, 32 KiB on the GD32H737.
+       DEFINED() is left to MEMORY: here it would depend on where --defsym stands on the command line. */
+    ASSERT(SIZEOF(.acquisition) == LENGTH(AHB), "Record bank 0 must fill the AHB SRAM (SRAM0-1 on the GD32H737)")
+    ASSERT(SIZEOF(.capture_arena) == 3 * LENGTH(AHB), "Record banks 1-3 must be one block of AXI SRAM")
+    ASSERT(ORIGIN(SRAM4) == 0x38000000 || (ORIGIN(SRAM4) == ORIGIN(AXI) + LENGTH(AXI) && ORIGIN(SRAM4) + LENGTH(SRAM4) == 0x240D0000),
+           "GD32H737: the generator and settings area must be the last 32 KiB of its 832 KiB AXI SRAM")
     ASSERT(SIZEOF(.decode_workspace) <= 40960, "Decoder workspace exceeds its 40 KiB plan")
     ASSERT(SIZEOF(.decode_workspace) + SIZEOF(.usb_trace) + SIZEOF(.scope_glow) + SIZEOF(.bode) + SIZEOF(.scpi_measure) + SIZEOF(.dmm_log) <= LENGTH(ITCM),
            "ITCM: decoder, trace ring, Glow silhouette, Bode session, SCPI measure and DMM session recorder exceed usable RAM")

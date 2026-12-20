@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/generator/waveform.hpp"
 #include "openosc/ui/editors/mapped_list.hpp"
 #include "openosc/ui/scope/options.hpp"
 #include <cstdio>
@@ -83,7 +84,8 @@ public:
     unsigned count() const override { return size(page_); }
     unsigned map(unsigned row) const override { return at(page_, row); }
 private:
-    static unsigned size(Page page) { return page == Page::Root ? 10 : page == Page::Save ? 2 : page == Page::Position ? 5 : 0; }
+    // Bode closes the root; generator::PwmOnly has no sine for it and leaves it out.
+    static unsigned size(Page page) { return page == Page::Root ? (generator::PwmOnly ? 9 : 10) : page == Page::Save ? 2 : page == Page::Position ? 5 : 0; }
     static unsigned at(Page page, unsigned row) {
         using A = ScopeActions;
         static constexpr uint8_t root[] = {A::Display, A::Acquisition, A::Measurements, A::Cursors, A::Spectrum, A::ArmSingle,

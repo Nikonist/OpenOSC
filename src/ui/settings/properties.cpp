@@ -95,7 +95,7 @@ unsigned SettingsProperties::options(unsigned row) const {
     case Action::HoldTime: return 3;
     case Action::BatteryDisplay: return 3;
     case Action::BatteryColor: return ColorRows::CustomOption; // Default and the named colours: no custom RGB.
-    case Action::RunProfile: return RunModeCount;
+    case Action::RunProfile: return SelectableRunModes;
     case Action::BufferSize: return scope::RecordBudget::StepCount;
     case Action::BacklightTimeout: return BacklightCount;
     case Action::BacklightIdleLevel: return DimCount;

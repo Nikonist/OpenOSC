@@ -60,7 +60,11 @@ void Display::offerBootFrame() const {
 bool Display::takeBootFrame() {
     const bool offered = bootFrame()[0] == BootFrameMagic && bootFrame()[1] == ~BootFrameMagic;
     bootFrame()[0] = bootFrame()[1] = bootFrame()[2] = 0;
+#ifdef OPENOSC_GD32H737
+    return offered && scanningBootBuffer();
+#else
     return offered && (RCC->CR & RCC_CR_PLL3RDY) && scanningBootBuffer();
+#endif
 }
 // The controller's timings and layer, scanning `frame`.
 bool Display::configure(uint32_t frame) {

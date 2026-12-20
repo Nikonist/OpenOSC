@@ -6,8 +6,13 @@ namespace openosc::scope {
 // Record memory is a budget of 8-bit samples shared by the enabled channels: two channels
 // split it, one channel gets all of it (one byte per point). The menu and settings choose
 // this total; everything that describes a record (metadata, SCPI, files) counts per channel.
+// The largest step is the whole record arena (AcquisitionArena::Bytes): 128K on the GD32H737.
 struct RecordBudget {
+#ifdef OPENOSC_GD32H737
+    static constexpr uint32_t Steps[] = {65536, 131072};
+#else
     static constexpr uint32_t Steps[] = {65536, 131072, 262144, 524288};
+#endif
     static constexpr unsigned StepCount = sizeof Steps / sizeof Steps[0];
     static constexpr uint32_t Minimum = Steps[0], Maximum = Steps[StepCount - 1], Default = Steps[0];
     static constexpr bool valid(uint32_t points) {

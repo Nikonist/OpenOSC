@@ -27,6 +27,12 @@ constexpr RunMode overclockedRunMode(uint32_t mhz, uint32_t adcDivider) {
 inline constexpr RunMode RunModes[] = {{200000000, 80, 2, 5}, {280000000, 112, 2, 5}, overclockedRunMode(360, 4)};
 inline constexpr uint32_t RunModeCount = sizeof RunModes / sizeof RunModes[0];
 inline constexpr uint32_t OverclockedRunMode = 2;
+// Keep the persisted profile IDs and the "no profile" sentinel stable on both MCUs.
+#ifdef OPENOSC_GD32H737
+inline constexpr uint32_t SelectableRunModes = 2; // The capture timers must run at HCLK (300 MHz max).
+#else
+inline constexpr uint32_t SelectableRunModes = RunModeCount;
+#endif
 // The highest per-channel sample rate of any profile (a top profile with a larger divider may be lower).
 constexpr uint32_t highestSampleRate() {
     uint32_t highest = 0;

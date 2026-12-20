@@ -63,17 +63,22 @@ bool ModuleOutput::start() {
     if (running_) return true;
     __HAL_RCC_GPIOC_CLK_ENABLE();
     __HAL_RCC_USART3_CLK_ENABLE();
+#ifndef OPENOSC_GD32H737
     // The kernel mux is shared with UART5 (DMM), which selects PCLK1 too.
     RCC_PeriphCLKInitTypeDef clock{};
     clock.PeriphClockSelection = RCC_PERIPHCLK_USART3;
     clock.Usart234578ClockSelection = RCC_USART234578CLKSOURCE_D2PCLK1;
+    if (HAL_RCCEx_PeriphCLKConfig(&clock) != HAL_OK) { portFailed_ = true; return false; }
+#endif
     GPIO_InitTypeDef pins{};
     pins.Pin = GPIO_PIN_10 | GPIO_PIN_11; pins.Mode = GPIO_MODE_AF_PP; pins.Pull = GPIO_PULLUP;
     pins.Speed = GPIO_SPEED_FREQ_LOW; pins.Alternate = GPIO_AF7_USART3;
-    if (HAL_RCCEx_PeriphCLKConfig(&clock) != HAL_OK) { portFailed_ = true; return false; }
     HAL_GPIO_Init(GPIOC, &pins);
     USART3->CR1 = 0;
-    USART3->CR2 = 0; USART3->CR3 = 0; USART3->PRESC = 0;
+    USART3->CR2 = 0; USART3->CR3 = 0;
+#ifndef OPENOSC_GD32H737
+    USART3->PRESC = 0;
+#endif
     USART3->BRR = (HAL_RCC_GetPCLK1Freq() + BaudRate / 2) / BaudRate;
     USART3->ICR = 0xffffffffU;
     wire.data = nullptr; wire.index = wire.length = 0;

@@ -40,9 +40,37 @@ __attribute__((section(".bootstrap"), noinline, noreturn, used)) void Bootstrap_
     __DSB();
     for (;;) {}
 }
+#if defined(OPENOSC_GD32H737) && !defined(OPENOSC_APPLICATION)
+// GD32 factory options enable ECC on both DTCM banks. Seed their 32-bit
+// words before using the stack. Preserve the top 256 bytes on warm resets
+// for reset diagnostics and the application-to-Recovery request.
+__attribute__((section(".bootstrap"), naked, used)) void Reset_Handler() {
+    __asm volatile(
+        "cpsid i\n"
+        "ldr r0, =0x20000000\n"
+        "ldr r1, =_estack\n"
+        "ldr r2, =0x58024474\n" // RCU_RSTSCK
+        "ldr r2, [r2]\n"
+        "tst r2, #0x0a000000\n" // PORRSTF or BORRSTF
+        "it ne\n"
+        "addne r1, r1, #256\n"
+        "movs r2, #0\n"
+        "1: str r2, [r0], #4\n"
+        "cmp r0, r1\n"
+        "blo 1b\n"
+        "dsb\n"
+        "b Recovery_After_DTCM\n");
+}
+__attribute__((section(".bootstrap"), noinline, used, optimize("no-tree-loop-distribute-patterns")))
+void Recovery_After_DTCM() {
+#else
 __attribute__((section(".bootstrap"), noinline, optimize("no-tree-loop-distribute-patterns")))
 void Reset_Handler() {
+#endif
     __disable_irq();
+#ifdef OPENOSC_GD32H737
+    SCB->DTCMCR |= SCB_DTCMCR_RMW_Msk;
+#endif
     SCB->CPACR |= 0x00f00000;
     __DSB(); __ISB();
     if (SCB->CCR & SCB_CCR_DC_Msk) SCB_DisableDCache();

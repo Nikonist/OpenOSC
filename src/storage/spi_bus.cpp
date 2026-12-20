@@ -9,6 +9,7 @@ bool SpiBus::initialize() {
     __HAL_RCC_SPI4_CLK_ENABLE();
     __HAL_RCC_SPI4_FORCE_RESET();
     __HAL_RCC_SPI4_RELEASE_RESET();
+#ifndef OPENOSC_GD32H737
     RCC_PeriphCLKInitTypeDef clock{};
     clock.PeriphClockSelection = RCC_PERIPHCLK_SPI4;
 #ifdef OPENOSC_APPLICATION
@@ -17,6 +18,7 @@ bool SpiBus::initialize() {
     clock.Spi45ClockSelection = RCC_SPI45CLKSOURCE_PCLK2;
 #endif
     if (HAL_RCCEx_PeriphCLKConfig(&clock) != HAL_OK) return false;
+#endif
     GPIO_InitTypeDef gpio{};
     gpio.Pin = GPIO_PIN_2 | GPIO_PIN_5 | GPIO_PIN_6;
     gpio.Mode = GPIO_MODE_AF_PP;

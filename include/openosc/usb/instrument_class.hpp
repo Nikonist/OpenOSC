@@ -1,6 +1,8 @@
 #pragma once
 #include "openosc/platform/critical_section.hpp"
+#ifndef OPENOSC_GD32H737
 #include "usbd_core.h"
+#endif
 #include <cstddef>
 
 namespace openosc::usb {
@@ -21,8 +23,10 @@ struct InstrumentClass {
     bool dtr = false;
 };
 extern InstrumentClass instrument;
+#ifndef OPENOSC_GD32H737
 extern USBD_ClassTypeDef instrumentClass;
 extern USBD_DescriptorsTypeDef instrumentDescriptors;
+#endif
 void receive(unsigned pipe);
 bool transmit(unsigned pipe, size_t size, uint32_t generation);
 // The pipe still belongs to the session of `generation`: configured, the same generation, and

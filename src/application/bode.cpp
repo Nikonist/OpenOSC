@@ -503,6 +503,7 @@ bool ApplicationController::bodeRunning() const { return built && panel_ == Pane
 bool ApplicationController::bodeOwns() const { return built && (session().touched || session().sweep.running()); }
 bool ApplicationController::bodeRestoring() const { return bodeOwns() && !session().sweep.running(); }
 void ApplicationController::openBode(uint32_t now) {
+    if (generator::PwmOnly) { view_.notify(Tooltip::Unavailable, tr(TextId::SettingsActionUnavailable), now); return; } // No sine.
     const auto &request = data_.scopeRequest();
     const TextId why = state_.mode != MeasurementMode::Oscilloscope || remote_ ? TextId::MsgBodeNeedsScope
         : data_.scopeHeld() ? TextId::MsgBodeNeedsRun
@@ -781,6 +782,7 @@ int16_t ApplicationController::remoteBodeAction(const char *name, const MenuRequ
                                                  {"RESULTS", Results}, {"SAVECSV", SaveCsv}, {"EXIT", Exit}};
     const auto *token = MenuRows::find(name, Tokens);
     if (!token) return -224;
+    if (generator::PwmOnly) return -241; // Hardware missing: the jack has no sine for a sweep.
     const bool busy = shutdown_ != Shutdown::None || data_.zeroBusy() || autoBusy() || data_.interleaveMeasurement().active();
     if (token->row == Open) {
         if (panel_ == Panel::Bode) return 0;

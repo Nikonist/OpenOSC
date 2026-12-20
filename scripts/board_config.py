@@ -38,3 +38,11 @@ def load(board_id):
     if board.flash_end % SECTOR_BYTES or board.flash_end <= VECTOR_BASE:
         raise ValueError(f"invalid Flash limit for {board_id}")
     return board
+
+
+def gd32h737(board):
+    """The replacement MCU needs a different image ID even on an identical PCB."""
+    if board.model not in (703, 706):
+        raise ValueError("Unsupported GD32H737 board")
+    return Board(board.id + "_gd32h737", board.name + "-GD32H737", board.model,
+                 int.from_bytes(f"G{board.model}".encode("ascii"), "big"), 0x083C0000)

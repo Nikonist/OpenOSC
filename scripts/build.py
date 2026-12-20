@@ -24,6 +24,10 @@ if stale:
     sys.exit("Generated translation tables are out of date; run scripts/i18n.py generate: "
              + ", ".join(path.name for path in stale))
 board = board_config.load(env.subst("$BOARD"))
+gd32 = env.GetProjectOption("custom_openosc_mcu", "") == "gd32h737"
+if gd32:
+    board = board_config.gd32h737(board)
+    env.Append(CPPDEFINES=["OPENOSC_GD32H737"], LINKFLAGS=["-Wl,--defsym=__openosc_gd32h737=1"])
 image_kind = env.GetProjectOption("custom_openosc_image")
 generated = Path(env.subst("$BUILD_DIR")) / "generated"
 try:
@@ -34,8 +38,9 @@ env.Append(CPPPATH=[str(generated)])
 env.Append(CPPDEFINES=[("OPENOSC_BOARD", board.model)])
 include_dirs = [
     "include", "vendor/cmsis", "vendor/hal/Inc", "vendor/fatfs",
-    "vendor/usb/Core/Inc", "vendor/usb/Class/MSC/Inc",
 ]
+if not gd32:
+    include_dirs.extend(["vendor/usb/Core/Inc", "vendor/usb/Class/MSC/Inc"])
 env.Append(CPPPATH=[str(root / path) for path in include_dirs])
 env.Append(ASFLAGS=["-mfloat-abi=hard", "-mfpu=fpv5-d16"])
 env.Append(CXXFLAGS=["-std=gnu++17", "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics"])
@@ -43,8 +48,14 @@ env.Append(LINKFLAGS=["-flto", "-nostartfiles", "-mfloat-abi=hard", "-mfpu=fpv5-
                       "--specs=nano.specs", "--specs=nosys.specs",
                       "-Wl,-Map," + env.subst("$BUILD_DIR/firmware.map")])
 env.Append(LIBPATH=[str(root / "ld")], LIBS=["c", "gcc", "nosys"])
-for folder in ("vendor/hal/Src", "vendor/usb/Core/Src", "vendor/usb/Class/MSC/Src"):
-    env.BuildSources(env.subst("$BUILD_DIR/") + folder, str(root / folder))
+if gd32:
+    # Use only the matching peripheral drivers. RCU, FMC and the USB stack are target-specific.
+    env.BuildSources(env.subst("$BUILD_DIR/vendor/hal/Src"), str(root / "vendor/hal/Src"),
+                     src_filter=["-<*>", "+<stm32h7xx_hal_gpio.c>", "+<stm32h7xx_hal_ltdc.c>",
+                                 "+<stm32h7xx_hal_spi.c>", "+<stm32h7xx_hal_cortex.c>"])
+else:
+    for folder in ("vendor/hal/Src", "vendor/usb/Core/Src", "vendor/usb/Class/MSC/Src"):
+        env.BuildSources(env.subst("$BUILD_DIR/") + folder, str(root / folder))
 env.BuildSources(env.subst("$BUILD_DIR/vendor/fatfs"), str(root / "vendor/fatfs"),
                  src_filter=["+<ff.c>", "+<ffunicode.c>"])
 
@@ -110,10 +121,17 @@ if image_kind == "application":
     env.AddPostAction("$BUILD_DIR/${PROGNAME}.bin", package_application)
 elif image_kind == "recovery":
     import bin_to_ztk  # noqa: E402
+    if gd32:
+        import gd32_install
 
     def package_recovery(source, target, env):
         image = Path(str(target[0]))
         vector_table.check(image.with_suffix(".elf"), image)
+        if gd32:
+            output = image.with_name(f"OpenOSC-Recovery-{board.name}.bin")
+            output.write_bytes(gd32_install.recovery_image(image.read_bytes(), board))
+            print(f"Boot directly from {output.name} at 0x08000000")
+            return
         model = bin_to_ztk.MODELS[str(board.model)]
         output = image.with_name(model.filename)
         container = bin_to_ztk.ZtkContainer.pack(image.read_bytes(), model)

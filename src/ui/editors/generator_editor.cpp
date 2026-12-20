@@ -16,14 +16,20 @@ unsigned highest(const generator::Settings &s, uint32_t timerHz) {
     while (i > 1 && Program::Hertz[i] > limit) --i;
     return i;
 }
+// generator::PwmOnly leaves out the File row (Arbitrary, the last wave row) and OUTPUT SETTINGS (drive,
+// DAC codes, sweep and burst).
 constexpr Row DacWaveRows[] = {Row::Shape, Row::Duty, Row::Level, Row::Frequency, Row::File};
 constexpr Row ModuleWaveRows[] = {Row::Shape, Row::Duty, Row::Amplitude, Row::Frequency, Row::File};
 constexpr const Row *WaveRows = Caps::Levels ? DacWaveRows : ModuleWaveRows;
-constexpr unsigned WaveCount = Caps::Levels ? sizeof DacWaveRows / sizeof *DacWaveRows : sizeof ModuleWaveRows / sizeof *ModuleWaveRows;
+constexpr unsigned WaveCount = (Caps::Levels ? sizeof DacWaveRows / sizeof *DacWaveRows : sizeof ModuleWaveRows / sizeof *ModuleWaveRows) -
+                               (generator::PwmOnly ? 1 : 0);
 // Layout last: the screen's block order (GENERATOR LAYOUT), not a setting of the output. The ZT703S's
 // square path and DAC limits are a page of their own; the module has neither.
 constexpr Row DacParameters[] = {Row::Level, Row::Duty, Row::Preset, Row::Frequency, Row::OutputSettings, Row::Layout};
+constexpr Row PwmParameters[] = {Row::Level, Row::Duty, Row::Preset, Row::Frequency, Row::Layout};
 constexpr Row ModuleParameters[] = {Row::Amplitude, Row::Duty, Row::Preset, Row::Frequency, Row::Layout};
+constexpr const Row *DacLevelParameters = generator::PwmOnly ? PwmParameters : DacParameters;
+constexpr unsigned DacParameterCount = generator::PwmOnly ? sizeof PwmParameters / sizeof *PwmParameters : sizeof DacParameters / sizeof *DacParameters;
 constexpr Row OutputRows[] = {Row::Drive, Row::MinimumCode, Row::MaximumCode, Row::Mode, Row::SweepStart,
                               Row::SweepStop, Row::SweepTime, Row::Direction, Row::BurstCycles, Row::BurstIdle};
 template <size_t N> constexpr unsigned rowCount(const Row (&)[N]) { return N; }
@@ -33,16 +39,18 @@ constexpr unsigned PresetCount = GeneratorEditor::PresetCount;
 constexpr unsigned PresetOptions = PresetCount + (Caps::Levels ? 1 : 0);
 // Only a Dedicated square has a drive to choose; elsewhere the row tells the path in use.
 bool drives(const generator::Settings &s) { return !s.program.active() && s.shape == generator::Shape::Square && s.level == generator::Level::Dedicated; }
+// The shapes and levels offered: PwmOnly offers the Dedicated square alone (option 0).
+generator::Shape shapeAt(unsigned option) { return generator::PwmOnly ? generator::Shape::Square : generator::Shape(option); }
 }
 unsigned GeneratorEditor::count() const {
     switch (page_) {
     case Page::Wave: return WaveCount;
     case Page::Output: return Caps::Levels ? (draft_.settings.arbitrary() ? 3 : rowCount(OutputRows)) : 0;
-    default: return Caps::Levels ? rowCount(DacParameters) : rowCount(ModuleParameters);
+    default: return Caps::Levels ? DacParameterCount : rowCount(ModuleParameters);
     }
 }
 GeneratorEditor::Row GeneratorEditor::row(unsigned index) const {
-    const Row *rows = page_ == Page::Wave ? WaveRows : page_ == Page::Output ? OutputRows : Caps::Levels ? DacParameters : ModuleParameters;
+    const Row *rows = page_ == Page::Wave ? WaveRows : page_ == Page::Output ? OutputRows : Caps::Levels ? DacLevelParameters : ModuleParameters;
     return index < count() ? rows[index] : Row::Frequency;
 }
 unsigned GeneratorEditor::index(Row r) const {
@@ -82,8 +90,8 @@ unsigned GeneratorEditor::options(unsigned index) const {
     switch (row(index)) {
     case Row::Mode: return 4;
     case Row::Direction: return 3;
-    case Row::Shape: return generator::ShapeCount;
-    case Row::Level: return 4;
+    case Row::Shape: return generator::PwmOnly ? 1 : generator::ShapeCount;
+    case Row::Level: return generator::PwmOnly ? 1 : 4;
     case Row::Preset: return PresetOptions;
     case Row::Drive: return drives(draft_.settings) ? 2 : 0;
     default: return 0;
@@ -93,7 +101,7 @@ unsigned GeneratorEditor::option(unsigned index) const {
     switch (row(index)) {
     case Row::Mode: return unsigned(draft_.settings.program.mode);
     case Row::Direction: return unsigned(draft_.settings.program.direction);
-    case Row::Shape: return unsigned(draft_.settings.shape);
+    case Row::Shape: return generator::PwmOnly ? 0 : unsigned(draft_.settings.shape);
     case Row::Level: return unsigned(draft_.settings.level);
     case Row::Drive: return unsigned(draft_.settings.squareDrive);
     case Row::Preset: // A frequency off the presets is none of them until one is chosen.
@@ -112,7 +120,7 @@ void GeneratorEditor::optionName(unsigned index, unsigned option, char *output, 
     case Row::Direction:
         i18n::copy(output, capacity, option == 0 ? TextId::GeneratorSweepUp : option == 1 ? TextId::GeneratorSweepDown : TextId::GeneratorSweepUpdown);
         break;
-    case Row::Shape: i18n::copy(output, capacity, generator::ShapeTexts[option % generator::ShapeCount]); break;
+    case Row::Shape: i18n::copy(output, capacity, generator::ShapeTexts[unsigned(shapeAt(option)) % generator::ShapeCount]); break;
     case Row::Level: i18n::copy(output, capacity, generator::Levels::Texts[option % 4]); break;
     case Row::Drive: i18n::copy(output, capacity, option ? TextId::DrivePwmAlways : TextId::DriveFactory); break;
     case Row::Preset:
@@ -123,6 +131,11 @@ void GeneratorEditor::optionName(unsigned index, unsigned option, char *output, 
     }
 }
 void GeneratorEditor::limit() {
+    if (generator::PwmOnly) { // The one output it has: the Dedicated square on PWM, continuous.
+        auto &s = draft_.settings;
+        s.shape = generator::Shape::Square; s.level = generator::Level::Dedicated;
+        s.squareDrive = generator::SquareDrive::Pwm; s.continuous();
+    }
     if (draft_.settings.arbitrary()) return; // Its own rate: the other shapes' frequency is kept as it is.
     auto &p = draft_.settings.program;
     if (p.sweeping() && p.high > highest(draft_.settings, timerHz_)) {
@@ -145,7 +158,7 @@ bool GeneratorEditor::choose(unsigned index, unsigned option) {
     case Row::Mode: draft_.settings.program.mode = Program::Mode(option); break;
     case Row::Direction: draft_.settings.program.direction = Program::Direction(option); break;
     case Row::Shape:
-        draft_.settings.shape = generator::Shape(option);
+        draft_.settings.shape = shapeAt(option);
         if (draft_.settings.arbitrary()) draft_.settings.continuous();
         break;
     case Row::Level: draft_.settings.level = generator::Level(option); break;

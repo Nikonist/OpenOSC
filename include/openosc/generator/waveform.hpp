@@ -16,10 +16,17 @@ enum class Level : uint8_t { Dedicated, Low, High, Custom };
 // How a Dedicated square leaves the ZT703S: Factory as GEN 703S apply 2406E65C (DAC samples 0/4000
 // below 1 kHz, TIM13 PWM from 1 kHz), or Pwm at every frequency (no DAC stream, exact duty).
 enum class SquareDrive : uint8_t { Factory, Pwm };
+// A ZT703S fitted with the GD32H737: PA6 has no DAC output, so the jack plays the PWM square only
+// (Levels::pwm, TIMER2_CH0) and the calibration reference. No DAC shape, Arbitrary, sweep, burst or Bode.
+#ifdef OPENOSC_GD32H737
+inline constexpr bool PwmOnly = board::Current::Features.generator == board::GeneratorDriver::Dac;
+#else
+inline constexpr bool PwmOnly = false;
+#endif
 struct Settings {
-    Shape shape = Shape::Sine;
+    Shape shape = PwmOnly ? Shape::Square : Shape::Sine;
     Level level = Level::Dedicated;
-    SquareDrive squareDrive = SquareDrive::Factory;
+    SquareDrive squareDrive = PwmOnly ? SquareDrive::Pwm : SquareDrive::Factory;
     Rational frequencyHz{1000, 1};
     uint16_t minimumCode = 1000, maximumCode = 3000, dutyPermille = 500;
     uint16_t amplitudeMillivolts = 3000; // ZT706S module only (factory default 3.0 V); ZT703S levels use codes.
@@ -159,6 +166,8 @@ struct DacCapabilities {
     static uint16_t amplitudeLimitMillivolts(Shape, uint64_t) { return 5000; } // Not used: the module's field is kept as stored.
     // What sets an Arbitrary waveform's level (LevelText, the editor): its codes, unscaled on the DAC.
     static constexpr i18n::TextId ArbitraryLevel = i18n::TextId::ArbitraryDacCodes, ArbitraryLevelDetail = i18n::TextId::ArbitraryDacCodesDetail;
+    // What the jack can play at all: everything, or the PWM square only (PwmOnly).
+    static bool plays(const Settings &s);
     // Frequency within the shape and level at `timerHz` (0: any run mode; the timer plan checks what
     // it can represent).
     static bool accepts(const Settings &s, uint32_t timerHz = 0);

@@ -36,7 +36,7 @@ __attribute__((noinline)) void recordFirstFault(uint32_t value, uint32_t count) 
         r.laneCR[lane] = s->CR; r.laneNDTR[lane] = s->NDTR; r.laneFCR[lane] = s->FCR; r.laneM0AR[lane] = s->M0AR;
     }
     r.dmaISR[0] = DMA1->LISR; r.dmaISR[1] = DMA1->HISR; r.dmaISR[2] = DMA2->LISR; r.dmaISR[3] = DMA2->HISR;
-    r.tim3CR1 = TIM3->CR1; r.tim3DIER = TIM3->DIER; r.tim3SR = TIM3->SR; r.tim3SMCR = TIM3->SMCR;
+    r.tim3CR1 = capture_dma::SampleTimer->CR1; r.tim3DIER = capture_dma::SampleTimer->DIER; r.tim3SR = capture_dma::SampleTimer->SR; r.tim3SMCR = capture_dma::SampleTimer->SMCR;
     HistoryCopy::snapshot(r);
     __DMB(); // Every field before `valid`.
     r.valid = FirstFaultValid;
@@ -153,9 +153,11 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
     __HAL_RCC_DMA1_CLK_ENABLE();
     __HAL_RCC_DMA2_CLK_ENABLE();
     __HAL_RCC_GPIOD_CLK_ENABLE();
+#ifndef OPENOSC_GD32H737
     __HAL_RCC_AHBSRAM1_CLK_ENABLE();
     __HAL_RCC_AHBSRAM2_CLK_ENABLE();
-    __HAL_RCC_TIM3_CLK_ENABLE();
+#endif
+    enableTimer();
     adcStopPending_ = false; // A new capture wants the ADC clock: no stop and restart in between.
     if (!quiesce(false))
         return false;
@@ -166,23 +168,23 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
         HAL_GPIO_Init(GPIOD,&gpio);
         clock_.start(timing.prescaler, timing.period, TimerClock::apb2(), interleaved); // At the plan: never faster.
     }
-    TIM3->CR1 = 0;
-    TIM3->CR2 = 0;
-    TIM3->SMCR = 0; // Do not acquire the stale first conversion pipeline during ADC clock warm-up.
+    capture_dma::SampleTimer->CR1 = 0;
+    capture_dma::SampleTimer->CR2 = 0;
+    capture_dma::SampleTimer->SMCR = 0; // Do not acquire the stale first conversion pipeline during ADC clock warm-up.
     // The ADCs convert once per sample; a rate change updates TIM1 (TRGO) only now TIM3 ignores it.
     clock_.configure(timing.prescaler, timing.period, TimerClock::apb2(), interleaved); // TIM1 is on APB2.
-    TIM3->PSC = timing.prescaler;
-    TIM3->ARR = timing.period * 4 - 1;
-    TIM3->CCR1 = timing.laneCompare(0);
-    TIM3->CCR2 = timing.laneCompare(1);
-    TIM3->CCR3 = timing.laneCompare(2);
-    TIM3->CCR4 = timing.laneCompare(3);
-    TIM3->CCMR1 = 0;
-    TIM3->CCMR2 = 0;
-    TIM3->CCER = 0;
-    TIM3->EGR = TIM_EGR_UG;
-    TIM3->CNT = 0;
-    TIM3->SR = 0;
+    capture_dma::SampleTimer->PSC = timing.prescaler;
+    capture_dma::SampleTimer->ARR = timing.period * 4 - 1;
+    capture_dma::SampleTimer->CCR1 = timing.laneCompare(0);
+    capture_dma::SampleTimer->CCR2 = timing.laneCompare(1);
+    capture_dma::SampleTimer->CCR3 = timing.laneCompare(2);
+    capture_dma::SampleTimer->CCR4 = timing.laneCompare(3);
+    capture_dma::SampleTimer->CCMR1 = 0;
+    capture_dma::SampleTimer->CCMR2 = 0;
+    capture_dma::SampleTimer->CCER = 0;
+    capture_dma::SampleTimer->EGR = TIM_EGR_UG;
+    capture_dma::SampleTimer->CNT = 0;
+    capture_dma::SampleTimer->SR = 0;
     metadata.samplesPerSecond = pointRate;
     if (rolling) metadata.timestampUs+=uint64_t(Board::milliseconds()-began)*1000+
         uint64_t(500000.0/timing.sampleRate.value());
@@ -224,7 +226,7 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
     const bool bytes=buffer.format==SampleFormat::Bytes, doubleBuffered=buffer.segments()>1;
     for (unsigned i = 0; i < 4; ++i) {
         auto *stream = streams[i];
-        mux[i]->CCR = 23 + i;
+        mux[i]->CCR = FirstRequest + i;
         // One channel reads its own ADC byte: GPIOD bits 0-7 are CH1, 8-15 CH2.
         stream->PAR = uint32_t(reinterpret_cast<uintptr_t>(&GPIOD->IDR)) + (bytes && buffer.byteChannel == Channel::Ch2 ? 1U : 0U);
         stream->M0AR = uint32_t(reinterpret_cast<uintptr_t>(buffer.lanes[i]));
@@ -266,8 +268,8 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
     CriticalSection guard;
     for (auto *stream : streams)
         stream->CR |= DMA_SxCR_EN;
-    TIM3->DIER = TIM_DIER_CC1DE | TIM_DIER_CC2DE | TIM_DIER_CC3DE | TIM_DIER_CC4DE;
-    TIM3->SMCR = TIM_SMCR_SMS_1 | TIM_SMCR_SMS_2;
+    capture_dma::SampleTimer->DIER = TIM_DIER_CC1DE | TIM_DIER_CC2DE | TIM_DIER_CC3DE | TIM_DIER_CC4DE;
+    capture_dma::SampleTimer->SMCR = TIM_SMCR_SMS_1 | TIM_SMCR_SMS_2;
     if (gated_) gate_.begin(*this);
     return true;
 }

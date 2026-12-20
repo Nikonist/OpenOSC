@@ -4,7 +4,7 @@
 namespace openosc {
 RunModeSwitch::Result RunModeSwitch::change(Steps &steps, uint32_t target, Link &link) {
     const uint32_t previous = steps.active();
-    if (target >= RunModeCount) return {Outcome::Refused, previous};
+    if (target >= SelectableRunModes) return {Outcome::Refused, previous};
     if (target == previous) return {Outcome::Unchanged, previous};
     switch (steps.suspend()) {
     case ClockSuspend::Suspended: break;

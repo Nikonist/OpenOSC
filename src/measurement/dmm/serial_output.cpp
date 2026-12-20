@@ -13,13 +13,18 @@ bool SerialOutput::start(uint32_t sequence) {
     if (!resources_.acquire(PeripheralResources::DmmSerialDma|PeripheralResources::OutputJack,lease_)) {
         status_=DataStatus::Busy; return false;
     }
+#ifndef OPENOSC_GD32H737
     RCC_PeriphCLKInitTypeDef clock{};
     clock.PeriphClockSelection=RCC_PERIPHCLK_USART6;
     clock.Usart16ClockSelection=RCC_USART16CLKSOURCE_PCLK2;
     if (HAL_RCCEx_PeriphCLKConfig(&clock)!=HAL_OK) { lease_.release(); status_=DataStatus::HardwareError; return false; }
+#endif
     __HAL_RCC_USART6_CLK_ENABLE(); __HAL_RCC_DMA2_CLK_ENABLE();
     __HAL_RCC_USART6_FORCE_RESET(); __HAL_RCC_USART6_RELEASE_RESET();
-    USART6->PRESC=0; USART6->BRR=(HAL_RCC_GetPCLK2Freq()+57600)/115200;
+#ifndef OPENOSC_GD32H737
+    USART6->PRESC=0;
+#endif
+    USART6->BRR=(HAL_RCC_GetPCLK2Freq()+57600)/115200;
     USART6->CR2=0; USART6->CR3=0;
     USART6->CR1=USART_CR1_UE|USART_CR1_TE;
     GPIO_InitTypeDef pin{};

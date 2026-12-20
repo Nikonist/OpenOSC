@@ -84,7 +84,7 @@ constexpr Setting Settings[] = {
     {"usb.controller", Kind::Name, 0, nullptr, nullptr, [](P &t, const P &f) { t.usbController = f.usbController; },
      [](P &v, unsigned i) { return indexed(v.usbController, i, Preferences::UsbControllerCount); }},
     {"scope.run_mode", Kind::Number, Capture | RunModeRow, nullptr, nullptr, [](P &t, const P &f) { t.scope.runMode = f.scope.runMode; },
-     [](P &v, unsigned i) { return indexed(v.scope.runMode, i, RunModeCount); }},
+     [](P &v, unsigned i) { return indexed(v.scope.runMode, i, SelectableRunModes); }},
     // Only where the board has the choice (InstrumentJson writes the key there alone).
     {"scope.interleave_mode", Kind::Number, Capture, nullptr, nullptr, [](P &t, const P &f) { t.scope.interleave = f.scope.interleave; },
      [](P &v, unsigned i) { return indexed(v.scope.interleave, i, 3); }},
