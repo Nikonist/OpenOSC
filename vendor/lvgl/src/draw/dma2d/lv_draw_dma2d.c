@@ -28,6 +28,14 @@
  *********************/
 
 #define DRAW_UNIT_ID_DMA2D 5
+#define DRAW_UNIT_ID_SW 1 /*lv_draw_sw.c: the renderer a failed task falls back to*/
+
+/*OpenOSC: after LV_DRAW_DMA2D_FAILURE_LIMIT failed transfers the software renderer takes every task*/
+#if defined(LV_DRAW_DMA2D_FAILURE_LIMIT) && LV_DRAW_DMA2D_ASYNC_NO_OS
+    #define DMA2D_STOPPED(u) ((u)->failures >= LV_DRAW_DMA2D_FAILURE_LIMIT)
+#else
+    #define DMA2D_STOPPED(u) false
+#endif
 
 /**********************
  *      TYPEDEFS
@@ -106,7 +114,9 @@ void lv_draw_dma2d_init(void)
 #endif
 
     /* enable the DMA2D clock */
-#if defined(STM32F4) || defined(STM32F7) || defined(STM32U5) || defined(STM32L4)
+#if defined(LV_DRAW_DMA2D_EXTERNAL_CLOCK) && LV_DRAW_DMA2D_EXTERNAL_CLOCK
+    /*OpenOSC: the application clocked it*/
+#elif defined(STM32F4) || defined(STM32F7) || defined(STM32U5) || defined(STM32L4)
     RCC->AHB1ENR |= RCC_AHB1ENR_DMA2DEN;
 #if defined(STM32F4) || defined(STM32F7)
     RCC->AHB1LPENR |= RCC_AHB1LPENR_DMA2DLPEN;
@@ -139,7 +149,9 @@ void lv_draw_dma2d_deinit(void)
     NVIC_DisableIRQ(DMA2D_IRQn);
 
     /* disable the DMA2D clock */
-#if defined(STM32F4) || defined(STM32F7) || defined(STM32U5) || defined(STM32L4)
+#if defined(LV_DRAW_DMA2D_EXTERNAL_CLOCK) && LV_DRAW_DMA2D_EXTERNAL_CLOCK
+    /*OpenOSC: the application owns it*/
+#elif defined(STM32F4) || defined(STM32F7) || defined(STM32U5) || defined(STM32L4)
     RCC->AHB1ENR &= ~RCC_AHB1ENR_DMA2DEN;
 #elif defined(STM32H7)
     RCC->AHB3ENR &= ~RCC_AHB3ENR_DMA2DEN;
@@ -178,15 +190,23 @@ uint32_t lv_draw_dma2d_failures(void)
  * A writer still running keeps them. */
 static bool transfer_finished(lv_draw_dma2d_unit_t * u)
 {
-    if(!(DMA2D->CR & DMA2D_CR_START)) return true;
-    if(lv_tick_elaps(u->started) < LV_DRAW_DMA2D_TIMEOUT_MS) return false;
-    u->error = true;
-    DMA2D->CR |= DMA2D_CR_ABORT;
-    for(uint32_t spins = 0; (DMA2D->CR & DMA2D_CR_START) && spins < 100000U; spins++);
+    if(DMA2D->CR & DMA2D_CR_START) {
+        if(lv_tick_elaps(u->started) < LV_DRAW_DMA2D_TIMEOUT_MS) return false;
+        u->error = true;
+        DMA2D->CR |= DMA2D_CR_ABORT;
+        for(uint32_t spins = 0; (DMA2D->CR & DMA2D_CR_START) && spins < 100000U; spins++);
 #ifdef LV_DRAW_DMA2D_RESET_HOOK
-    if(DMA2D->CR & DMA2D_CR_START) LV_DRAW_DMA2D_RESET_HOOK();
+        if(DMA2D->CR & DMA2D_CR_START) LV_DRAW_DMA2D_RESET_HOOK();
 #endif
-    return !(DMA2D->CR & DMA2D_CR_START);
+        if(DMA2D->CR & DMA2D_CR_START) return false;
+    }
+#ifdef LV_DRAW_DMA2D_FAILURE_LIMIT
+    /*An error flag the IRQ has not taken yet counts as well*/
+    if(DMA2D->ISR & (DMA2D_ISR_TEIF | DMA2D_ISR_CEIF | DMA2D_ISR_CAEIF)) u->error = true;
+    /*The CPU's reads of the written pixels come after the stopped writer*/
+    __DMB();
+#endif
+    return true;
 }
 #endif
 
@@ -270,6 +290,9 @@ void lv_draw_dma2d_configure_and_start_transfer(const lv_draw_dma2d_configuratio
 
     /* number of lines register */
     DMA2D->NLR = (conf->w << DMA2D_NLR_PL_Pos) | (conf->h << DMA2D_NLR_NL_Pos);
+#ifdef LV_DRAW_DMA2D_SCALED_SIZE
+    LV_DRAW_DMA2D_SCALED_SIZE = DMA2D->NLR; /*OpenOSC: the GD32 IPA scaler's output, unscaled*/
+#endif
 
     /* output */
 
@@ -401,9 +424,15 @@ static void zephyr_dma2d_irq_handler(void *)
 
 static int32_t evaluate_cb(lv_draw_unit_t * draw_unit, lv_draw_task_t * task)
 {
+    if(DMA2D_STOPPED((lv_draw_dma2d_unit_t *) draw_unit)) return 0;
     switch(task->type) {
         case LV_DRAW_TASK_TYPE_FILL: {
                 lv_draw_fill_dsc_t * dsc = task->draw_dsc;
+#ifdef LV_DRAW_DMA2D_FAILURE_LIMIT
+                /*A stopped transfer can have written part of its area. Retrying a blend would apply
+                 *the opacity twice to those pixels. Only offer transfers that overwrite pixels.*/
+                if(dsc->opa < LV_OPA_MAX) return 0;
+#endif
                 if(!(dsc->radius == 0
                      && dsc->grad.dir == LV_GRAD_DIR_NONE
                      && (dsc->base.layer->color_format == LV_COLOR_FORMAT_ARGB8888
@@ -416,6 +445,9 @@ static int32_t evaluate_cb(lv_draw_unit_t * draw_unit, lv_draw_task_t * task)
             break;
         case LV_DRAW_TASK_TYPE_IMAGE: {
                 lv_draw_image_dsc_t * dsc = task->draw_dsc;
+#ifdef LV_DRAW_DMA2D_FAILURE_LIMIT
+                if(dsc->opa < LV_OPA_MAX || lv_color_format_has_alpha(dsc->header.cf)) return 0;
+#endif
                 if(!(dsc->header.cf < LV_COLOR_FORMAT_PROPRIETARY_START
                      && dsc->clip_radius == 0
                      && dsc->bitmap_mask_src == NULL
@@ -466,6 +498,19 @@ static int32_t dispatch_cb(lv_draw_unit_t * draw_unit, lv_layer_t * layer)
         /*Return immediately if it's busy with draw task*/
         return LV_DRAW_UNIT_IDLE;
 #endif
+    }
+
+    if(DMA2D_STOPPED(draw_dma2d_unit)) {
+        /*Tasks given to this unit before it stopped go to the software renderer*/
+        bool handed = false;
+        for(lv_draw_task_t * t = layer->draw_task_head; t; t = t->next) {
+            if(t->preferred_draw_unit_id == DRAW_UNIT_ID_DMA2D && t->state == LV_DRAW_TASK_STATE_WAITING) {
+                t->preferred_draw_unit_id = DRAW_UNIT_ID_SW;
+                handed = true;
+            }
+        }
+        if(handed) lv_draw_dispatch_request();
+        return LV_DRAW_UNIT_IDLE;
     }
 
     lv_draw_task_t * t = lv_draw_get_available_task(layer, NULL, DRAW_UNIT_ID_DMA2D);
@@ -565,7 +610,15 @@ static void post_transfer_tasks(lv_draw_dma2d_unit_t * u)
     if(u->error) {
         u->error = false;
         u->failures++;
+#ifdef LV_DRAW_DMA2D_FAILURE_LIMIT
+        /*The writer has stopped (transfer_finished): the software renderer draws the task again, in
+         *its place in the layer's order*/
+        u->task_act->preferred_draw_unit_id = DRAW_UNIT_ID_SW;
+        u->task_act->draw_unit = NULL;
+        u->task_act->state = LV_DRAW_TASK_STATE_WAITING;
+#else
         u->task_act->state = LV_DRAW_TASK_STATE_FAILED;
+#endif
         u->task_act = NULL;
         return;
     }

@@ -18,7 +18,12 @@ public:
     // SlicePoints: record positions per display pass (both channels at each). ProgressMs: a running
     // job's percent is painted again at most this often; its start, end and revocation at once.
     static constexpr uint32_t PeriodMs = 250, SlicePoints = 32768, ProgressMs = 100;
-    void service(DataAccess &data, ApplicationView &view, const scope::ReadoutSelection &selection, uint32_t now);
+    // mayStart false: a pass in which the view keeps the record on show while the store may hold a
+    // newer one (the live trace's projection waiting to be drawn). A Record job would look for its
+    // record through DataAccess::readoutFrame(), which marks the store's newest record seen, so its
+    // start waits for the next pass that may start. Screen results and a running job go on.
+    void service(DataAccess &data, ApplicationView &view, const scope::ReadoutSelection &selection, uint32_t now,
+                 bool mayStart = true);
     // The full-screen Recorder owns the same bounded readout job while the trace is hidden.
     void sample(DataAccess &data, unsigned channel, scope::Measurement measurement, uint32_t now);
     // A display pass that does not service readouts (panel, settings, hidden waveform): the
@@ -35,7 +40,8 @@ public:
 
 private:
     void publish(ApplicationView &view, uint32_t now);
-    void record(DataAccess &data, ApplicationView *view, const scope::ReadoutSelection &selection, uint32_t now, bool due);
+    void record(DataAccess &data, ApplicationView *view, const scope::ReadoutSelection &selection, uint32_t now, bool due,
+                bool mayStart = true);
     // GitHub #171 (Short window f/T: From the counter): the f/T a just computed shown_ cannot resolve,
     // from the count of its record's moment (CounterFallback, its timestampUs), once: a cached result
     // (HOLD pan, a record done) keeps what its moment had, a new one is judged by its own.
@@ -49,5 +55,6 @@ private:
     // The labels show shown_: false after a suspend (a panel may have cleared them), a reset, or a
     // paint the view refused, so the cached result is painted again without being recomputed.
     bool configured_ = false, painted_ = false;
+    bool owed_ = false; // A due Record job whose start waited (mayStart): due again at the next pass.
 };
 } // namespace openosc

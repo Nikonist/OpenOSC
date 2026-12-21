@@ -1,3 +1,4 @@
+#include "openosc/gd32h737/hot_code.h"
 #include "openosc/ui/external_fonts/external_fonts.hpp"
 #include "openosc/application/boot_timing.hpp"
 #include <utility>
@@ -78,7 +79,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
     }
     else if (boot_diagnostics.error==4) view_.notify(Tooltip::Critical, tr(TextId::MsgHighUnavailableNormalActive),Board::milliseconds());
 }
-[[noreturn]] void ApplicationController::run() {
+[[noreturn]] OPENOSC_GD32_HOT_CODE("main") void ApplicationController::run() {
     prefs_ = preferences_.values();
     applyPreferences();
     // The factory record's reading is the settings' choice at boot only (Reload settings keeps it).
@@ -119,13 +120,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
     Watchdog::progress();
     // While a refresh waits on DMA2D: the watchdog, queued USB transfers and the acquisition
     // streams go on (no LVGL, FAT or UI state there; see RenderIdle).
-    RenderIdle::install([](void *context, uint32_t now) {
-        Board::service();
-        CooperativeService::poll(now);
-        auto &self = *static_cast<ApplicationController *>(context);
-        self.data_.serviceBackground(now);
-        self.prepareColumns();
-    }, this);
+    RenderIdle::install(renderIdle, this);
     view_.waveform().columnCache(&plot::applicationColumns());
     boot_diagnostics.stage = 10;
     if (uiReady_) {
@@ -279,12 +274,31 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
 }
 // One refresh; its waits on DMA2D reduce the next frame ahead (prepareColumns). The look at that
 // frame ends with the refresh: no lease stays held between loops (clock changes, SCPI).
-void ApplicationController::render() {
+OPENOSC_GD32_HOT_CODE("main") void ApplicationController::render() {
     rendering_ = true;
+#if defined(OPENOSC_GD32H737) && !defined(OPENOSC_GD32H737_FPS_TRIALS)
+    const auto &request = data_.scopeRequest();
+    const auto &options = view_.waveform().options();
+    RenderIdle::setLowRateScope(state_.mode == MeasurementMode::Oscilloscope &&
+        panel_ == Panel::None && !state_.settingsOpen && !shots_.busy() &&
+        options.mode == plot::Mode::Time && !options.graded() && !request.rolling() &&
+        request.channels() == 1 && !data_.fullRateCapture() &&
+        data_.scopeMetadata().layout != scope::Layout::InterleavedCh1);
+#endif
     display_.render();
+#if defined(OPENOSC_GD32H737) && !defined(OPENOSC_GD32H737_FPS_TRIALS)
+    RenderIdle::setLowRateScope(false);
+#endif
     BootTiming::mark(BootTiming::Frame);
     rendering_ = false;
     ahead_.release();
+}
+OPENOSC_GD32_HOT_CODE("service") void ApplicationController::renderIdle(void *context, uint32_t now) {
+    Board::service();
+    CooperativeService::poll(now);
+    auto &self = *static_cast<ApplicationController *>(context);
+    self.data_.serviceBackground(now);
+    self.prepareColumns();
 }
 // One slice of the record being decoded (plan §5.2): the budget is checked after each 128-point
 // block, so a slice ends at most one block past it. DWT counts core cycles at any clock profile.
@@ -441,11 +455,13 @@ void ApplicationController::restoreCompanion() {
     companionRestore_ = true; // serviceCompanion raises the power once the link is ready.
     companionRestoreMode_ = prefs_.companionWifiMode(); // 0 Off, 1 Station, 2 AccessPoint.
 }
-// The guarded profile confirmed after its stable time (BootConfirmation); no NOR write while a host is
-// active (STORE-02) or a shutdown or the Recovery handoff runs.
+// Confirm the guarded profile after its stable time (BootConfirmation).
 void ApplicationController::serviceBootGuard(uint32_t now) {
-    // Also not while HOLD waits for its record (scopeHoldPending): the confirmation is not consumed, the next pass writes it.
-    if (!guard_ || shutdownSequence_.active() || recoveryPending_ || (usb_ && usb_->hostActive(now)) || data_.scopeHoldPending()) return;
+    if (!guard_ || shutdownSequence_.active() || recoveryPending_ || data_.scopeHoldPending()) return;
+#ifndef OPENOSC_GD32H737
+    // STORE-02: STM32 detaches USB before entering the guarded profile.
+    if (usb_ && usb_->hostActive(now)) return;
+#endif
     if (!guardConfirmation_.due(now, ClockControl::activeMode() == GuardedRunMode, started_)) return;
     stalls_.mark(StallLog::Guard);
     guardConfirmation_.written(guard_->confirm(), now);

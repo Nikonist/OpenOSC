@@ -10,8 +10,10 @@
 namespace openosc {
 namespace {
 #ifdef OPENOSC_GD32H737
-// Keep the low-rate key queue in initialized AXI RAM to leave room for the plot stack in DTCM.
-KeyInput input OPENOSC_DMA_DATA;
+// Exclusive accesses fault in shareable GD32 AXI SRAM. Only the event
+// payload lives there. Keep the producer and consumer atomics in DTCM.
+KeyInput::Queue events OPENOSC_DMA_DATA;
+KeyInput input(events);
 #else
 KeyInput input;
 #endif

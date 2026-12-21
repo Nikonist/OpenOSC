@@ -11,5 +11,8 @@ public:
     static void install(Callback callback, void *context);
     static void remove(void *context);
     static void run(uint32_t now);
+#if defined(OPENOSC_GD32H737) && !defined(OPENOSC_GD32H737_FPS_TRIALS)
+    static void setLowRateScope(bool active);
+#endif
 };
 } // namespace openosc

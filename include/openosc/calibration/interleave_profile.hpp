@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/calibration/data.hpp"
+#include "openosc/settings/run_mode.hpp"
 #include "openosc/acquisition/frame.hpp"
 
 namespace openosc::calibration {
@@ -14,7 +15,7 @@ namespace openosc::calibration {
 // takes it; a timing without one interleaves with 0 (uncalibrated). Entries of other timings stay.
 struct InterleaveProfile {
     static constexpr float LimitCodes = scope::InterleaveCorrection::Limit, StepCodes = .1f;
-    static constexpr unsigned Clocks = 4; // Room for every run mode and a stale one or more.
+    static constexpr unsigned Clocks = RunModeCount + 1; // All current timings and one previous timing.
     struct Clocked { uint16_t coreMhz = 0; uint8_t adcDivider = 0; float offset = 0; };
     uint16_t factoryCrc = 0;
     bool enabled = false;

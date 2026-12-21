@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import re
 import sys
 
 Import("env")
@@ -30,6 +31,29 @@ if gd32:
     env.Replace(BOARD_F_CPU="400000000L")  # Recovery and application startup before restoring settings.
     env.Append(CPPDEFINES=["OPENOSC_GD32H737"], LINKFLAGS=["-Wl,--defsym=__openosc_gd32h737=1"])
 image_kind = env.GetProjectOption("custom_openosc_image")
+if gd32 and image_kind == "application":
+    # Materialize constants in instructions instead of loading literal pools
+    # via the data cache during flash instruction fetches. Apply at LTO too.
+    env.Append(CCFLAGS=["-mslow-flash-data"], LINKFLAGS=["-mslow-flash-data"])
+    # Resolve the memory routines before the application objects
+    # introduce other references. Keep nano.specs for printf and the rest.
+    env.Append(LINKFLAGS=["-Wl,-u,memcpy,-u,memset,-l:libc.a"])
+
+    def check_gd32_libc(source, target, env):
+        # A link order change could silently mix incompatible newlib and
+        # nano stdio state. Only pull in the standalone memory routines.
+        try:
+            link_map = Path(env.subst("$BUILD_DIR/firmware.map")).read_text(errors="replace")
+            members = set(re.findall(r"\blibc\.a\(([^)]+)\)", link_map))
+            if members != {"libc_a-memcpy.o", "libc_a-memset.o"}:
+                raise RuntimeError(f"Expected only memcpy and memset from libc.a, found {sorted(members)}")
+        except (OSError, RuntimeError):
+            # Do not let an incremental build package an unchecked ELF.
+            Path(str(target[0])).unlink(missing_ok=True)
+            raise
+
+    env.AddPostAction("$BUILD_DIR/${PROGNAME}.elf", check_gd32_libc)
+
 generated = Path(env.subst("$BUILD_DIR")) / "generated"
 try:
     boot_splash.generate(root, generated / "boot_splash_images.hpp", image_kind == "application")

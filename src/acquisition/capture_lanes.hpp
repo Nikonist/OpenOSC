@@ -12,11 +12,22 @@ inline DMA_TypeDef *controller(unsigned bank) { return bank&1 ? DMA2 : DMA1; }
 #ifdef OPENOSC_GD32H737
 inline TIM_TypeDef *const SampleTimer = reinterpret_cast<TIM_TypeDef *>(0x4000e000u);
 inline constexpr uint32_t FirstRequest = 128;
-inline void enableTimer() { gd32_enable(0x40, 1u << 6); }
+inline void enableTimer() {
+    __HAL_RCC_SYSCFG_CLK_ENABLE();
+    gd32_enable(0x40, 1u << 6);
+}
+// GD32 routes the slave trigger through SYSCFG_TIMER22CFG0, not TIMER_SMCFG.
+// TSCFG5 selects event mode. ITI0 is TIMER0_TRGO0 (the ADC clock update).
+inline volatile uint32_t& triggerConfig() {
+    return *reinterpret_cast<volatile uint32_t*>(0x58000554u);
+}
+inline constexpr uint32_t StartOnUpdate = 1u << 26;
 #else
 inline TIM_TypeDef *const SampleTimer = TIM3;
 inline constexpr uint32_t FirstRequest = 23;
 inline void enableTimer() { __HAL_RCC_TIM3_CLK_ENABLE(); }
+inline auto& triggerConfig() { return SampleTimer->SMCR; }
+inline constexpr uint32_t StartOnUpdate = TIM_SMCR_SMS_1 | TIM_SMCR_SMS_2;
 #endif
 inline uint32_t request(unsigned lane) { return TIM_DIER_CC1DE << lane; }
 // The stop order of RM0455 15.3.19 ("To switch off a peripheral connected to a DMA stream request, it
@@ -32,7 +43,7 @@ inline uint32_t request(unsigned lane) { return TIM_DIER_CC1DE << lane; }
 // preceded the first stream that would not disable in the 512K split HIL of 2026-11-11 (not a proven
 // cause; the RM gives the order, not the failure mode).
 inline void stopEvents() {
-    SampleTimer->SMCR=0;
+    triggerConfig()=0;
     SampleTimer->CR1&=~TIM_CR1_CEN;
     (void)SampleTimer->CR1;
     __DSB();

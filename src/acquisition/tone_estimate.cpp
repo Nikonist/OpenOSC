@@ -15,6 +15,35 @@ double vertex(double a, double b, double c) {
     if (!(divisor < 0)) return a > c ? -1 : c > a ? 1 : 0; // No maximum between: towards the larger.
     return std::clamp(.5 * (a - c) / divisor, -1.0, 1.0);
 }
+// The Goertzel bank runs over a block of centred points with Lanes filters at a time. Their states
+// stay in registers for the whole block, and the lanes' independent recurrences overlap in the FPU
+// pipeline. Each filter performs the same operations in the same order as one point at a time.
+constexpr unsigned GoertzelBlock = 16; // Points per pass: 64 bytes of stack.
+template <unsigned Lanes>
+__attribute__((always_inline)) inline void goertzelLanes(const float *x, unsigned n, const float *coefficients,
+                                                         float *s1, float *s2) {
+    float c[Lanes], a[Lanes], b[Lanes];
+#pragma GCC unroll 4
+    for (unsigned l = 0; l < Lanes; ++l) { c[l] = coefficients[l]; a[l] = s1[l]; b[l] = s2[l]; }
+    for (unsigned j = 0; j < n; ++j) {
+        const float v = x[j];
+#pragma GCC unroll 4
+        for (unsigned l = 0; l < Lanes; ++l) { const float s = v + c[l] * a[l] - b[l]; b[l] = a[l]; a[l] = s; }
+    }
+#pragma GCC unroll 4
+    for (unsigned l = 0; l < Lanes; ++l) { s1[l] = a[l]; s2[l] = b[l]; }
+}
+__attribute__((noinline)) void goertzel(const float *x, unsigned n, const float *coefficients, float *s1, float *s2,
+                                        unsigned filters) {
+    unsigned k = 0;
+    for (; k + 4 <= filters; k += 4) goertzelLanes<4>(x, n, coefficients + k, s1 + k, s2 + k);
+    switch (filters - k) {
+    case 3: goertzelLanes<3>(x, n, coefficients + k, s1 + k, s2 + k); break;
+    case 2: goertzelLanes<2>(x, n, coefficients + k, s1 + k, s2 + k); break;
+    case 1: goertzelLanes<1>(x, n, coefficients + k, s1 + k, s2 + k); break;
+    default: break;
+    }
+}
 } // namespace
 void ToneEstimate::begin(uint32_t samples, double mean) {
     // Reset in place: `*this = {}` built a 1 KiB temporary on the stack first (the Trigger Midpoint
@@ -125,12 +154,15 @@ bool ToneEstimate::step(const FrameView &frame, Channel channel, uint32_t &budge
         budget -= n * weight - credit_; credit_ = 0;
         const float mean = float(mean_);
         const unsigned filters = filters_;
-        float energy = 0;
-        frame.cursor(channel, start_ + at_).run(n, [&](int16_t code) {
+        float energy = 0, block[GoertzelBlock];
+        unsigned filled = 0;
+        frame.cursor(channel, start_ + at_).run(n, [&](int16_t code) __attribute__((always_inline)) {
             const float x = code - mean;
             energy += x * x;
-            for (unsigned k = 0; k < filters; ++k) { const float s = x + coefficients_[k] * s1_[k] - s2_[k]; s2_[k] = s1_[k]; s1_[k] = s; }
+            block[filled] = x;
+            if (++filled == GoertzelBlock) { goertzel(block, filled, coefficients_, s1_, s2_, filters); filled = 0; }
         });
+        if (filled) goertzel(block, filled, coefficients_, s1_, s2_, filters);
         energy_ += energy;
         at_ += n;
         if (at_ < length_) return false;

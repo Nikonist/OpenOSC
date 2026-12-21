@@ -26,5 +26,21 @@ public:
             result.first=std::max(result.first,(lanes[lane]-wordsPerBank-1)*4+lane+1);
         return result.end>=result.first ? result : Window{};
     }
+    // Stopping a packed DMA stream can flush a partly filled word with padding.
+    // Only complete words are new data, but the whole last word can overwrite
+    // old data on wrap. Bound the two ends of the record independently.
+    static Window packedWindow(const uint64_t (&lanes)[4], uint32_t capacity, unsigned pack) {
+        if ((pack != 2 && pack != 4) || capacity % pack) return {};
+        const uint64_t mask = pack - 1;
+        uint64_t written[4], complete[4];
+        for (unsigned i = 0; i < 4; ++i) {
+            if (lanes[i] > (UINT64_MAX - 3) / 4) return {};
+            complete[i] = lanes[i] & ~mask;
+            written[i] = (lanes[i] + mask) & ~mask;
+        }
+        auto result = window(written, capacity);
+        result.end = std::min(result.end, prefix(complete));
+        return result.end >= result.first ? result : Window{};
+    }
 };
 } // namespace openosc::scope

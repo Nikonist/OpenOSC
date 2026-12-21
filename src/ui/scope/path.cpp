@@ -70,6 +70,7 @@ void Path::gap() {
         return;
     if (count_ == 64)
         flush(false);
-    points_[count_++] = {LV_DRAW_LINE_POINT_NONE, LV_DRAW_LINE_POINT_NONE};
+    auto &point = points_[count_++];
+    point.x = point.y = LV_DRAW_LINE_POINT_NONE;
 }
 } // namespace openosc::plot

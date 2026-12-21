@@ -1,3 +1,4 @@
+#include "openosc/gd32h737/hot_code.h"
 #include "openosc/instrument/data_access.hpp"
 #include "openosc/generator/control_bits.hpp"
 #include "openosc/platform/control_latch.hpp"
@@ -48,7 +49,7 @@ bool DataAccess::referenceAllowed() const {
     return generator::ReferencePolicy::allowed({referenceOutputEnabled_, initialized_, active_, stopping_, clockSuspended_,
                                                 scopeEnabled(), zeroBusy(), serial_.enabled()});
 }
-void DataAccess::serviceStreams(uint32_t now) {
+OPENOSC_GD32_HOT_CODE("service") void DataAccess::serviceStreams(uint32_t now) {
     timeUs_ += uint64_t(uint32_t(now - previousTick_)) * 1000;
     previousTick_ = now;
     StorageAdmission::service(now); // A NOR SPI stop that failed is tried again: the barrier goes once it holds.

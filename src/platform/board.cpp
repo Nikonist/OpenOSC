@@ -1,3 +1,4 @@
+#include "openosc/gd32h737/hot_code.h"
 #include "openosc/platform/board.hpp"
 #include "openosc/platform/clocks.hpp"
 #include "openosc/platform/control_latch.hpp"
@@ -104,7 +105,7 @@ void Board::delay(uint32_t ms) {
     while (milliseconds() - start < ms) service();
 }
 }
-extern "C" void SysTick_Handler() {
+extern "C" OPENOSC_GD32_HOT_CODE("service") void SysTick_Handler() {
     HAL_IncTick();
 #ifdef OPENOSC_APPLICATION
     openosc::InputService::tick(HAL_GetTick());

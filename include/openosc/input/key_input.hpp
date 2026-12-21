@@ -10,6 +10,10 @@ struct TimedKeyEvents { KeyEvents events; uint32_t at=0; };
 class KeyInput {
 public:
     static constexpr uint32_t Capacity=128;
+    using Queue = TimedKeyEvents[Capacity];
+#ifdef OPENOSC_GD32H737
+    explicit constexpr KeyInput(Queue& queue) : queue_(queue) {}
+#endif
     void reset(uint32_t keys,uint32_t now) {
         gestures_=KeyGestures{}; gestures_.poll(keys,now);
         written_=read_=0; keys_=keys; activity_=false; dropped_=0; holding_=false;
@@ -48,7 +52,11 @@ public:
     uint32_t dropped() { return dropped_.exchange(0,std::memory_order_acq_rel); }
 private:
     KeyGestures gestures_;
-    TimedKeyEvents queue_[Capacity];
+#ifdef OPENOSC_GD32H737
+    Queue& queue_;
+#else
+    Queue queue_;
+#endif
     std::atomic<uint32_t> written_{0},read_{0},keys_{0},dropped_{0},holdMs_{0};
     std::atomic<bool> activity_{false},holding_{false};
 };

@@ -41,10 +41,16 @@ void CaptureDma::freezeRecord() {
         }
         capture_dma::releaseRequest(lane); // Its stream reads EN 0 with its FIFO flushed.
         lanes[lane]+=DmaLaneProgress::drained(remaining[lane],stream->NDTR,buffer_.segmentTransfers);
+#ifndef OPENOSC_GD32H737
         // Packed bytes reach RAM in pairs: a trailing odd byte may still be in the FIFO.
         if (buffer_.format==SampleFormat::Bytes) lanes[lane]&=~uint64_t(1);
+#endif
     }
+#ifdef OPENOSC_GD32H737
+    stopped_=CircularProgress::packedWindow(lanes,buffer_.laneTransfers,buffer_.words() ? 2 : 4);
+#else
     stopped_=CircularProgress::window(lanes,buffer_.laneTransfers);
+#endif
     if (buffer_.split()) {
         uint32_t served[4]{};
         if (!history_.finish(served)) { // The copies' phase, read from stopped MDMA channels.

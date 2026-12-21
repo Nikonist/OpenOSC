@@ -11,13 +11,14 @@ namespace openosc::ui {
 struct ProfileGlyph {
     static constexpr int Width = 5, Height = 7;
 #ifdef OPENOSC_GD32H737
-    // Numeric markers match the order of the four GD32 clock plans.
-    static constexpr char Letters[] = {'1', '2', '3', '4'};
+    // Numeric markers match the order of the five GD32 clock plans.
+    static constexpr char Letters[] = {'1', '2', '3', '4', '5'};
     static constexpr uint8_t Rows[][Height] = {
         {4, 12, 4, 4, 4, 4, 14},
         {14, 17, 1, 2, 4, 8, 31},
         {30, 1, 1, 14, 1, 1, 30},
         {2, 6, 10, 18, 31, 2, 2},
+        {31, 16, 16, 30, 1, 1, 30},
     };
 #else
     static constexpr char Letters[] = {'L', 'M', 'H'};

@@ -10,10 +10,16 @@
 namespace openosc {
 namespace {
 // The only contents the guard writes; anything else is not a valid guard file (Pending).
-static_assert(GuardedRunMode == 1 || GuardedRunMode == 2);
-constexpr const char *Starting = GuardedRunMode == 1 ? R"({"profile":1,"state":"starting"})" : R"({"profile":2,"state":"starting"})";
-constexpr const char *Confirmed = GuardedRunMode == 1 ? R"({"profile":1,"state":"ok"})" : R"({"profile":2,"state":"ok"})";
-constexpr const char *Stopped = GuardedRunMode == 1 ? R"({"profile":1,"state":"stopped"})" : R"({"profile":2,"state":"stopped"})";
+static_assert(GuardedRunMode < 10);
+template <size_t N> struct GuardRecord {
+    char text[N]{};
+    constexpr GuardRecord(const char (&json)[N]) {
+        for (size_t i = 0; i < N; ++i) text[i] = json[i] == '#' ? char('0' + GuardedRunMode) : json[i];
+    }
+};
+constexpr GuardRecord Starting{R"({"profile":#,"state":"starting"})"};
+constexpr GuardRecord Confirmed{R"({"profile":#,"state":"ok"})"};
+constexpr GuardRecord Stopped{R"({"profile":#,"state":"stopped"})"};
 bool equal(const char *json, size_t bytes, const char *text) { return bytes == std::strlen(text) && !std::memcmp(json, text, bytes); }
 } // namespace
 
@@ -26,7 +32,7 @@ BootGuard::State BootGuard::read() {
     case JsonFiles::ReadResult::StorageError: return State::Unreadable;
     case JsonFiles::ReadResult::BadSize: return State::Pending;
     case JsonFiles::ReadResult::Complete:
-        return equal(json, bytes, Confirmed) || equal(json, bytes, Stopped) ? State::Clear : State::Pending;
+        return equal(json, bytes, Confirmed.text) || equal(json, bytes, Stopped.text) ? State::Clear : State::Pending;
     case JsonFiles::ReadResult::Missing: break;
     }
     // No current file: only a previous one means a write was cut between its renames.
@@ -40,9 +46,9 @@ bool BootGuard::write(const char *text) {
     return fs_.mounted() && storage::ensureDirectory(storage::Layout::Settings) == FR_OK &&
            JsonFiles::write(storage::Layout::BootGuardFile, text, std::strlen(text));
 }
-bool BootGuard::arm() { return write(Starting); }
-bool BootGuard::confirm() { return write(Confirmed); }
-bool BootGuard::stop() { return write(Stopped); }
+bool BootGuard::arm() { return write(Starting.text); }
+bool BootGuard::confirm() { return write(Confirmed.text); }
+bool BootGuard::stop() { return write(Stopped.text); }
 
 BootGuard::Start BootGuard::start(uint32_t requested, Setting &setting) {
     constexpr TextId Unavailable = TextId::BootGuardUnavailable, None = TextId::Count;

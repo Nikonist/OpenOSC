@@ -339,7 +339,8 @@ void MassStorage::dataOut(uint8_t ep, uint32_t size) {
 }
 
 void MassStorage::dataIn(uint8_t ep) {
-    if (ep != In) return;
+    // Completion carries the endpoint number, without the IN direction bit.
+    if (ep != (In & 0x7f)) return;
     switch (state_) {
     case State::DataIn:
         residue_ -= chunk_;

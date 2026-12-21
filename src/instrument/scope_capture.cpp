@@ -1,3 +1,4 @@
+#include "openosc/gd32h737/hot_code.h"
 #include "openosc/instrument/data_access.hpp"
 #include "openosc/calibration/channel_scale.hpp"
 #include "openosc/acquisition/interleave.hpp"
@@ -346,12 +347,14 @@ void DataAccess::observeInterleave(const scope::FrameView &frame) {
     const bool known=part.valid() && summary.valid && summary.hasFrequency && summary.frequencyHz>0 && 2*summary.frequencyHz<rate;
     interleave_.observe(known,known ? uint32_t(summary.frequencyHz+.5) : 0);
 }
-// Two channels at a rate above half the full rate take the compact geometry (every lane in AHB) up
-// to 128K and the split one (every lane in AHB, the older words copied to AXI SRAM by the MDMA) for
-// 256K and 512K; below half the full rate the standard one keeps the whole budget, and 64K two
-// channels stay balanced.
 scope::AcquisitionArena::Geometry DataAccess::recordGeometry() const {
     using Arena=scope::AcquisitionArena;
+#ifdef OPENOSC_GD32H737
+    // The GD32 uses the same packed DMA layout at every rate.
+    return Arena::Geometry::Standard;
+#else
+    // STM32 uses compact or split rings above half the full rate to keep
+    // capture DMA in AHB. At lower rates 64K dual-channel stays balanced.
     const uint32_t budget = recordBufferBudget();
     if (interleaving(request_)) return Arena::interleavedGeometry(budget);
     if (request_.trigger.videoSearchMs()) return Arena::Geometry::Standard;
@@ -365,6 +368,7 @@ scope::AcquisitionArena::Geometry DataAccess::recordGeometry() const {
                                                 scope::SamplePlan::FullSpeedHeadroom, 1, request_.windowPoints()) &&
                     plan.rate.value()>half;
     return Arena::geometry(request_.recordPoints,ch1,ch2,fast);
+#endif
 }
 #ifdef OPENOSC_INTERLEAVE_PROBE
 scope::InterleaveProbe::Inputs DataAccess::probeInputs(const ScopeRequest &r) const {
@@ -465,6 +469,15 @@ bool DataAccess::describeNext(scope::FrameMetadata &metadata) {
     metadata=next;
     return true;
 }
+#ifdef OPENOSC_GD32H737
+bool DataAccess::pauseForScreenshot(bool pause) {
+    if (pause == screenshotPaused_) return true;
+    if (pause && (holdPending_ || internalCapture() ||
+                  (capture_.state() == scope::FrameMailbox::State::Capturing && !stopCapture(false)))) return false;
+    screenshotPaused_ = pause;
+    return true;
+}
+#endif
 bool DataAccess::stopCapture(bool stopClock) {
     if (!capture_.stop(stopClock)) return false;
     releaseCaptureRegion();
@@ -559,6 +572,9 @@ bool DataAccess::startCapture() {
     // A NOR SPI transfer is admitted (StorageAdmission): its end or a later poll starts this capture,
     // as a capture waiting for memory. Held back by SPI streams whose stop was not proven, the
     // instrument reads HardwareError until the retry proves it (the start then reports Ok).
+#ifdef OPENOSC_GD32H737
+    if (screenshotPaused_) { captureWaiting_ = true; return false; }
+#endif
     if (StorageAdmission::active()) {
         if (StorageAdmission::stuck()) status_ = DataStatus::HardwareError;
         captureWaiting_ = true; return false;
@@ -728,7 +744,7 @@ void DataAccess::holdScopeCore(bool hold) {
 }
 // Single detection, HOLD, and publication of a finished record where it lies: the store takes
 // over its arena region and the capture is free to start again in other memory.
-void DataAccess::serviceScopeFrames(uint32_t now) {
+OPENOSC_GD32_HOT_CODE("service") void DataAccess::serviceScopeFrames(uint32_t now) {
     serviceInterleaveOffset(now); // Its deadline and its conditions, before a record is inspected.
     // Every published frame is inspected once, also when a foreground reader (the asynchronous view,
     // its readout, USB) took it before this pass: Single must not wait for a frame nobody has read.

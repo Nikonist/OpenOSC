@@ -83,8 +83,8 @@ public:
     enum Region : uint8_t { SlotA = 1, SlotB = 2, RollCapture = 4, RollSnapshot = 8, Trial = 16 };
     static constexpr uint8_t Slots = SlotA | SlotB, Roll = RollCapture | RollSnapshot;
     // Standard: the four lanes in banks 0-3. Balanced (two channels only): two lanes in AHB and two
-    // in AXI SRAM, one of each per DMA controller (planned at the full rate, see fullRate); only the
-    // 64K budget below half the full rate takes it now. Split (two channels only, one slot): every lane
+    // in AXI SRAM, one of each per DMA controller (planned at the full rate, see fullRate); STM32
+    // uses it for the 64K budget below half the full rate. Split (two channels only, one slot): every lane
     // rings through a quarter of bank 0 and the MDMA keeps its older words in a quarter of banks 1-3,
     // so the capture DMA writes only AHB SRAM; whatever the budget, the ring is the whole arena and the
     // record holds the budget's points (at most HistorySchedule::capacity less the stop headroom). Compact
@@ -95,24 +95,22 @@ public:
     enum class Geometry : uint8_t { Standard, Balanced, Split, Compact };
     static constexpr uint32_t SplitCopyTransfers = 128; // HistorySchedule block: 256 bytes of a lane.
     static unsigned slots(uint32_t budget, Geometry geometry = Geometry::Standard);
-    // The geometry of a record: `fast` when its plan needs more than half the full rate. Two fast
-    // channels take Compact up to one bank and Split above it (on the STM32H7B0 256K and 512K: Balanced
-    // held at most 131072 points per channel, half of the 512K budget; on the GD32H737 every budget).
+    // On STM32 two channels above half the full rate take Compact up to one bank and Split
+    // above it. GD32 uses single 32-bit writes into Standard slots.
     // On the ZT703S at 280 MHz the 512K split ring kept 258592 points per channel at 140 MS/s for 300 s
-    // with a clean stop (HIL 2026-11-11, candidate17 local1); 256K, the 200/320 MHz profiles and the
-    // GD32H737 are not measured on the device.
+    // with a clean stop (HIL 2026-11-11, candidate17 local1).
     static Geometry geometry(uint32_t budget, bool ch1, bool ch2, bool fast);
-    // An interleaved CH1 record (always at the full word rate): every lane in AHB, as two fast channels.
-    static Geometry interleavedGeometry(uint32_t budget) { return budget <= BankBytes ? Geometry::Compact : Geometry::Split; }
+    // Interleaved CH1 uses the same word transfers as two fast channels.
+    static Geometry interleavedGeometry(uint32_t budget) { return geometry(budget, true, true, true); }
     // The capture layout of a record budget in one slot; false for an unlisted budget or no channel.
     // A balanced ring holds at most BankBytes points per channel, a compact one BankBytes / 2; the plan
     // keeps within it.
     // `interleaved`: CH1 alone as InterleavedWords (ch1 only): the budget's points in half as many
-    // words, laid out as two channels' words of the same budget (Compact up to one bank, else Split).
+    // words, laid out as two fast channels of the same budget.
     static bool record(uint32_t budget, bool ch1, bool ch2, unsigned slot, CaptureBuffer &out,
                        Geometry geometry = Geometry::Standard, bool interleaved = false);
-    // Whether the plan may take the full rate (timer clock / 2) in this buffer: bytes, or two channels
-    // with a lane in AHB on each DMA controller. This is a planning threshold, not a guarantee. Each
+    // GD32 record slots support packed writes. On STM32 the full-rate plan needs byte samples
+    // or a lane in AHB on each DMA controller. This is a planning threshold. Each
     // controller has one memory port for all its streams, and a word lane's FIFO has room for only
     // about 4 requests past its burst threshold (~114 ns at 140 MS/s), so a stalled write of any
     // stream on that controller can overrun the others (FE). On the ZT703S at 140 MS/s (HIL

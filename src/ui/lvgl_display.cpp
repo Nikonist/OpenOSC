@@ -7,21 +7,56 @@
 #include "openosc/platform/interrupts.hpp"
 #include "openosc/ui/render_idle.hpp"
 #include <cstring>
+#ifdef OPENOSC_GD32H737
+#include "openosc/gd32h737/frame_copy.hpp"
+#include "src/draw/lv_draw_buf_private.h"
+#endif
 
 extern "C" void lv_draw_dma2d_interrupt_handler(void); // vendor/lvgl dma2d (LV_DRAW_DMA2D_ASYNC_NO_OS).
 
 namespace openosc {
 namespace {
 alignas(64) uint16_t framebuffers[2][Display::Width * Display::Height] __attribute__((section(".framebuffer")));
+#ifdef OPENOSC_GD32H737
+lv_draw_buf_copy_cb_t defaultCopy;
+void syncFrame(lv_draw_buf_t *dest, const lv_area_t *area, const lv_draw_buf_t *src, const lv_area_t *sourceArea) {
+    const auto isFrame = [](const void *data) { return data == framebuffers[0] || data == framebuffers[1]; };
+    // LVGL direct mode mirrors last frame's dirty rectangles before drawing.
+    // Keep the default handler for other buffers, formats and small copies.
+    constexpr uint32_t stride = Display::Width * sizeof(uint16_t);
+    if (area && area == sourceArea && isFrame(dest->data) && isFrame(src->data) && src->data != dest->data &&
+        area->x1 >= 0 && area->y1 >= 0 && area->x2 >= area->x1 && area->y2 >= area->y1 &&
+        area->x2 < int(Display::Width) && area->y2 < int(Display::Height) &&
+        dest->header.stride == stride && src->header.stride == stride) {
+        const uint32_t offset = area->y1 * stride + area->x1 * sizeof(uint16_t);
+        const uint32_t bytes = lv_area_get_width(area) * sizeof(uint16_t);
+        const uint32_t rows = lv_area_get_height(area);
+        if (bytes >= 64 && bytes * rows >= 1024 &&
+            gd32::FrameCopy::transfer(dest->data + offset, src->data + offset, bytes, rows, stride - bytes)) return;
+    }
+    defaultCopy(dest, area, src, sourceArea);
+}
+#endif
+// The DMA2D, or the GD32H737's IPA at its address: its clock comes from here before lv_init, which
+// leaves it alone on the GD32 (LV_DRAW_DMA2D_EXTERNAL_CLOCK). The reset also restores the IPA scaler.
 void resetRenderer() {
     __HAL_RCC_DMA2D_CLK_ENABLE();
     __HAL_RCC_DMA2D_FORCE_RESET(); __HAL_RCC_DMA2D_RELEASE_RESET();
     HAL_NVIC_ClearPendingIRQ(DMA2D_IRQn);
 }
-// Share AXI with USB DMA, acquisition snapshots and LTDC during full redraws. Short gaps let panel
-// redraws take the 3.3 V rail below USB33RDY and drop the USB bus (6 per 100 open/close cycles
-// with 8 clocks, 0 per 340 with 200). LVGL zeroes AMTCR at its start, a reset as well.
-void shareBus() { DMA2D->AMTCR = (200U << DMA2D_AMTCR_DT_Pos) | DMA2D_AMTCR_EN; }
+void shareBus() {
+    // LVGL and peripheral resets clear the pacing register. Leave gaps for
+    // acquisition and scanout and limit peak current during full redraws.
+#ifdef OPENOSC_GD32H737
+    // IPA_ITCTL has the same layout. 64 AHB clocks improved capture rate
+    // on ZT706S; 32 and 16 clocks showed no further gain in the same test.
+    constexpr uint32_t gapClocks = 64;
+#else
+    // At 8 clocks the STM32's rail fell below USB33RDY in 6 of 100 menu cycles.
+    constexpr uint32_t gapClocks = 200;
+#endif
+    DMA2D->AMTCR = (gapClocks << DMA2D_AMTCR_DT_Pos) | DMA2D_AMTCR_EN;
+}
 // FrameFlip's view of the LTDC.
 class Ltdc final : public FrameFlip::Port {
 public:
@@ -82,6 +117,10 @@ bool LvglDisplay::initialize() {
     std::memset(back, 0, sizeof framebuffers[0]);
     flip_.attach(ltdc, front);
     lv_init();
+#ifdef OPENOSC_GD32H737
+    auto &copy = lv_draw_buf_get_handlers()->buf_copy_cb;
+    if (copy != syncFrame) { defaultCopy = copy; copy = syncFrame; }
+#endif
     // Completion is the START bit, read in the main context; the IRQ clears flags, notes errors
     // and requests a dispatch. Below acquisition (5) and USB (4).
     Interrupts::attach(DMA2D_IRQn, lv_draw_dma2d_interrupt_handler, 8);
@@ -151,6 +190,7 @@ void LvglDisplay::flush(lv_display_t* display, const lv_area_t*, uint8_t* pixels
     auto& self = *static_cast<LvglDisplay*>(lv_display_get_user_data(display));
     if (!lv_display_flush_is_last(display)) { lv_display_flush_ready(display); return; } // Direct mode: drawn in place.
     __DSB();
+    ++self.presented_;
     self.flip_.present(pixels, Board::milliseconds()); // flush_ready when the flip is done (complete).
 }
 // LVGL must have the flip done before it draws into the other buffer (lv_refr_now).

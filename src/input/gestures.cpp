@@ -1,10 +1,11 @@
+#include "openosc/gd32h737/hot_code.h"
 #include "openosc/input/gestures.hpp"
 #include "openosc/platform/input.hpp"
 
 namespace openosc {
 static_assert(KeyGestures::PressKeys == Keypad::AutoRange, "press: AUTO/RANGE only");
 static_assert(Keypad::Relative < (1U << 16) && sizeof(KeyEvents) == 14, "every key in KeyEvents::Mask, no padding");
-KeyEvents KeyGestures::poll(uint32_t keys, uint32_t now) {
+OPENOSC_GD32_HOT_CODE("service") KeyEvents KeyGestures::poll(uint32_t keys, uint32_t now) {
     KeyEvents events;
     uint32_t pressedNow = 0; // Keys whose debounced press began in this poll.
     for (unsigned i = 0; i < sizeof buttons_ / sizeof *buttons_; ++i) {

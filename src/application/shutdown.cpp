@@ -51,7 +51,12 @@ public:
 #endif
     }
     bool screenshotBusy() override { return a_.shots_.busy(); }
-    void cancelScreenshot() override { a_.shots_.cancel(); }
+    void cancelScreenshot() override {
+        a_.shots_.cancel();
+#ifdef OPENOSC_GD32H737
+        a_.data_.pauseForScreenshot(false);
+#endif
+    }
     bool saveTheme() override { SettingsStore files(a_); return a_.saves_.flushTheme(files); }
     // The user's last confirmed output first (a confirmed OUTP ON in the same batch); the stop that follows
     // (stopInstruments) is the instrument's own and changes nothing kept.

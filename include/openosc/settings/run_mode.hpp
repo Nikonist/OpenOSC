@@ -14,12 +14,12 @@ struct RunMode {
     constexpr uint32_t maximumSampleRate() const { return timerHz() / adcDivider; }
 };
 #ifdef OPENOSC_GD32H737
-// PLL0P = HXTAL / 5 x N. Period 3 gives a 33/67 % clock at the highest rate.
+// PLL0P = HXTAL / 5 x N. All peak rates use a symmetric two-tick ADC clock.
 inline constexpr RunMode RunModes[] = {
-    {400000000, 80, 2}, {600000000, 120, 3}, {480000000, 96, 2}, {560000000, 112, 2}
+    {400000000, 80, 2}, {500000000, 100, 2}, {480000000, 96, 2}, {560000000, 112, 2}, {600000000, 120, 2}
 };
-inline constexpr uint32_t GuardedRunMode = 1; // Experimental 600/100, asymmetric ADC clock.
-inline constexpr uint32_t OverclockedRunMode = UINT32_MAX; // All four CPU clocks are rated.
+inline constexpr uint32_t GuardedRunMode = 4; // Highest ADC clock.
+inline constexpr uint32_t OverclockedRunMode = UINT32_MAX; // All CPU clocks are rated.
 #else
 inline constexpr uint32_t OverclockedRunMode = 2;
 inline constexpr uint32_t GuardedRunMode = OverclockedRunMode;
@@ -61,9 +61,9 @@ constexpr uint32_t interleaveDividerAt(uint32_t timerHz) {
     return (adcDividerAt(timerHz) + 1u) & ~1u;
 }
 #ifdef OPENOSC_GD32H737
-static_assert(RunModes[0].maximumSampleRate() == 100000000 && RunModes[1].maximumSampleRate() == 100000000 &&
-              RunModes[2].maximumSampleRate() == 120000000 && RunModes[3].maximumSampleRate() == 140000000);
-static_assert(interleaveDividerAt(RunModes[1].timerHz()) == 4);
+static_assert(RunModes[0].maximumSampleRate() == 100000000 && RunModes[1].maximumSampleRate() == 125000000 &&
+              RunModes[2].maximumSampleRate() == 120000000 && RunModes[3].maximumSampleRate() == 140000000 &&
+              RunModes[GuardedRunMode].maximumSampleRate() == 150000000);
 #else
 constexpr bool validRunModes() {
     for (const auto &mode : RunModes)

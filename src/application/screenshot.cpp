@@ -10,13 +10,21 @@ void ApplicationController::startScreenshot(uint32_t now) {
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgScreenshotAcquisitionBusy),now);
         return;
     }
+#ifdef OPENOSC_GD32H737
+    if (!data_.pauseForScreenshot(true)) {
+        view_.notify(Tooltip::Unavailable, tr(TextId::MsgScreenshotAcquisitionBusy), now);
+        return;
+    }
+#endif
     screenLease_.revoke(); // An idle stream's buffer is taken: its late reads are refused.
     view_.dismissNotice(ApplicationView::Notice::ScreenshotSaved);
     lv_refr_now(nullptr);
     display_.settle(); // The frame just drawn is on screen: front() is it.
-    auto *snapshot=screenshot::previewMemory();
-    std::memcpy(snapshot,display_.frame(),BmpImage::PixelBytes);
+    auto *snapshot=screenshot::snapshotFrame(display_.frame());
     if (!shots_.start(snapshot,data_.scopeArena())) {
+#ifdef OPENOSC_GD32H737
+        data_.pauseForScreenshot(false);
+#endif
         if (imageShowing_) loadImage(now);
         view_.notify(Tooltip::Critical, shots_.error(),now); return;
     }
@@ -33,6 +41,9 @@ void ApplicationController::startScreenshot(uint32_t now) {
 }
 [[gnu::noinline]] void ApplicationController::finishScreenshot(uint32_t now) {
     if (imageShowing_) loadImage(now);
+#ifdef OPENOSC_GD32H737
+    data_.pauseForScreenshot(false);
+#endif
     if (!shots_.succeeded()) {
         view_.notify(Tooltip::Critical, shots_.error(), now);
         return;

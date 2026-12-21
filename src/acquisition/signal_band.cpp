@@ -1,3 +1,4 @@
+#include "openosc/gd32h737/hot_code.h"
 #include "openosc/acquisition/analysis.hpp"
 #include <algorithm>
 #include <cmath>
@@ -14,7 +15,7 @@ template <class Before> void keep(int16_t (&values)[BandEstimate::Outliers + 1],
     values[at] = value;
 }
 } // namespace
-void BandEstimate::add(int16_t low, int16_t high) {
+OPENOSC_GD32_HOT_CODE("main") void BandEstimate::add(int16_t low, int16_t high) {
     if (!units_++) { low_ = low; high_ = high; }
     low_ = std::min(low_, low); high_ = std::max(high_, high);
     keep(lows_, kept_, low, [](int16_t a, int16_t b) { return a < b; });

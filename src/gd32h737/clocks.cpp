@@ -49,12 +49,12 @@ constexpr unsigned Usart0Shift = 0, PerShift = 14, Pll2RDivShift = 16, Usart1Shi
 constexpr uint32_t TimerSel = 1u << 24;
 // RCU_ADDCTL0 / RCU_ADDCTL1
 constexpr uint32_t Ck48mIrc48m = 1u << 0, Pll48mPll2P = 1u << 1, Irc48mEn = 1u << 16, Irc48mStable = 1u << 17;
-constexpr uint32_t Lpirc4mStable = 1u << 1, UsbPll0En = 1u << 28, UsbPll0Stable = 1u << 29;
+constexpr uint32_t Lpirc4mStable = 1u << 1, UsbPll0Stable = 1u << 29;
 constexpr unsigned Irc64mDivShift = 16;
 // RCU_USBCLKCTL (USBHS0) and RCU_PLLUSBCFG (PLLUSBHS0)
 constexpr uint32_t Usbhs0Sel60M = 1u << 1, UsbPll0Irc48m = 1u << 3, Usbhs0SoftwareSelect = 1u << 4;
 constexpr unsigned Usbhs048mShift = 5, Usbhs0PscShift = 16, UsbPredvShift = 0, UsbDvShift = 4, UsbMfShift = 8;
-constexpr uint32_t Usb48mFromUsbPll = 1;
+constexpr uint32_t Usb48mFromPll1Q = 2;
 // RCU_CFG5, RCU_BDCTL, RCU_APB4EN
 constexpr unsigned Spi3Shift = 12;
 constexpr uint32_t LxtalStable = 1u << 1, PmuEn = 1u << 4;
@@ -91,19 +91,22 @@ static_assert(validClockPlans(), "Check PLL0, AHB and APB clock limits");
 Register &sramCfg1() { return *reinterpret_cast<Register *>(0x58000468u); }
 constexpr uint32_t TcmWaitState = 1u; // Required above 350 MHz, datasheet table 4-6.
 
-// PLL2 for the TLI pixel clock (the STM32 build's LCD 20 MHz): 5 MHz x 96 = 480 MHz, R / 12 = 40 MHz,
-// PLL2RDIV / 2 = 20 MHz. Its Q (480 / 10 = 48 MHz) is set but not enabled.
-constexpr uint32_t Pll2N = 96, Pll2P = 10, Pll2Q = 10, Pll2R = 12, Pll2RDivCode = 0; // PLL2RDIV 00: / 2.
+// Only PLL2R feeds TLI. The GD32 ZT706S application uses the tested 30 MHz
+// panel clock. Recovery and the GD32 ZT703S use 20 MHz.
+constexpr uint32_t Pll2N = 96;
+#if defined(OPENOSC_APPLICATION) && OPENOSC_BOARD == 706
+constexpr uint32_t Pll2R = 8, DisplayClockHz = 30000000u;
+#else
+constexpr uint32_t Pll2R = 12, DisplayClockHz = 20000000u;
+#endif
+constexpr uint32_t Pll2P = 10, Pll2Q = 10, Pll2RDivCode = 0; // PLL2RDIV 00: / 2.
 constexpr uint64_t Pll2Vco = uint64_t(Reference) * Pll2N;
 static_assert(Pll2Vco >= VcoMinimum && Pll2Vco <= VcoMaximum, "PLL2 wide VCO range");
-static_assert(Pll2Vco % (Pll2R * 2) == 0 && Pll2Vco / Pll2R / 2 == 20000000u, "TLI pixel clock 20 MHz");
-// PLLUSBHS0 for USBHS0's 48 MHz: HXTAL / 5 = 5 MHz (its input 4-30 MHz) x 96 = 480 MHz (its only VCO,
-// datasheet table 4-28; also the embedded PHY's 60 MHz source), USBHS0DV / 10 (code 4) = 48 MHz.
-constexpr uint32_t UsbPredv = 5, UsbMf = 96, UsbDvCode = 4;
-constexpr uint32_t UsbPllInput = Hxtal / UsbPredv, UsbPllOutput = UsbPllInput * UsbMf;
-static_assert(Hxtal % UsbPredv == 0 && UsbPllInput >= 4000000u && UsbPllInput <= 30000000u, "PLLUSBHS0 input range");
-static_assert(UsbMf >= 16 && UsbMf <= 127 && UsbPllOutput == 480000000u, "PLLUSBHS0 runs at 480 MHz");
-static_assert(UsbPllOutput / (2 * (UsbDvCode + 1)) == 48000000u, "USBHS0 needs exactly 48 MHz");
+static_assert(Pll2Vco == uint64_t(DisplayClockHz) * Pll2R * (2u << Pll2RDivCode), "TLI pixel clock");
+// Use the crystal-referenced PLL1Q for USB FS. The dedicated USBHS0
+// PLL does not lock on the modified ZT706S with the stock oscillator.
+constexpr uint32_t UsbN = 96, UsbQ = 10;
+static_assert(Reference * UsbN == 48000000u * UsbQ, "USBHS0 needs exactly 48 MHz");
 
 uint32_t irc64mDiv() {
     return rcu(Rcu::Ctl) & Rcu::Irc64mStable ? Irc64m >> field(rcu(Rcu::AddCtl1), Rcu::Irc64mDivShift, 2) : 0;
@@ -344,8 +347,8 @@ bool ClockControl::configure(bool keepBootDisplay) {
     if (Clocks::spi3() != tree.apb2 || Clocks::usart(2) != tree.apb1 ||
         Clocks::usart(5) != tree.apb2 || Clocks::clock48() != 48000000u) return false;
 #ifdef OPENOSC_APPLICATION
-    // Recovery has already configured PLL2 if it handed us a live logo.
-    if (!keepBootDisplay && !configureDisplayClock()) return false;
+    // The Recovery logo arrives scanning at 20 MHz.
+    if ((!keepBootDisplay || Clocks::tli() != DisplayClockHz) && !configureDisplayClock()) return false;
 #else
     (void)keepBootDisplay;
 #endif
@@ -361,34 +364,29 @@ bool ClockControl::configureDisplayClock() {
                            field(value, 24, 7) + 1 == Pll2R && field(rcu(Rcu::Cfg1), Rcu::Pll2RDivShift, 2) == Pll2RDivCode &&
                            !(rcu(Rcu::PllFraction[2]) & Rcu::FractionOn);
     if (!pll2Ready) {
+        // Pause an inherited scan during the PLL change. Keep the panel
+        // geometry and framebuffer so the boot logo can resume afterwards.
+        const bool scanning = __HAL_RCC_LTDC_IS_CLK_ENABLED() && (LTDC->GCR & LTDC_GCR_LTDCEN);
+        if (scanning) LTDC->GCR &= ~LTDC_GCR_LTDCEN;
         if (!pllOff(2) || !pllInput(2)) return false;
         pllDividers(2, Pll2N, Pll2P, Pll2Q, Pll2R, Rcu::rOn(2));
         auto &cfg1 = rcu(Rcu::Cfg1);
         cfg1 = (cfg1 & ~mask(Rcu::Pll2RDivShift, 2)) | place(Pll2RDivCode, Rcu::Pll2RDivShift, 2);
         if (!pllOn(2)) return false;
+        if (scanning) LTDC->GCR |= LTDC_GCR_LTDCEN;
     }
-    return gd32h737::Clocks::tli() == 20000000u;
+    return gd32h737::Clocks::tli() == DisplayClockHz;
 }
 bool gd32h737::Clocks::configureUsb() {
-    // USBHS0 48 MHz from PLLUSBHS0 (HXTAL), selected by software (USBHS0SWEN, USBHS0SEL 48M).
-    const uint32_t usbConfig = place(UsbPredv, Rcu::UsbPredvShift, 4) | place(UsbDvCode, Rcu::UsbDvShift, 3) |
-                               place(UsbMf, Rcu::UsbMfShift, 7);
-    const uint32_t usbFields = mask(Rcu::UsbPredvShift, 4) | mask(Rcu::UsbDvShift, 3) | mask(Rcu::UsbMfShift, 7);
-    auto &addCtl1 = rcu(Rcu::AddCtl1);
-    auto &usbClock = rcu(Rcu::UsbClkCtl);
-    const bool usbReady = (addCtl1 & Rcu::UsbPll0Stable) && !(usbClock & Rcu::UsbPll0Irc48m) &&
-                          (rcu(Rcu::PllUsbCfg) & usbFields) == usbConfig;
-    if (!usbReady) {
-        addCtl1 &= ~Rcu::UsbPll0En;
-        if (!waitUntil([] { return !(rcu(Rcu::AddCtl1) & Rcu::UsbPll0Stable); }, 5)) return false;
-        usbClock &= ~Rcu::UsbPll0Irc48m;
-        auto &config = rcu(Rcu::PllUsbCfg);
-        config = (config & ~usbFields) | usbConfig;
-        addCtl1 |= Rcu::UsbPll0En;
-        if (!waitUntil([] { return (rcu(Rcu::AddCtl1) & Rcu::UsbPll0Stable) != 0; }, 5)) return false; // <= 150 us.
+    if (pllOutput(1, 'Q') != 48000000u) {
+        if (!pllOff(1) || !pllInput(1)) return false;
+        pllDividers(1, UsbN, UsbQ, UsbQ, UsbQ, Rcu::qOn(1));
+        if (!pllOn(1)) return false;
     }
-    usbClock = (usbClock & ~(mask(Rcu::Usbhs048mShift, 2) | Rcu::Usbhs0Sel60M)) |
-               place(Rcu::Usb48mFromUsbPll, Rcu::Usbhs048mShift, 2) | Rcu::Usbhs0SoftwareSelect;
+    auto &usbClock = rcu(Rcu::UsbClkCtl);
+    const auto fields = mask(Rcu::Usbhs048mShift, 2) | mask(Rcu::Usbhs0PscShift, 3) | Rcu::Usbhs0Sel60M;
+    usbClock = (usbClock & ~fields) | place(Rcu::Usb48mFromPll1Q, Rcu::Usbhs048mShift, 2) |
+               Rcu::Usbhs0SoftwareSelect;
     return usbhs0On48MHz();
 }
 uint32_t ClockControl::activeMode() {
@@ -401,7 +399,7 @@ uint32_t ClockControl::activeMode() {
         if (RunModes[mode].coreHz == tree.sys && pll0Running(RunModes[mode])) return mode;
     return RunModeCount;
 }
-// USBHS0 (PLLUSBHS0), TLI (PLL2), CK_PER and CK_48M are independent of PLL0.
+// USBHS0 (PLL1Q), TLI (PLL2), CK_PER and CK_48M are independent of PLL0.
 bool ClockControl::selectPerformance(uint32_t mode) {
     if (mode >= RunModeCount) return false;
     __HAL_RCC_SYSCFG_CLK_ENABLE();

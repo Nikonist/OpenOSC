@@ -19,6 +19,10 @@ public:
     uint32_t wakeChangedAt() const { return wakeChangedAt_; }
     // A speed of Speeds[] a clock divides into whole timer ticks; Baud after open(). It takes effect
     // with the next send(), the timers stopped.
+#ifdef OPENOSC_GD32H737
+    // The GPIO UART uses APB2 timers on GD32. Update between transactions only.
+    void timerClock(uint32_t hz) { clkpHz_ = hz; }
+#endif
     bool supports(unsigned baud) const;
     bool speed(unsigned baud);
     unsigned baud() const { return baud_; }

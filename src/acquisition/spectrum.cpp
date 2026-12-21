@@ -67,7 +67,7 @@ __attribute__((noinline)) bool decimate(SpectrumStorage &s,const FrameView &fram
         integrators[2]+=integrators[1];
         integrators[3]+=integrators[2];
     };
-    const auto pull=[&]() {
+    const auto pull=[&]() __attribute__((always_inline)) {
         Word value=integrators[CicOrder-1];
         for (unsigned n=0;n<CicOrder;++n) { const Word input=value; value-=delays[n]; delays[n]=input; }
         return std::make_signed_t<Word>(value);
@@ -168,7 +168,7 @@ bool Spectrum::calculate(SpectrumStorage &s,const FrameView &frame,const Spectru
     if (step==1) {
         auto reader=frame.cursor(Channel(options.channel),first);
         unsigned i=0;
-        if (reader.run(count,[&](int16_t sample) { s.real[i++]=sample; sum+=sample; })!=count) return false;
+        if (reader.run(count,[&](int16_t sample) __attribute__((always_inline)) { s.real[i++]=sample; sum+=sample; })!=count) return false;
     } else {
         const auto channel=Channel(options.channel);
         // Four cascaded boxcars have nonnegative weights summing to step^4. With codes in

@@ -4,7 +4,7 @@
 
 namespace openosc {
 class Filesystem;
-// Guard the STM32 overclock (360 MHz) and the GD32 experimental 600/100 profile.
+// Guard the STM32 overclock (360 MHz) and the GD32 experimental 600/150 profile.
 // A fault or stall at startup resets the instrument. Record the attempt on the external
 // volume before switching clocks so a saved setting cannot cause a reset loop.
 // Confirm after stable operation, or mark a deliberate exit before confirmation.

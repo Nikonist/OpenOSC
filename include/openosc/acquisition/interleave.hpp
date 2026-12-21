@@ -41,7 +41,7 @@ struct InterleavePolicy {
     // The ZT706S service calibration uses the 140 MS/s profile.
     static constexpr uint32_t TimerHz = 280000000;
     static constexpr uint32_t CoreHz = TimerHz * RunMode::TimerDivider;
-    static_assert(MaximumSampleRate == TimerHz / 2 && adcDividerAt(TimerHz) == 2);
+    static_assert(MaximumSampleRate >= TimerHz / 2 && adcDividerAt(TimerHz) == 2);
     static constexpr bool timebase(uint64_t timebaseNs) { return InterleaveConditions::timebase(timebaseNs); }
     // board: the build's Capabilities::adcInterleave.
     static constexpr bool enabled(bool board, uint32_t timerHz, uint64_t timebaseNs, bool ch1, bool ch2, bool rolling,

@@ -162,18 +162,15 @@ void lv_text_get_size_internal(lv_point_t * size_res, const char * text, const l
  */
 static inline bool lv_text_is_break_char(uint32_t letter)
 {
-    uint8_t i;
-    bool ret = false;
-
-    /*Compare the letter to TXT_BREAK_CHARS*/
-    for(i = 0; LV_TXT_BREAK_CHARS[i] != '\0'; i++) {
-        if(letter == (uint32_t)LV_TXT_BREAK_CHARS[i]) {
-            ret = true; /*If match then it is break char*/
-            break;
-        }
+#ifdef LV_ATTRIBUTE_HOT_CONST
+    static const char breaks[] LV_ATTRIBUTE_HOT_CONST = LV_TXT_BREAK_CHARS;
+#else
+    const char * breaks = LV_TXT_BREAK_CHARS;
+#endif
+    for(size_t i = 0; breaks[i] != '\0'; i++) {
+        if(letter == (uint32_t)breaks[i]) return true;
     }
-
-    return ret;
+    return false;
 }
 
 /**

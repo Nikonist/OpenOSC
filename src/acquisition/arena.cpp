@@ -50,12 +50,18 @@ unsigned AcquisitionArena::slots(uint32_t budget, Geometry geometry) {
     return budget * 2 <= Bytes ? 2 : 1;
 }
 AcquisitionArena::Geometry AcquisitionArena::geometry(uint32_t budget, bool ch1, bool ch2, bool fast) {
+#ifdef OPENOSC_GD32H737
+    // Packed single-word writes sustain the full rate with the standard
+    // layout. At 64K it also leaves a slot for capturing the next record.
+    return Geometry::Standard;
+#else
     // Two fast channels up to one bank take Compact, above it Split: both write only AHB SRAM with the
     // capture DMA. Below half the full rate two channels of 64K stay balanced (two slots, the full
     // 32768 points), larger budgets standard.
     if (RecordBudget::channels(ch1, ch2) != 2) return Geometry::Standard;
     if (fast) return budget <= BankBytes ? Geometry::Compact : Geometry::Split;
     return budget <= RecordBudget::Minimum ? Geometry::Balanced : Geometry::Standard;
+#endif
 }
 bool AcquisitionArena::record(uint32_t budget, bool ch1, bool ch2, unsigned slot, CaptureBuffer &out, Geometry geometry,
                               bool interleaved) {
@@ -64,8 +70,12 @@ bool AcquisitionArena::record(uint32_t budget, bool ch1, bool ch2, unsigned slot
     const uint32_t depth = RecordBudget::perChannel(budget, channels);
     // One channel's bytes are always standard; interleaved words take the geometry asked for.
     const Geometry used = channels == 2 || interleaved ? geometry : Geometry::Standard;
+#ifdef OPENOSC_GD32H737
+    if (interleaved && used != interleavedGeometry(budget)) return false;
+#else
     // Interleaving exists only for the full word rate, which needs every lane in AHB (fullRate).
     if (interleaved && used != Geometry::Compact && used != Geometry::Split) return false;
+#endif
     const unsigned count = slots(budget, used);
     // A compact ring holds BankBytes / 2 points per channel: only for the budgets geometry() gives it, so a
     // larger record is never shortened to it unnoticed.
@@ -116,6 +126,9 @@ bool AcquisitionArena::record(uint32_t budget, bool ch1, bool ch2, unsigned slot
     return true;
 }
 bool AcquisitionArena::fullRate(const CaptureBuffer &buffer) {
+#ifdef OPENOSC_GD32H737
+    if (buffer.region & Slots) return true;
+#endif
     if (buffer.format == SampleFormat::Bytes) return true;
     // The planning threshold (see the declaration for what it does not guarantee): a lane in AHB
     // SRAM on each controller (lanes 0 and 2 are DMA1, 1 and 3 DMA2).

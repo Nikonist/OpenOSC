@@ -1,3 +1,4 @@
+#include "openosc/gd32h737/hot_code.h"
 #include "openosc/acquisition/capture.hpp"
 #include "openosc/acquisition/capture_faults.hpp"
 #include "openosc/platform/board.hpp"
@@ -36,7 +37,7 @@ __attribute__((noinline)) void recordFirstFault(uint32_t value, uint32_t count) 
         r.laneCR[lane] = s->CR; r.laneNDTR[lane] = s->NDTR; r.laneFCR[lane] = s->FCR; r.laneM0AR[lane] = s->M0AR;
     }
     r.dmaISR[0] = DMA1->LISR; r.dmaISR[1] = DMA1->HISR; r.dmaISR[2] = DMA2->LISR; r.dmaISR[3] = DMA2->HISR;
-    r.tim3CR1 = capture_dma::SampleTimer->CR1; r.tim3DIER = capture_dma::SampleTimer->DIER; r.tim3SR = capture_dma::SampleTimer->SR; r.tim3SMCR = capture_dma::SampleTimer->SMCR;
+    r.tim3CR1 = capture_dma::SampleTimer->CR1; r.tim3DIER = capture_dma::SampleTimer->DIER; r.tim3SR = capture_dma::SampleTimer->SR; r.tim3SMCR = capture_dma::triggerConfig();
     HistoryCopy::snapshot(r);
     __DMB(); // Every field before `valid`.
     r.valid = FirstFaultValid;
@@ -170,7 +171,7 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
     }
     capture_dma::SampleTimer->CR1 = 0;
     capture_dma::SampleTimer->CR2 = 0;
-    capture_dma::SampleTimer->SMCR = 0; // Do not acquire the stale first conversion pipeline during ADC clock warm-up.
+    capture_dma::triggerConfig() = 0; // Ignore updates during ADC clock warm-up.
     // The ADCs convert once per sample; a rate change updates TIM1 (TRGO) only now TIM3 ignores it.
     clock_.configure(timing.prescaler, timing.period, TimerClock::apb2(), interleaved); // TIM1 is on APB2.
     capture_dma::SampleTimer->PSC = timing.prescaler;
@@ -234,16 +235,23 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
         if (doubleBuffered) stream->M1AR = uint32_t(reinterpret_cast<uintptr_t>(buffer.lanes[i])) + buffer.segmentBytes();
         stream->NDTR = buffer.segmentTransfers;
         // Finite/triggered records freeze and drain before readers see RAM.
-        // The FIFO absorbs short memory-port stalls: flushing at half full in INCR4 bursts leaves
-        // room for 4 more word requests (~114 ns at 140 MS/s); a longer stall of this controller's
-        // memory port raises FE (AcquisitionArena::fullRate). Bytes are packed in pairs, so the
-        // same 8-byte bursts carry eight points and twice the margin.
-        // Roll keeps direct mode: its live NDTR prefix must already be in RAM.
+        // Roll reads the live NDTR prefix and therefore needs direct mode.
+#ifdef OPENOSC_GD32H737
+        // Pack into single 32-bit writes. Halfword writes overrun at the
+        // full dual-channel rate and INCR4 to AXI can stall the GD32.
+        const uint32_t memoryWidth = rolling ? DMA_SxCR_MSIZE_0 : DMA_SxCR_MSIZE_1;
+        constexpr uint32_t memoryBurst = 0;
+#else
+        // Half-full INCR4 bursts leave room for four more word requests
+        // (~114 ns at 140 MS/s). Bytes are packed into halfwords.
+        constexpr uint32_t memoryWidth = DMA_SxCR_MSIZE_0;
+        const uint32_t memoryBurst = rolling ? 0U : DMA_SxCR_MBURST_0;
+#endif
         stream->FCR = DMA_SxFCR_FEIE | (!rolling ? DMA_SxFCR_DMDIS|DMA_SxFCR_FTH_0 : 0U);
         // Below the NOR streams: SPI needs little bandwidth but starves behind these at 140 MS/s.
-        stream->CR = (2U << 16) | DMA_SxCR_MSIZE_0 | (bytes ? 0U : DMA_SxCR_PSIZE_0) | DMA_SxCR_MINC | DMA_SxCR_TCIE |
+        stream->CR = (2U << 16) | memoryWidth | (bytes ? 0U : DMA_SxCR_PSIZE_0) | DMA_SxCR_MINC | DMA_SxCR_TCIE |
                      DMA_SxCR_TEIE | DMA_SxCR_DMEIE | ((rolling || gated_) ? DMA_SxCR_CIRC : 0U) |
-                     (doubleBuffered ? DMA_SxCR_DBM : 0U) | (!rolling ? DMA_SxCR_MBURST_0 : 0U);
+                     (doubleBuffered ? DMA_SxCR_DBM : 0U) | memoryBurst;
     }
     if (buffer.split()) {
         for (auto &low : leadLow_) low=UINT32_MAX;
@@ -269,11 +277,11 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
     for (auto *stream : streams)
         stream->CR |= DMA_SxCR_EN;
     capture_dma::SampleTimer->DIER = TIM_DIER_CC1DE | TIM_DIER_CC2DE | TIM_DIER_CC3DE | TIM_DIER_CC4DE;
-    capture_dma::SampleTimer->SMCR = TIM_SMCR_SMS_1 | TIM_SMCR_SMS_2;
+    capture_dma::triggerConfig() = capture_dma::StartOnUpdate;
     if (gated_) gate_.begin(*this);
     return true;
 }
-void CaptureDma::interrupt(unsigned bank) {
+OPENOSC_GD32_HOT_CODE("service") void CaptureDma::interrupt(unsigned bank) {
     // Clearing TC and updating the epoch are one handoff. A trigger IRQ between
     // them would miss a real wrap even if the 64-bit increment itself were atomic.
     CriticalSection guard;

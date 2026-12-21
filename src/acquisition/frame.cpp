@@ -536,8 +536,8 @@ struct BankWords {
 // group number stored in one byte.
 struct MonoBlock {
     static constexpr uint32_t Groups = 256;
-    uint32_t low = 0x7f7f7f7f, high = 0x80808080, lowAt = 0, highAt = 0;
-    uint32_t sums = 0, last = 0;
+    uint32_t low, high, lowAt, highAt;
+    uint32_t sums, last, first;
 
     template <bool Banked = false> void merge(ColumnStats &out, uint32_t count) const {
         if (!out.count) out.first = int8_t(first);
@@ -561,13 +561,14 @@ struct MonoBlock {
         out.sum += int32_t(sums) - 128 * int32_t(count);
         out.count += count;
     }
-    uint32_t first = 0;
 };
 
 template <class Read, bool Correct, bool Count> __attribute__((noinline))
 uint32_t monoRun(Read read, uint32_t p, uint32_t end, uint32_t correction, MonoBlock &block,
                  FrameView::Cursor::Histogram *histogram) {
-    uint32_t low = block.low, high = block.high, lowAt = 0, highAt = 0, sums = 0, last = 0;
+    // Seed the SIMD lanes in registers. Copying a constant block from flash
+    // for each run is costly on the GD32. Only nonempty runs are merged.
+    uint32_t low = 0x7f7f7f7f, high = 0x80808080, lowAt = 0, highAt = 0, sums = 0, last = 0;
     uint32_t at = 0;
     const auto accumulate = [&](uint32_t code, bool first) __attribute__((always_inline)) {
         if constexpr (Count) {

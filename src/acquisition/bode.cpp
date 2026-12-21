@@ -12,7 +12,7 @@ constexpr double Pi = 3.14159265358979323846;
 struct Phasor {
     double c, s, dc, ds;
     Phasor(double first, double step) : c(std::cos(first)), s(std::sin(first)), dc(std::cos(step)), ds(std::sin(step)) {}
-    void next() { const double nc = c * dc - s * ds; s = s * dc + c * ds; c = nc; }
+    __attribute__((always_inline)) void next() { const double nc = c * dc - s * ds; s = s * dc + c * ds; c = nc; }
 };
 double wrap(double degrees) {
     while (degrees > 180) degrees -= 360;

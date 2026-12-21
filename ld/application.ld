@@ -35,7 +35,7 @@ SECTIONS {
     /* The runtime vector table (VTOR) first, at DTCM's 1 KiB-aligned start: inside .bss its alignment
        left holes. NOLOAD, not zeroed: Reset_Handler writes all of it. */
     .runtime_vectors (NOLOAD) : { KEEP(*(.runtime_vectors)) } > RAM
-    .data : { . = ALIGN(4); _sdata = .; *(.data*) . = ALIGN(4); _edata = .; } > RAM AT> FLASH
+    .data : { . = ALIGN(4); _sdata = .; *(.data*) *(.dtcm_const) . = ALIGN(4); _edata = .; } > RAM AT> FLASH
     _sidata = LOADADDR(.data);
     .bss (NOLOAD) : { . = ALIGN(8); _sbss = .; *(.bss*) *(COMMON) . = ALIGN(8); _ebss = .; } > RAM
     .framebuffer (NOLOAD) : { . = ALIGN(64); KEEP(*(.framebuffer)) . = ALIGN(64); } > AXI
@@ -47,7 +47,24 @@ SECTIONS {
     _sidma_data = LOADADDR(.dma_data);
     .scope_plot (NOLOAD) : { . = ALIGN(32); KEEP(*(.scope_plot)) . = ALIGN(32); } > AXI
     .lvgl_heap (NOLOAD) : { . = ALIGN(32); KEEP(*(.lvgl_heap)) . = ALIGN(32); } > AXI
-    .image_preview (NOLOAD) : { . = ALIGN(32); KEEP(*(.image_preview)) . = ALIGN(32); } > AXI
+    /* GD32 main loop code occupies the last 20 KiB below the CPU data window. */
+    .gd32_text_main (LENGTH(AHB) == 32K ? 0x2405b000 : .) : ALIGN(8) {
+        _sgd32_text_main = .; *(.gd32_text.main) . = ALIGN(8); _egd32_text_main = .;
+    } > AXI AT> FLASH
+    _sigd32_text_main = LOADADDR(.gd32_text_main);
+    /* GD32 dedicated AXI SRAM (TARG6): the MPU caches only this CPU workspace.
+       Framebuffers, the LVGL draw heap and DMA buffers precede it. */
+    .gd32_cpu_axi (LENGTH(AHB) == 32K ? 0x24060000 : .) (NOLOAD) : {
+        _sgd32_cpu_axi = .; KEEP(*(.gd32_cpu_axi.*)) . = ALIGN(32); _egd32_cpu_axi = .;
+    } > AXI
+    .gd32_text_service (LENGTH(AHB) == 32K ? 0x2407b000 : .) : ALIGN(8) {
+        _sgd32_text_service = .; *(.gd32_text.service) . = ALIGN(8); _egd32_text_service = .;
+    } > AXI AT> FLASH
+    _sigd32_text_service = LOADADDR(.gd32_text_service);
+    /* GD32 shared AXI SRAM (TARG7): keep the whole preview and all record slots there. */
+    .image_preview (LENGTH(AHB) == 32K ? 0x24080000 : ALIGN(64)) (NOLOAD) : {
+        . = ALIGN(32); KEEP(*(.image_preview)) . = ALIGN(32);
+    } > AXI
     /* Aligned by their 32-byte arrays: 8-byte DMA bursts then never cross a 1 KiB boundary. */
     .capture_trial (NOLOAD) : { KEEP(*(.capture_trial)) } > AXI
     /* Record banks 1-3 (bank 0 is .acquisition in AHB): one block, the last record memory in AXI. */
@@ -80,14 +97,16 @@ SECTIONS {
     .sram4_end (NOLOAD) : { __openosc_sram4_end = .; } > SRAM4
     .itcm_end (NOLOAD) : { __openosc_itcm_end = .; } > ITCM
     /DISCARD/ : { *(.comment) *(.note*) }
-    /* The configured regions and the program's end in Flash: the load images of .data and .dma_data last. */
+    /* The configured regions and the program's end in Flash, including RAM load images. */
     __openosc_dtcm_origin = ORIGIN(RAM); __openosc_dtcm_limit = ORIGIN(RAM) + LENGTH(RAM);
     __openosc_axi_origin = ORIGIN(AXI); __openosc_axi_limit = ORIGIN(AXI) + LENGTH(AXI);
     __openosc_ahb_origin = ORIGIN(AHB); __openosc_ahb_limit = ORIGIN(AHB) + LENGTH(AHB);
     __openosc_sram4_origin = ORIGIN(SRAM4); __openosc_sram4_limit = ORIGIN(SRAM4) + LENGTH(SRAM4);
     __openosc_itcm_origin = ORIGIN(ITCM); __openosc_itcm_limit = ORIGIN(ITCM) + LENGTH(ITCM);
     __openosc_flash_origin = ORIGIN(FLASH);
-    __openosc_image_end = LOADADDR(.dma_data) + SIZEOF(.dma_data);
+    __openosc_image_end = MAX(LOADADDR(.dma_data) + SIZEOF(.dma_data),
+                          MAX(SIZEOF(.gd32_text_main) ? LOADADDR(.gd32_text_main) + SIZEOF(.gd32_text_main) : 0,
+                              SIZEOF(.gd32_text_service) ? LOADADDR(.gd32_text_service) + SIZEOF(.gd32_text_service) : 0));
     __openosc_gui_heap = ADDR(.lvgl_heap);
     ASSERT(_ebss + 49152 < _estack, "Application leaves less than 48 KiB stack")
     ASSERT(ADDR(.runtime_vectors) == ORIGIN(RAM) && SIZEOF(.runtime_vectors) == 1024, "Runtime vectors must open DTCM")
@@ -95,6 +114,18 @@ SECTIONS {
     ASSERT(SIZEOF(.dma_data) >= 1024, "Initialized USB DMA buffers were not linked")
     ASSERT(ADDR(.dma_data) + SIZEOF(.dma_data) <= 0x24080000, "USB DMA buffers exceed their qualified AXI region")
     ASSERT(SIZEOF(.lvgl_heap) == 61440, "LVGL DMA2D workspace must reside in AXI SRAM")
+    ASSERT(LENGTH(AHB) == 32K ? (ADDR(.lvgl_heap) + SIZEOF(.lvgl_heap) <= 0x24060000 &&
+           ADDR(.gd32_cpu_axi) == 0x24060000 && SIZEOF(.gd32_cpu_axi) > 0 && SIZEOF(.gd32_cpu_axi) <= 128K &&
+           ADDR(.image_preview) == 0x24080000) : SIZEOF(.gd32_cpu_axi) == 0,
+           "CPU and DMA workspaces must fit their MPU regions")
+    ASSERT(LENGTH(AHB) == 32K ?
+           (ADDR(.lvgl_heap) + SIZEOF(.lvgl_heap) <= 0x2405b000 && SIZEOF(.gd32_text_main) <= 20K &&
+            ADDR(.gd32_cpu_axi) + SIZEOF(.gd32_cpu_axi) <= 0x2407b000 && SIZEOF(.gd32_text_service) <= 20K) :
+           (SIZEOF(.gd32_text_main) + SIZEOF(.gd32_text_service) == 0),
+           "GD32 hot code and adjacent buffers must fit their MPU regions")
+    ASSERT((SIZEOF(.gd32_text_main) == 0 || LOADADDR(.gd32_text_main) % 8 == 0) &&
+           (SIZEOF(.gd32_text_service) == 0 || LOADADDR(.gd32_text_service) % 8 == 0),
+           "GD32 hot code load images must be aligned for 64-bit startup copies")
     /* Record banks (AcquisitionArena::BankBytes): 128 KiB each on the STM32H7B0, 32 KiB on the GD32H737.
        DEFINED() is left to MEMORY: here it would depend on where --defsym stands on the command line. */
     ASSERT(SIZEOF(.acquisition) == LENGTH(AHB), "Record bank 0 must fill the AHB SRAM (SRAM0-1 on the GD32H737)")

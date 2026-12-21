@@ -131,6 +131,10 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     // enumerates, a fast capture stops and fast ones do not start; true once that holds. Apart from
     // the overlay pause (pauseCapture): frame demand never ends it.
     bool quietCapture(bool quiet);
+#ifdef OPENOSC_GD32H737
+    // PNG encoding and NOR writes can stall the AXI bus with live ADC DMA and USB.
+    bool pauseForScreenshot(bool pause);
+#endif
     // TRIG:STAT? WAIT and the trigger indicator (Normal, Single): from the arm until a record is
     // accepted, and again once the running capture has waited TriggerWaitMs for an edge with its gate
     // Armed (followTriggerWait). Auto: never. HOLD and a finished Single read STOP (scopeHeld).
@@ -602,6 +606,9 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     // A qualified trigger's unqualified candidates rearm a new capture each (CaptureDma::misses): Armed
     // never lasts, so WAIT follows TriggerWaitMs of them without an accepted record.
     uint32_t missesSeen_ = 0;
+#ifdef OPENOSC_GD32H737
+    bool screenshotPaused_ = false;
+#endif
     bool usbQuiet_ = false; // quietCapture(true): no fast capture starts.
 };
 } // namespace openosc

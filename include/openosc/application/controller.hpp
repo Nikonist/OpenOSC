@@ -40,6 +40,7 @@
 #include "openosc/decode/record_rate.hpp"
 #include "openosc/decode/table_text.hpp"
 #include "openosc/application/readout_scheduler.hpp"
+#include "openosc/application/trace_pacing.hpp"
 #include "openosc/application/run_mode_switch.hpp"
 #include "openosc/application/scope_auto_key.hpp"
 #include "openosc/ui/editors/measurement_editor.hpp"
@@ -563,6 +564,11 @@ private:
     bool remoteDecoder(const decoding::Settings &settings, uint32_t now);
     void configureDecoder(); // prefs_' decoder to the job; Off: no job, no revocation callback.
     bool scopeFrame(scope::FrameLease &frame); // The record the trace shows next (displayData).
+    // The plain running Y-T trace, alone on the screen: its records follow the drawing (TracePacing).
+    // HOLD, a finished Single, Roll, density and persistence, X-Y and FFT, the decoder, AutoSetup, a
+    // calibration and every menu keep the display interval.
+    bool liveTrace() const;
+    TracePacing tracePacing_;
     void feedDecoder();  // Without a trace: the newest record to the job.
     bool scopeDataPaused() const; // Settings or a panel that takes no live Scope data (displayData).
     void noteSkipped();  // A record not decoded while one runs: counted once (looked at, not taken).
@@ -736,6 +742,7 @@ private:
     scope::TriggerFollow triggerFollow_;
     plot::Controls plotControls_;
     void render();
+    static void renderIdle(void *context, uint32_t now);
     void prepareColumns();
     scope::FrameLease ahead_; // The next frame, looked at during one refresh (prepareColumns).
     bool rendering_ = false;  // Inside render(): not lv_refr_now of a screenshot.

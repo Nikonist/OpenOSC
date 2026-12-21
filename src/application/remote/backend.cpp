@@ -443,7 +443,7 @@ uint32_t InstrumentBackend::screenCapture() {
     if (!ticket) return 0; // Another stream's.
     lv_refr_now(nullptr);
     a.display_.settle(); // The frame just drawn is on screen, as for a screenshot.
-    std::memcpy(screenshot::previewMemory(), a.display_.frame(), BmpImage::PixelBytes);
+    screenshot::snapshotFrame(a.display_.frame());
     return ticket;
 }
 void InstrumentBackend::screenEnd(uint32_t ticket) { application_.screenLease_.end(ticket); }

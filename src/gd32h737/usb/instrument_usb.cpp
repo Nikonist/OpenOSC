@@ -1,4 +1,5 @@
 #ifdef OPENOSC_APPLICATION
+#include "openosc/gd32h737/hot_code.h"
 #include "openosc/usb/instrument_usb.hpp"
 #include "openosc/gd32h737/usb/instrument_function.hpp"
 #include "openosc/usb/usb_device.hpp"
@@ -46,7 +47,8 @@ bool InstrumentUsb::connect(void *context, usb::QuietAttach::Kind kind) {
         if (!self.active_) return false;
         // D+ released: the host then enumerates afresh.
         device.detach();
-        Board::delay(10);
+        // Give a hub time to report the disconnect after a failed enumeration.
+        Board::delay(usb::ReattachPlan::DetachMs);
         device.attach();
         return true;
     }
@@ -107,7 +109,7 @@ bool InstrumentUsb::connected() const {
 
 bool InstrumentUsb::hostActive(uint32_t now) const { return connected() || hostPresent_ || enumerating(now); }
 
-void InstrumentUsb::poll(uint32_t now) {
+OPENOSC_GD32_HOT_CODE("service") void InstrumentUsb::poll(uint32_t now) {
     // The SOF stream at the tick of its read (the loop's `now` may be older than the register).
     const uint32_t at = Board::milliseconds();
     if (active_) host_.sample(at, controller.frame());
