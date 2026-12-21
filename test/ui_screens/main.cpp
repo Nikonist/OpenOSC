@@ -1217,6 +1217,12 @@ int main(int argc, char **argv) {
         eyeOptions.clock = plot::EyeClock::Uart;
         eyeOptions.bitRate = 1000000;
         eyeShot("scope-eye-uart", eyeUart, eyeOptions, 4);
+        begin("scope-eye-overlay");
+        view.waveform().note("GEN Square 10kHz", 0xff9900);
+        view.waveform().counter("10.00kHz", 0x00ffff);
+        shot(display);
+        view.waveform().note("", 0);
+        view.waveform().counter("", 0);
         view.scopeFooterPage(); // The edges, the crossing and the line's rate against the one set.
         begin("scope-eye-uart-page2");
         shot(display);
