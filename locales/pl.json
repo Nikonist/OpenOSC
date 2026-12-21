@@ -1829,6 +1829,57 @@
         "scope_analog_zero_hint": "Sprzętowe zero wejścia. Przesuwa zakres ADC dla nowych akwizycji.",
         "scope_analog_zero_hint_held": "Sprzętowe zero wejścia. Działa po RUN.",
         "scope_digital_offset_hint": "Przesuwa tylko rysowany ślad. Rekord i wyzwalanie bez zmian.",
-        "msg_check_fat_recovery": "Tylko odczyt. Check FAT w Recovery"
+        "msg_check_fat_recovery": "Tylko odczyt. Check FAT w Recovery",
+        "controls_eye": "Oko",
+        "eye_settings": "Diagram oka",
+        "eye_data": "Wejście danych",
+        "eye_clock": "Zegar",
+        "eye_recovered": "Odtworzony",
+        "eye_clock_rising": "CH{channel} narastające",
+        "eye_clock_falling": "CH{channel} opadające",
+        "eye_clock_both": {
+            "full": "CH{channel} oba zbocza",
+            "short": "CH{channel} oba"
+        },
+        "eye_bit_rate": "Przepływność",
+        "eye_threshold": "Próg",
+        "eye_window": "Okno",
+        "eye_mask": "Maska",
+        "eye_mask_small": "Mała",
+        "eye_mask_medium": "Średnia",
+        "eye_mask_large": "Duża",
+        "eye_frame": "Ramka UART",
+        "eye_frame_bits": "{bits} bitów",
+        "eye_waiting": "Oczekiwanie na zapis",
+        "eye_no_signal": "Brak sygnału na CH{channel}",
+        "eye_few_bits": {
+            "full": "Za mało bitów: dłuższy czas/dz",
+            "short": "Za mało bitów"
+        },
+        "eye_no_clock": "Brak zegara na CH{channel}",
+        "eye_undersampled": {
+            "full": "Za mało próbek na bit: krótszy czas/dz",
+            "short": "Za mało próbek"
+        },
+        "eye_unstable": {
+            "full": "Brak synchronizacji: ustaw przepływność",
+            "short": "Brak synchronizacji"
+        },
+        "eye_phase_gaps": {
+            "full": "Mało faz: zmień czas/dz",
+            "short": "Mało faz"
+        },
+        "eye_few_samples": "Mało próbek na bit",
+        "eye_bandwidth": {
+            "full": "Powyżej pasma wejścia",
+            "short": "Powyżej pasma"
+        },
+        "eye_pass": "OK",
+        "eye_fail": "BŁĄD",
+        "analyze_protocol_decoder": "Dekoder protokołów",
+        "eye_fast_edges": {
+            "full": "Zbocza szybsze niż próbkowanie: krótszy czas/dz",
+            "short": "Zbocza za szybkie"
+        }
     }
 }

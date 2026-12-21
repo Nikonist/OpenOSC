@@ -2790,6 +2790,57 @@
         "scope_analog_zero_hint": "Cero de entrada por hardware. Desplaza el rango del ADC en las capturas nuevas.",
         "scope_analog_zero_hint_held": "Cero de entrada por hardware. Se aplica tras RUN.",
         "scope_digital_offset_hint": "Solo desplaza la traza dibujada. El registro y el disparo no cambian.",
-        "msg_check_fat_recovery": "Solo lectura. Check FAT en Recovery"
+        "msg_check_fat_recovery": "Solo lectura. Check FAT en Recovery",
+        "controls_eye": "Ojo",
+        "eye_settings": "Diagrama de ojo",
+        "eye_data": "Entrada de datos",
+        "eye_clock": "Reloj",
+        "eye_recovered": "Recuperado",
+        "eye_clock_rising": "CH{channel} subida",
+        "eye_clock_falling": "CH{channel} bajada",
+        "eye_clock_both": {
+            "full": "CH{channel} ambos flancos",
+            "short": "CH{channel} ambos"
+        },
+        "eye_bit_rate": "Tasa de bits",
+        "eye_threshold": "Umbral",
+        "eye_window": "Ventana",
+        "eye_mask": "Máscara",
+        "eye_mask_small": "Pequeña",
+        "eye_mask_medium": "Media",
+        "eye_mask_large": "Grande",
+        "eye_frame": "Trama UART",
+        "eye_frame_bits": "{bits} bits",
+        "eye_waiting": "Esperando un registro",
+        "eye_no_signal": "Sin señal en CH{channel}",
+        "eye_few_bits": {
+            "full": "Pocos bits: más tiempo/div",
+            "short": "Pocos bits"
+        },
+        "eye_no_clock": "Sin reloj en CH{channel}",
+        "eye_undersampled": {
+            "full": "Pocas muestras por bit: menos tiempo/div",
+            "short": "Pocas muestras por bit"
+        },
+        "eye_unstable": {
+            "full": "Sin enganche: fije la tasa de bits",
+            "short": "Sin enganche"
+        },
+        "eye_phase_gaps": {
+            "full": "Pocas fases muestreadas: cambie el tiempo/div",
+            "short": "Pocas fases"
+        },
+        "eye_few_samples": "Pocas muestras por bit",
+        "eye_bandwidth": {
+            "full": "Por encima del ancho de banda",
+            "short": "Sobre ancho de banda"
+        },
+        "eye_pass": "OK",
+        "eye_fail": "FALLO",
+        "analyze_protocol_decoder": "Decodificador de protocolo",
+        "eye_fast_edges": {
+            "full": "Flancos más rápidos que el muestreo: menos tiempo/div",
+            "short": "Flancos más rápidos que el muestreo"
+        }
     }
 }

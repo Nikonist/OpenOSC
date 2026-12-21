@@ -1,6 +1,7 @@
 #include "openosc/ui/scope/controls.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/view_zoom.hpp"
+#include "openosc/ui/scope/format.hpp"
 #include <algorithm>
 #include <cstdio>
 
@@ -68,6 +69,14 @@ TextId Controls::nameId(unsigned row) const {
     case CounterDecimals: return T::ControlsCounterDecimals;
     case CounterPpm: return T::ControlsClockCorrection;
     case CounterEstimate: return T::ControlsNoEdges;
+    case EyeChannel: return T::EyeData;
+    case EyeClockSource: return T::EyeClock;
+    case EyeBitRate: return T::EyeBitRate;
+    case EyeThreshold: return T::EyeThreshold;
+    case EyeWindow: return T::EyeWindow;
+    case EyeMask: return T::EyeMask;
+    case EyeFrame: return T::EyeFrame;
+    case EyeHistory: return T::ControlsHistory;
     default: return T::Count; // MATH and the channel's rows: name().
     }
 }
@@ -89,7 +98,15 @@ unsigned Controls::choices(unsigned row) const {
     case Section: return unsigned(Group::Count);
     case Channel: case FftScale: case TriggerLines: case CounterEstimate: case CounterTimed: case MathCoupling: return 2;
     case FftSource: return 1U + enabled[0] + enabled[1];
-    case View: return unsigned(Mode::Waterfall) + 1;
+    case View: return unsigned(Mode::Eye) + 1;
+    case EyeChannel: return 2;
+    case EyeClockSource: return unsigned(EyeClock::Count);
+    case EyeBitRate: return EyeOptions::RateCount;
+    case EyeThreshold: return EyeOptions::ThresholdCount;
+    case EyeWindow: return EyeOptions::MaximumWindow;
+    case EyeMask: return unsigned(plot::EyeMask::Count);
+    case EyeFrame: return EyeOptions::MaximumFrameBits - EyeOptions::MinimumFrameBits + 1;
+    case EyeHistory: return EyeOptions::Histories;
     case DelayReadout: return unsigned(DelayLabel::Count);
     case GridStyle: case Average: case FftWindow: case FftAverages: return 4;
     case TraceStyle: case MathTrace: case TraceInterpolation: case SampleReduction: case CounterSource: case CounterAverage: return 3;
@@ -142,6 +159,14 @@ unsigned Controls::choice(unsigned row) const {
     case CounterEstimate: return o.counter.estimate;
     case CounterTimed: return o.counter.timed;
     case CounterDecimals: return o.counter.decimals ? 1 + o.counter.decimals - CounterOptions::MinimumDecimals : 0;
+    case EyeChannel: return view.number(o.eye().channel) - 1; // By its on-screen number.
+    case EyeClockSource: return unsigned(o.eye().clock);
+    case EyeBitRate: return EyeOptions::rateIndex(o.eye().bitRate);
+    case EyeThreshold: return EyeOptions::thresholdIndex(o.eye().threshold);
+    case EyeWindow: return o.eye().window - 1U;
+    case EyeMask: return unsigned(o.eye().mask);
+    case EyeFrame: return o.eye().frameBits - unsigned(EyeOptions::MinimumFrameBits);
+    case EyeHistory: return o.eye().history;
     default: return 0;
     }
 }
@@ -170,9 +195,44 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
         if (i == 1 || i == 2) std::snprintf(text, capacity, "CH%u", view.number(i - 1));
         else i18n::copy(text, capacity, i ? T::Count : T::Off);
         break;
-    case View: // The waterfall's name is translated: the older views keep theirs in every language.
+    case View: // The waterfall's and the eye's names are translated: the older views keep theirs in every language.
         if (i == unsigned(Mode::Waterfall)) i18n::copy(text, capacity, T::ControlsWaterfall);
+        else if (i == unsigned(Mode::Eye)) i18n::copy(text, capacity, T::ControlsEye);
         else pick(views, 4);
+        break;
+    case EyeChannel: std::snprintf(text, capacity, "CH%u", i + 1); break; // On-screen numbers.
+    case EyeClockSource: { // The clock modes name the other input by its on-screen number.
+        const i18n::Integer other{long(view.number(options.eye().channel ^ 1U))};
+        if (i == unsigned(EyeClock::Recovered)) i18n::copy(text, capacity, T::EyeRecovered);
+        else if (i == unsigned(EyeClock::Uart)) std::snprintf(text, capacity, "UART");
+        else if (i == unsigned(EyeClock::Rising)) i18n::format<T::EyeClockRising>(text, capacity, other);
+        else if (i == unsigned(EyeClock::Falling)) i18n::format<T::EyeClockFalling>(text, capacity, other);
+        else if (i == unsigned(EyeClock::Both)) i18n::format<T::EyeClockBoth>(text, capacity, other);
+        else if (capacity) text[0] = 0;
+        break;
+    }
+    case EyeBitRate: {
+        const uint32_t rate = i < EyeOptions::RateCount ? EyeOptions::Rates[i] : options.eye().bitRate;
+        if (!rate) i18n::copy(text, capacity, T::Auto);
+        else Format::quantity(double(rate), "b/s", text, capacity, 5);
+        break;
+    }
+    case EyeThreshold:
+        if (i && i < EyeOptions::ThresholdCount) std::snprintf(text, capacity, "%u %%", EyeOptions::Thresholds[i]);
+        else i18n::copy(text, capacity, i ? T::Count : T::Auto);
+        break;
+    case EyeWindow: std::snprintf(text, capacity, "%u UI", i + 1); break;
+    case EyeMask: {
+        static constexpr T masks[] = {T::Off, T::EyeMaskSmall, T::EyeMaskMedium, T::EyeMaskLarge};
+        take(masks, 4);
+        break;
+    }
+    case EyeFrame:
+        i18n::format<T::EyeFrameBits>(text, capacity, i18n::Integer(long(i + EyeOptions::MinimumFrameBits)));
+        break;
+    case EyeHistory:
+        if (i == 0) i18n::copy(text, capacity, T::ControlsInfinite);
+        else std::snprintf(text, capacity, "%u s", EyeOptions::halfLifeMs(uint8_t(i)) / 1000U);
         break;
     case TraceStyle: take(styles, 3); break;
     case GridStyle: take(grids, 4); break;

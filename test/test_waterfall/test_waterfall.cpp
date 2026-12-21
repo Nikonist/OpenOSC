@@ -167,13 +167,13 @@ void test_the_palette_rises_from_black_to_white() {
     }
 }
 
-void test_the_view_is_stored_last_and_keeps_rows_for_trace_settings() {
+void test_the_view_is_stored_after_yt_fft_and_keeps_rows_for_trace_settings() {
     Options o;
     o.mode = Mode::Waterfall;
     TEST_ASSERT_TRUE(o.valid());
     TEST_ASSERT_TRUE(o.showsSpectrum() && o.spectrumOnly() && !o.showsMath());
     Options stored = o;
-    stored.mode = Mode(unsigned(Mode::Waterfall) + 1);
+    stored.mode = Mode(unsigned(Mode::Eye) + 1); // The eye diagram is the last view now.
     TEST_ASSERT_FALSE(stored.valid());
     TEST_ASSERT_EQUAL_UINT(4, unsigned(Mode::Waterfall)); // Stored and listed after Y-T+FFT.
     Options kept = o;
@@ -207,6 +207,6 @@ int main() {
     RUN_TEST(test_rows_never_reach_the_header);
     RUN_TEST(test_levels_span_the_scale);
     RUN_TEST(test_the_palette_rises_from_black_to_white);
-    RUN_TEST(test_the_view_is_stored_last_and_keeps_rows_for_trace_settings);
+    RUN_TEST(test_the_view_is_stored_after_yt_fft_and_keeps_rows_for_trace_settings);
     return UNITY_END();
 }

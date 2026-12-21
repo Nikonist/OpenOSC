@@ -81,6 +81,29 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
     case View:
         options.mode = Mode((unsigned(options.mode) + choices(View) + direction) % choices(View));
         break;
+    case EyeChannel: case EyeClockSource: case EyeBitRate: case EyeThreshold: case EyeWindow: case EyeMask: case EyeFrame:
+    case EyeHistory: {
+        auto eye = options.eye();
+        const auto step = [&](unsigned value, unsigned count) { return (value + count + unsigned(direction + int(count))) % count; };
+        switch (row) {
+        case EyeChannel: eye.channel ^= 1U; break; // The other input.
+        case EyeClockSource: eye.clock = EyeClock(step(unsigned(eye.clock), unsigned(EyeClock::Count))); break;
+        case EyeBitRate: eye.bitRate = EyeOptions::Rates[step(EyeOptions::rateIndex(eye.bitRate) % EyeOptions::RateCount, EyeOptions::RateCount)]; break;
+        case EyeThreshold:
+            eye.threshold = EyeOptions::Thresholds[step(EyeOptions::thresholdIndex(eye.threshold) % EyeOptions::ThresholdCount, EyeOptions::ThresholdCount)];
+            break;
+        case EyeWindow: eye.window = uint8_t(step(eye.window - 1U, EyeOptions::MaximumWindow) + 1U); break;
+        case EyeMask: eye.mask = plot::EyeMask(step(unsigned(eye.mask), unsigned(plot::EyeMask::Count))); break;
+        case EyeFrame: {
+            constexpr unsigned frames = EyeOptions::MaximumFrameBits - EyeOptions::MinimumFrameBits + 1;
+            eye.frameBits = uint8_t(step(eye.frameBits - EyeOptions::MinimumFrameBits, frames) + EyeOptions::MinimumFrameBits);
+            break;
+        }
+        default: eye.history = uint8_t(step(eye.history, EyeOptions::Histories)); break;
+        }
+        options.eye(eye);
+        break;
+    }
     case FftWindow: options.spectrum.window=scope::SpectrumWindow((unsigned(options.spectrum.window)+4+direction)%4); break;
     case FftScale: options.spectrum.scale=scope::SpectrumScale((unsigned(options.spectrum.scale)+1)%2); break;
     case FftDc: options.spectrum.removeDc=!options.spectrum.removeDc; break;

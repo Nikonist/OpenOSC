@@ -1790,6 +1790,57 @@
         "scope_analog_zero_hint": "Hardwarenulpunt van de ingang. Verschuift het ADC-bereik voor nieuwe opnamen.",
         "scope_analog_zero_hint_held": "Hardwarenulpunt van de ingang. Geldt na RUN.",
         "scope_digital_offset_hint": "Verschuift alleen het getekende spoor. Opname en trigger blijven gelijk.",
-        "msg_check_fat_recovery": "Alleen lezen. Check FAT in Recovery"
+        "msg_check_fat_recovery": "Alleen lezen. Check FAT in Recovery",
+        "controls_eye": "Oog",
+        "eye_settings": "Oogdiagram",
+        "eye_data": "Data-ingang",
+        "eye_clock": "Klok",
+        "eye_recovered": "Hersteld",
+        "eye_clock_rising": "CH{channel} stijgend",
+        "eye_clock_falling": "CH{channel} dalend",
+        "eye_clock_both": {
+            "full": "CH{channel} beide flanken",
+            "short": "CH{channel} beide"
+        },
+        "eye_bit_rate": "Bitsnelheid",
+        "eye_threshold": "Drempel",
+        "eye_window": "Venster",
+        "eye_mask": "Masker",
+        "eye_mask_small": "Klein",
+        "eye_mask_medium": "Middel",
+        "eye_mask_large": "Groot",
+        "eye_frame": "UART-frame",
+        "eye_frame_bits": "{bits} bits",
+        "eye_waiting": "Wachten op een opname",
+        "eye_no_signal": "Geen signaal op CH{channel}",
+        "eye_few_bits": {
+            "full": "Te weinig bits: langere tijd/div",
+            "short": "Te weinig bits"
+        },
+        "eye_no_clock": "Geen klok op CH{channel}",
+        "eye_undersampled": {
+            "full": "Te weinig samples per bit: kortere tijd/div",
+            "short": "Te weinig samples"
+        },
+        "eye_unstable": {
+            "full": "Geen lock: stel de bitsnelheid in",
+            "short": "Geen lock"
+        },
+        "eye_phase_gaps": {
+            "full": "Weinig fasen bemonsterd: wijzig de tijd/div",
+            "short": "Weinig fasen"
+        },
+        "eye_few_samples": "Weinig samples per bit",
+        "eye_bandwidth": {
+            "full": "Boven de ingangsbandbreedte",
+            "short": "Boven bandbreedte"
+        },
+        "eye_pass": "OK",
+        "eye_fail": "FOUT",
+        "analyze_protocol_decoder": "Protocoldecoder",
+        "eye_fast_edges": {
+            "full": "Flanken sneller dan de bemonstering: kortere tijd/div",
+            "short": "Flanken te snel"
+        }
     }
 }

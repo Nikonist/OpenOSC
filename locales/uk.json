@@ -1991,6 +1991,57 @@
         "scope_analog_zero_hint": "Апаратний нуль входу. Зсуває діапазон АЦП для нових записів.",
         "scope_analog_zero_hint_held": "Апаратний нуль входу. Застосується після RUN.",
         "scope_digital_offset_hint": "Зсуває лише зображення променя. Запис і тригер не змінюються.",
-        "msg_check_fat_recovery": "Лише читання. Check FAT у Recovery"
+        "msg_check_fat_recovery": "Лише читання. Check FAT у Recovery",
+        "controls_eye": "Око",
+        "eye_settings": "Око-діаграма",
+        "eye_data": "Вхід даних",
+        "eye_clock": "Такт",
+        "eye_recovered": "Відновлено",
+        "eye_clock_rising": "CH{channel} фронт",
+        "eye_clock_falling": "CH{channel} спад",
+        "eye_clock_both": {
+            "full": "CH{channel} обидва фронти",
+            "short": "CH{channel} обидва"
+        },
+        "eye_bit_rate": "Бітрейт",
+        "eye_threshold": "Поріг",
+        "eye_window": "Вікно",
+        "eye_mask": "Маска",
+        "eye_mask_small": "Мала",
+        "eye_mask_medium": "Середня",
+        "eye_mask_large": "Велика",
+        "eye_frame": "Кадр UART",
+        "eye_frame_bits": "{bits} біт",
+        "eye_waiting": "Очікування запису",
+        "eye_no_signal": "Немає сигналу на CH{channel}",
+        "eye_few_bits": {
+            "full": "Замало бітів: довший час/под",
+            "short": "Замало бітів"
+        },
+        "eye_no_clock": "Немає такту на CH{channel}",
+        "eye_undersampled": {
+            "full": "Замало відліків на біт: коротший час/под",
+            "short": "Замало відліків"
+        },
+        "eye_unstable": {
+            "full": "Немає захоплення: задайте бітрейт",
+            "short": "Немає захоплення"
+        },
+        "eye_phase_gaps": {
+            "full": "Мало фаз: змініть час/под",
+            "short": "Мало фаз"
+        },
+        "eye_few_samples": "Мало відліків на біт",
+        "eye_bandwidth": {
+            "full": "Вище смуги входу",
+            "short": "Вище смуги"
+        },
+        "eye_pass": "ПРИДАТНО",
+        "eye_fail": "БРАК",
+        "analyze_protocol_decoder": "Декодер протоколів",
+        "eye_fast_edges": {
+            "full": "Фронти швидші за дискретизацію: коротший час/под",
+            "short": "Фронти швидші за дискретизацію"
+        }
     }
 }

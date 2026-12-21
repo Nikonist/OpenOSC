@@ -1,4 +1,5 @@
 #include "openosc/ui/components/footer_panel.hpp"
+#include "openosc/i18n/utf8.hpp"
 #include "openosc/ui/text_direction.hpp"
 #include "openosc/ui/components/elements.hpp"
 #include <algorithm>
@@ -30,7 +31,9 @@ void FooterPanel::begin(uint32_t fill, uint32_t frame) {
 void FooterPanel::add(int x, const char *text, uint32_t color, unsigned size) {
     if (count_ >= Texts || !text || !*text) return;
     auto &t = texts_[count_++];
-    std::snprintf(t.text, sizeof t.text, "%s", text);
+    // Whole characters only: a sequence cut in half (a long Persian "CHn Off") never reaches LVGL, whose
+    // label loop does not end on a broken one.
+    utf8::copy(t.text, sizeof t.text, text);
     t.size = uint8_t(size);
     t.x = int16_t(x); t.width = int16_t(Elements::textWidth(t.text, size)); t.color = color;
 }

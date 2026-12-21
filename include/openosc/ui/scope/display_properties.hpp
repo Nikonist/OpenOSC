@@ -10,13 +10,13 @@ class DisplayProperties final : public PropertyList {
 public:
     // Display's list in order (GitHub #201 menu map): View, the pages of plot::Controls groups, and
     // Layout and Colors, which open their own panels.
-    enum class Entry : uint8_t { View, Trace, Grid, Math, Zoom, Layout, Colors, Fft, Cursors, History, GeneratorDetails, Count };
+    enum class Entry : uint8_t { View, Trace, Grid, Math, Zoom, Layout, Colors, Fft, Eye, Cursors, History, GeneratorDetails, Count };
     static constexpr unsigned Entries = unsigned(Entry::Count);
     explicit DisplayProperties(plot::Controls &controls, bool fine = true) : controls_(controls), fine_(fine) {}
     // The group a list entry opens (Group::Count for fields, Layout and Colors), and the entry of a group.
     static plot::Controls::Group group(Entry entry) {
         using G = plot::Controls::Group;
-        static constexpr G groups[] = {G::Count, G::Trace, G::Grid, G::Math, G::Zoom, G::Count, G::Count, G::Fft, G::Cursors, G::History, G::Count};
+        static constexpr G groups[] = {G::Count, G::Trace, G::Grid, G::Math, G::Zoom, G::Count, G::Count, G::Fft, G::Eye, G::Cursors, G::History, G::Count};
         static_assert(sizeof groups / sizeof *groups == Entries);
         return unsigned(entry) < Entries ? groups[unsigned(entry)] : G::Count;
     }

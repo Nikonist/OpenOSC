@@ -1947,6 +1947,54 @@
         "scope_analog_zero_hint": "Hardvérová nula vstupu. Posúva rozsah ADC pre nové zachytenia.",
         "scope_analog_zero_hint_held": "Hardvérová nula vstupu. Uplatní sa po RUN.",
         "scope_digital_offset_hint": "Posúva iba vykreslenú stopu. Záznam a trigger sa nemenia.",
-        "msg_check_fat_recovery": "Iba na čítanie. Check FAT v Recovery"
+        "msg_check_fat_recovery": "Iba na čítanie. Check FAT v Recovery",
+        "controls_eye": "Oko",
+        "eye_settings": "Diagram oka",
+        "eye_data": "Dátový vstup",
+        "eye_clock": "Hodiny",
+        "eye_recovered": "Obnovené",
+        "eye_clock_rising": "CH{channel} nábežná",
+        "eye_clock_falling": "CH{channel} dobežná",
+        "eye_clock_both": "CH{channel} obe hrany",
+        "eye_bit_rate": "Bitová rýchlosť",
+        "eye_threshold": "Prah",
+        "eye_window": "Okno",
+        "eye_mask": "Maska",
+        "eye_mask_small": "Malá",
+        "eye_mask_medium": "Stredná",
+        "eye_mask_large": "Veľká",
+        "eye_frame": "Rámec UART",
+        "eye_frame_bits": "{bits} bitov",
+        "eye_waiting": "Čaká sa na záznam",
+        "eye_no_signal": "Žiadny signál na CH{channel}",
+        "eye_few_bits": {
+            "full": "Málo bitov: dlhší čas/dielik",
+            "short": "Málo bitov"
+        },
+        "eye_no_clock": "Žiadne hodiny na CH{channel}",
+        "eye_undersampled": {
+            "full": "Málo vzoriek na bit: kratší čas/dielik",
+            "short": "Málo vzoriek na bit"
+        },
+        "eye_unstable": {
+            "full": "Bez zámku: nastavte bitovú rýchlosť",
+            "short": "Bez zámku"
+        },
+        "eye_phase_gaps": {
+            "full": "Málo fáz: zmeňte čas/dielik",
+            "short": "Málo fáz"
+        },
+        "eye_few_samples": "Málo vzoriek na bit",
+        "eye_bandwidth": {
+            "full": "Nad šírkou pásma vstupu",
+            "short": "Nad šírkou pásma"
+        },
+        "eye_pass": "OK",
+        "eye_fail": "CHYBA",
+        "analyze_protocol_decoder": "Dekodér protokolov",
+        "eye_fast_edges": {
+            "full": "Hrany rýchlejšie ako vzorkovanie: kratší čas/dielik",
+            "short": "Hrany príliš rýchle"
+        }
     }
 }

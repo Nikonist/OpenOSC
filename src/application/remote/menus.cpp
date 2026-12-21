@@ -31,7 +31,10 @@ constexpr Token DisplayTokens[] = {
     {"FFTAVERAGE", Controls::FftAverages}, {"FFTTHD", Controls::FftThd},
     {"COUNTERSOURCE", Controls::CounterSource}, {"COUNTERAVERAGE", Controls::CounterAverage},
     {"COUNTERPPM", Controls::CounterPpm}, {"COUNTERESTIMATE", Controls::CounterEstimate}, {"COUNTERTIMED", Controls::CounterTimed},
-    {"COUNTERDECIMALS", Controls::CounterDecimals}};
+    {"COUNTERDECIMALS", Controls::CounterDecimals},
+    {"EYECHANNEL", Controls::EyeChannel}, {"EYECLOCK", Controls::EyeClockSource}, {"EYEBITRATE", Controls::EyeBitRate},
+    {"EYETHRESHOLD", Controls::EyeThreshold}, {"EYEWINDOW", Controls::EyeWindow}, {"EYEMASK", Controls::EyeMask},
+    {"EYEFRAME", Controls::EyeFrame}, {"EYEHISTORY", Controls::EyeHistory}};
 // A channel's own rows: the token and the input's number (VISIBLE2: CH2's input, also with Swap CH1/CH2).
 constexpr Token DisplayChannelTokens[] = {
     {"VISIBLE", Controls::Visible}, {"INVERT", Controls::Invert}, {"GAIN", Controls::Gain}, {"POSITION", Controls::Position},

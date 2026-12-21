@@ -48,6 +48,8 @@ bool Model::configure(const Options &options) {
     // persistence leave them (GitHub #571). Another view clears them with the trails.
     if (options_.mode == Mode::Waterfall && options.mode == Mode::Waterfall) {
         if (!options_.sameWaterfall(options)) clearHistory();
+    } else if (options_.mode == Mode::Eye && options.mode == Mode::Eye) {
+        if (!options_.sameEye(options)) clearHistory(); // Panning or another FFT keeps what the eye has counted.
     } else {
         if (!options_.sameTransform(options)) {
             clearHistory();
@@ -59,6 +61,8 @@ bool Model::configure(const Options &options) {
             clearHistory();
         }
     }
+    if (options_.mode == Mode::Eye && options.mode == Mode::Eye && options_.eye().mask != options.eye().mask)
+        eye().changeMask(options.eye().mask, axes_[options.eye().channel]);
     if (options_.peakHold != options.peakHold)
         for (auto &trace : storage_.peaks)
             trace.enabled = false;
@@ -188,6 +192,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     if (fresh && held_) prepareSingle(); // A record taken while held (Single) has no stream behind it.
     bool success = true;
     if (options_.mode == Mode::XY) success = projectXY(frame);
+    else if (options_.mode == Mode::Eye) success = projectEye(frame, fresh, now);
     else if (storage_.persistence.phosphor()) success = projectPhosphor(frame, fresh, now, cache);
     else if (!options_.spectrumOnly()) success = projectTime(frame, fresh, now, cache);
     if (options_.showsSpectrum())
@@ -197,16 +202,37 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
         return false;
     }
     positionOffsets_[0] = positionOffsets_[1] = 0;
-    // Fresh records only: a repaint or a held view never counts again (GitHub #85).
+    // Fresh records only: a repaint or a held view never counts again (GitHub #85). The eye diagram's
+    // counts fill the persistence bitmap: a Y-T trail kept in the settings must not draw into them.
     if ((options_.persistenceMs || storage_.persistence.accumulates()) && fresh &&
-        !options_.spectrumOnly()) accumulate(now);
+        !options_.spectrumOnly() && options_.mode != Mode::Eye) accumulate(now);
     if (fresh) ++statistics_.frames;
     dirty_ = false;
     ++statistics_.projections;
     valid_ = true;
     return true;
 }
+bool Model::projectEye(const scope::FrameView &frame, bool fresh, uint32_t now) {
+    // A record is folded once: a repaint, a held record or another projection of it adds nothing, except
+    // into an empty eye (cleared by a change while the record is shown). The FFT's input buffer is the
+    // rate estimate's scratch: this view has no FFT.
+    auto history = eye();
+    const auto &m = frame.metadata();
+    const bool empty = history.empty();
+    bool fold = fresh || empty;
+    // Roll: each snapshot holds the newest points and most of the one before, so folding every snapshot
+    // would count the same bits many times. Fold one only once it starts past the last folded snapshot's
+    // end (or before its start: a new Roll history); a slow Roll then fills the eye a screen at a time.
+    // Without a phase only an empty eye takes one.
+    if (fold && !empty && m.rolling)
+        fold = m.hasRollPhase() && (m.rollPhase >= eyeRoll_.end || m.rollPhase < eyeRoll_.start);
+    if (!fold) return true;
+    history.add(frame, options_.eye(), axes_, viewport_.width, viewport_.height, spectrum_.real, now);
+    eyeRoll_ = m.hasRollPhase() ? EyeRoll{m.rollPhase, m.rollPhase + m.samples} : EyeRoll{};
+    return true;
+}
 bool Model::agePersistence(uint32_t now) {
+    if (options_.mode == Mode::Eye) return !held_ && eye().age(now, options_.eye().history);
     auto &p = storage_.persistence;
     bool changed = p.advance(now, options_.persistenceMs);
     if (!held_) {
@@ -260,7 +286,7 @@ bool Model::previewPositions(const scope::FrameMetadata *next) {
 }
 bool Model::triggerMarkersVisible() const {
     const unsigned source = unsigned(triggerChannel_);
-    return valid_ && options_.showTrigger && !metadata_.rolling && options_.mode != Mode::XY && !options_.spectrumOnly() &&
+    return valid_ && options_.showTrigger && !metadata_.rolling && options_.mode != Mode::XY && options_.mode != Mode::Eye && !options_.spectrumOnly() &&
            metadata_.channels[source].enabled && options_.channels[source].visible;
 }
 bool Model::triggerFocus(bool focused) {

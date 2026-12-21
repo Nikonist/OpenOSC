@@ -616,7 +616,7 @@ after erasing it. `SYST:REC` still opens the Recovery menu.
 ## Serial decoder results
 
 Select **UART (TTL)**, **RS-232**, **RS-485** or **DMX512** on the instrument under
-**Analyze → Decoder** or with `DEC:PROT`. [Protocol decoder setup](#protocol-decoder-setup)
+**Analyze → Protocol decoder** or with `DEC:PROT`. [Protocol decoder setup](#protocol-decoder-setup)
 
 `DEC:PROT?` and `DEC:RES?` report `UART`, `RS232`, `RS485` or `DMX512` for these protocols.
 The CSV returned by `DEC:DATA?` uses the protocol names `uart`, `rs232`,
@@ -812,7 +812,7 @@ DMX512 or Modbus RTU is AC coupled.
 ## Protocol decoder setup
 
 The `DEC` commands set up the protocol decoder on the ZT703S and ZT706S. They
-change the same settings as **Analyze → Decoder**, and the instrument saves them
+change the same settings as **Analyze → Protocol decoder**, and the instrument saves them
 in the same way. An open decoder menu shows the new values at once. If a value
 was being edited on the instrument at that moment, the edit is discarded.
 

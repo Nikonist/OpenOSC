@@ -3,8 +3,8 @@
 
 namespace openosc {
 void PlotJson::encode(JsonObject root, const plot::Options &o) {
-    static constexpr const char *modes[] = {"yt", "xy", "fft", "yt_fft", "waterfall"}, *styles[] = {"vectors", "points", "envelope"};
-    static_assert(sizeof modes / sizeof *modes == unsigned(plot::Mode::Waterfall) + 1, "Every view has its name");
+    static constexpr const char *modes[] = {"yt", "xy", "fft", "yt_fft", "waterfall", "eye"}, *styles[] = {"vectors", "points", "envelope"};
+    static_assert(sizeof modes / sizeof *modes == unsigned(plot::Mode::Eye) + 1, "Every view has its name");
     static constexpr const char *grids[] = {"full", "major", "axes", "none"},
                                 *math[] = {"off", "add", "subtract"};
     root["mode"] = modes[unsigned(o.mode)];
@@ -48,6 +48,21 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
     if (o.spectrum.fullRate) spectrum["full_rate"]=true;
     if (o.spectrum.averages>1) spectrum["averages"]=o.spectrum.averages; // GitHub #335: written only when on.
     if (o.spectrum.thd) spectrum["thd"]=true;
+    if (const auto e = o.eye(); !(e == plot::EyeOptions{})) { // The eye diagram: only the settings that differ from their defaults (the
+        // theme document's reserve holds a few more members, not a whole object of them).
+        static constexpr const char *clocks[] = {"recovered", "rising", "falling", "both", "uart"}, *masks[] = {"off", "small", "medium", "large"};
+        static_assert(sizeof clocks / sizeof *clocks == unsigned(plot::EyeClock::Count) && sizeof masks / sizeof *masks == unsigned(plot::EyeMask::Count));
+        const plot::EyeOptions d;
+        auto eye = root.createNestedObject("eye");
+        if (e.bitRate != d.bitRate) eye["bit_rate"] = e.bitRate;
+        if (e.channel != d.channel) eye["channel"] = e.channel;
+        if (e.clock != d.clock) eye["clock"] = clocks[unsigned(e.clock) % unsigned(plot::EyeClock::Count)];
+        if (e.threshold != d.threshold) eye["threshold"] = e.threshold;
+        if (e.window != d.window) eye["window"] = e.window;
+        if (e.mask != d.mask) eye["mask"] = masks[unsigned(e.mask) % unsigned(plot::EyeMask::Count)];
+        if (e.frameBits != d.frameBits) eye["frame_bits"] = e.frameBits;
+        if (e.history != d.history) eye["history"] = e.history;
+    }
     auto counter=root.createNestedObject("counter");
     counter["source"]=o.counter.source; counter["average"]=o.counter.average; counter["ppm"]=o.counter.ppm;
     if (o.counter.estimate) counter["estimate"]=o.counter.estimate; // #172, #173: written only when on.

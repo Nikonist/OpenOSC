@@ -32,6 +32,9 @@ void PropertyRows::draw(MenuContent &content, lv_obj_t *parent, const PropertyLi
         if (kind == PropertyKind::Toggle) row.toggle(list.option(i));
         else if (slider) row.slider(unsigned(list.number(i) - minimum), 0, unsigned(maximum - minimum));
         if (swatch) row.valueSwatch(rgb);
+        // Between this row and the one above it (none above the page's first row).
+        if (!tile && i != start && list.separatorAbove(i))
+            content.separator(parent, MenuRow::NameX, y - (pitch - height) / 2 - 1, 290 - 2 * (MenuRow::NameX - MenuRow::X), palette.secondary);
     }
     // Another page follows: said under the last row, where the menu has room for it.
     const int below = top + int(visible) * pitch;

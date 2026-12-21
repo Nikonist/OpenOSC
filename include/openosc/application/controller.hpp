@@ -339,6 +339,7 @@ private:
     void openMeasurements();
     void openAcquisition(unsigned row);
     // A Display group alone (FFT, cursors, counter, MATH), on control row `row` (Count: its first): Back leaves it.
+    void eyeFromDecoder(plot::EyeOptions &eye) const; // Analyze > Eye diagram: a UART or SPI decoder's clock.
     void openDisplaySection(plot::Controls::Group group, unsigned row = plot::Controls::Count);
     void preparePlotControls(); // Display's drafts from the view in force, on the selected channel.
     void openScopeLooks(bool colors); // LAYOUT or COLORS.

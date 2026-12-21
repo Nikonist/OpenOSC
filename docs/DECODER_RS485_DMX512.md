@@ -3,7 +3,7 @@
 OpenOSC decodes an RS-485 pair from the two scope channels as **CH1 − CH2**. **RS-485**
 reads asynchronous serial characters with the UART settings. **DMX512** reads lighting
 packets as defined by ANSI E1.11-2024 (USITT DMX512-A). Both are in
-**Analyze → Decoder → Protocol**. [ANSI E1.11-2024](https://tsp.esta.org/tsp/documents/docs/ANSI%20E1.11%20-%202024.pdf)
+**Analyze → Protocol decoder → Protocol**. [ANSI E1.11-2024](https://tsp.esta.org/tsp/documents/docs/ANSI%20E1.11%20-%202024.pdf)
 
 ## Safe connection
 
@@ -27,8 +27,8 @@ reference with the intended USB connection in place before attaching the probes.
 
 ## Settings
 
-The rows from Source to Polarity are in **Analyze → Decoder → Protocol settings**. The
-threshold and hysteresis rows are in **Analyze → Decoder → Thresholds**.
+The rows from Source to Polarity are in **Analyze → Protocol decoder → Protocol settings**. The
+threshold and hysteresis rows are in **Analyze → Protocol decoder → Thresholds**.
 
 | Row | Choices | Meaning |
 | --- | --- | --- |

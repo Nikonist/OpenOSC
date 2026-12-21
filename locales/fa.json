@@ -4974,6 +4974,54 @@
         "language_english_name": {
             "full": "Persian"
         },
-        "msg_check_fat_recovery": "فقط خواندنی. Check FAT را در Recovery اجرا کنید"
+        "msg_check_fat_recovery": "فقط خواندنی. Check FAT را در Recovery اجرا کنید",
+        "controls_eye": "چشم",
+        "eye_settings": "نمودار چشمی",
+        "eye_data": "ورودی داده",
+        "eye_clock": "کلاک",
+        "eye_recovered": "بازیابی‌شده",
+        "eye_clock_rising": "CH{channel} لبه بالارونده",
+        "eye_clock_falling": "CH{channel} لبه پایین‌رونده",
+        "eye_clock_both": "CH{channel} هر دو لبه",
+        "eye_bit_rate": "نرخ بیت",
+        "eye_threshold": "آستانه",
+        "eye_window": "پنجره",
+        "eye_mask": "ماسک",
+        "eye_mask_small": "کوچک",
+        "eye_mask_medium": "متوسط",
+        "eye_mask_large": "بزرگ",
+        "eye_frame": "قاب UART",
+        "eye_frame_bits": "{bits} بیت",
+        "eye_waiting": "در انتظار رکورد",
+        "eye_no_signal": "سیگنالی روی CH{channel} نیست",
+        "eye_few_bits": {
+            "full": "بیت‌ها کم است: time/div بیشتر",
+            "short": "بیت‌ها کم است"
+        },
+        "eye_no_clock": "کلاکی روی CH{channel} نیست",
+        "eye_undersampled": {
+            "full": "نمونه در هر بیت کم است: time/div کمتر",
+            "short": "نمونه کم در هر بیت"
+        },
+        "eye_unstable": {
+            "full": "قفل نشد: نرخ بیت را تنظیم کنید",
+            "short": "قفل نشد"
+        },
+        "eye_phase_gaps": {
+            "full": "فازهای کمی نمونه‌برداری شد: time/div را تغییر دهید",
+            "short": "فازهای کم"
+        },
+        "eye_few_samples": "نمونه کم در هر بیت",
+        "eye_bandwidth": {
+            "full": "فراتر از پهنای باند ورودی",
+            "short": "فراتر از پهنای باند"
+        },
+        "eye_pass": "قبول",
+        "eye_fail": "رد",
+        "analyze_protocol_decoder": "دیکودر پروتکل",
+        "eye_fast_edges": {
+            "full": "لبه‌ها سریع‌تر از نمونه‌برداری: time/div کمتر",
+            "short": "لبه‌ها سریع‌تر از نمونه‌برداری"
+        }
     }
 }
