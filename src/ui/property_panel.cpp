@@ -42,15 +42,15 @@ void ApplicationView::properties(const ui::PropertyList &properties, const ui::P
         lv_obj_set_style_text_color(notice,lv_color_hex(menuPalette_.secondary),0);
     }
     const unsigned visible = draft ? 3 : noticeHeight > 16 ? 3 : noticeHeight ? 4 : 5;
-    const ui::PropertyRows rows{noticeHeight ? 34 + noticeHeight : 30, 26, 25, visible};
+    const ui::PropertyRows rows{noticeHeight ? 34 + noticeHeight : 30, 26, 25, visible, properties.pairedHeader()};
     char page[24];
-    std::snprintf(page,sizeof page,"%u/%u",navigator.row()/visible+1,(properties.count()+visible-1)/visible);
+    std::snprintf(page,sizeof page,"%u/%u",rows.page(navigator.row()) + 1, properties.count() ? rows.page(properties.count() - 1) + 1 : 1);
     auto *counter = menuContent_.text(menu_, page, 252, 7);
     lv_obj_set_size(counter, 40, 16);
     lv_obj_set_style_text_align(counter, LV_TEXT_ALIGN_RIGHT, 0);
     // A short choice list leaves space above the plot. Keep the old fields and "More" out of it.
     if (!previewChoice) rows.draw(menuContent_, menu_, properties, navigator, menuPalette_);
-    if (draft) {
+    if (draft && noticeHeight <= 16) {
         if (!draftPreviewObject_) draftPreviewObject_ = draftPreview_.create(menu_);
         lv_obj_set_pos(draftPreviewObject_, 10, 130);
         lv_obj_set_size(draftPreviewObject_, 284, 36);

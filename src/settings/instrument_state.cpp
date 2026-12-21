@@ -53,6 +53,7 @@ void InstrumentState::capture(const ScopeRequest &r, Preferences &p) {
 }
 void InstrumentState::capture(const generator::Settings &actual, Preferences &prefs_) {
     prefs_.generatorProgram = actual.program;
+    prefs_.generatorFullScaleMillivolts = actual.scale.millivolts;
     prefs_.generatorShape = unsigned(actual.shape);
     prefs_.generatorLevel = unsigned(actual.level);
     prefs_.generatorSquareDrive = unsigned(actual.squareDrive);
@@ -66,6 +67,7 @@ void InstrumentState::capture(const generator::Settings &actual, Preferences &pr
 generator::Settings InstrumentState::generator(const Preferences &p) {
     generator::Settings result;
     result.program = p.generatorProgram;
+    result.scale.millivolts = p.generatorFullScaleMillivolts;
     result.shape = generator::Shape(p.generatorShape);
     result.level = generator::Level(p.generatorLevel);
     result.squareDrive = generator::SquareDrive(p.generatorSquareDrive);
@@ -73,7 +75,7 @@ generator::Settings InstrumentState::generator(const Preferences &p) {
     result.maximumCode = p.generatorMaximumCode;
     result.frequencyHz = generator::Frequency::rational(p.generatorMillihertz);
     result.dutyPermille = p.generatorDutyPermille;
-    result.amplitudeMillivolts = uint16_t(p.generatorAmplitudeMillivolts);
+    result.amplitudeMillivolts = p.generatorAmplitudeMillivolts;
     result.arbitrarySamplesPerSecond = p.generatorArbitraryRate;
     return result;
 }

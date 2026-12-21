@@ -1,6 +1,7 @@
 #pragma once
 #include "openosc/board/current.hpp"
 #include "openosc/generator/program.hpp"
+#include "openosc/generator/dac_scale.hpp"
 #include "openosc/i18n/text_id.hpp"
 #include "openosc/platform/timer_plan.hpp"
 #include "openosc/settings/run_mode.hpp"
@@ -34,12 +35,13 @@ struct Settings {
     // frequency. The waveform repeats at arbitrarySamplesPerSecond / points (ArbitraryLimits).
     uint32_t arbitrarySamplesPerSecond = 1024000;
     Program program;
+    DacScale scale;
     Level limitLevel() const { return program.active() ? Level::Custom : level; }
     void continuous() { program.mode = Program::Mode::Continuous; }
     bool valid() const;
     bool arbitrary() const { return shape == Shape::Arbitrary; }
     bool same(const Settings &other) const {
-        return program.same(other.program) && sameWave(other);
+        return scale.millivolts == other.scale.millivolts && program.same(other.program) && sameWave(other);
     }
     bool sameWave(const Settings &other) const {
         return shape == other.shape && level == other.level && squareDrive == other.squareDrive && minimumCode == other.minimumCode && maximumCode == other.maximumCode &&
@@ -164,7 +166,7 @@ struct DacCapabilities {
     static bool duty(Shape shape) { return shape == Shape::Square; }
     static uint16_t amplitudeLimitMillivolts(Shape, uint64_t) { return 5000; } // Not used: the module's field is kept as stored.
     // What sets an Arbitrary waveform's level (LevelText, the editor): its codes, unscaled on the DAC.
-    static constexpr i18n::TextId ArbitraryLevel = i18n::TextId::ArbitraryDacCodes, ArbitraryLevelDetail = i18n::TextId::ArbitraryDacCodesDetail;
+    static constexpr i18n::TextId ArbitraryLevel = i18n::TextId::ArbitraryDacCodes;
     // What the jack can play at all: everything, or the PWM square only (PwmOnly).
     static bool plays(const Settings &s);
     // Frequency within the shape and level at `timerHz` (0: any run mode; the timer plan checks what

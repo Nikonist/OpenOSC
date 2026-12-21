@@ -6,6 +6,7 @@
 // not fit: ui::TextDiagnostics), no label clipped (one ending in an ellipsis is a name and allowed) or
 // outside its parent or the screen, no text shortened by its buffer (i18n::truncations).
 // argv[1]: the output directory (report.tsv; with --screenshots, <code>-<screen>.bmp).
+#include <cassert>
 #include "openosc/ui/components/recorder_view.hpp"
 #include "openosc/decode/protocols/types.hpp"
 #include "openosc/decode/result.hpp"
@@ -1371,6 +1372,23 @@ int main(int argc, char **argv) {
             begin("generator-preview-steps");
             view.generator(table);
             shot(display);
+            ui::ImageList files; files.location = "/openosc/AWG/Signals";
+            files.total = files.visible = 3;
+            files.names[0] = "Sweep_8.192kSps.csv"; files.values[0] = "5 KiB";
+            files.names[1] = "Square.csv"; files.values[1] = "124 B";
+            files.names[2] = "Bad.csv"; files.values[2] = "32 B";
+            char note[96];
+            i18n::format<TextId::GeneratorPoints>(note, sizeof note, i18n::Integer(long(stepCount)));
+            files.waveform = {true, files.names[files.selected], steps, stepCount, note};
+            begin("generator-browser");
+            view.awgFiles(files);
+            shot(display);
+            files.selected = 2;
+            files.waveform = {true, files.names[files.selected], nullptr, 0, tr(TextId::MsgFileLargerThan64Kib)};
+            begin("generator-browser-invalid");
+            view.awgFiles(files);
+            shot(display);
+            view.measurement(state);
             if (generator::Capabilities::Levels) {
                 generator::Snapshot small = output;
                 small.requested.level = generator::Level::Custom;
@@ -1405,10 +1423,31 @@ int main(int argc, char **argv) {
         wave.begin(output.requested, ui::GeneratorEditor::Page::Parameters);
         view.properties(wave, 0);
         shot(display);
-        begin("generator-output");
-        wave.begin(output.requested, ui::GeneratorEditor::Page::Output);
-        view.properties(wave, 0);
-        shot(display);
+        if (generator::Capabilities::Levels && !generator::PwmOnly) {
+            auto settings = output.requested;
+            settings.level = generator::Level::Custom;
+            settings.program.mode = generator::Program::Mode::Linear;
+            wave.begin(settings, ui::GeneratorEditor::Page::Parameters);
+            constexpr const char *pages[] = {"generator-dac", "generator-limits", "generator-program", "generator-calibration"};
+            for (unsigned row = 0; row < wave.count(); row += 3) {
+                assert(row / 3 < sizeof pages / sizeof *pages);
+                begin(pages[row / 3]);
+                view.properties(wave, row);
+                shot(display);
+            }
+            wave.begin(settings, ui::GeneratorEditor::Page::Program);
+            begin("generator-sweep");
+            view.properties(wave, 0);
+            shot(display);
+            begin("generator-direction");
+            view.properties(wave, wave.index(ui::GeneratorEditor::Row::Direction));
+            shot(display);
+            settings.program.mode = generator::Program::Mode::Burst;
+            wave.begin(settings, ui::GeneratorEditor::Page::Program);
+            begin("generator-burst");
+            view.properties(wave, 1);
+            shot(display);
+        }
         // Bode: the plot, its results, its table.
         fresh();
         state.mode = MeasurementMode::Oscilloscope;

@@ -68,7 +68,7 @@ double Program::frequency(uint32_t elapsedMs) const {
     return mode == Mode::Log ? a * std::pow(b / a, fraction) : a + (b - a) * fraction;
 }
 bool Settings::valid() const {
-    if (!program.valid() || (program.active() && (arbitrary() || board::Current::Features.generator != board::GeneratorDriver::Dac))) return false;
+    if (!DacScale::valid(scale.millivolts) || !program.valid() || (program.active() && (arbitrary() || board::Current::Features.generator != board::GeneratorDriver::Dac))) return false;
     return static_cast<unsigned>(shape) < ShapeCount && frequencyHz.valid() &&
            ArbitraryLimits::rate(arbitrarySamplesPerSecond) &&
            unsigned(level) <= unsigned(Level::Custom) && unsigned(squareDrive) <= unsigned(SquareDrive::Pwm) &&

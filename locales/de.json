@@ -321,12 +321,14 @@
     "level_dedicated": "Standard",
     "level_low": "Niedrig",
     "level_high": "Hoch",
-    "level_custom": "Benutzerdefiniert",
+    "level_custom": {
+      "full": "Benutzerdefiniert",
+      "short": "Benutzerdef."
+    },
     "drive_pwm": "PWM",
     "drive_pwm_always": "PWM immer",
     "drive_factory": "Werk: DAC <1 kHz",
     "preset_reference": "Referenz 1 kHz",
-    "dac_codes_range": "DAC-Codes 0–4095",
     "not_available": "Nicht verfügbar",
     "hold_notice_instant": "HOLD: Messwert beim Tastendruck",
     "voltage_warning_row": "Spannungswarnung",
@@ -1433,17 +1435,10 @@
     "frequency_clamped": "Frequenz auf Maximum der Signalform begrenzt",
     "amplitude_clamped": "Amplitude auf Grenzwert der Signalform begrenzt",
     "arbitrary_dac_codes": "DAC-Codes",
-    "arbitrary_dac_codes_detail": "AWG: DAC-Codes der Signalform 0–4095",
     "arbitrary_module_codes": "8-Bit-Codes",
     "arbitrary_module_codes_detail": "AWG: Codes 0–4095 als Modulbytes 0–255 gesendet",
     "level_module_nominal": "Amplitude {volts} V, Modul-Nennwert",
-    "level_custom_range": {
-      "full": "Eigener DAC-Bereich {low}–{high}"
-    },
     "level_pwm_label": "PWM-Logikpegel, Werksangabe {label}V",
-    "level_dac_label": {
-      "full": "DAC {low}–{high}, Werksangabe {label}V"
-    },
     "awg_not_text": "keine Textdatei",
     "awg_line_too_long": "Zeile zu lang",
     "awg_not_code": "kein Code 0–4095",
@@ -1803,8 +1798,8 @@
     "bode_sampling": "Abtastung",
     "bode_drive_title": "BODE-ANSTEUERUNG",
     "bode_sampling_title": "BODE-ABTASTUNG",
-    "generator_output_settings": "Ausgangseinstellungen",
-    "generator_output_settings_title": "AUSGANGSEINSTELLUNGEN",
+    "generator_program": "Sweep / Burst",
+    "generator_full_scale": "Vollausschlag",
     "settings_keys_and_tips": "Tasten & Hinweise",
     "page_keys_and_tips": "TASTEN & HINWEISE",
     "settings_status_bar": "Statusleiste",

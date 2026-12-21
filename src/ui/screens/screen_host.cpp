@@ -116,6 +116,7 @@ void ScreenHost::build(lv_obj_t *parent, const Theme &theme) {
     // The DMM's jacks line over the dial too (analog: at its top right, the frequency drawn under it).
     lv_obj_move_to_index(elements_.get(ElementId::Details), int32_t(lv_obj_get_index(dial)));
     meterCards_.create(parameters_);
+    generatorSummary_.create(root_, theme);
     decodeTable_.create(root_); // Two objects for the decoder, hidden until it shows.
     decodeStrip_.create(root_);
     waveform_.inlineScales(theme.layout == LayoutPreset::Legacy);
@@ -136,6 +137,7 @@ void ScreenHost::activate(MeasurementMode mode) {
     lv_obj_set_hidden(meterPanel_, true);
     functionIcon_.visible(false);
     dial_.visible(false);
+    generatorSummary_.hide();
     meterCards_.visible(false);
     decodeTable_.hide(); decodeStrip_.hide(); // The Scope places them again (placeScope).
     if (mode != MeasurementMode::Oscilloscope) parameters_.untinted(); // Channel colours are the Scope's cards' alone.
@@ -294,6 +296,7 @@ void ScreenHost::placeGenerator() {
     const int y = Elements::unitY(ScreenLayout::GeneratorDigits, digits, unit);
     in(ElementId::Unit, std::clamp(y, 0, ScreenLayout::GeneratorApplied - int(unit->line_height)));
     in(ElementId::Measurements, ScreenLayout::GeneratorApplied);
+    generatorSummary_.place(frequency.y + ScreenLayout::GeneratorSummary);
     place(ElementId::Preview, preview.y, preview.height);
     buttons(generatorSpans_[unsigned(GeneratorBlock::Buttons)].y);
     lv_obj_set_hidden(elements_.get(ElementId::Parameters), false);
@@ -304,6 +307,7 @@ void ScreenHost::overlay(bool parameters) {
     meterSummary_.visible(false); // Its frequency is not on the panel (MeterScreen shows it again).
     functionIcon_.visible(false);
     dial_.visible(false);
+    generatorSummary_.hide();
     for (unsigned i = 0; i < ElementCount; ++i) {
         const auto id = ElementId(i);
         lv_obj_set_hidden(elements_.get(id), id != ElementId::Status && !(parameters && id == ElementId::Parameters));

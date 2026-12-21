@@ -1,15 +1,18 @@
 # Generator sweep and burst
 
-On the **ZT703S**, open **Generator → Params (F3) → Output settings**. Select one of the six built-in waveforms first. Set the parameters below **Mode**, choose a mode, and use **Output (F4)** on the main screen to start or stop the output.
+On the **ZT703S with STM32**, choose a built-in waveform under **Wave (F1)**. Open **Params (F3) → Sweep / Burst**. Select **Linear** or **Log** under **Sweep**, or turn **Burst** on. Enabling either turns the other off and keeps its settings. The two controls stay visible as you scroll through the active program.
 
-| Mode | What the output does |
-| --- | --- |
-| Off | Plays the usual continuous waveform at the set frequency. The output switch is separate. |
-| Sweep Linear | Changes frequency in equal Hz steps over time. |
-| Sweep Log | Changes frequency by equal ratios over time. |
-| Burst | Repeats a group of active cycles followed by idle cycles. |
+Press **MENU** to accept a field or **F4** to cancel the edit. Press **F4** again to go back to **Params**. Use **Output (F4)** on the main screen to start or stop playback. With both programs off, the generator repeats the waveform at the set frequency.
 
-The ZT706S uses a separate generator module. Both models support [arbitrary waveforms](AWG.md) and the updated preview. The sweep and burst controls apply only to the ZT703S DAC. Selecting Arbitrary or a frequency preset returns to continuous operation.
+The ZT706S has a separate generator module. Its built-in waveforms have amplitude, duty (square only), preset and layout controls. The ZT703S with GD32H737 supports a PWM square wave only. Sweep and burst require the ZT703S DAC. Selecting [Arbitrary](AWG.md) or a frequency preset returns to continuous operation.
+
+## DAC voltage and calibration
+
+**Params** shows the peak-to-peak amplitude and the midpoint of the DAC range as **Offset**. Moving either by one step (about 50 mV) selects **Custom** and reveals **DAC min** and **DAC max** below **Offset**. Moving the offset preserves the span. Increasing amplitude expands the range around the midpoint until one end reaches a limit. A PWM square has a fixed logic level. Select a DAC level to edit its voltage.
+
+**Full scale** is the voltage at code 4095, assuming 0 V at code 0. The default of 2.54 V comes from one instrument in [#666](https://github.com/bve/OpenOSC/pull/666). The displayed voltages are estimates. To adjust them, set **Custom** to the full range, measure the high level of a low-frequency DAC square wave under the intended load and enter it in **Full scale** (1.00 to 2.60 V in 10 mV steps). This changes the displayed voltages and the size of subsequent edits. It leaves the existing codes and any running program unchanged. SCPI and CSV files still use codes from 0 to 4095.
+
+The faint horizontal line marks the midpoint of the preview scale. When the generator and calibration reference are both off, the STM32 holds the generator jack low to suppress pickup from the 20 kHz offset control. The jack remains an output even when **Output** reads **Off**. It is released before the shared serial output takes over. After a failed start or a stream fault, the instrument waits for an explicit **Off** before it can hold the jack low or resume the reference.
 
 ## Sweep
 

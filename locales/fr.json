@@ -257,7 +257,10 @@
         "battery_volts": "Volts",
         "battery_percent": "Pourcentage",
         "counter_fps": "FPS",
-        "counter_sample_rate": "Fréq. échantill.",
+        "counter_sample_rate": {
+            "full": "Fréq. échantill.",
+            "short": "Échant."
+        },
         "pan_move_waveform": "Déplacer signal",
         "pan_move_view": "Déplacer vue",
         "reading_large": "Grande",
@@ -947,7 +950,6 @@
             "full": "{drive}, actuel {path}"
         },
         "preset_reference": "Référence 1kHz",
-        "dac_codes_range": "Codes DAC 0-4095",
         "not_available": "Indisponible",
         "codes_as_bytes": "Codes 0-4095 sur 8 bits",
         "amplitude_nominal": {
@@ -968,17 +970,10 @@
         "frequency_clamped": "Fréquence limitée au maximum de la forme",
         "amplitude_clamped": "Amplitude limitée au maximum de la forme",
         "arbitrary_dac_codes": "Codes DAC",
-        "arbitrary_dac_codes_detail": "AWG : codes DAC 0-4095 de l'onde",
         "arbitrary_module_codes": "Codes 8 bits",
         "arbitrary_module_codes_detail": "AWG 0-4095 en octets du module 0-255",
         "level_module_nominal": "Amplitude {volts} V, nominale module",
-        "level_custom_range": {
-            "full": "DAC perso {low}-{high}"
-        },
         "level_pwm_label": "Niveau logique PWM, indication usine {label}V",
-        "level_dac_label": {
-            "full": "DAC {low}-{high}, indication usine {label}V"
-        },
         "awg_not_text": "pas un fichier texte",
         "awg_line_too_long": "ligne trop longue",
         "awg_not_code": "pas un code 0-4095",
@@ -1850,8 +1845,8 @@
         "bode_sampling": "Échantillonnage",
         "bode_drive_title": "EXCITATION BODE",
         "bode_sampling_title": {"full": "ÉCHANTILLONNAGE BODE", "short": "ÉCHANT. BODE"},
-        "generator_output_settings": "Réglages sortie",
-        "generator_output_settings_title": "RÉGLAGES SORTIE",
+        "generator_program": "Balayage / Salve",
+        "generator_full_scale": "Pleine échelle",
         "settings_keys_and_tips": "Touches & conseils",
         "page_keys_and_tips": "TOUCHES & CONSEILS",
         "settings_status_bar": "Barre d'état",

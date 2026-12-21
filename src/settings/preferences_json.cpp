@@ -255,6 +255,10 @@ bool PreferencesJson::parse(const char *input, size_t bytes, Preferences &output
         !number(generator,"maximum_code",candidate.generatorMaximumCode) ||
         !number(generator, "arbitrary_rate_sps", candidate.generatorArbitraryRate)) // AWG (both boards); absent: the default.
         return false;
+    // A damaged display calibration must not discard the saved output codes or other preferences.
+    if (!number(generator, "full_scale_mv", candidate.generatorFullScaleMillivolts) ||
+        !generator::DacScale::valid(candidate.generatorFullScaleMillivolts))
+        candidate.generatorFullScaleMillivolts = generator::DacScale::Default;
     if (generator.containsKey("level")) {
         if (!generator["level"].is<const char *>()) return false;
         unsigned index=0;
@@ -383,6 +387,8 @@ size_t PreferencesJson::encode(const Preferences &values, char *output, size_t c
     document["generator"]["frequency_millihz"] = values.generatorMillihertz;
     document["generator"]["duty_permille"] = values.generatorDutyPermille;
     document["generator"]["amplitude_mv"] = values.generatorAmplitudeMillivolts;
+    if (values.generatorFullScaleMillivolts != generator::DacScale::Default)
+        document["generator"]["full_scale_mv"] = values.generatorFullScaleMillivolts;
     document["generator"]["level"] = generatorLevels[values.generatorLevel];
     document["generator"]["square_drive"] = generatorDrives[values.generatorSquareDrive];
     document["generator"]["startup_output"] = generatorStartups[values.generatorStartup];

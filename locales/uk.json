@@ -336,7 +336,8 @@
         "counter_fps": "Кадри/с",
         "counter_sample_rate": {
             "full": "Частота дискретизації",
-            "short": "Дискретизація"
+            "short": "Дискретизація",
+            "compact": "Дискр."
         },
         "pan_move_waveform": {
             "full": "Рухати осцилограму",
@@ -1069,7 +1070,6 @@
         "drive_factory": "Заводський: ЦАП <1kHz",
         "drive_now": "{drive}, зараз {path}",
         "preset_reference": "Опорний 1kHz",
-        "dac_codes_range": "Коди ЦАП 0-4095",
         "not_available": "Недоступно",
         "codes_as_bytes": "Коди 0-4095 як 8 біт",
         "amplitude_nominal": "{amplitude} V (макс {maximum}) ном.",
@@ -1084,16 +1084,13 @@
         "frequency_clamped": "Частоту обмежено максимумом форми",
         "amplitude_clamped": "Амплітуду обмежено межею форми",
         "arbitrary_dac_codes": "Коди ЦАП",
-        "arbitrary_dac_codes_detail": "AWG: коди ЦАП форми 0-4095",
         "arbitrary_module_codes": "Коди 8 біт",
         "arbitrary_module_codes_detail": "AWG: коди 0-4095 як байти модуля 0-255",
         "level_module_nominal": "Амплітуда {volts} V, номінал модуля",
-        "level_custom_range": "Свій ЦАП {low}-{high}",
         "level_pwm_label": {
             "full": "Логічний рівень ШІМ, заводська позначка {label}V",
             "short": "Логічний ШІМ, позначка {label}V"
         },
-        "level_dac_label": "ЦАП {low}-{high}, заводська мітка {label}V",
         "awg_not_text": "не текстовий файл",
         "awg_line_too_long": "задовгий рядок",
         "awg_not_code": "не код 0-4095",
@@ -1933,8 +1930,8 @@
         "bode_sampling": "Вибірка",
         "bode_drive_title": "ЗБУДЖЕННЯ БОДЕ",
         "bode_sampling_title": "ВИБІРКА БОДЕ",
-        "generator_output_settings": "Параметри виходу",
-        "generator_output_settings_title": "ПАРАМЕТРИ ВИХОДУ",
+        "generator_program": "Свіп / Пакет",
+        "generator_full_scale": "Повна шкала",
         "settings_keys_and_tips": "Клавіші та підказки",
         "page_keys_and_tips": "КЛАВІШІ ТА ПІДКАЗКИ",
         "settings_status_bar": "Рядок стану",

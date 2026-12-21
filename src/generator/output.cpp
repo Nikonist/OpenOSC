@@ -85,6 +85,7 @@ bool Output::configure(const Settings &settings) {
     // Editing an inactive section must not interrupt the DAC or restart a sweep.
     if (configured_ && settings.valid() && settings_.sameWave(settings) && settings_.program.sameOutput(settings.program)) {
         settings_.program = settings.program;
+        settings_.scale = settings.scale;
         return true;
     }
     return replan(settings);
@@ -295,15 +296,33 @@ bool Output::startReference() {
     return true;
 }
 void Output::stopReference() {
-    if (!referenceOn_) return;
-    stopPwm();
+    if (!referenceOn_ && !parked_) return;
+    if (referenceOn_) stopPwm();
     floatJack();
-    referenceOn_ = false;
+    referenceOn_ = parked_ = false;
     referenceLease_.release();
 }
-void Output::reference(bool allowed) {
-    if (!allowed || enabled_ || referenceHeld_) { stopReference(); return; }
-    if (!referenceOn_) startReference(); // Running: no clock read (no RCC access each pass).
+void Output::reference(bool allowed, bool parkIdle) {
+    const bool available = !enabled_ && !referenceHeld_ && !lease_.valid();
+    const bool park = DacStream && available && parkIdle && !allowed;
+    if ((park && parked_) || (allowed && available && referenceOn_)) return;
+    stopReference();
+    if (allowed && available) { startReference(); return; }
+#ifndef OPENOSC_GD32H737
+    if (park && resources_.acquire(PeripheralResources::OutputJack, referenceLease_)) {
+        // A weak pull-down still picks up the 20 kHz scope offset PWM. Clear the latch before
+        // connecting the low-side driver. Keep the jack leased until the next handoff.
+        __HAL_RCC_GPIOA_CLK_ENABLE();
+        GPIOA->BSRR = uint32_t(GPIO_PIN_6) << 16;
+        GPIO_InitTypeDef pin{};
+        pin.Pin = GPIO_PIN_6;
+        pin.Mode = GPIO_MODE_OUTPUT_OD;
+        pin.Pull = GPIO_NOPULL;
+        pin.Speed = GPIO_SPEED_FREQ_LOW;
+        HAL_GPIO_Init(GPIOA, &pin);
+        parked_ = true;
+    }
+#endif
 }
 // Keep the waveform bank playing. Use a bounded calculation in the foreground loop:
 // the smallest prescaler that fits, then the nearest period. At low rates this

@@ -16,6 +16,8 @@ public:
     // The F1..F4 card (0..3) the panel belongs to and highlights while open; -1: the screen's default.
     virtual int softKey() const { return -1; }
     virtual const char *notice() const { return nullptr; }
+    // Two related settings share the top line above their dependent rows.
+    virtual bool pairedHeader() const { return false; }
     virtual const generator::Settings *preview() const { return nullptr; }
     // Resolve a highlighted choice for the picture only. The applied setting stays in force until MENU.
     virtual void previewChoice(unsigned, unsigned, generator::Settings &) const {}

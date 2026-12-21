@@ -107,9 +107,6 @@
         "arbitrary_dac_codes": {
             "full": "کدهای DAC"
         },
-        "arbitrary_dac_codes_detail": {
-            "full": "AWG: کدهای DAC شکل موج 0-4095"
-        },
         "arbitrary_module_codes": {
             "full": "کدهای 8 بیتی"
         },
@@ -1077,7 +1074,8 @@
             "full": "بدون سیگنال"
         },
         "counter_sample_rate": {
-            "full": "نرخ نمونه‌برداری"
+            "full": "نرخ نمونه‌برداری",
+            "short": "نرخ نمونه"
         },
         "coupling": {
             "full": "کوپلینگ"
@@ -1190,9 +1188,6 @@
         },
         "custom_rgb": {
             "full": "RGB سفارشی"
-        },
-        "dac_codes_range": {
-            "full": "کدهای DAC: 0-4095"
         },
         "dac_maximum": {
             "full": "بیشینه DAC"
@@ -2016,12 +2011,6 @@
         },
         "level_custom": {
             "full": "سفارشی"
-        },
-        "level_custom_range": {
-            "full": "DAC سفارشی {low}-{high}"
-        },
-        "level_dac_label": {
-            "full": "DAC {low}-{high}، برچسب {label}V"
         },
         "level_dedicated": {
             "full": "اختصاصی"
@@ -4806,12 +4795,8 @@
         "bode_sampling_title": {
             "full": "نمونه‌برداری Bode"
         },
-        "generator_output_settings": {
-            "full": "تنظیمات خروجی"
-        },
-        "generator_output_settings_title": {
-            "full": "تنظیمات خروجی"
-        },
+        "generator_program": "سویپ / بورست",
+        "generator_full_scale": "تمام مقیاس",
         "settings_keys_and_tips": {
             "full": "کلیدها و راهنما"
         },

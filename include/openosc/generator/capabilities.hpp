@@ -3,6 +3,7 @@
 #include "openosc/i18n/text.hpp"
 #include "openosc/generator/module_wave.hpp"
 #include "openosc/generator/frequency.hpp"
+#include <algorithm>
 #include <cstdio>
 #include <type_traits>
 
@@ -26,7 +27,7 @@ struct ModuleCapabilities {
     static bool duty(Shape shape) { return shape == Shape::Square; }
     static uint16_t amplitudeLimitMillivolts(Shape shape, uint64_t millihertz) { return ModuleWave::limitMillivolts(shape, millihertz); }
     // An Arbitrary waveform's level: its codes, each sent as the module's nearest byte (nominal volts).
-    static constexpr i18n::TextId ArbitraryLevel = i18n::TextId::ArbitraryModuleCodes, ArbitraryLevelDetail = i18n::TextId::ArbitraryModuleCodesDetail;
+    static constexpr i18n::TextId ArbitraryLevel = i18n::TextId::ArbitraryModuleCodes;
     // The highest sine the module plays at `amplitudeMillivolts` as set (its limit for that frequency not
     // below it) and represents exactly: ClockHz/n, n samples of one tick each (ModuleWave::timing finds
     // that very n for it); 0 for an amplitude no frequency takes. 10 MHz at 3 V or less, 9.52 MHz at
@@ -84,22 +85,24 @@ struct LevelText {
         else if (Capabilities::Levels) i18n::copy(output, capacity, Levels::Texts[unsigned(s.level) % 4]);
         else std::snprintf(output, capacity, "%u.%u V", s.amplitudeMillivolts / 1000, s.amplitudeMillivolts % 1000 / 100);
     }
-    // ZT703S: the level as it is applied ("DAC 600-3600, factory label 2.5V", "PWM logic level, factory
-    // label 2.5V", "Custom DAC 123-2048"); ZT706S: the module's nominal amplitude.
-    static void describe(const Settings &s, char *output, size_t capacity) {
-        if (s.arbitrary()) { i18n::copy(output, capacity, Capabilities::ArbitraryLevelDetail); return; }
-        char volts[16];
-        if (!Capabilities::Levels) {
+    // Only DAC voltages follow the user calibration. PWM has a logic level and the module its own scale.
+    static void describe(const Settings &s, char *output, size_t capacity, const uint16_t *samples = nullptr, unsigned points = 0) {
+        if (Capabilities::Levels) {
+            if (s.arbitrary()) {
+                if (!samples || !ArbitraryLimits::points(points)) { i18n::copy(output, capacity, i18n::TextId::AwgNone); return; }
+                const auto bounds = std::minmax_element(samples, samples + points);
+                s.scale.range(*bounds.first, *bounds.second, output, capacity, "AWG ");
+            } else if (Levels::pwm(s)) i18n::format<i18n::TextId::LevelPwmLabel>(output, capacity, Levels::label(s.level));
+            else {
+                const auto codes = Levels::codes(s);
+                s.scale.range(codes.minimum, codes.maximum, output, capacity, "DAC ");
+            }
+        } else if (s.arbitrary()) i18n::copy(output, capacity, i18n::TextId::ArbitraryModuleCodesDetail);
+        else {
+            char volts[16];
             std::snprintf(volts, sizeof volts, "%u.%u", s.amplitudeMillivolts / 1000, s.amplitudeMillivolts % 1000 / 100);
             i18n::format<i18n::TextId::LevelModuleNominal>(output, capacity, volts);
-            return;
         }
-        const char *caption = Levels::label(s.level);
-        const auto range = Levels::codes(s);
-        const i18n::Integer low{long(range.minimum)}, high{long(range.maximum)};
-        if (!caption) i18n::format<i18n::TextId::LevelCustomRange>(output, capacity, low, high);
-        else if (Levels::pwm(s)) i18n::format<i18n::TextId::LevelPwmLabel>(output, capacity, caption);
-        else i18n::format<i18n::TextId::LevelDacLabel>(output, capacity, low, high, caption);
     }
 };
 } // namespace openosc::generator

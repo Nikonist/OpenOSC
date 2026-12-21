@@ -59,8 +59,8 @@ public:
     // The generator: the frequency block is its title row, the digits with their unit and the
     // Applied row (offsets from the block's top, from the default theme's 66..175); the preview
     // keeps its curve and its level line (GeneratorPreview needs 60 for both).
-    static constexpr int GeneratorTitle = 0, GeneratorDigits = 18, GeneratorApplied = 77;
-    static constexpr int GeneratorFrequency = 110, GeneratorPreview = 68;
+    static constexpr int GeneratorTitle = 0, GeneratorDigits = 15, GeneratorApplied = 55, GeneratorSummary = 73;
+    static constexpr int GeneratorFrequency = 103, GeneratorPreview = 77;
     // The protocol decoder's own Scope layout (plan §4.2), not an order: the work area from the
     // status bar down, the keys at MenuKeysY. Decoder only: the table's info row, header and 12 rows.
     // Split: the waveform over the header and 5 rows with no info row (the status bar keeps RUN/HOLD).

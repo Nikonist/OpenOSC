@@ -16,27 +16,19 @@ unsigned highest(const generator::Settings &s, uint32_t timerHz) {
     while (i > 1 && Program::Hertz[i] > limit) --i;
     return i;
 }
-// generator::PwmOnly leaves out the File row (Arbitrary, the last wave row) and OUTPUT SETTINGS (drive,
-// DAC codes, sweep and burst).
-constexpr Row DacWaveRows[] = {Row::Shape, Row::Duty, Row::Level, Row::Frequency, Row::File};
-constexpr Row ModuleWaveRows[] = {Row::Shape, Row::Duty, Row::Amplitude, Row::Frequency, Row::File};
-constexpr const Row *WaveRows = Caps::Levels ? DacWaveRows : ModuleWaveRows;
-constexpr unsigned WaveCount = (Caps::Levels ? sizeof DacWaveRows / sizeof *DacWaveRows : sizeof ModuleWaveRows / sizeof *ModuleWaveRows) -
-                               (generator::PwmOnly ? 1 : 0);
-// Layout last: the screen's block order (GENERATOR LAYOUT), not a setting of the output. The ZT703S's
-// square path and DAC limits are a page of their own; the module has neither.
-constexpr Row DacParameters[] = {Row::Level, Row::Duty, Row::Preset, Row::Frequency, Row::OutputSettings, Row::Layout};
-constexpr Row PwmParameters[] = {Row::Level, Row::Duty, Row::Preset, Row::Frequency, Row::Layout};
-constexpr Row ModuleParameters[] = {Row::Amplitude, Row::Duty, Row::Preset, Row::Frequency, Row::Layout};
-constexpr const Row *DacLevelParameters = generator::PwmOnly ? PwmParameters : DacParameters;
-constexpr unsigned DacParameterCount = generator::PwmOnly ? sizeof PwmParameters / sizeof *PwmParameters : sizeof DacParameters / sizeof *DacParameters;
-constexpr Row ArbitraryParameters[] = {Row::Frequency, Caps::Levels ? Row::Level : Row::Amplitude, Row::Layout};
-// Keep the level controls together on page one. The next page starts with Mode, whose
-// position never changes when its dependent fields appear or disappear.
-constexpr Row OutputRows[] = {Row::Drive, Row::MinimumCode, Row::MaximumCode, Row::Mode};
+constexpr Row WaveRows[] = {Row::Shape, Row::Frequency, Row::File};
+// Editing amplitude or offset can reveal the DAC limits. Put both edits before those limits
+// so the navigator stays on the same field until MENU or Cancel.
+constexpr Row DacParameters[] = {Row::Level, Row::Amplitude, Row::Offset, Row::MinimumCode, Row::MaximumCode,
+                                 Row::Duty, Row::Preset, Row::Drive, Row::Program, Row::FullScale, Row::Layout};
+constexpr Row PwmParameters[] = {Row::Duty, Row::Preset, Row::Layout};
+constexpr Row ModuleParameters[] = {Row::Amplitude, Row::Duty, Row::Preset, Row::Layout};
+constexpr Row DacArbitrary[] = {Row::Level, Row::FullScale, Row::Layout};
+constexpr Row ModuleArbitrary[] = {Row::Amplitude, Row::Layout};
+constexpr Row Modes[] = {Row::Sweep, Row::Burst};
 constexpr Row SweepRows[] = {Row::SweepStart, Row::SweepStop, Row::SweepTime, Row::Direction};
 constexpr Row BurstRows[] = {Row::BurstCycles, Row::BurstIdle};
-template <size_t N> constexpr unsigned rowCount(const Row (&)[N]) { return N; }
+template <typename T, size_t N> constexpr unsigned rowCount(const T (&)[N]) { return N; }
 constexpr auto Presets = GeneratorEditor::Presets;
 constexpr unsigned PresetCount = GeneratorEditor::PresetCount;
 // The reference has a place only where main OUTPUT had one: the ZT703S DAC/PWM jack.
@@ -54,25 +46,31 @@ generator::Shape shapeAt(unsigned option) { return generator::PwmOnly ? generato
 unsigned GeneratorEditor::count() const {
     const auto &s = draft_.settings;
     switch (page_) {
-    case Page::Wave: return WaveCount;
-    case Page::Output:
+    case Page::Wave: return rowCount(WaveRows) - (generator::PwmOnly ? 1 : 0);
+    case Page::Program:
         if (!Caps::Levels || generator::PwmOnly || s.arbitrary()) return 0;
-        return rowCount(OutputRows) + (s.program.sweeping() ? rowCount(SweepRows) : s.program.bursting() ? rowCount(BurstRows) : 0);
+        return rowCount(Modes) + (s.program.sweeping() ? rowCount(SweepRows) : s.program.bursting() ? rowCount(BurstRows) : 0);
     case Page::Parameters:
-        if (s.arbitrary()) return rowCount(ArbitraryParameters);
-        return Caps::Levels ? DacParameterCount : rowCount(ModuleParameters);
+        if (generator::PwmOnly) return rowCount(PwmParameters);
+        if (!Caps::Levels) return s.arbitrary() ? rowCount(ModuleArbitrary) : rowCount(ModuleParameters);
+        if (s.arbitrary()) return rowCount(DacArbitrary);
+        return rowCount(DacParameters) - (s.level == generator::Level::Custom ? 0 : 2);
     }
     return 0;
 }
 GeneratorEditor::Row GeneratorEditor::row(unsigned index) const {
     if (index >= count()) return Row::Frequency;
     if (wave()) return WaveRows[index];
-    if (page_ == Page::Output) {
-        if (index < rowCount(OutputRows)) return OutputRows[index];
-        return (draft_.settings.program.sweeping() ? SweepRows : BurstRows)[index - rowCount(OutputRows)];
+    const auto &s = draft_.settings;
+    if (pairedHeader()) {
+        if (index < rowCount(Modes)) return Modes[index];
+        return (s.program.sweeping() ? SweepRows : BurstRows)[index - rowCount(Modes)];
     }
-    if (draft_.settings.arbitrary()) return ArbitraryParameters[index];
-    return (Caps::Levels ? DacLevelParameters : ModuleParameters)[index];
+    if (generator::PwmOnly) return PwmParameters[index];
+    if (!Caps::Levels) return (s.arbitrary() ? ModuleArbitrary : ModuleParameters)[index];
+    if (s.arbitrary()) return DacArbitrary[index];
+    if (s.level != generator::Level::Custom && index >= 3) index += 2;
+    return DacParameters[index];
 }
 unsigned GeneratorEditor::index(Row r) const {
     for (unsigned i = 0; i < count(); ++i) if (row(i) == r) return i;
@@ -81,12 +79,15 @@ unsigned GeneratorEditor::index(Row r) const {
 PropertyKind GeneratorEditor::kind(unsigned index) const {
     switch (row(index)) {
     case Row::Level: return draft_.settings.arbitrary() ? PropertyKind::Info : PropertyKind::Choice; // AWG: the waveform's codes.
-    case Row::Amplitude: return draft_.settings.arbitrary() ? PropertyKind::Info : PropertyKind::Number;
-    case Row::Mode: case Row::Direction:
+    case Row::Amplitude: case Row::Offset:
+        return draft_.settings.arbitrary() || (Caps::Levels && generator::Levels::pwm(draft_.settings)) ? PropertyKind::Info : PropertyKind::Number;
+    case Row::FullScale: return PropertyKind::Number;
+    case Row::Burst: return PropertyKind::Toggle;
+    case Row::Sweep: case Row::Direction:
     case Row::Shape: case Row::Preset: return PropertyKind::Choice;
     case Row::SweepStart: case Row::SweepStop: case Row::SweepTime:
     case Row::BurstCycles: case Row::BurstIdle: return PropertyKind::Number;
-    case Row::File: case Row::Layout: case Row::OutputSettings: return PropertyKind::Page; // The AWG file list, GENERATOR LAYOUT, OUTPUT SETTINGS.
+    case Row::File: case Row::Layout: case Row::Program: return PropertyKind::Page;
     case Row::Drive: return drives(draft_.settings) ? PropertyKind::Choice : PropertyKind::Info;
     case Row::Duty: return Caps::duty(draft_.settings.shape) ? PropertyKind::Number : PropertyKind::Info;
     case Row::MinimumCode: case Row::MaximumCode: return PropertyKind::Number;
@@ -95,16 +96,20 @@ PropertyKind GeneratorEditor::kind(unsigned index) const {
     return PropertyKind::Info;
 }
 TextId GeneratorEditor::nameId(unsigned index) const {
-    static constexpr TextId names[] = {TextId::Wave, TextId::Duty, TextId::Level, TextId::Amplitude, TextId::DacMinimum, TextId::DacMaximum,
-                                       TextId::Preset, TextId::Frequency, TextId::SquareOut, TextId::AnalyzeLayout, TextId::AwgFile,
-                                       TextId::GeneratorOutputSettings, TextId::Mode, TextId::GeneratorSweepStart, TextId::GeneratorSweepStop,
-                                       TextId::GeneratorSweepTime, TextId::GeneratorSweepDirection, TextId::GeneratorBurstCycles, TextId::GeneratorBurstIdle};
+    static constexpr TextId names[] = {
+        TextId::Wave, TextId::Duty, TextId::Level, TextId::Amplitude, TextId::SettingsOffset, TextId::DacMinimum, TextId::DacMaximum,
+        TextId::Preset, TextId::Frequency, TextId::SquareOut, TextId::AnalyzeLayout, TextId::AwgFile, TextId::GeneratorProgram,
+        TextId::GeneratorSweep, TextId::GeneratorGroupBurst, TextId::GeneratorSweepStart, TextId::GeneratorSweepStop,
+        TextId::GeneratorSweepTime, TextId::GeneratorSweepDirection, TextId::GeneratorBurstCycles, TextId::GeneratorBurstIdle,
+        TextId::GeneratorFullScale};
+    static_assert(rowCount(names) == unsigned(Row::FullScale) + 1);
     const Row r = row(index);
     return r == Row::Frequency && draft_.settings.arbitrary() ? TextId::CounterSampleRate : names[unsigned(r)];
 }
 unsigned GeneratorEditor::options(unsigned index) const {
     switch (row(index)) {
-    case Row::Mode: return 4;
+    case Row::Sweep: return 3;
+    case Row::Burst: return 2;
     case Row::Direction: return 3;
     case Row::Shape: return generator::PwmOnly ? 1 : generator::ShapeCount;
     case Row::Level: return draft_.settings.arbitrary() ? 0 : generator::PwmOnly ? 1 : 4;
@@ -115,7 +120,8 @@ unsigned GeneratorEditor::options(unsigned index) const {
 }
 unsigned GeneratorEditor::option(unsigned index) const {
     switch (row(index)) {
-    case Row::Mode: return unsigned(draft_.settings.program.mode);
+    case Row::Sweep: return draft_.settings.program.sweeping() ? unsigned(draft_.settings.program.mode) : 0;
+    case Row::Burst: return draft_.settings.program.bursting();
     case Row::Direction: return unsigned(draft_.settings.program.direction);
     case Row::Shape: return generator::PwmOnly ? 0 : unsigned(draft_.settings.shape);
     case Row::Level: return unsigned(draft_.settings.level);
@@ -128,7 +134,10 @@ unsigned GeneratorEditor::option(unsigned index) const {
 }
 void GeneratorEditor::optionName(unsigned index, unsigned option, char *output, size_t capacity) const {
     switch (row(index)) {
-    case Row::Mode: modeText(option, output, capacity); break;
+    case Row::Sweep:
+        i18n::copy(output, capacity, !option ? TextId::Off : option == 1 ? TextId::ControlsLinear : TextId::GeneratorSweepLog);
+        break;
+    case Row::Burst: PropertyList::optionName(index, option, output, capacity); break;
     case Row::Direction:
         i18n::copy(output, capacity, option == 0 ? TextId::GeneratorSweepUp : option == 1 ? TextId::GeneratorSweepDown : TextId::GeneratorSweepUpdown);
         break;
@@ -176,7 +185,12 @@ bool GeneratorEditor::applyChoice(Draft &draft, unsigned index, unsigned option)
     auto &s = draft.settings;
     if (option >= options(index)) return false;
     switch (row(index)) {
-    case Row::Mode: s.program.mode = Program::Mode(option); break;
+    case Row::Sweep:
+        if (option || s.program.sweeping()) s.program.mode = Program::Mode(option);
+        break;
+    case Row::Burst:
+        if (option || s.program.bursting()) s.program.mode = option ? Program::Mode::Burst : Program::Mode::Continuous;
+        break;
     case Row::Direction: s.program.direction = Program::Direction(option); break;
     case Row::Shape:
         s.shape = shapeAt(option);
@@ -206,16 +220,38 @@ int32_t GeneratorEditor::number(unsigned index) const {
     case Row::BurstCycles: return draft_.settings.program.cycles;
     case Row::BurstIdle: return draft_.settings.program.idle;
     case Row::Duty: return draft_.settings.dutyPermille;
-    case Row::Amplitude: return draft_.settings.amplitudeMillivolts;
-    case Row::MinimumCode: case Row::MaximumCode: {
+    case Row::FullScale: return draft_.settings.scale.millivolts;
+    case Row::Amplitude: case Row::Offset: case Row::MinimumCode: case Row::MaximumCode: {
         const auto codes = generator::Levels::codes(draft_.settings);
-        return row(index) == Row::MinimumCode ? codes.minimum : codes.maximum;
+        const Row field = row(index);
+        if (field == Row::Amplitude) return Caps::Amplitude ? draft_.settings.amplitudeMillivolts : codes.maximum - codes.minimum;
+        if (field == Row::Offset) return (codes.maximum + codes.minimum) / 2;
+        return field == Row::MinimumCode ? codes.minimum : codes.maximum;
     }
     default: return 0;
     }
 }
+void GeneratorEditor::adjustCodes(Row field, int step) {
+    auto &s = draft_.settings;
+    const auto codes = generator::Levels::codes(s);
+    constexpr int top = generator::DacScale::Top;
+    const int delta = step * s.scale.step();
+    int low = codes.minimum, high = codes.maximum;
+    if (field == Row::MinimumCode) low = std::clamp(low + delta, 0, high);
+    else if (field == Row::MaximumCode) high = std::clamp(high + delta, low, top);
+    else {
+        // Offset preserves the span. Amplitude preserves the centre until one end reaches a rail.
+        const int width = std::clamp(high - low + (field == Row::Amplitude ? delta : 0), 0, top);
+        low = std::clamp((low + high) / 2 - width / 2 + (field == Row::Offset ? delta : 0), 0, top - width);
+        high = low + width;
+    }
+    if (low == codes.minimum && high == codes.maximum) return;
+    s.minimumCode = uint16_t(low);
+    s.maximumCode = uint16_t(high);
+    s.level = generator::Level::Custom;
+}
 void GeneratorEditor::adjust(unsigned index, int direction) {
-    if (!direction) return;
+    if (!direction || kind(index) != PropertyKind::Number) return;
     const int step = direction > 0 ? 1 : -1;
     auto &p = draft_.settings.program;
     switch (row(index)) {
@@ -239,19 +275,20 @@ void GeneratorEditor::adjust(unsigned index, int direction) {
             draft_.settings.dutyPermille = uint16_t(std::clamp<int>(int(draft_.settings.dutyPermille) + step * Caps::DutyStepPermille,
                                                               Caps::MinimumDutyPermille, Caps::MaximumDutyPermille));
         break;
+    case Row::FullScale: {
+        auto &scale = draft_.settings.scale;
+        scale.millivolts = uint16_t(std::clamp<int>(scale.millivolts + step * 10, scale.Minimum, scale.Maximum));
+        return; // Calibration changes only the displayed voltage.
+    }
     case Row::Amplitude:
-        if (Caps::Amplitude)
+        if (!Caps::Amplitude) { adjustCodes(Row::Amplitude, step); break; }
+        if (!draft_.settings.arbitrary())
             draft_.settings.amplitudeMillivolts = uint16_t(std::clamp<int>(int(draft_.settings.amplitudeMillivolts) + step * Caps::AmplitudeStepMillivolts, 0,
                 Caps::amplitudeLimitMillivolts(draft_.settings.shape, generator::Frequency::millihertz(draft_.settings.frequencyHz))));
         break;
-    case Row::MinimumCode: case Row::MaximumCode: {
-        const auto codes = generator::Levels::codes(draft_.settings);
-        draft_.settings.minimumCode = codes.minimum; draft_.settings.maximumCode = codes.maximum;
-        draft_.settings.level = generator::Level::Custom;
-        if (row(index) == Row::MinimumCode) draft_.settings.minimumCode = uint16_t(std::clamp<int>(int(draft_.settings.minimumCode) + step * 25, 0, draft_.settings.maximumCode));
-        else draft_.settings.maximumCode = uint16_t(std::clamp<int>(int(draft_.settings.maximumCode) + step * 25, draft_.settings.minimumCode, 4095));
+    case Row::Offset: case Row::MinimumCode: case Row::MaximumCode:
+        adjustCodes(row(index), step);
         break;
-    }
     default: break;
     }
     limit(draft_);
@@ -269,14 +306,22 @@ void GeneratorEditor::value(unsigned index, char *output, size_t capacity) const
         std::snprintf(output, capacity, "%u", unsigned(number(index)));
         return;
     case Row::Level:
-        if (draft_.settings.arbitrary()) { i18n::copy(output, capacity, TextId::DacCodesRange); return; }
+        if (draft_.settings.arbitrary()) { generator::LevelText::describe(draft_.settings, output, capacity, arbitrary_.samples, arbitrary_.points); return; }
         PropertyList::value(index, output, capacity);
         return;
     case Row::Duty:
         if (Caps::duty(draft_.settings.shape)) std::snprintf(output, capacity, "%u.%u%%", draft_.settings.dutyPermille / 10, draft_.settings.dutyPermille % 10);
         else i18n::copy(output, capacity, TextId::NotAvailable);
         return;
-    case Row::Amplitude: { // Nominal: the module's output voltage is not calibrated.
+    case Row::FullScale:
+        draft_.settings.scale.voltage(generator::DacScale::Top, output, capacity);
+        return;
+    case Row::Offset: case Row::MinimumCode: case Row::MaximumCode: case Row::Amplitude: {
+        if (Caps::Levels) {
+            if (generator::Levels::pwm(draft_.settings)) std::snprintf(output, capacity, "PWM");
+            else draft_.settings.scale.voltage(unsigned(number(index)), output, capacity);
+            return;
+        }
         if (draft_.settings.arbitrary()) { i18n::copy(output, capacity, TextId::CodesAsBytes); return; } // Kept for the other shapes.
         const unsigned top = Caps::amplitudeLimitMillivolts(draft_.settings.shape, generator::Frequency::millihertz(draft_.settings.frequencyHz));
         char set[16], most[16];
@@ -285,9 +330,6 @@ void GeneratorEditor::value(unsigned index, char *output, size_t capacity) const
         i18n::format<TextId::AmplitudeNominal>(output, capacity, set, most);
         return;
     }
-    case Row::MinimumCode: case Row::MaximumCode:
-        i18n::format<TextId::AdcCodes>(output, capacity, i18n::Integer(long(number(index))));
-        return;
     case Row::Preset:
         plot::Format::quantity(draft_.settings.frequencyHz.value(), "Hz", output, capacity);
         return;
@@ -296,12 +338,9 @@ void GeneratorEditor::value(unsigned index, char *output, size_t capacity) const
         else if (*arbitrary_.file) i18n::format<TextId::AwgFilePoints>(output, capacity, arbitrary_.file, i18n::Integer(long(arbitrary_.points)));
         else i18n::format<TextId::AwgUsbPoints>(output, capacity, i18n::Integer(long(arbitrary_.points)));
         return;
-    case Row::OutputSettings:
-        if (draft_.settings.program.active()) {
-            modeText(unsigned(draft_.settings.program.mode), output, capacity);
-            return;
-        }
-        [[fallthrough]];
+    case Row::Program:
+        modeText(unsigned(draft_.settings.program.mode), output, capacity);
+        return;
     case Row::Drive: driveText(output, capacity); return;
     case Row::Frequency:
         if (draft_.settings.arbitrary()) { // The rate, and the frequency it repeats the loaded points at.

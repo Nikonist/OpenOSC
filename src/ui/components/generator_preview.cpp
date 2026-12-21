@@ -139,7 +139,7 @@ void GeneratorPreview::build(const generator::Settings &settings) {
 void GeneratorPreview::update(const generator::Settings &settings, uint32_t color, const uint16_t *samples, unsigned points, uint32_t revision) {
     if (!samples_) return;
     char level[sizeof level_];
-    generator::LevelText::describe(settings, level, sizeof level);
+    generator::LevelText::describe(settings, level, sizeof level, samples, points);
     const uint32_t shown = settings.arbitrary() && samples ? revision + 1 : 0; // Which waveform it draws (0: a built one).
     // A built shape on the ZT703S spans its level's DAC codes, so a small level draws small, as it plays
     // (the codes also follow the frequency: the sine's from 1 kHz). A PWM square is a logic level, the
@@ -207,7 +207,7 @@ void GeneratorPreview::draw(lv_event_t *event) {
     }
     const bool footer = height >= 60;
     if (footer) {
-        label.text = self.level_; // What sets the level (no calibrated amplitude exists).
+        label.text = self.level_;
         label.color = lv_color_hex(0x94a3b8);
         lv_area_t areaFooter = {area.x1, area.y2 - 14, area.x2, area.y2};
         TextDiagnostics::drawn("GeneratorPreview", label.text, label.font, width);
@@ -218,6 +218,11 @@ void GeneratorPreview::draw(lv_event_t *event) {
     lv_draw_line_dsc_init(&line);
     line.color = lv_color_hex(self.color_);
     line.width = 1;
+    line.opa = LV_OPA_20;
+    line.p1 = {lv_value_precise_t(area.x1), lv_value_precise_t(top + span / 2)};
+    line.p2 = {lv_value_precise_t(area.x2), line.p1.y};
+    lv_draw_line(lv_event_get_layer(event), &line);
+    line.opa = LV_OPA_COVER;
     if (periods > 1) { // A faint line where a period ends, under the curve.
         line.opa = LV_OPA_30;
         for (unsigned p = 1; p < periods; ++p) {

@@ -264,7 +264,10 @@
         "battery_volts": "Napätie (V)",
         "battery_percent": "Percentá",
         "counter_fps": "FPS",
-        "counter_sample_rate": "Vzork.frekvencia",
+        "counter_sample_rate": {
+            "full": "Vzork.frekvencia",
+            "short": "Vzork. frek."
+        },
         "pan_move_waveform": "Posun priebehu",
         "pan_move_view": "Posun pohľadu",
         "reading_large": "Veľké",
@@ -944,7 +947,10 @@
             "short": "Strieda",
             "compact": "DUTY"
         },
-        "amplitude": "Amplitúda (VPP)",
+        "amplitude": {
+            "full": "Amplitúda (VPP)",
+            "short": "Amplitúda"
+        },
         "dac_minimum": "DAC min",
         "dac_maximum": "DAC max",
         "preset": "Prednastavenie",
@@ -969,7 +975,6 @@
             "full": "{drive}, teraz {path}"
         },
         "preset_reference": "Referencia 1kHz",
-        "dac_codes_range": "Kódy DAC 0-4095",
         "not_available": "Nie je k dispozícii",
         "codes_as_bytes": "Kódy 0-4095 ako 8-bit",
         "amplitude_nominal": {
@@ -990,17 +995,10 @@
         "frequency_clamped": "Frekvencia obmedzená na maximum priebehu",
         "amplitude_clamped": "Amplitúda obmedzená na limit priebehu",
         "arbitrary_dac_codes": "Kódy DAC",
-        "arbitrary_dac_codes_detail": "AWG: kódy DAC priebehu 0-4095",
         "arbitrary_module_codes": "Kódy 8-bit",
         "arbitrary_module_codes_detail": "AWG: kódy 0-4095 odoslané ako bajty modulu 0-255",
         "level_module_nominal": "Amplitúda {volts} V, nominálna hodnota modulu",
-        "level_custom_range": {
-            "full": "Vlastný DAC {low}-{high}"
-        },
         "level_pwm_label": "Logická úroveň PWM, výrobný štítok {label}V",
-        "level_dac_label": {
-            "full": "DAC {low}-{high}, výrobný štítok {label}V"
-        },
         "awg_not_text": "nie je textový súbor",
         "awg_line_too_long": "príliš dlhý riadok",
         "awg_not_code": "nie je kód 0-4095",
@@ -1888,8 +1886,8 @@
         "bode_sampling": "Vzorkovanie",
         "bode_drive_title": "BUDENIE BODE",
         "bode_sampling_title": "VZORKOVANIE BODE",
-        "generator_output_settings": "Nastavenia výstupu",
-        "generator_output_settings_title": "NASTAVENIA VÝSTUPU",
+        "generator_program": "Rozmietanie / Burst",
+        "generator_full_scale": "Plný rozsah",
         "settings_keys_and_tips": "Klávesy a tipy",
         "page_keys_and_tips": "KLÁVESY A TIPY",
         "settings_status_bar": "Stavová lišta",

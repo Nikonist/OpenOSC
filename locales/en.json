@@ -1023,7 +1023,6 @@
             ]
         },
         "preset_reference": "Reference 1kHz",
-        "dac_codes_range": "DAC codes 0-4095",
         "not_available": "Not available",
         "codes_as_bytes": "Codes 0-4095 as 8-bit",
         "amplitude_nominal": {
@@ -1068,26 +1067,10 @@
         "frequency_clamped": "Frequency clamped to shape maximum",
         "amplitude_clamped": "Amplitude clamped to shape limit",
         "arbitrary_dac_codes": "DAC codes",
-        "arbitrary_dac_codes_detail": "AWG: the waveform's DAC codes 0-4095",
         "arbitrary_module_codes": "Codes 8-bit",
         "arbitrary_module_codes_detail": "AWG: codes 0-4095 sent as module bytes 0-255",
         "level_module_nominal": "Amplitude {volts} V, module nominal",
-        "level_custom_range": {
-            "full": "Custom DAC {low}-{high}",
-            "args": [
-                "low",
-                "high"
-            ]
-        },
         "level_pwm_label": "PWM logic level, factory label {label}V",
-        "level_dac_label": {
-            "full": "DAC {low}-{high}, factory label {label}V",
-            "args": [
-                "low",
-                "high",
-                "label"
-            ]
-        },
         "awg_not_text": "not a text file",
         "awg_line_too_long": "line too long",
         "awg_not_code": "not a code 0-4095",
@@ -2152,8 +2135,8 @@
         "bode_sampling": "Sampling",
         "bode_drive_title": "BODE DRIVE",
         "bode_sampling_title": "BODE SAMPLING",
-        "generator_output_settings": "Output settings",
-        "generator_output_settings_title": "OUTPUT SETTINGS",
+        "generator_program": "Sweep / Burst",
+        "generator_full_scale": "Full scale",
         "settings_keys_and_tips": "Keys & tips",
         "page_keys_and_tips": "KEYS & TIPS",
         "settings_status_bar": "Status bar",

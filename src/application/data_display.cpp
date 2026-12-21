@@ -104,7 +104,7 @@ void ApplicationController::refreshSoftKeys() {
         using Generator = ui::GeneratorKeys::Panel;
         ui::GeneratorKeys generator;
         if (panel_ == Panel::Frequency) generator = {Generator::Frequency, true, frequencyEditor_.unit()};
-        else generator = {generatorEditor_.wave() ? Generator::Wave : Generator::Params, editing, nullptr};
+        else generator = {generatorEditor_.wave() ? Generator::Wave : generatorEditor_.page() == ui::GeneratorEditor::Page::Program ? Generator::Program : Generator::Params, editing, nullptr};
         view_.softKeys(&view_.generatorKeys(generator));
         return;
 #if defined(__arm__)
