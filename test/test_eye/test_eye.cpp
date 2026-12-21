@@ -239,7 +239,7 @@ void test_beyond_bandwidth_and_phase_gaps_are_flagged() {
     TEST_ASSERT_TRUE(e.phaseGaps);
     // The same data with jitter on its own clock: the phases spread.
     std::memset(bytes, 0, sizeof bytes);
-    Signal jittery; 
+    Signal jittery;
     e = fold(eye, Record(synthesize(jittery, 65536), nullptr, jittery.fs), EyeOptions{}, 1, &status);
     TEST_ASSERT_FALSE(e.phaseGaps);
     std::memset(bytes, 0, sizeof bytes);
