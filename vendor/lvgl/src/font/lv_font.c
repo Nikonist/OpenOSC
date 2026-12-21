@@ -7,6 +7,7 @@
  *      INCLUDES
  *********************/
 
+#include "openosc/gd32h737/hot_code.h"
 #include "lv_font_private.h"
 #include "../misc/lv_text_private.h"
 #include "../misc/lv_utils.h"
@@ -26,6 +27,19 @@
 /**********************
  *  STATIC VARIABLES
  **********************/
+
+#ifdef LV_FONT_STATIC_TABLE
+/* OpenOSC: the single UI thread repeatedly measures the same labels before
+ * drawing them. Store only direct, unkerned hits, never fallback decisions
+ * or pointers to dynamically loaded bitmaps. */
+typedef struct {
+    uint32_t letter;
+    lv_font_glyph_dsc_t glyph;
+} metric_entry_t;
+static LV_FONT_METRIC_STORAGE metric_entry_t metrics[128];
+/* The table is in a NOLOAD section. Only its validity bits need startup zeroing. */
+static uint32_t metric_valid[sizeof(metrics) / sizeof(metrics[0]) / 32];
+#endif
 
 /**********************
  *  GLOBAL VARIABLES
@@ -51,6 +65,7 @@ const void * lv_font_get_glyph_bitmap(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t
     return lv_font_get_glyph_bitmap_internal(g_dsc, draw_buf);
 }
 
+OPENOSC_GD32_HOT_CODE("main")
 const void * lv_font_get_glyph_bitmap_internal(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf)
 {
     LV_ASSERT(g_dsc != NULL);
@@ -121,12 +136,23 @@ bool lv_font_get_glyph_dsc(const lv_font_t * font, lv_font_glyph_dsc_t * dsc_out
     return lv_font_get_glyph_dsc_internal(font, dsc_out, letter, letter_next);
 }
 
+OPENOSC_GD32_HOT_CODE("main")
 bool lv_font_get_glyph_dsc_internal(const lv_font_t * font, lv_font_glyph_dsc_t * dsc_out, uint32_t letter,
                                     uint32_t letter_next)
 {
 
     LV_ASSERT(dsc_out != NULL);
     LV_ASSERT(font != NULL);
+
+#ifdef LV_FONT_STATIC_TABLE
+    const size_t slot = (letter ^ (letter >> 7) ^ ((uintptr_t)font >> 2)) % (sizeof(metrics) / sizeof(metrics[0]));
+    metric_entry_t * metric = &metrics[slot];
+    const uint32_t mask = 1U << (slot % 32);
+    if((metric_valid[slot / 32] & mask) && metric->letter == letter && metric->glyph.resolved_font == font) {
+        *dsc_out = metric->glyph;
+        return true;
+    }
+#endif
 
 #if LV_USE_FONT_PLACEHOLDER
     const lv_font_t * placeholder_font = NULL;
@@ -142,6 +168,14 @@ bool lv_font_get_glyph_dsc_internal(const lv_font_t * font, lv_font_glyph_dsc_t 
         if(found) {
             if(!dsc_out->is_placeholder) {
                 dsc_out->resolved_font = f;
+#ifdef LV_FONT_STATIC_TABLE
+                if(f == font && LV_FONT_STATIC_TABLE(f) && f->get_glyph_dsc == lv_font_get_glyph_dsc_fmt_txt &&
+                   LV_FONT_STATIC_TABLE(f->dsc) && !((const lv_font_fmt_txt_dsc_t *)f->dsc)->kern_dsc) {
+                    metric->letter = letter;
+                    metric->glyph = *dsc_out;
+                    metric_valid[slot / 32] |= mask;
+                }
+#endif
                 return true;
             }
 #if LV_USE_FONT_PLACEHOLDER
@@ -187,6 +221,7 @@ uint16_t lv_font_get_glyph_width(const lv_font_t * font, uint32_t letter, uint32
     return lv_font_get_glyph_width_internal(font, letter, letter_next);
 }
 
+OPENOSC_GD32_HOT_CODE("main")
 uint16_t lv_font_get_glyph_width_internal(const lv_font_t * font, uint32_t letter, uint32_t letter_next)
 {
     LV_ASSERT(font != NULL);

@@ -73,9 +73,11 @@ For direct access to continuity, choose **MENU → Function keys → F2 priority
 The priority applies when entering the F2 group from another function group. Further F2
 presses cycle as usual. Choose **Default** to follow the **Remember function** setting.
 
-In the generator, **F1** opens Wave, **F2** sets frequency or sample rate, and **F3** opens
-Parameters. On ZT703S, **Parameters → Output settings** contains the square output and DAC limits.
-On the main generator screen **F4** switches the output on or off.
+In Generator, **Wave (F1)** selects a shape or an [AWG file](AWG.md). **F2** sets the frequency
+or sample rate. **Params (F3)** opens the controls for the selected shape. On a ZT703S with a DAC,
+open **Params → [Sweep / Burst](GENERATOR_SWEEP_BURST.md)** to program the output. Choose
+**Level → Custom** to edit **DAC min** and **DAC max**. On the main screen **Output (F4)**
+switches the output on or off.
 
 ## Common settings
 

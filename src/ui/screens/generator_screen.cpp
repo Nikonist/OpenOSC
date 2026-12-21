@@ -34,8 +34,8 @@ const SoftKeys &GeneratorScreen::keys(const GeneratorKeys &keys) {
     keys_.keys[1] = keys.panel == Panel::Frequency ? SoftKey{TextId::MsgUnit, unit_, true} : SoftKey{rateLabel, frequency_, true};
     keys_.keys[2] = {TextId::CardParameters, params_, true};
     keys_.keys[3] = keys.panel == Panel::Frequency ? SoftKey{TextId::Cancel, rateLabel, true}
-                  : keys.editing ? SoftKey{TextId::Cancel, TextId::Field, true} : SoftKey{TextId::Back, TextId::MsgMain, true};
-    keys_.selected = keys.panel == Panel::Wave ? 0 : keys.panel == Panel::Frequency ? 1 : keys.panel == Panel::Params ? 2 : SoftKeys::None;
+                  : keys.editing ? SoftKey{TextId::Cancel, TextId::Field, true} : SoftKey{TextId::Back, keys.panel == Panel::Program ? TextId::CardParameters : TextId::MsgMain, true};
+    keys_.selected = keys.panel == Panel::Wave ? 0 : keys.panel == Panel::Frequency ? 1 : (keys.panel == Panel::Params || keys.panel == Panel::Program) ? 2 : SoftKeys::None;
     return keys_;
 }
 void GeneratorScreen::status(const generator::Snapshot &snapshot) {
@@ -81,7 +81,7 @@ void GeneratorScreen::update(const generator::Snapshot &snapshot) {
         i18n::format<TextId::GeneratorAppliedPoints>(text, sizeof text, applied, i18n::Integer(long(snapshot.arbitraryPoints)), rate);
     } else i18n::format<TextId::GeneratorApplied>(text, sizeof text, applied);
     elements.text(ElementId::Measurements, text);
-    // Every preset alike: Applied in the frequency block, the level line under the preview's curve.
+    // Every preset alike: Applied in the frequency block, the level in the preview caption.
     snapshot_ = snapshot; shown_ = true;
     cards();
     host_.preview().update(snapshot.requested,
@@ -97,13 +97,41 @@ void GeneratorScreen::values() {
     if (!shown_) i18n::copy(params_, sizeof params_, TextId::GeneratorFixed);
     else if (s.arbitrary() && snapshot_.arbitraryPoints) i18n::format<TextId::GeneratorPoints>(params_, sizeof params_, i18n::Integer(long(snapshot_.arbitraryPoints)));
     else if (generator::Capabilities::Levels && !s.arbitrary() && s.shape != generator::Shape::Square && s.level == generator::Level::Custom)
-        std::snprintf(params_, sizeof params_, "%u-%u", unsigned(s.minimumCode), unsigned(s.maximumCode));
+        s.scale.range(s.minimumCode, s.maximumCode, params_, sizeof params_);
     else if (s.shape != generator::Shape::Square) generator::LevelText::name(s, params_, sizeof params_);
     else if (duty % 10) std::snprintf(params_, sizeof params_, "%u.%u%%", duty / 10, duty % 10);
     else std::snprintf(params_, sizeof params_, "%u%%", duty / 10);
 }
+void GeneratorScreen::summary() {
+    auto &strip = host_.generatorSummary();
+    const auto &s = snapshot_.requested;
+    const bool square = s.shape == generator::Shape::Square;
+    const bool dac = generator::Capabilities::Levels && !generator::Levels::pwm(s) && !s.arbitrary();
+    const bool module = generator::Capabilities::Amplitude && !s.arbitrary();
+    strip.fields(dac ? 4 : module && square ? 3 : 2);
+    strip.item(0, TextId::Wave, shape());
+    if (s.arbitrary()) {
+        strip.item(1, TextId::CounterSampleRate, frequency_);
+        return;
+    }
+    if (square) strip.item(1, TextId::Duty, params_);
+    if (module) {
+        char amplitude[16];
+        generator::LevelText::name(s, amplitude, sizeof amplitude);
+        strip.item(square ? 2 : 1, TextId::Amplitude, shown_ ? amplitude : "--");
+    } else if (dac) {
+        if (!square) strip.item(1, TextId::Level, shown_ ? TextRef(generator::Levels::Texts[unsigned(s.level)]) : TextRef("--"));
+        const auto codes = generator::Levels::codes(s);
+        char volts[16];
+        s.scale.voltage(codes.maximum - codes.minimum, volts, sizeof volts);
+        strip.item(2, TextId::Amplitude, shown_ ? volts : "--");
+        s.scale.voltage((codes.minimum + codes.maximum) / 2, volts, sizeof volts);
+        strip.item(3, TextId::SettingsOffset, shown_ ? volts : "--");
+    }
+}
 void GeneratorScreen::cards() {
     values();
+    summary();
     auto &bar = host_.parameters();
     bar.item(0, TextId::Wave, shape());
     bar.item(1, snapshot_.requested.arbitrary() ? TextId::CounterSampleRate : TextId::Frequency, frequency_);

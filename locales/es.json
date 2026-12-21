@@ -439,7 +439,8 @@
         "counter_fps": "FPS",
         "counter_sample_rate": {
             "full": "Frecuencia de muestreo",
-            "short": "Frec. muestreo"
+            "short": "Frec. muestreo",
+            "compact": "Muestreo"
         },
         "pan_move_waveform": {
             "full": "Mover forma de onda",
@@ -1352,7 +1353,6 @@
             "full": "Referencia 1kHz",
             "short": "Ref. 1kHz"
         },
-        "dac_codes_range": "Códigos DAC 0-4095",
         "not_available": "No disponible",
         "codes_as_bytes": {
             "full": "Códigos 0-4095 como 8 bits",
@@ -1373,10 +1373,6 @@
         "frequency_clamped": "Frecuencia limitada al máximo de la forma",
         "amplitude_clamped": "Amplitud limitada al límite de la forma",
         "arbitrary_dac_codes": "Códigos DAC",
-        "arbitrary_dac_codes_detail": {
-            "full": "AWG: códigos DAC de la forma de onda 0-4095",
-            "short": "AWG: códigos DAC 0-4095"
-        },
         "arbitrary_module_codes": "Códigos 8 bits",
         "arbitrary_module_codes_detail": {
             "full": "AWG 0-4095 en bytes del módulo 0-255",
@@ -1386,14 +1382,9 @@
             "full": "Amplitud {volts} V, nominal del módulo",
             "short": "Ampl. {volts} V, nominal módulo"
         },
-        "level_custom_range": "DAC propio {low}-{high}",
         "level_pwm_label": {
             "full": "Nivel lógico PWM, etiqueta de fábrica {label}V",
             "short": "PWM lógico, etiqueta {label}V"
-        },
-        "level_dac_label": {
-            "full": "DAC {low}-{high}, etiqueta de fábrica {label}V",
-            "short": "DAC {low}-{high}, etiqueta {label}V"
         },
         "awg_not_text": "no es un archivo de texto",
         "awg_line_too_long": "línea demasiado larga",
@@ -2738,8 +2729,8 @@
         "bode_sampling": "Muestreo",
         "bode_drive_title": "EXCITACIÓN BODE",
         "bode_sampling_title": "MUESTREO BODE",
-        "generator_output_settings": "Ajustes de salida",
-        "generator_output_settings_title": "AJUSTES DE SALIDA",
+        "generator_program": "Barrido / Ráfaga",
+        "generator_full_scale": "Fondo de escala",
         "settings_keys_and_tips": "Teclas y ayudas",
         "page_keys_and_tips": "TECLAS Y AYUDAS",
         "settings_status_bar": "Barra de estado",
@@ -2799,6 +2790,57 @@
         "scope_analog_zero_hint": "Cero de entrada por hardware. Desplaza el rango del ADC en las capturas nuevas.",
         "scope_analog_zero_hint_held": "Cero de entrada por hardware. Se aplica tras RUN.",
         "scope_digital_offset_hint": "Solo desplaza la traza dibujada. El registro y el disparo no cambian.",
-        "msg_check_fat_recovery": "Solo lectura. Check FAT en Recovery"
+        "msg_check_fat_recovery": "Solo lectura. Check FAT en Recovery",
+        "controls_eye": "Ojo",
+        "eye_settings": "Diagrama de ojo",
+        "eye_data": "Entrada de datos",
+        "eye_clock": "Reloj",
+        "eye_recovered": "Recuperado",
+        "eye_clock_rising": "CH{channel} subida",
+        "eye_clock_falling": "CH{channel} bajada",
+        "eye_clock_both": {
+            "full": "CH{channel} ambos flancos",
+            "short": "CH{channel} ambos"
+        },
+        "eye_bit_rate": "Tasa de bits",
+        "eye_threshold": "Umbral",
+        "eye_window": "Ventana",
+        "eye_mask": "Máscara",
+        "eye_mask_small": "Pequeña",
+        "eye_mask_medium": "Media",
+        "eye_mask_large": "Grande",
+        "eye_frame": "Trama UART",
+        "eye_frame_bits": "{bits} bits",
+        "eye_waiting": "Esperando un registro",
+        "eye_no_signal": "Sin señal en CH{channel}",
+        "eye_few_bits": {
+            "full": "Pocos bits: más tiempo/div",
+            "short": "Pocos bits"
+        },
+        "eye_no_clock": "Sin reloj en CH{channel}",
+        "eye_undersampled": {
+            "full": "Pocas muestras por bit: menos tiempo/div",
+            "short": "Pocas muestras por bit"
+        },
+        "eye_unstable": {
+            "full": "Sin enganche: fije la tasa de bits",
+            "short": "Sin enganche"
+        },
+        "eye_phase_gaps": {
+            "full": "Pocas fases muestreadas: cambie el tiempo/div",
+            "short": "Pocas fases"
+        },
+        "eye_few_samples": "Pocas muestras por bit",
+        "eye_bandwidth": {
+            "full": "Por encima del ancho de banda",
+            "short": "Sobre ancho de banda"
+        },
+        "eye_pass": "OK",
+        "eye_fail": "FALLO",
+        "analyze_protocol_decoder": "Decodificador de protocolo",
+        "eye_fast_edges": {
+            "full": "Flancos más rápidos que el muestreo: menos tiempo/div",
+            "short": "Flancos más rápidos que el muestreo"
+        }
     }
 }

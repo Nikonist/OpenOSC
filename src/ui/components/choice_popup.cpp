@@ -4,9 +4,9 @@
 #include <cstring>
 
 namespace openosc::ui {
-void ChoicePopup::show(lv_obj_t *menu, int top, const PropertyList &list, unsigned row, unsigned draft, const MenuPalette &palette) {
+ChoicePopup::Placement ChoicePopup::show(lv_obj_t *menu, int top, const PropertyList &list, unsigned row, unsigned draft, const MenuPalette &palette, int reserve) {
     constexpr int RowHeight = 24, Header = 22, Inset = 4, CounterWidth = 64;
-    if (row >= list.count() || list.kind(row) != PropertyKind::Choice || !list.options(row)) { hide(); return; } // Gone, changed or emptied: the navigator closes it at the next key.
+    if (row >= list.count() || list.kind(row) != PropertyKind::Choice || !list.options(row)) { hide(); return {}; } // Gone, changed or emptied: the navigator closes it at the next key.
     if (!box_) {
         box_ = lv_obj_create(menu);
         lv_obj_remove_style_all(box_);
@@ -20,9 +20,10 @@ void ChoicePopup::show(lv_obj_t *menu, int top, const PropertyList &list, unsign
     // Keep the popup height stable by overlapping the previous page when the last page is short.
     const unsigned shown = std::min(options, Visible);
     const unsigned first = std::min(draft / Visible * Visible, options - shown);
-    // Over the menu's width; a list near its bottom opens upwards as far as it needs.
-    const int width = lv_obj_get_width(menu) - 2 * Inset, height = Header + int(shown) * RowHeight, room = lv_obj_get_height(menu) - 4;
-    lv_obj_set_pos(box_, Inset - 1, top + height > room ? (room - height > 2 ? room - height : 2) : top);
+    // Over the menu's width less `reserve`; a list near its bottom opens upwards as far as it needs.
+    const int width = lv_obj_get_width(menu) - 2 * Inset - reserve, height = Header + int(shown) * RowHeight, room = lv_obj_get_height(menu) - 4;
+    const int y = top + height > room ? (room - height > 2 ? room - height : 2) : top;
+    lv_obj_set_pos(box_, Inset - 1, y);
     lv_obj_set_size(box_, width, height);
     lv_obj_set_style_bg_color(box_, lv_color_hex(palette.surface), 0);
     lv_obj_set_style_bg_opa(box_, LV_OPA_COVER, 0);
@@ -58,5 +59,6 @@ void ChoicePopup::show(lv_obj_t *menu, int top, const PropertyList &list, unsign
                         first + i == draft, palette, 2, width - 6);
         if (uint32_t rgb; list.optionSwatch(row, first + i, rgb)) rows_[i].nameSwatch(rgb); // Colour lists only.
     }
+    return {y, height};
 }
 } // namespace openosc::ui

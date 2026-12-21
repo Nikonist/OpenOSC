@@ -1,3 +1,4 @@
+#include "openosc/gd32h737/hot_code.h"
 #include "line_strip.hpp"
 #include "src/draw/lv_draw_private.h"
 #include "src/draw/sw/blend/lv_draw_sw_blend_private.h"
@@ -96,7 +97,7 @@ public:
 
     // Draws p1..p2 as lv_draw_sw_line() does, or returns false to leave the segment to it.
     // Not inlined: its mask row stays off the stack of the lv_draw_sw_line() fallback.
-    __attribute__((noinline)) bool segment(const lv_point_precise_t &a, const lv_point_precise_t &b) const {
+    __attribute__((noinline)) OPENOSC_GD32_HOT_CODE("main") bool segment(const lv_point_precise_t &a, const lv_point_precise_t &b) const {
         if (!direct_ || a.x == b.x || a.y == b.y) return false;
         // draw_line_skew() orders the end points by y.
         const auto &p1 = a.y < b.y ? a : b, &p2 = a.y < b.y ? b : a;

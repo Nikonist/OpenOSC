@@ -1,4 +1,4 @@
-#ifdef OPENOSC_APPLICATION
+#if defined(OPENOSC_APPLICATION) && !defined(OPENOSC_GD32H737)
 #include "openosc/storage/spi_dma.hpp"
 #include "openosc/platform/board.hpp"
 #include "openosc/platform/dma_stream.hpp"

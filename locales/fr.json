@@ -257,7 +257,10 @@
         "battery_volts": "Volts",
         "battery_percent": "Pourcentage",
         "counter_fps": "FPS",
-        "counter_sample_rate": "Fréq. échantill.",
+        "counter_sample_rate": {
+            "full": "Fréq. échantill.",
+            "short": "Échant."
+        },
         "pan_move_waveform": "Déplacer signal",
         "pan_move_view": "Déplacer vue",
         "reading_large": "Grande",
@@ -947,7 +950,6 @@
             "full": "{drive}, actuel {path}"
         },
         "preset_reference": "Référence 1kHz",
-        "dac_codes_range": "Codes DAC 0-4095",
         "not_available": "Indisponible",
         "codes_as_bytes": "Codes 0-4095 sur 8 bits",
         "amplitude_nominal": {
@@ -968,17 +970,10 @@
         "frequency_clamped": "Fréquence limitée au maximum de la forme",
         "amplitude_clamped": "Amplitude limitée au maximum de la forme",
         "arbitrary_dac_codes": "Codes DAC",
-        "arbitrary_dac_codes_detail": "AWG : codes DAC 0-4095 de l'onde",
         "arbitrary_module_codes": "Codes 8 bits",
         "arbitrary_module_codes_detail": "AWG 0-4095 en octets du module 0-255",
         "level_module_nominal": "Amplitude {volts} V, nominale module",
-        "level_custom_range": {
-            "full": "DAC perso {low}-{high}"
-        },
         "level_pwm_label": "Niveau logique PWM, indication usine {label}V",
-        "level_dac_label": {
-            "full": "DAC {low}-{high}, indication usine {label}V"
-        },
         "awg_not_text": "pas un fichier texte",
         "awg_line_too_long": "ligne trop longue",
         "awg_not_code": "pas un code 0-4095",
@@ -1850,8 +1845,8 @@
         "bode_sampling": "Échantillonnage",
         "bode_drive_title": "EXCITATION BODE",
         "bode_sampling_title": {"full": "ÉCHANTILLONNAGE BODE", "short": "ÉCHANT. BODE"},
-        "generator_output_settings": "Réglages sortie",
-        "generator_output_settings_title": "RÉGLAGES SORTIE",
+        "generator_program": "Balayage / Salve",
+        "generator_full_scale": "Pleine échelle",
         "settings_keys_and_tips": "Touches & conseils",
         "page_keys_and_tips": "TOUCHES & CONSEILS",
         "settings_status_bar": "Barre d'état",
@@ -1911,6 +1906,57 @@
         "scope_analog_zero_hint": "Zéro d'entrée matériel. Décale la plage ADC des nouvelles acquisitions.",
         "scope_analog_zero_hint_held": "Zéro d'entrée matériel. Appliqué après RUN.",
         "scope_digital_offset_hint": "Déplace seulement le tracé affiché. Acquisition et déclenchement inchangés.",
-        "msg_check_fat_recovery": "Lecture seule. Check FAT dans Recovery"
+        "msg_check_fat_recovery": "Lecture seule. Check FAT dans Recovery",
+        "controls_eye": "Œil",
+        "eye_settings": "Diagramme de l'œil",
+        "eye_data": "Entrée données",
+        "eye_clock": "Horloge",
+        "eye_recovered": "Récupérée",
+        "eye_clock_rising": "CH{channel} montant",
+        "eye_clock_falling": "CH{channel} descendant",
+        "eye_clock_both": {
+            "full": "CH{channel} deux fronts",
+            "short": "CH{channel} deux"
+        },
+        "eye_bit_rate": "Débit binaire",
+        "eye_threshold": "Seuil",
+        "eye_window": "Fenêtre",
+        "eye_mask": "Masque",
+        "eye_mask_small": "Petit",
+        "eye_mask_medium": "Moyen",
+        "eye_mask_large": "Grand",
+        "eye_frame": "Trame UART",
+        "eye_frame_bits": "{bits} bits",
+        "eye_waiting": "En attente d'un enregistrement",
+        "eye_no_signal": "Pas de signal sur CH{channel}",
+        "eye_few_bits": {
+            "full": "Trop peu de bits : plus de temps/div",
+            "short": "Trop peu de bits"
+        },
+        "eye_no_clock": "Pas d'horloge sur CH{channel}",
+        "eye_undersampled": {
+            "full": "Trop peu d'échantillons par bit : moins de temps/div",
+            "short": "Trop peu d'échantillons"
+        },
+        "eye_unstable": {
+            "full": "Pas d'accrochage : réglez le débit",
+            "short": "Pas d'accrochage"
+        },
+        "eye_phase_gaps": {
+            "full": "Peu de phases échantillonnées : changez le temps/div",
+            "short": "Peu de phases"
+        },
+        "eye_few_samples": "Peu d'échantillons par bit",
+        "eye_bandwidth": {
+            "full": "Au-delà de la bande passante",
+            "short": "Hors bande passante"
+        },
+        "eye_pass": "OK",
+        "eye_fail": "ÉCHEC",
+        "analyze_protocol_decoder": "Décodeur de protocole",
+        "eye_fast_edges": {
+            "full": "Fronts plus rapides que l'échantillonnage : moins de temps/div",
+            "short": "Fronts trop rapides"
+        }
     }
 }

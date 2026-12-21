@@ -5,6 +5,11 @@ extern "C" {
 extern uint32_t _estack, _sitext, _stext, _etext, _sidata, _sdata, _edata, _sbss, _ebss;
 #ifdef OPENOSC_APPLICATION
 extern uint32_t _sidma_data, _sdma_data, _edma_data;
+#ifdef OPENOSC_GD32H737
+extern uint64_t _sgd32_cpu_axi, _egd32_cpu_axi;
+extern uint64_t _sigd32_text_main, _sgd32_text_main, _egd32_text_main;
+extern uint64_t _sigd32_text_service, _sgd32_text_service, _egd32_text_service;
+#endif
 #endif
 #ifdef OPENOSC_APPLICATION
 // ITCM workspaces using 64-bit ECC words.
@@ -40,9 +45,37 @@ __attribute__((section(".bootstrap"), noinline, noreturn, used)) void Bootstrap_
     __DSB();
     for (;;) {}
 }
+#if defined(OPENOSC_GD32H737) && !defined(OPENOSC_APPLICATION)
+// GD32 factory options enable ECC on both DTCM banks. Seed their 32-bit
+// words before using the stack. Preserve the top 256 bytes on warm resets
+// for reset diagnostics and the application-to-Recovery request.
+__attribute__((section(".bootstrap"), naked, used)) void Reset_Handler() {
+    __asm volatile(
+        "cpsid i\n"
+        "ldr r0, =0x20000000\n"
+        "ldr r1, =_estack\n"
+        "ldr r2, =0x58024474\n" // RCU_RSTSCK
+        "ldr r2, [r2]\n"
+        "tst r2, #0x0a000000\n" // PORRSTF or BORRSTF
+        "it ne\n"
+        "addne r1, r1, #256\n"
+        "movs r2, #0\n"
+        "1: str r2, [r0], #4\n"
+        "cmp r0, r1\n"
+        "blo 1b\n"
+        "dsb\n"
+        "b Recovery_After_DTCM\n");
+}
+__attribute__((section(".bootstrap"), noinline, used, optimize("no-tree-loop-distribute-patterns")))
+void Recovery_After_DTCM() {
+#else
 __attribute__((section(".bootstrap"), noinline, optimize("no-tree-loop-distribute-patterns")))
 void Reset_Handler() {
+#endif
     __disable_irq();
+#ifdef OPENOSC_GD32H737
+    SCB->DTCMCR |= SCB_DTCMCR_RMW_Msk;
+#endif
     SCB->CPACR |= 0x00f00000;
     __DSB(); __ISB();
     if (SCB->CCR & SCB_CCR_DC_Msk) SCB_DisableDCache();
@@ -58,6 +91,16 @@ void Reset_Handler() {
 #ifdef OPENOSC_APPLICATION
     auto* sourceDma = &_sidma_data;
     for (auto* p = &_sdma_data; p < &_edma_data; ++p) *p = *sourceDma++;
+#ifdef OPENOSC_GD32H737
+    for (auto* p = &_sgd32_cpu_axi; p < &_egd32_cpu_axi; ++p) *p = 0;
+    // The runtime vectors can point into AXI SRAM. Populate it before
+    // installing the vectors or enabling either cache.
+    const auto copyHotCode = [](uint64_t* dst, const uint64_t* end, const uint64_t* src) {
+        while (dst < end) *dst++ = *src++;
+    };
+    copyHotCode(&_sgd32_text_main, &_egd32_text_main, &_sigd32_text_main);
+    copyHotCode(&_sgd32_text_service, &_egd32_text_service, &_sigd32_text_service);
+#endif
 #endif
     for (auto* p = &_sbss; p < &_ebss; ++p) *p = 0;
 #ifdef OPENOSC_APPLICATION

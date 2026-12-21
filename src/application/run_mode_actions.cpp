@@ -5,6 +5,10 @@
 #include "openosc/platform/board.hpp"
 #include "openosc/platform/watchdog.hpp"
 #include "openosc/usb/instrument_usb.hpp"
+#ifdef OPENOSC_GD32H737
+#include "openosc/companion/link.hpp"
+#include "openosc/platform/interrupts.hpp"
+#endif
 
 namespace openosc {
 namespace {
@@ -15,21 +19,26 @@ public:
     ClockSteps(DataAccess &data, ReadoutScheduler &readouts, BootGuard *guard, BootConfirmation &confirmation)
         : data_(data), readouts_(readouts), guard_(guard), confirmation_(confirmation) {}
     ClockSuspend suspend() override {
+#ifdef OPENOSC_GD32H737
+        if (companion::link().clockBusy()) return ClockSuspend::Busy;
+#endif
         readouts_.suspend(data_); // A background readout holds a frame lease; give it back first.
         return data_.suspendClockUsers();
     }
-    // The 360 MHz profile only with its guard written ("starting"): a crash on it then comes back at
-    // 200 MHz (BootGuard). USB is already detached here.
+    // Arm before switching to the guarded profile. A failed start falls back to profile zero.
     bool prepare(uint32_t mode) override {
-        if (mode != OverclockedRunMode) return true;
+        if (mode != GuardedRunMode) return true;
         const bool armed = guard_ && guard_->arm();
         Watchdog::progress(); // A finished NOR step, written or not.
         return armed;
     }
-    // A deliberate change away from an unconfirmed 360 MHz: "stopped", once, still without USB. A
+    // A deliberate change away from an unconfirmed profile: "stopped", once. A
     // failed write leaves "starting" (conservative). An exit from a confirmed one writes nothing.
     void finished(uint32_t previous, uint32_t active) override {
-        if (!guard_ || !confirmation_.left(previous, active, OverclockedRunMode)) return;
+#ifdef OPENOSC_GD32H737
+        if (active != previous) companion::link().retime(TimerClock::apb2());
+#endif
+        if (!guard_ || !confirmation_.left(previous, active, GuardedRunMode)) return;
         guard_->stop();
         Watchdog::progress();
     }
@@ -47,19 +56,21 @@ private:
     BootGuard *guard_;
     BootConfirmation &confirmation_;
 };
-// The instrument USB device across a run-mode change: de-initialized (D+ released) before PLL1
-// and the AHB change; after it follows the clock that runs (InstrumentUsb::followClock) and, where
-// that is 200 MHz, is initialized again by InstrumentUsb::poll after the settle interval. From
-// SYST:CLOC:MODE this ends the session that sent it; the host opens a new one.
+// STM32 must detach before changing PLL1. GD32 keeps PLL1Q and the PHY
+// running while switching PLL0P, so the host can keep its USB session.
 class UsbLink final : public RunModeSwitch::Link {
 public:
     explicit UsbLink(InstrumentUsb *usb) : usb_(usb) {}
     bool attached() const override { return usb_ && usb_->attached(); }
-    void detach() override { usb_->stop(); }
+    void detach() override {
+#ifndef OPENOSC_GD32H737
+        usb_->stop();
+#endif
+    }
     void settle(uint32_t active) override {
         if (!usb_) return;
         usb_->followClock(active);
-        usb_->reattach(Board::milliseconds()); // Nothing where the clock does not allow it.
+        if (!usb_->attached()) usb_->reattach(Board::milliseconds());
     }
 private:
     InstrumentUsb *usb_;
@@ -79,7 +90,7 @@ RunModeSwitch::Result ApplicationController::changeRunMode(uint32_t mode, uint32
         changed(now);
     }
     // Armed and now running: confirmed after its stable time, like a boot on it.
-    if (result.active == OverclockedRunMode && result.outcome != RunModeSwitch::Outcome::Unchanged && runs) guardConfirmation_.armed(now);
+    if (result.active == GuardedRunMode && result.outcome != RunModeSwitch::Outcome::Unchanged && runs) guardConfirmation_.armed(now);
     readouts_.reset(data_); // Measurement caches and their timings start again.
     dataRefresh_ = true;
     return result;

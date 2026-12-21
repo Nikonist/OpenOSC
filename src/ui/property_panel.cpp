@@ -24,8 +24,10 @@ void ApplicationView::properties(const ui::PropertyList &properties, const ui::P
     else if (mode_ == MeasurementMode::Generator) host_.parameters().select(key >= 0 ? unsigned(key) : 2);
     // The panel's notice over its rows: one line in IBM Plex 12, else the condensed 11, else up to three
     // lines (the rows move down and show one fewer). Never cut; one longer still is reported.
+    const auto *draft = properties.preview();
+    const bool previewChoice = draft && navigator.mode() == ui::PropertyNavigator::Mode::Choice;
     int noticeHeight = 0;
-    if (properties.notice()) {
+    if (!previewChoice && properties.notice()) {
         constexpr int Width = 282, Line = 16;
         auto *notice = menuContent_.text(menu_, "", 10, 29);
         const auto candidates = ui::TextCandidates::of(properties.notice());
@@ -39,28 +41,47 @@ void ApplicationView::properties(const ui::PropertyList &properties, const ui::P
         lv_obj_set_size(notice, Width, noticeHeight);
         lv_obj_set_style_text_color(notice,lv_color_hex(menuPalette_.secondary),0);
     }
-    const unsigned visible = properties.preview() ? 3 : noticeHeight > 16 ? 3 : noticeHeight ? 4 : 5;
-    const ui::PropertyRows rows{noticeHeight ? 34 + noticeHeight : 30, 26, 25, visible};
+    const unsigned visible = draft ? 3 : noticeHeight > 16 ? 3 : noticeHeight ? 4 : 5;
+    const ui::PropertyRows rows{noticeHeight ? 34 + noticeHeight : 30, 26, 25, visible, properties.pairedHeader()};
     char page[24];
-    std::snprintf(page,sizeof page,"%u/%u",navigator.row()/visible+1,(properties.count()+visible-1)/visible);
+    std::snprintf(page,sizeof page,"%u/%u",rows.page(navigator.row()) + 1, properties.count() ? rows.page(properties.count() - 1) + 1 : 1);
     auto *counter = menuContent_.text(menu_, page, 252, 7);
     lv_obj_set_size(counter, 40, 16);
     lv_obj_set_style_text_align(counter, LV_TEXT_ALIGN_RIGHT, 0);
-    rows.draw(menuContent_, menu_, properties, navigator, menuPalette_);
-    if (const auto *draft=properties.preview()) {
-        if (!draftPreviewObject_) draftPreviewObject_=draftPreview_.create(menu_);
-        lv_obj_set_pos(draftPreviewObject_,10,130); lv_obj_set_size(draftPreviewObject_,284,36);
-        lv_obj_set_hidden(draftPreviewObject_,false);
-        unsigned points; uint32_t revision;
-        const uint16_t *samples=properties.previewSamples(points,revision);
-        draftPreview_.update(*draft,shown().generator,samples,points,revision);
+    // A short choice list leaves space below it. Keep the old fields and "More" out of it.
+    if (!previewChoice) rows.draw(menuContent_, menu_, properties, navigator, menuPalette_);
+    if (draft && noticeHeight <= 16) {
+        if (!draftPreviewObject_) draftPreviewObject_ = draftPreview_.create(menu_);
+        // An open choice: the highlighted option's picture beside the list (placed by choice()); else
+        // the strip under the rows.
+        draftPreview_.compact(previewChoice);
+        if (!previewChoice) {
+            lv_obj_set_pos(draftPreviewObject_, 10, 130);
+            lv_obj_set_size(draftPreviewObject_, 284, 36);
+        }
+        lv_obj_set_hidden(draftPreviewObject_, false);
+        auto picture = *draft;
+        if (previewChoice) properties.previewChoice(navigator.row(), navigator.draft(), picture);
+        unsigned points;
+        uint32_t revision;
+        const auto *samples = properties.previewSamples(points, revision);
+        draftPreview_.update(picture, shown().generator, samples, points, revision);
     }
     choice(properties, navigator, 24);
 }
 void ApplicationView::choice(const ui::PropertyList &list, const ui::PropertyNavigator &navigator, int top) {
-    if (navigator.mode() == ui::PropertyNavigator::Mode::Choice)
-        choicePopup_.show(menu_, top, list, navigator.row(), navigator.draft(), menuPalette_);
-    else choicePopup_.hide();
+    if (navigator.mode() != ui::PropertyNavigator::Mode::Choice) { choicePopup_.hide(); return; }
+    // The generator's lists (GitHub #666): its whole page of options, the picture of the highlighted
+    // one as tall as the list on its right. Every other list keeps the menu's width.
+    constexpr int Inset = 4, Gap = 4, PictureWidth = 120, PictureHeight = 96;
+    const bool picture = list.preview() && draftPreviewObject_ && !lv_obj_is_hidden(draftPreviewObject_);
+    const auto popup = choicePopup_.show(menu_, top, list, navigator.row(), navigator.draft(), menuPalette_, picture ? PictureWidth + Gap : 0);
+    if (!picture || !popup.height) return;
+    const int room = lv_obj_get_height(menu_) - Inset, y = popup.y + 2;
+    const int height = std::min(room - y, std::max(PictureHeight, popup.height - 4));
+    lv_obj_set_pos(draftPreviewObject_, lv_obj_get_width(menu_) - Inset - PictureWidth, y);
+    lv_obj_set_size(draftPreviewObject_, PictureWidth, height);
+    lv_obj_move_foreground(draftPreviewObject_);
 }
 void ApplicationView::keyboard(ui::TextRef title, const char *target, const ui::TextKeyboard &keys) {
     using K = ui::TextKeyboard;
@@ -127,7 +148,8 @@ void ApplicationView::frequencyEditor(const ui::FrequencyEditor &editor) {
     host_.parameters().select(1);
     char number[24], step[32], text[64];
     editor.text(number, sizeof number);
-    auto *value = label(menu_, number, 10, 34);
+    constexpr int digitsY = 34;
+    auto *value = label(menu_, number, 10, digitsY);
     lv_obj_set_size(value, 254, 44);
     lv_obj_set_style_text_font(value, font(32), 0);
     lv_obj_update_layout(value);
@@ -135,11 +157,11 @@ void ApplicationView::frequencyEditor(const ui::FrequencyEditor &editor) {
     lv_label_get_letter_pos(value, editor.digit(), &position);
     auto *marker = lv_obj_create(menu_);
     lv_obj_remove_style_all(marker);
-    lv_obj_set_pos(marker, 9 + position.x, 33);
+    lv_obj_set_pos(marker, 9 + position.x, digitsY - 1);
     lv_obj_set_size(marker, lv_font_get_glyph_width(font(32), number[editor.digit()], 0) + 2, 40);
     lv_obj_set_style_border_width(marker, 1, 0);
     lv_obj_set_style_border_color(marker, lv_color_hex(menuPalette_.accent), 0);
-    auto *unit = label(menu_, editor.unit(), 234, 43);
+    auto *unit = label(menu_, editor.unit(), 234, ui::Elements::unitY(digitsY, font(32), font(24)));
     lv_obj_set_style_text_font(unit, font(24), 0);
     lv_obj_set_size(unit, 60, 32);
     lv_obj_set_style_text_align(unit, LV_TEXT_ALIGN_RIGHT, 0);

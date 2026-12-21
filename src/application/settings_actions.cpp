@@ -171,8 +171,9 @@ void ApplicationController::settingsKeys(uint32_t keys, uint32_t now) {
 // record memory's capture restart.
 [[gnu::noinline]] void ApplicationController::runModeNotice(const RunModeSwitch::Result &result, uint32_t now) {
     char text[128];
-    if (result.outcome == RunModeSwitch::Outcome::Applied && result.active == OverclockedRunMode)
-        i18n::format<TextId::RunModeExceedsSpec>(text, sizeof text, i18n::Integer(long(RunModes[OverclockedRunMode].coreHz / 1000000)));
+    const bool overclocked = result.active < RunModeCount && result.active == OverclockedRunMode;
+    if (result.outcome == RunModeSwitch::Outcome::Applied && overclocked)
+        i18n::format<TextId::RunModeExceedsSpec>(text, sizeof text, i18n::Integer(long(RunModes[result.active].coreHz / 1000000)));
     else if (result.active < RunModeCount)
         i18n::format<TextId::RunModeOutcomeMhz>(text, sizeof text, RunModeSwitch::describe(result.outcome),
                                                 i18n::Integer(long(RunModes[result.active].coreHz / 1000000)));
@@ -180,7 +181,7 @@ void ApplicationController::settingsKeys(uint32_t keys, uint32_t now) {
     using Outcome = RunModeSwitch::Outcome;
     const auto kind = result.outcome == Outcome::Refused ? Tooltip::Unavailable :
                       !RemoteClock::settled(result) ? Tooltip::Critical :
-                      result.outcome == Outcome::Applied && result.active == OverclockedRunMode ? Tooltip::Advisory : Tooltip::Done;
+                      result.outcome == Outcome::Applied && overclocked ? Tooltip::Advisory : Tooltip::Done;
     view_.notify(kind, text, now);
 }
 // A Settings choice (or a brightness step, or its F4 restore): what differs from the preferences in

@@ -9,7 +9,7 @@ constexpr double Pi=3.14159265358979323846;
 class Response {
 public:
     Response(unsigned count,unsigned step):step_(step),signal_(Pi/count),reduced_(Pi/(double(count)*step)) {}
-    float next() {
+    __attribute__((always_inline)) float next() {
         const double s=signal_.next(),r=reduced_.next();
         if (step_<2) return 1;
         const double v=s/(step_*r),squared=v*v;

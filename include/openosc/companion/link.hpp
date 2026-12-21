@@ -25,6 +25,10 @@ public:
         BuzzerStatus buzzer;
         char ssid[SsidBytes + 1]{}, apPassword[PasswordBytes + 1]{};
     };
+#ifdef OPENOSC_GD32H737
+    bool clockBusy() const { return state_ == State::Stopping || transferActive_ || pending_ != Command{}; }
+    void retime(uint32_t timerHz);
+#endif
     bool start();
     bool stop(bool releaseForRestart = false);
     bool request(Command command, const uint8_t *data = nullptr, size_t size = 0);

@@ -1,4 +1,5 @@
 #pragma once
+#include "swd_check.hpp"
 #include <cstddef>
 #include <cstdint>
 
@@ -7,7 +8,7 @@ class DapProbe {
 public:
     static constexpr size_t PacketSize = 512;
     void reserve();
-    bool readoutUnprotected();
+    SwdCheck checkTarget();
     void disconnect();
     bool detachTarget();
     void release();

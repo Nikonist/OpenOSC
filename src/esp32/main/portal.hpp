@@ -3,6 +3,7 @@
 #include "file_mailbox.hpp"
 #include "remote_scpi.hpp"
 #include "signal_snapshot.hpp"
+#include "swd/swd_check.hpp"
 #include "esp_http_server.h"
 
 namespace openosc::companion {
@@ -15,7 +16,7 @@ public:
     void stop();
     bool updating() const { return updating_.load(); }
     bool hasClients() const { return clients_.load() != 0; }
-    void swdResult(bool started) { swdFailed_.store(!started); }
+    void swdResult(SwdCheck check) { swdCheck_.store(check); }
 private:
     static esp_err_t connect(httpd_handle_t server, int);
     static void disconnect(httpd_handle_t server, int socket);
@@ -33,7 +34,8 @@ private:
     ScpiTrustedHosts &trustedScpiHosts_;
     httpd_handle_t server_ = nullptr;
     std::atomic<bool> updating_{false};
-    std::atomic<bool> swdReady_{false}, swdFailed_{false};
+    std::atomic<bool> swdReady_{false};
+    std::atomic<SwdCheck> swdCheck_{SwdCheck{}};
     std::atomic<unsigned> clients_{0};
 };
 }

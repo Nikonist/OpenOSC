@@ -4,18 +4,11 @@
 
 namespace openosc {
 class Filesystem;
-// The guarded 360 MHz profile (docs/POWER.md, Q-03). The profile is outside the MCU's data sheet; a
-// start on it that faults or stalls resets (docs/WATCHDOG.md), and the saved setting would select it
-// again at every boot. The guard file on the volume (real persistence, the atomic JsonFiles writer;
-// DTCM retention through the factory boot is not relied on) says whether the last start on it was
-// confirmed:
-// - arm(): "starting" is written (and verified) before the profile runs; without it 360 is not allowed;
-// - confirm(): "ok" after BootConfirmation's stable time on the profile;
-// - stop(): "stopped" on a deliberate exit before that (power off, restart, Recovery, a change to
-//   200/280 or Remote): the next start tries 360 again. It does not claim stability.
-// The guard file is read only: nothing is archived or renamed (the evidence of an unconfirmed start
-// stays until the setting is durably 200).
-// Only RunModes[OverclockedRunMode] is guarded; 200 and 280 are the factory profiles.
+// Guard the STM32 overclock (360 MHz) and the GD32 experimental 600/150 profile.
+// A fault or stall at startup resets the instrument. Record the attempt on the external
+// volume before switching clocks so a saved setting cannot cause a reset loop.
+// Confirm after stable operation, or mark a deliberate exit before confirmation.
+// A pending marker survives until the default profile has been saved successfully.
 class BootGuard {
 public:
     // Clear: both names missing, or the current file "ok"/"stopped". Pending: the current file
@@ -31,7 +24,7 @@ public:
     };
     struct Start {
         uint32_t mode;        // The profile to select now.
-        bool armed;           // 360 was armed: BootConfirmation confirms it later.
+        bool armed;           // The guarded mode was armed. BootConfirmation confirms it later.
         TextId notice;        // What the UI says once it starts, in the language then in force (Count: nothing).
     };
     explicit BootGuard(Filesystem &fs) : fs_(fs) {}
@@ -40,10 +33,10 @@ public:
     bool confirm();
     bool stop();
     // The boot's profile for the saved `requested` one.
-    // - Clear: armed, then 360; an arm that fails gives 200 now, the setting kept (unavailable).
-    // - Pending (the last 360 start was not confirmed): 200, the setting saved as 200 first, and only
-    //   after that save the marker cleared; a failed save keeps it, so the next boot falls back again.
-    // - Unreadable: 200 for this boot only; neither the setting nor the marker is written.
+    // - Clear: arm and use the requested profile. On failure use the default for this boot.
+    // - Pending: save the default profile first. Only
+    //   clear the marker after the save succeeds so a failed save keeps the fallback.
+    // - Unreadable: use the default for this boot only and leave storage alone.
     Start start(uint32_t requested, Setting &setting);
 
 private:
@@ -80,19 +73,16 @@ private:
     uint32_t at_ = 0;
 };
 
-// The instrument after a refused restart (ShutdownSequence::Steps::resume), in this order: the volume,
-// the 360 MHz guard, the clock users, then USB. If the shutdown wrote "stopped" and 360 still runs, it
-// is armed again; if that cannot be done (no volume, a failed write), the users, still stopped, move
-// to 200 MHz first: 360 never runs without "starting". A 200 that does not lock leaves whatever
-// ClockControl runs (HSI), reported, not hidden.
+// After a refused restart, remount the volume before resuming clock users and USB.
+// If shutdown stopped the guard, rearm it or switch to the default profile first.
 class RefusedRestart {
 public:
     class Steps {
     public:
         virtual bool mount() = 0;           // The volume again; false: no volume (measurements still run).
-        virtual bool guardedRuns() = 0;     // The 360 MHz profile is the one running.
+        virtual bool guardedRuns() = 0;     // The guarded profile is running.
         virtual bool arm() = 0;             // BootGuard::arm.
-        virtual bool retimeSafe() = 0;      // The stopped users' clock to 200 MHz; true when it runs.
+        virtual bool retimeSafe() = 0;      // Switch to the default profile while users are stopped.
         virtual bool resumeUsers() = 0;     // DataAccess::resume.
         virtual void startUsb() = 0;        // On the clock that runs now.
     protected:

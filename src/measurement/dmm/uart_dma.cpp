@@ -9,6 +9,12 @@ namespace openosc::dmm {
 UartDma *UartDma::active_ = nullptr;
 namespace {
 alignas(32) uint8_t receiveBuffer[64] __attribute__((section(".dma")));
+#ifdef OPENOSC_GD32H737
+// UART5 maps to GD32 UART4, where the receiver acknowledge bit is reserved.
+constexpr uint32_t EnableAcknowledgement = USART_ISR_TEACK;
+#else
+constexpr uint32_t EnableAcknowledgement = USART_ISR_TEACK | USART_ISR_REACK;
+#endif
 }
 bool UartDma::start() {
     if (lease_.valid())
@@ -20,7 +26,9 @@ bool UartDma::start() {
     __HAL_RCC_GPIOB_CLK_ENABLE();
     __HAL_RCC_DMA1_CLK_ENABLE();
     __HAL_RCC_UART5_CLK_ENABLE();
+#ifndef OPENOSC_GD32H737
     __HAL_RCC_AHBSRAM1_CLK_ENABLE();
+#endif
     GPIO_InitTypeDef gpio{};
     gpio.Pin = GPIO_PIN_12 | GPIO_PIN_13;
     gpio.Mode = GPIO_MODE_AF_PP;
@@ -28,6 +36,7 @@ bool UartDma::start() {
     gpio.Speed = GPIO_SPEED_FREQ_HIGH;
     gpio.Alternate = GPIO_AF14_UART5;
     HAL_GPIO_Init(GPIOB, &gpio);
+#ifndef OPENOSC_GD32H737
     RCC_PeriphCLKInitTypeDef clock{};
     clock.PeriphClockSelection = RCC_PERIPHCLK_UART5;
     clock.Usart234578ClockSelection = RCC_USART234578CLKSOURCE_D2PCLK1;
@@ -36,10 +45,13 @@ bool UartDma::start() {
         status_ = DataStatus::HardwareError;
         return false;
     }
+#endif
     UART5->CR1 = 0;
     UART5->CR2 = 0;
     UART5->CR3 = 0;
+#ifndef OPENOSC_GD32H737
     UART5->PRESC = 0;
+#endif
     UART5->BRR = (HAL_RCC_GetPCLK1Freq() + 4800) / 9600;
     UART5->ICR = 0xffffffff;
     UART5->RQR = USART_RQR_RXFRQ;
@@ -75,7 +87,7 @@ bool UartDma::start() {
     UART5->CR3 = USART_CR3_DMAR | USART_CR3_EIE;
     UART5->CR1 = USART_CR1_TE | USART_CR1_RE | USART_CR1_IDLEIE | USART_CR1_UE;
     const uint32_t ready = Board::milliseconds();
-    while ((UART5->ISR & (USART_ISR_TEACK | USART_ISR_REACK)) != (USART_ISR_TEACK | USART_ISR_REACK)) {
+    while ((UART5->ISR & EnableAcknowledgement) != EnableAcknowledgement) {
         Board::service();
         if (Board::milliseconds() - ready > 10) {
             // A stop that failed keeps its HardwareError (the lease stays held).

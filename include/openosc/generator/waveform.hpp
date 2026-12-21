@@ -1,6 +1,7 @@
 #pragma once
 #include "openosc/board/current.hpp"
 #include "openosc/generator/program.hpp"
+#include "openosc/generator/dac_scale.hpp"
 #include "openosc/i18n/text_id.hpp"
 #include "openosc/platform/timer_plan.hpp"
 #include "openosc/settings/run_mode.hpp"
@@ -16,10 +17,17 @@ enum class Level : uint8_t { Dedicated, Low, High, Custom };
 // How a Dedicated square leaves the ZT703S: Factory as GEN 703S apply 2406E65C (DAC samples 0/4000
 // below 1 kHz, TIM13 PWM from 1 kHz), or Pwm at every frequency (no DAC stream, exact duty).
 enum class SquareDrive : uint8_t { Factory, Pwm };
+// A ZT703S fitted with the GD32H737: PA6 has no DAC output, so the jack plays the PWM square only
+// (Levels::pwm, TIMER2_CH0) and the calibration reference. No DAC shape, Arbitrary, sweep, burst or Bode.
+#ifdef OPENOSC_GD32H737
+inline constexpr bool PwmOnly = board::Current::Features.generator == board::GeneratorDriver::Dac;
+#else
+inline constexpr bool PwmOnly = false;
+#endif
 struct Settings {
-    Shape shape = Shape::Sine;
+    Shape shape = PwmOnly ? Shape::Square : Shape::Sine;
     Level level = Level::Dedicated;
-    SquareDrive squareDrive = SquareDrive::Factory;
+    SquareDrive squareDrive = PwmOnly ? SquareDrive::Pwm : SquareDrive::Factory;
     Rational frequencyHz{1000, 1};
     uint16_t minimumCode = 1000, maximumCode = 3000, dutyPermille = 500;
     uint16_t amplitudeMillivolts = 3000; // ZT706S module only (factory default 3.0 V); ZT703S levels use codes.
@@ -27,12 +35,13 @@ struct Settings {
     // frequency. The waveform repeats at arbitrarySamplesPerSecond / points (ArbitraryLimits).
     uint32_t arbitrarySamplesPerSecond = 1024000;
     Program program;
+    DacScale scale;
     Level limitLevel() const { return program.active() ? Level::Custom : level; }
     void continuous() { program.mode = Program::Mode::Continuous; }
     bool valid() const;
     bool arbitrary() const { return shape == Shape::Arbitrary; }
     bool same(const Settings &other) const {
-        return program.same(other.program) && sameWave(other);
+        return scale.millivolts == other.scale.millivolts && program.same(other.program) && sameWave(other);
     }
     bool sameWave(const Settings &other) const {
         return shape == other.shape && level == other.level && squareDrive == other.squareDrive && minimumCode == other.minimumCode && maximumCode == other.maximumCode &&
@@ -119,11 +128,10 @@ struct DacCapabilities {
     // The fewest timer ticks per DAC update at `timerHz`: 32 on the 200 MHz profile; on the others the
     // 10 MS/s ceiling, at least MinimumTimerTicks (280 MHz: 28, 360 MHz: 36).
     static constexpr uint32_t minimumDivider(uint32_t timerHz) {
-        if (timerHz == RunModes[0].coreHz) return SlowProfileTimerTicks;
+        if (timerHz == 200000000u) return SlowProfileTimerTicks;
         const uint32_t rate = uint32_t((uint64_t(timerHz) + MaximumSamplesPerSecond - 1) / MaximumSamplesPerSecond);
         return rate > MinimumTimerTicks ? rate : MinimumTimerTicks;
     }
-    static_assert(RunModes[0].coreHz == 200000000, "SlowProfileTimerTicks was measured on the 200 MHz profile");
     // The highest frequency of a shape and level with the DAC timer at `timerHz`: the shape's own
     // maximum, and for a DAC output at most MinimumPoints samples per period at the fastest update
     // (a Dedicated square is TIM13 PWM from 1 kHz: not limited by the stream). `timerHz` 0: the highest
@@ -132,7 +140,7 @@ struct DacCapabilities {
         if (!timerHz) { // The highest of any run mode.
             uint64_t highest = 0;
             for (const auto &mode : RunModes) {
-                const uint64_t top = maximumMillihertz(shape, level, mode.coreHz);
+                const uint64_t top = maximumMillihertz(shape, level, mode.timerHz());
                 if (top > highest) highest = top;
             }
             return highest;
@@ -158,7 +166,9 @@ struct DacCapabilities {
     static bool duty(Shape shape) { return shape == Shape::Square; }
     static uint16_t amplitudeLimitMillivolts(Shape, uint64_t) { return 5000; } // Not used: the module's field is kept as stored.
     // What sets an Arbitrary waveform's level (LevelText, the editor): its codes, unscaled on the DAC.
-    static constexpr i18n::TextId ArbitraryLevel = i18n::TextId::ArbitraryDacCodes, ArbitraryLevelDetail = i18n::TextId::ArbitraryDacCodesDetail;
+    static constexpr i18n::TextId ArbitraryLevel = i18n::TextId::ArbitraryDacCodes;
+    // What the jack can play at all: everything, or the PWM square only (PwmOnly).
+    static bool plays(const Settings &s);
     // Frequency within the shape and level at `timerHz` (0: any run mode; the timer plan checks what
     // it can represent).
     static bool accepts(const Settings &s, uint32_t timerHz = 0);

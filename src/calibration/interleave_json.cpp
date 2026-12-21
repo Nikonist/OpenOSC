@@ -4,8 +4,10 @@
 
 namespace openosc::calibration {
 namespace {
+// Parsing const input copies the seven distinct keys (70 bytes including terminators).
+// Leave room for the longest key before ArduinoJson deduplicates it.
 constexpr size_t DocumentBytes = JSON_OBJECT_SIZE(5) + JSON_ARRAY_SIZE(InterleaveProfile::Clocks) +
-                                 InterleaveProfile::Clocks * JSON_OBJECT_SIZE(3) + 64;
+                                 InterleaveProfile::Clocks * JSON_OBJECT_SIZE(3) + 96;
 }
 bool InterleaveJson::parse(const char *text,size_t bytes,const CalibrationData &factory,InterleaveProfile &output) {
     if (bytes>MaxBytes || !JsonInput::completeObject(text,bytes,3)) return false;

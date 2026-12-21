@@ -1,6 +1,7 @@
 #include "openosc/platform/recovery_request.hpp"
 #include "openosc/platform/board.hpp"
 #include "openosc/platform/handoff.hpp"
+#include "openosc/platform/system_reset.hpp"
 #include "openosc/update/crc32.hpp"
 #include "openosc/update/layout.hpp"
 #include <cstring>
@@ -48,9 +49,15 @@ void RecoveryRequest::post(const char *install) {
 }
 [[noreturn]] void RecoveryRequest::restart(const char *install) {
     post(install);
+#ifdef OPENOSC_GD32H737
+    // Recovery owns reset and preserves this DTCM mailbox. Reset stops the
+    // application's DMA engines before Recovery relocates into AXI RAM.
+    SystemReset::now();
+#else
     // Return to our loader directly: the factory's reset startup may clear
     // the retained request before our loader gets to inspect it.
     Handoff::jump(layout::LoaderBase);
+#endif
 }
 bool RecoveryRequest::installSupported() {
     const auto *words = reinterpret_cast<const volatile uint32_t*>(layout::LoaderBase);

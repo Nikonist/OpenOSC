@@ -29,14 +29,16 @@ void ReadoutScheduler::publish(ApplicationView &view, uint32_t now) {
     painted_ = view.scopeReadouts(shown_, state);
     published_ = displayed_; percent_ = state.percent; publishedAt_ = now;
 }
-void ReadoutScheduler::service(DataAccess &data, ApplicationView &view, const scope::ReadoutSelection &selection, uint32_t now) {
+void ReadoutScheduler::service(DataAccess &data, ApplicationView &view, const scope::ReadoutSelection &selection, uint32_t now,
+                               bool mayStart) {
     const auto &model = view.waveform().model();
     if (!model.hasFrame()) { reset(data); return; }
     const bool changed = !configured_ || !selection.same(selection_);
     if (changed) { suspend(data); selection_ = selection; configured_ = true; shown_ = {}; }
     displayed_ = model.metadata().sequence;
     if (!view.scopeReadoutsPainted()) painted_ = false; // A panel closed and the screen cleared them.
-    const bool due = changed || uint32_t(now - computedAt_) >= PeriodMs;
+    const bool due = changed || owed_ || uint32_t(now - computedAt_) >= PeriodMs;
+    owed_ = false;
     const bool timeView = model.options().mode == plot::Mode::Time || model.options().mode == plot::Mode::SpectrumOverlay;
     if (selection.basis == scope::ReadoutBasis::Screen && timeView) {
         if (record_.running()) record_.cancel(); // A Y-T view never falls back to a full scan,
@@ -50,7 +52,7 @@ void ReadoutScheduler::service(DataAccess &data, ApplicationView &view, const sc
         } else if (!painted_ || published_ != displayed_) publish(view, now); // Cached, or pending for a newer record.
         return;
     }
-    record(data, &view, selection, now, due);
+    record(data, &view, selection, now, due, mayStart);
 }
 void ReadoutScheduler::sample(DataAccess &data, unsigned channel, scope::Measurement measurement, uint32_t now) {
     if (!configured_) {
@@ -67,7 +69,8 @@ void ReadoutScheduler::sample(DataAccess &data, unsigned channel, scope::Measure
     }
     record(data, nullptr, selection_, now, true);
 }
-void ReadoutScheduler::record(DataAccess &data, ApplicationView *view, const scope::ReadoutSelection &selection, uint32_t now, bool due) {
+void ReadoutScheduler::record(DataAccess &data, ApplicationView *view, const scope::ReadoutSelection &selection, uint32_t now, bool due,
+                              bool mayStart) {
     if (record_.running()) {
         const auto *frame = data.readoutRevision() == revision_ ? data.readoutFrame(record_.sequence()) : nullptr;
         if (!frame || data.readoutRevision() != revision_) { // Revoked: from the beginning, at the next due pass.
@@ -88,7 +91,8 @@ void ReadoutScheduler::record(DataAccess &data, ApplicationView *view, const sco
         if (view && (!painted_ || published_ != displayed_)) publish(*view, now);
         return; // This record is done: neither HOLD pan nor cursors start it again.
     }
-    if (!due) {
+    if (!due || !mayStart) {
+        owed_ = due; // Due with no start allowed: asked again at the next pass.
         if (view && (!painted_ || published_ != displayed_)) publish(*view, now);
         return;
     }

@@ -220,7 +220,10 @@
         "battery_volts": "Volt",
         "battery_percent": "Percento",
         "counter_fps": "FPS",
-        "counter_sample_rate": "Frequenza campion.",
+        "counter_sample_rate": {
+            "full": "Frequenza campion.",
+            "short": "Campion."
+        },
         "pan_move_waveform": "Sposta forma d'onda",
         "pan_move_view": "Sposta vista",
         "reading_large": "Grande",
@@ -874,13 +877,15 @@
         "level_dedicated": "Dedicato",
         "level_low": "Basso",
         "level_high": "Alto",
-        "level_custom": "Personalizzato",
+        "level_custom": {
+            "full": "Personalizzato",
+            "short": "Person."
+        },
         "drive_pwm": "PWM",
         "drive_pwm_always": "PWM sempre",
         "drive_factory": "Fabbrica: DAC <1kHz",
         "drive_now": "{drive}, ora {path}",
         "preset_reference": "Riferimento 1kHz",
-        "dac_codes_range": "Codici DAC 0-4095",
         "not_available": "Non disponibile",
         "codes_as_bytes": "Codici 0-4095 a 8 bit",
         "amplitude_nominal": "{amplitude} V (max {maximum}) nom.",
@@ -895,13 +900,10 @@
         "frequency_clamped": "Frequenza limitata al massimo della forma",
         "amplitude_clamped": "Ampiezza limitata al limite della forma",
         "arbitrary_dac_codes": "Codici DAC",
-        "arbitrary_dac_codes_detail": "AWG: i codici DAC 0-4095 della forma d'onda",
         "arbitrary_module_codes": "Codici 8 bit",
         "arbitrary_module_codes_detail": "AWG 0-4095 in byte del modulo 0-255",
         "level_module_nominal": "Ampiezza {volts} V, nominale del modulo",
-        "level_custom_range": "DAC personalizzato {low}-{high}",
         "level_pwm_label": "Livello logico PWM, etichetta di fabbrica {label}V",
-        "level_dac_label": "DAC {low}-{high}, etichetta di fabbrica {label}V",
         "awg_not_text": "non è un file di testo",
         "awg_line_too_long": "riga troppo lunga",
         "awg_not_code": "non è un codice 0-4095",
@@ -1688,8 +1690,8 @@
         "bode_sampling": "Campionamento",
         "bode_drive_title": "DRIVE BODE",
         "bode_sampling_title": "CAMPIONAMENTO BODE",
-        "generator_output_settings": "Impostazioni uscita",
-        "generator_output_settings_title": "IMPOSTAZIONI USCITA",
+        "generator_program": "Sweep / Burst",
+        "generator_full_scale": "Fondo scala",
         "settings_keys_and_tips": "Tasti e suggerimenti",
         "page_keys_and_tips": "TASTI E SUGGERIMENTI",
         "settings_status_bar": "Barra di stato",
@@ -1749,6 +1751,57 @@
         "scope_analog_zero_hint": "Zero hardware dell'ingresso. Sposta il range ADC delle nuove acquisizioni.",
         "scope_analog_zero_hint_held": "Zero hardware dell'ingresso. Si applica dopo RUN.",
         "scope_digital_offset_hint": "Sposta solo la traccia disegnata. Record e trigger restano invariati.",
-        "msg_check_fat_recovery": "Sola lettura. Check FAT in Recovery"
+        "msg_check_fat_recovery": "Sola lettura. Check FAT in Recovery",
+        "controls_eye": "Occhio",
+        "eye_settings": "Diagramma a occhio",
+        "eye_data": "Ingresso dati",
+        "eye_clock": "Clock",
+        "eye_recovered": "Recuperato",
+        "eye_clock_rising": "CH{channel} salita",
+        "eye_clock_falling": "CH{channel} discesa",
+        "eye_clock_both": {
+            "full": "CH{channel} entrambi i fronti",
+            "short": "CH{channel} entrambi"
+        },
+        "eye_bit_rate": "Bit rate",
+        "eye_threshold": "Soglia",
+        "eye_window": "Finestra",
+        "eye_mask": "Maschera",
+        "eye_mask_small": "Piccola",
+        "eye_mask_medium": "Media",
+        "eye_mask_large": "Grande",
+        "eye_frame": "Frame UART",
+        "eye_frame_bits": "{bits} bit",
+        "eye_waiting": "In attesa di una registrazione",
+        "eye_no_signal": "Nessun segnale su CH{channel}",
+        "eye_few_bits": {
+            "full": "Troppo pochi bit: più tempo/div",
+            "short": "Troppo pochi bit"
+        },
+        "eye_no_clock": "Nessun clock su CH{channel}",
+        "eye_undersampled": {
+            "full": "Pochi campioni per bit: meno tempo/div",
+            "short": "Pochi campioni per bit"
+        },
+        "eye_unstable": {
+            "full": "Nessun aggancio: imposta il bit rate",
+            "short": "Nessun aggancio"
+        },
+        "eye_phase_gaps": {
+            "full": "Poche fasi campionate: cambia il tempo/div",
+            "short": "Poche fasi"
+        },
+        "eye_few_samples": "Pochi campioni per bit",
+        "eye_bandwidth": {
+            "full": "Oltre la banda passante",
+            "short": "Oltre banda"
+        },
+        "eye_pass": "OK",
+        "eye_fail": "ERRORE",
+        "analyze_protocol_decoder": "Decoder di protocollo",
+        "eye_fast_edges": {
+            "full": "Fronti più rapidi del campionamento: meno tempo/div",
+            "short": "Fronti troppo rapidi"
+        }
     }
 }

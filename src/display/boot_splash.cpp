@@ -11,6 +11,7 @@ namespace {
 volatile uint32_t *const Seed = reinterpret_cast<volatile uint32_t*>(0x2001ff58);
 
 uint32_t randomWord() {
+#ifndef OPENOSC_GD32H737
     // HSI48 is running before any splash. This switches only the RNG's selector.
     const auto previousClock = __HAL_RCC_GET_RNG_SOURCE();
     __HAL_RCC_RNG_CONFIG(RCC_RNGCLKSOURCE_HSI48);
@@ -31,6 +32,10 @@ uint32_t randomWord() {
     RNG->CR = 0;
     __HAL_RCC_RNG_CLK_DISABLE();
     __HAL_RCC_RNG_CONFIG(previousClock);
+#else
+    constexpr bool ready = false;
+    uint32_t word = SysTick->VAL ^ *reinterpret_cast<const uint32_t*>(UID_BASE);
+#endif
     if (!ready) {
         if (Seed[0] == ~Seed[1]) word ^= Seed[0];
         if (!word) word = 0x9e3779b9;

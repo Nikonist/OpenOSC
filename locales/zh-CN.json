@@ -880,7 +880,6 @@
         "drive_factory": "出厂：DAC <1kHz",
         "drive_now": "{drive}，当前 {path}",
         "preset_reference": "基准 1kHz",
-        "dac_codes_range": "DAC 码 0-4095",
         "not_available": "不可用",
         "codes_as_bytes": "码 0-4095 按 8 位",
         "amplitude_nominal": "{amplitude} V（最大 {maximum}）标称",
@@ -895,13 +894,10 @@
         "frequency_clamped": "频率已限制为波形上限",
         "amplitude_clamped": "幅度已限制为波形上限",
         "arbitrary_dac_codes": "DAC 码",
-        "arbitrary_dac_codes_detail": "AWG：波形的 DAC 码 0-4095",
         "arbitrary_module_codes": "8 位码",
         "arbitrary_module_codes_detail": "AWG：码 0-4095 以模块字节 0-255 发送",
         "level_module_nominal": "幅度 {volts} V，模块标称",
-        "level_custom_range": "自定义 DAC {low}-{high}",
         "level_pwm_label": "PWM 逻辑电平，出厂标注 {label}V",
-        "level_dac_label": "DAC {low}-{high}，出厂标注 {label}V",
         "awg_not_text": "不是文本文件",
         "awg_line_too_long": "行过长",
         "awg_not_code": "不是 0-4095 的码",
@@ -1674,8 +1670,8 @@
         "bode_sampling": "采样",
         "bode_drive_title": "波特图激励",
         "bode_sampling_title": "波特图采样",
-        "generator_output_settings": "输出设置",
-        "generator_output_settings_title": "输出设置",
+        "generator_program": "扫频 / 脉冲串",
+        "generator_full_scale": "满量程",
         "settings_keys_and_tips": "按键与提示",
         "page_keys_and_tips": "按键与提示",
         "settings_status_bar": "状态栏",
@@ -1735,6 +1731,54 @@
         "scope_analog_zero_hint": "输入端硬件零点。新采集的 ADC 范围将偏移。",
         "scope_analog_zero_hint_held": "输入端硬件零点。RUN 后生效。",
         "scope_digital_offset_hint": "仅移动显示的波形。记录和触发不变。",
-        "msg_check_fat_recovery": "磁盘已启用写保护。请在 Recovery 中运行 Check FAT"
+        "msg_check_fat_recovery": "磁盘已启用写保护。请在 Recovery 中运行 Check FAT",
+        "controls_eye": "眼图",
+        "eye_settings": "眼图设置",
+        "eye_data": "数据输入",
+        "eye_clock": "时钟",
+        "eye_recovered": "恢复",
+        "eye_clock_rising": "CH{channel} 上升沿",
+        "eye_clock_falling": "CH{channel} 下降沿",
+        "eye_clock_both": "CH{channel} 双沿",
+        "eye_bit_rate": "比特率",
+        "eye_threshold": "阈值",
+        "eye_window": "窗口",
+        "eye_mask": "模板",
+        "eye_mask_small": "小",
+        "eye_mask_medium": "中",
+        "eye_mask_large": "大",
+        "eye_frame": "UART 帧",
+        "eye_frame_bits": "{bits} 位",
+        "eye_waiting": "等待记录",
+        "eye_no_signal": "CH{channel} 无信号",
+        "eye_few_bits": {
+            "full": "位数太少：增大 时间/格",
+            "short": "位数太少"
+        },
+        "eye_no_clock": "CH{channel} 无时钟",
+        "eye_undersampled": {
+            "full": "每位采样太少：减小 时间/格",
+            "short": "每位采样太少"
+        },
+        "eye_unstable": {
+            "full": "未锁定：设置比特率",
+            "short": "未锁定"
+        },
+        "eye_phase_gaps": {
+            "full": "采样相位太少：调整 时间/格",
+            "short": "相位太少"
+        },
+        "eye_few_samples": "每位采样较少",
+        "eye_bandwidth": {
+            "full": "超出输入带宽",
+            "short": "超出带宽"
+        },
+        "eye_pass": "通过",
+        "eye_fail": "失败",
+        "analyze_protocol_decoder": "协议解码器",
+        "eye_fast_edges": {
+            "full": "边沿快于采样：减小 时间/格",
+            "short": "边沿快于采样"
+        }
     }
 }

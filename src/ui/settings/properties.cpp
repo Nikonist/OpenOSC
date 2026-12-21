@@ -199,10 +199,14 @@ void SettingsProperties::optionName(unsigned row, unsigned index, char *output, 
         break;
     case Action::AutoKey: text(AutoKeys[index % unsigned(ScopeKeys::Auto::Count)]); break;
     case Action::UsbController: { // Enabled and Auto say where they run; Auto, that it needs a computer.
+#ifdef OPENOSC_GD32H737
+        text(index == Preferences::UsbAuto ? TextId::Auto : index ? TextId::Enabled : TextId::Disabled);
+#else
         const i18n::Integer mhz{long(megahertz(usb::ClockPolicy::Mode))};
         if (index == Preferences::UsbAuto) i18n::format<TextId::UsbAutoOnly>(output, capacity, mhz);
         else if (index) i18n::format<TextId::UsbEnabledOnly>(output, capacity, mhz);
         else text(TextId::Disabled);
+#endif
         break;
     }
     default: PropertyList::optionName(row, index, output, capacity); break;

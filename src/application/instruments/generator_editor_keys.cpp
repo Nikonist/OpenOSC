@@ -5,10 +5,10 @@
 #include "openosc/platform/input.hpp"
 
 namespace openosc {
-// A committed WAVEFORM/PARAMETERS/OUTPUT SETTINGS field: shape, frequency, level, codes and amplitude as
+// A committed WAVEFORM/PARAMETERS/SWEEP / BURST field: shape, frequency, level, codes and amplitude as
 // the editor normalised them, together; refused, the editor shows the generator in force. The output
 // switch stays its own action. F1/F2/F3 go to the other panels (switchGeneratorPanel). MENU or Right
-// opens AWG file (the file list), Output settings (its page, Back returns to its row) and Layout.
+// opens AWG file (the file list), Sweep / Burst (its page, Back returns to its row) and Layout.
 void ApplicationController::generatorEditorKeys(uint32_t keys, uint32_t now) {
     generatorPanelKeys(keys, now);
     refreshSoftKeys();
@@ -21,7 +21,7 @@ void ApplicationController::generatorPanelKeys(uint32_t keys, uint32_t now) {
         switch (generatorEditor_.row(navigator_.row())) {
         case Row::Layout: openGeneratorLayout(false); return;
         case Row::File: openAwgFiles(now); return;
-        case Row::OutputSettings: openGeneratorPage(ui::GeneratorEditor::Page::Output, 0); return;
+        case Row::Program: openGeneratorPage(ui::GeneratorEditor::Page::Program, Row::Sweep); return;
         default: return;
         }
     }
@@ -31,18 +31,18 @@ void ApplicationController::generatorPanelKeys(uint32_t keys, uint32_t now) {
     view_.properties(generatorEditor_, navigator_);
 }
 void ApplicationController::openGeneratorEditor(bool wave) {
-    openGeneratorPage(wave ? ui::GeneratorEditor::Page::Wave : ui::GeneratorEditor::Page::Parameters, 0);
+    openGeneratorPage(wave ? ui::GeneratorEditor::Page::Wave : ui::GeneratorEditor::Page::Parameters, ui::GeneratorEditor::Row::Shape);
 }
-void ApplicationController::openGeneratorPage(ui::GeneratorEditor::Page page, unsigned row) {
+void ApplicationController::openGeneratorPage(ui::GeneratorEditor::Page page, ui::GeneratorEditor::Row row) {
     view_.focusParameter(page == ui::GeneratorEditor::Page::Wave ? 0 : 2);
     beginGeneratorEditor(page);
-    openPanel(Panel::Generator, generatorEditor_, row < generatorEditor_.count() ? row : 0);
+    openPanel(Panel::Generator, generatorEditor_, generatorEditor_.index(row));
     refreshSoftKeys();
 }
 bool ApplicationController::generatorPageBack() {
     using Editor = ui::GeneratorEditor;
-    if (panel_ != Panel::Generator || generatorEditor_.page() != Editor::Page::Output) return false;
-    openGeneratorPage(Editor::Page::Parameters, Editor::index(Editor::Page::Parameters, Editor::Row::OutputSettings));
+    if (panel_ != Panel::Generator || generatorEditor_.page() != Editor::Page::Program) return false;
+    openGeneratorPage(Editor::Page::Parameters, Editor::Row::Program);
     return true;
 }
 void ApplicationController::openFrequencyEditor() {
@@ -88,7 +88,7 @@ bool ApplicationController::switchGeneratorPanel(uint32_t keys, uint32_t now) {
     const uint32_t switches = keys & (Keypad::F1 | Keypad::F3 | (panel_ == Panel::Frequency ? 0U : uint32_t(Keypad::F2)));
     if (!switches) return false;
     const bool frequency = switches & Keypad::F2, wave = !frequency && (switches & Keypad::F1);
-    const auto page = wave ? ui::GeneratorEditor::Page::Wave : ui::GeneratorEditor::Page::Parameters; // OUTPUT SETTINGS: F3 to PARAMETERS.
+    const auto page = wave ? ui::GeneratorEditor::Page::Wave : ui::GeneratorEditor::Page::Parameters; // SWEEP / BURST: F3 to PARAMETERS.
     const bool there = frequency ? panel_ == Panel::Frequency
                                  : panel_ == Panel::Generator && generatorEditor_.page() == page;
     if (there || !finishGeneratorField(now)) return true; // Already there, or refused: stays.

@@ -11,6 +11,12 @@ constexpr uint32_t PowerPull = PowerKey.pull == board::Pull::Down ? GPIO_PULLDOW
 static_assert(PowerOnPortA || PowerKey.pin.port == board::Port::C);
 }
 void Keypad::initialize() {
+#ifdef OPENOSC_GD32H737
+    // LQFP100 bonds out PC2_C and PC3_C (F1/F2). The analog switches to
+    // the digital inputs are open on reset (SYSCFG_PMCFG, bits 26/27).
+    __HAL_RCC_SYSCFG_CLK_ENABLE();
+    SYSCFG->PMCR &= ~(3u << 26);
+#endif
     GPIO_InitTypeDef gpio{};
     gpio.Mode = GPIO_MODE_INPUT; gpio.Pull = GPIO_PULLUP;
     gpio.Pin = GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_3 | GPIO_PIN_5;

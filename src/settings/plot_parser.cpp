@@ -65,8 +65,8 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
     o.squareGrid = false;        // GitHub #223: written only when on; a plot without it has the 10 x 8 grid.
     o.counter.decimals = plot::CounterOptions::AutoDecimals; // GitHub #229: written only when not Auto.
     for (auto &c : o.channels) c.densityDuration = 0; // Older plots use Auto.
-    static constexpr const char *modes[] = {"yt", "xy", "fft", "yt_fft", "waterfall"}, *styles[] = {"vectors", "points", "envelope"};
-    static_assert(sizeof modes / sizeof *modes == unsigned(plot::Mode::Waterfall) + 1, "Every view has its name");
+    static constexpr const char *modes[] = {"yt", "xy", "fft", "yt_fft", "waterfall", "eye"}, *styles[] = {"vectors", "points", "envelope"};
+    static_assert(sizeof modes / sizeof *modes == unsigned(plot::Mode::Eye) + 1, "Every view has its name");
     static constexpr const char *grids[] = {"full", "major", "axes", "none"},
                                 *math[] = {"off", "add", "subtract"};
     static constexpr const char *reductions[]={"peak","mean","auto"}, *interpolations[]={"linear","sinc","spline"};
@@ -105,6 +105,18 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
         o.spectrum.fullRate=fullRate;
         o.spectrum.thd=thd;
     }
+    plot::EyeOptions e; // Absent before the eye diagram, and while all its settings are their defaults.
+    if (object.containsKey("eye")) {
+        if (!object["eye"].is<JsonObjectConst>()) return false;
+        const auto input = object["eye"].as<JsonObjectConst>();
+        static constexpr const char *clocks[] = {"recovered", "rising", "falling", "both", "uart"}, *masks[] = {"off", "small", "medium", "large"};
+        if (!integer(input, "bit_rate", e.bitRate) || !integer(input, "channel", e.channel) || !choice(input, "clock", e.clock, clocks) ||
+            !integer(input, "threshold", e.threshold) || !integer(input, "window", e.window) || !choice(input, "mask", e.mask, masks) ||
+            !integer(input, "frame_bits", e.frameBits) || !integer(input, "history", e.history)) return false;
+        e.bitRate = plot::EyeOptions::nearestRate(e.bitRate);
+        if (!e.valid()) return false;
+    }
+    o.eye(e);
     if (object.containsKey("counter")) {
         if (!object["counter"].is<JsonObjectConst>()) return false;
         const auto input=object["counter"].as<JsonObjectConst>();

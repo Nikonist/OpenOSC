@@ -59,7 +59,7 @@ void ApplicationController::generatorLayoutKeys(uint32_t keys, uint32_t now) {
     if (!layoutKeys(keys, generatorLayout_, prefs_.generatorArrangement, now)) return;
     if (generatorLayoutFromSettings_) { returnToSettings(); return; } // Back to its row in Settings > Display > Appearance.
     using Editor = ui::GeneratorEditor; // Back to its row in PARAMETERS.
-    openGeneratorPage(Editor::Page::Parameters, Editor::index(Editor::Page::Parameters, Editor::Row::Layout));
+    openGeneratorPage(Editor::Page::Parameters, Editor::Row::Layout);
 }
 // The DMM's LAYOUT edits the order of the face shown when it opened (digital or analog).
 void ApplicationController::openMeterLayout() {

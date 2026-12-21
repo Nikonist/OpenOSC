@@ -7,7 +7,7 @@ namespace openosc::ui {
 // a panel's (Wave, Params, Frequency): F1 Wave, F2 Frequency (in Frequency: Unit, its Hz/kHz/MHz),
 // F3 Params, F4 Back in a panel's list or Cancel while a field or the frequency is edited.
 struct GeneratorKeys {
-    enum class Panel : uint8_t { Main, Wave, Params, Frequency };
+    enum class Panel : uint8_t { Main, Wave, Params, Frequency, Program };
     Panel panel = Panel::Main;
     bool editing = false;      // A field in progress (Choice or Number): F4 cancels it.
     const char *unit = nullptr; // Frequency: the unit F2 steps from.
@@ -24,6 +24,7 @@ public:
 
 private:
     void values(); // The cards' values from the last output: shape, frequency, duty or level.
+    void summary();
     void cards();  // The screen's own four cards (Main).
     generator::Snapshot snapshot_;
     SoftKeys keys_;

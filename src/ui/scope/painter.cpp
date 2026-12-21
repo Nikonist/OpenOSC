@@ -41,13 +41,14 @@ void Painter::draw() {
             text(tr(TextId::NoData), std::max<int>(2, (lv_area_get_width(&area_) - 60) / 2),
                  lv_area_get_height(&area_) / 2 - 6, palette_.readout);
         else if (mode == Mode::Waterfall) waterfall();
+        else if (mode == Mode::Eye) eye();
         else if (spectrumOnly) spectrum();
         else traces();
         // The overlay's spectrum spans the whole width over its own frequency axis: the words
         // would read as if it ended there, so it keeps only the tint and the edge.
         if (mode == Mode::Time) recordGapLabels(gaps);
     }
-    if (ready && !spectrumOnly) {
+    if (ready && !spectrumOnly && mode != Mode::Eye) { // The eye has its own marks (eye_drawing.cpp).
         // Include the side margins when painting the markers and their guides.
         if (!empty(margins)) { layer_->_clip_area = margins; markers(); }
         if (plot) {

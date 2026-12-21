@@ -110,6 +110,12 @@ bool RecoveryController::releaseHost() {
 void RecoveryController::begin(Action action) {
     action_ = action;
     updated_ = false;
+#ifdef OPENOSC_GD32H737
+    if (action == Action::Backup) {
+        message("GD32H737 BOOT", "RECOVERY AT 0x08000000");
+        return;
+    }
+#endif
     if (action == Action::Calibration) {
         state_ = State::Calibration;
         views_.calibration(channel_, hex_);

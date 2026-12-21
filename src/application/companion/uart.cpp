@@ -1,10 +1,15 @@
 #include "openosc/companion/uart.hpp"
 #if defined(__arm__)
 #include "openosc/companion/uart_samples.hpp"
+#include "openosc/companion/debug_access.hpp"
 #include "openosc/platform/board.hpp"
 #include "openosc/platform/interrupts.hpp"
 #include "openosc/settings/json_workspace.hpp"
 #include "stm32h7xx_hal.h"
+#ifdef OPENOSC_GD32H737
+#include "openosc/gd32h737/companion_dma.hpp"
+#include "openosc/platform/system_reset.hpp"
+#endif
 #include <algorithm>
 #include <new>
 
@@ -24,6 +29,11 @@ constexpr size_t TransferBytes = Scratch - DecoderBytes;
 static_assert(TransferBytes >= RingSamples + Wire::Bytes * CharacterBits);
 // The reply's window after the last bit sent: the module's answer and a slow loop pass of it.
 constexpr unsigned ReplyWindowUs = 4800;
+#ifdef OPENOSC_GD32H737
+using Port = gd32h737::CompanionDma;
+constexpr IRQn_Type TxIrq = Port::TxIrq, RxIrq = Port::RxIrq;
+#else
+constexpr IRQn_Type TxIrq = BDMA2_Channel1_IRQn, RxIrq = BDMA2_Channel2_IRQn;
 constexpr uint32_t TxEvent = HAL_DMAMUX2_REQ_GEN_LPTIM2_OUT | HAL_DMAMUX_REQ_GEN_RISING | DMAMUX_RGxCR_GE;
 constexpr uint32_t RxEvent = HAL_DMAMUX2_REQ_GEN_LPTIM3_OUT | HAL_DMAMUX_REQ_GEN_RISING | DMAMUX_RGxCR_GE;
 constexpr uint32_t RxFlags = BDMA_IFCR_CTEIF2 | BDMA_IFCR_CTCIF2 | BDMA_IFCR_CHTIF2;
@@ -46,6 +56,7 @@ bool prepare(LPTIM_TypeDef &timer, uint32_t ticks) {
         if (uint32_t(DWT->CYCCNT - begin) >= SystemCoreClock / 40000u) return false;
     return true;
 }
+#endif
 // The byte the DMA writes to ODR's high byte rewrites PA8..PA15 at once: only PA14 may be a GPIO
 // output among them (the others are alternate functions or inputs, which ignore ODR).
 bool highByteIsOurs() {
@@ -54,17 +65,27 @@ bool highByteIsOurs() {
         if (pin != 6 && ((moder >> (2 * pin)) & 3U) == 1U) return false;
     return true;
 }
+#ifndef OPENOSC_GD32H737
 // CKPER's rate when it runs from HSI (BatteryMonitor selects that for the ADC): 64 MHz / HSIDIV.
 uint32_t clkpFrequency() {
     if (__HAL_RCC_GET_CLKP_SOURCE() != RCC_CLKPSOURCE_HSI || !(RCC->CR & RCC_CR_HSIRDY)) return 0;
     return HSI_VALUE >> (__HAL_RCC_GET_HSI_DIVIDER() >> RCC_CR_HSIDIV_Pos);
 }
+#endif
 UartSamples &decoder(char *scratch) { return *std::launder(reinterpret_cast<UartSamples *>(scratch)); }
 const uint8_t *ring(char *scratch) { return reinterpret_cast<const uint8_t *>(scratch + DecoderBytes); }
 }
 
 bool Uart::probeOwnsClock() const { return GPIOA->IDR & Tx; }
-bool Uart::debugAllowed() { return (FLASH->OPTSR_CUR & FLASH_OPTSR_RDP) == OB_RDP_LEVEL_0; }
+bool Uart::debugAllowed() {
+#ifdef OPENOSC_GD32H737
+    return DebugAccess::unprotected(*reinterpret_cast<volatile const uint32_t *>(DebugAccess::Options));
+#else
+    static_assert(DebugAccess::Options == FLASH_R_BASE + offsetof(FLASH_TypeDef, OPTSR_CUR));
+    static_assert(FLASH_OPTSR_RDP == 0xff00u && OB_RDP_LEVEL_0 == 0xaa00u);
+    return DebugAccess::unprotected(FLASH->OPTSR_CUR);
+#endif
+}
 
 bool Uart::open() {
     if (owner_ == this) return true;
@@ -72,23 +93,31 @@ bool Uart::open() {
     __HAL_RCC_GPIOA_CLK_ENABLE();
     if (probeOwnsClock()) return false;
     pll3Hz_ = 0;
+#ifdef OPENOSC_GD32H737
+    clkpHz_ = TimerClock::apb2();
+#else
     if (__HAL_RCC_GET_FLAG(RCC_FLAG_PLL3RDY)) {
         PLL3_ClocksTypeDef pll3{};
         HAL_RCCEx_GetPLL3ClockFreq(&pll3);
         pll3Hz_ = pll3.PLL3_R_Frequency;
     }
     clkpHz_ = clkpFrequency();
+#endif
     baud_ = 0;
     applied_ = UartClock::Source::None;
     if (!speed(Baud)) return false;
+#ifdef OPENOSC_GD32H737
+    Port::enable();
+#else
     __HAL_RCC_LPTIM2_CLK_ENABLE();
     __HAL_RCC_LPTIM3_CLK_ENABLE();
     __HAL_RCC_BDMA2_CLK_ENABLE();
     resetTimers();
+#endif
     applyClock();
-    if (!Interrupts::attach(BDMA2_Channel1_IRQn, transmitted) ||
-        !Interrupts::attach(BDMA2_Channel2_IRQn, [] { if (owner_) owner_->receive(); })) {
-        Interrupts::detach(BDMA2_Channel1_IRQn);
+    if (!Interrupts::attach(TxIrq, transmitted) ||
+        !Interrupts::attach(RxIrq, [] { if (owner_) owner_->receive(); })) {
+        Interrupts::detach(TxIrq);
         return false;
     }
     owner_ = this;
@@ -116,12 +145,14 @@ uint32_t Uart::clockHz() const { return source_ == UartClock::Source::Pll3 ? pll
 // Only with both timers stopped (reset by stopHardware() or open()): the kernel clock and PA14's edge
 // rate for the speed, faster edges above PLL3's speeds.
 void Uart::applyClock() {
+#ifndef OPENOSC_GD32H737
     if (applied_ != source_) {
         const bool pll3 = source_ == UartClock::Source::Pll3;
         __HAL_RCC_LPTIM2_CONFIG(pll3 ? RCC_LPTIM2CLKSOURCE_PLL3 : RCC_LPTIM2CLKSOURCE_CLKP);
         __HAL_RCC_LPTIM3_CONFIG(pll3 ? RCC_LPTIM3CLKSOURCE_PLL3 : RCC_LPTIM3CLKSOURCE_CLKP);
         applied_ = source_;
     }
+#endif
     constexpr unsigned Shift = 2 * 14; // PA14 in OSPEEDR.
     const uint32_t edge = baud_ > Speeds[2] ? GPIO_SPEED_FREQ_MEDIUM : GPIO_SPEED_FREQ_LOW;
     GPIOA->OSPEEDR = (GPIOA->OSPEEDR & ~(3U << Shift)) | (edge << Shift);
@@ -130,16 +161,20 @@ void Uart::applyClock() {
 void Uart::close() {
     if (owner_ != this) return;
     yieldBus();
-    Interrupts::detach(BDMA2_Channel1_IRQn);
-    Interrupts::detach(BDMA2_Channel2_IRQn);
+    Interrupts::detach(TxIrq);
+    Interrupts::detach(RxIrq);
     GPIO_InitTypeDef pin{};
     pin.Mode = GPIO_MODE_AF_PP; pin.Alternate = GPIO_AF0_SWJ; pin.Speed = GPIO_SPEED_FREQ_LOW;
     pin.Pin = Rx; pin.Pull = GPIO_PULLUP;
     HAL_GPIO_Init(GPIOA, &pin);
     pin.Pin = Tx; pin.Pull = GPIO_PULLDOWN;
     HAL_GPIO_Init(GPIOA, &pin);
+#ifdef OPENOSC_GD32H737
+    Port::disable();
+#else
     __HAL_RCC_LPTIM2_CLK_DISABLE();
     __HAL_RCC_LPTIM3_CLK_DISABLE();
+#endif
     owner_ = nullptr;
     result_ = Result::Idle;
     baud_ = Baud;
@@ -187,13 +222,19 @@ bool Uart::send(unsigned bytes, bool collectReply) {
     applyClock();
     const uint32_t ticks = clockHz() / baud_;
     rxSamples_ = uint32_t(uint64_t(baud_) * UartSamples::PerBit * ReplyWindowUs / 1000000u);
+#ifdef OPENOSC_GD32H737
+    if (!Port::setup(bits, txBytes_, receiving_ ? ring(scratch_) : nullptr, RingSamples,
+                     ticks, UartSamples::PerBit)) SystemReset::now();
+#else
     if (!prepare(*LPTIM2, ticks) || (receiving_ && !prepare(*LPTIM3, ticks / UartSamples::PerBit))) {
         finish(Result::Fault);
         return true;
     }
+#endif
     if (receiving_) new (scratch_) UartSamples();
     halves_ = 0;
     reply_.size = 0;
+#ifndef OPENOSC_GD32H737
     BDMA2->IFCR = TxFlags | RxFlags;
     DMAMUX2_RequestGenStatus->RGCFR = DMAMUX_RGCFR_COF0 | DMAMUX_RGCFR_COF1;
     DMAMUX2_Channel1->CCR = BDMA_REQUEST_GENERATOR0;
@@ -208,34 +249,57 @@ bool Uart::send(unsigned bytes, bool collectReply) {
         BDMA2_Channel2->CNDTR = RingSamples;
         BDMA2_Channel2->CCR = BDMA_CCR_MINC | BDMA_CCR_CIRC | BDMA_CCR_HTIE | BDMA_CCR_TCIE | BDMA_CCR_TEIE;
     }
+#endif
     // The bits, the reply window and a slow interrupt's margin.
     const uint64_t microseconds = uint64_t(txBytes_) * 1000000u / baud_ + (receiving_ ? ReplyWindowUs : 0) + 2000u;
     limit_ = uint32_t(uint64_t(SystemCoreClock) * microseconds / 1000000u);
     __DMB();
     result_ = Result::Busy;
     started_ = DWT->CYCCNT;
+#ifdef OPENOSC_GD32H737
+    Port::startTx();
+#else
     BDMA2_Channel1->CCR |= BDMA_CCR_EN;
     DMAMUX2_RequestGenerator0->RGCR = TxEvent;
     LPTIM2->CR = LPTIM_CR_ENABLE | LPTIM_CR_CNTSTRT;
+#endif
     return true;
 }
 
 // The last bit is out: the reply's sampling starts now (its timer was prepared with the transmit's).
 void Uart::transmitted() {
     Uart *uart = owner_;
+#ifdef OPENOSC_GD32H737
+    const uint32_t flags = Port::sent();
+    if (!uart || uart->result_ != Result::Busy) return;
+    if (flags & Port::Error) { uart->stopHardware(); uart->result_ = Result::Fault; return; }
+    if (!(flags & Port::Complete)) return;
+#else
     const uint32_t flags = BDMA2->ISR;
     BDMA2->IFCR = TxFlags;
     if (!uart || uart->result_ != Result::Busy) return;
     DMAMUX2_RequestGenerator0->RGCR = 0;
     if (flags & BDMA_ISR_TEIF1) { uart->stopHardware(); uart->result_ = Result::Fault; return; }
     if (!(flags & BDMA_ISR_TCIF1)) return;
+#endif
     if (!uart->receiving_) { uart->stopHardware(); uart->result_ = Result::Done; return; }
     // TX is complete. RX can overwrite the shared transfer storage now.
+#ifdef OPENOSC_GD32H737
+    Port::startRx();
+#else
     BDMA2_Channel2->CCR |= BDMA_CCR_EN;
     DMAMUX2_RequestGenerator1->RGCR = RxEvent;
     LPTIM3->CR = LPTIM_CR_ENABLE | LPTIM_CR_CNTSTRT;
+#endif
 }
 // Half or all of the ring sampled: decode what is complete; a frame, or the window gone, ends it.
+#ifdef OPENOSC_GD32H737
+void Uart::receive() {
+    const uint32_t flags = Port::received();
+    if (result_ != Result::Busy || !receiving_) return;
+    if (flags & Port::Error) { stopHardware(); result_ = Result::Fault; return; }
+    halves_ += unsigned(bool(flags & Port::Half)) + unsigned(bool(flags & Port::Complete));
+#else
 void Uart::receive() {
     const uint32_t flags = BDMA2->ISR;
     BDMA2->IFCR = RxFlags;
@@ -243,6 +307,7 @@ void Uart::receive() {
     if (flags & BDMA_ISR_TEIF2) { stopHardware(); result_ = Result::Fault; return; }
     // Each flag is one more half of the ring complete (both: this interrupt came late).
     halves_ += ((flags & BDMA_ISR_HTIF2) ? 1u : 0u) + ((flags & BDMA_ISR_TCIF2) ? 1u : 0u);
+#endif
     const uint32_t sampled = halves_ * (RingSamples / 2);
     if (decoder(scratch_).advance(ring(scratch_), RingMask, sampled, uint8_t(Rx >> 8), reply_) || sampled >= rxSamples_) {
         stopHardware();
@@ -251,6 +316,10 @@ void Uart::receive() {
 }
 
 void Uart::stopHardware() {
+#ifdef OPENOSC_GD32H737
+    // A live DMA stream must never outlive its borrow of the JSON workspace.
+    if (!Port::stop()) SystemReset::now();
+#else
     // Withdraw both request sources before returning the SRAM4 loan or arming the ADC.
     DMAMUX2_RequestGenerator0->RGCR = 0;
     DMAMUX2_RequestGenerator1->RGCR = 0;
@@ -258,15 +327,16 @@ void Uart::stopHardware() {
     BDMA2_Channel1->CCR = 0;
     BDMA2_Channel2->CCR = 0;
     BDMA2->IFCR = TxFlags | RxFlags;
-    NVIC_ClearPendingIRQ(BDMA2_Channel1_IRQn);
-    NVIC_ClearPendingIRQ(BDMA2_Channel2_IRQn);
+#endif
+    NVIC_ClearPendingIRQ(TxIrq);
+    NVIC_ClearPendingIRQ(RxIrq);
     wake(false);
     __DSB();
 }
 
 void Uart::finish(Result result) {
-    NVIC_DisableIRQ(BDMA2_Channel1_IRQn);
-    NVIC_DisableIRQ(BDMA2_Channel2_IRQn);
+    NVIC_DisableIRQ(TxIrq);
+    NVIC_DisableIRQ(RxIrq);
     const auto observed = result_;
     if (observed == Result::Busy) stopHardware();
     else if (observed == Result::Done || observed == Result::Fault) result = observed;
@@ -274,8 +344,8 @@ void Uart::finish(Result result) {
     JsonWorkspace::returnText();
     scratch_ = nullptr;
     result_ = result;
-    NVIC_EnableIRQ(BDMA2_Channel1_IRQn);
-    NVIC_EnableIRQ(BDMA2_Channel2_IRQn);
+    NVIC_EnableIRQ(TxIrq);
+    NVIC_EnableIRQ(RxIrq);
 }
 
 void Uart::collect() {

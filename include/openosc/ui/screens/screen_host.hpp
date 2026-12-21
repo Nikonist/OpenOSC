@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/ui/components/generator_preview.hpp"
+#include "openosc/ui/components/generator_summary.hpp"
 #include "openosc/ui/components/text_fit.hpp"
 #include "openosc/ui/components/parameter_bar.hpp"
 #include "openosc/ui/components/meter_summary.hpp"
@@ -67,6 +68,7 @@ public:
     ParameterBar &parameters() { return parameters_; }
     WaveformWidget &waveform() { return waveform_; }
     const WaveformWidget &waveform() const { return waveform_; }
+    GeneratorSummary &generatorSummary() { return generatorSummary_; }
     GeneratorPreview &preview() { return preview_; }
     MeterSummary &meterSummary() { return meterSummary_; }
     ScopeFooter &scopeFooter() { return scopeFooter_; }
@@ -117,6 +119,7 @@ private:
     ParameterBar parameters_;
     WaveformWidget waveform_;
     GeneratorPreview preview_;
+    GeneratorSummary generatorSummary_;
     MeterSummary meterSummary_;
     ScopeFooter scopeFooter_;
     MeterTrend meterTrend_;

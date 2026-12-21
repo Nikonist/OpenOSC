@@ -3,6 +3,9 @@
 #include "openosc/platform/reset_record.hpp"
 #include "openosc/platform/system_reset.hpp"
 #include "stm32h7xx.h"
+#ifdef OPENOSC_GD32H737
+#include "openosc/gd32h737/peripherals.h"
+#endif
 
 extern "C" uint32_t HAL_GetTick(void);
 
@@ -29,8 +32,10 @@ bool updated() {
 // policy terms as the IWDG but at every service (its window may be far shorter than a ms), only while
 // it would accept the refresh (inside its window).
 void refreshWindow() {
+#ifndef OPENOSC_GD32H737
     const uint32_t counter = WWDG1->CR;
     if ((counter & WWDG_CR_WDGA) && ((counter & WWDG_CR_T) <= (WWDG1->CFR & WWDG_CFR_W))) WWDG1->CR = WWDG_CR_T | WWDG_CR_WDGA;
+#endif
 }
 void record(ResetRecord::Cause cause, uint32_t pc, uint32_t detail) {
     auto &r = ResetRecord::retained();
@@ -59,7 +64,12 @@ void Watchdog::start() {
         SystemReset::now();
     }
     IWDG1->KR = KeyRefresh;
+#ifdef OPENOSC_GD32H737
+    // DBG_CTL4.FWDGT_HOLD pauses the watchdog only while the debugger has the core halted.
+    *reinterpret_cast<volatile uint32_t *>(0xe00e1054u) |= 1u << 18;
+#else
     DBGMCU->APB4FZ1 |= DBGMCU_APB4FZ1_DBG_IWDG1; // Stopped while a debugger halts the core.
+#endif
     status_ = Configured;
     fedAt_ = HAL_GetTick();
     policy_.begin(fedAt_);
@@ -109,7 +119,11 @@ uint32_t Watchdog::status() { return status_; }
 const WatchdogPolicy &Watchdog::policy() { return policy_; }
 
 void ResetDiagnostics::capture(bool consume) {
+#ifndef OPENOSC_GD32H737
     boot_diagnostics.resetFlags = RCC->RSR;
+#else
+    boot_diagnostics.resetFlags = *gd32_rcu(0x74);
+#endif
     auto &r = ResetRecord::retained();
     if (ResetRecord::valid(r)) {
         boot_diagnostics.lastCause = r.cause; boot_diagnostics.lastSource = r.source;
@@ -118,7 +132,11 @@ void ResetDiagnostics::capture(bool consume) {
     }
     if (!consume) return;
     r.magic = 0;
+#ifndef OPENOSC_GD32H737
     RCC->RSR |= RCC_RSR_RMVF;
+#else
+    gd32_enable(0x74, 1u << 24);
+#endif
     __DSB();
 }
 } // namespace openosc

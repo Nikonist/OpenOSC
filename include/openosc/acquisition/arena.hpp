@@ -50,12 +50,15 @@ struct CaptureBuffer {
     bool valid() const;
 };
 // The DMA-reachable record memory and who owns which part of it. Bank 0 is AHB SRAM, banks 1-3
-// one AXI SRAM block: 4 x 128 KiB, exactly the largest record budget, so a record is never copied.
+// one AXI SRAM block: four banks, exactly the largest record budget, so a record is never copied.
+// STM32H7B0: 4 x 128 KiB (bank 0 is AHB SRAM1-2), budgets up to 512K. GD32H737: 4 x 32 KiB (bank 0 is
+// SRAM0-1, its only RAM on AHB), budgets up to 128K: its 1056 KiB of RAM have no room for a larger
+// arena beside the framebuffers, the plot, the GUI heap and the image preview.
 // A budget of half the arena or less gets two slots (each bank split in halves): a new capture
-// never writes the frame on show or in HOLD. The 512 KiB budget has one slot covering everything.
-// Two channels at the full rate take the compact geometry up to 128K (one slot, all of bank 0) and the
-// split one above it (one slot, the whole arena: the lanes ring through bank 0, the MDMA keeps the older
-// words in banks 1-3), which keeps the points of the budget, 256K or 512K, the record asks for. A
+// never writes the frame on show or in HOLD. The largest budget has one slot covering everything.
+// Two channels at the full rate take the compact geometry up to one bank (one slot, all of bank 0) and
+// the split one above it (one slot, the whole arena: the lanes ring through bank 0, the MDMA keeps the
+// older words in banks 1-3), which keeps the points of the budget the record asks for. A
 // one-slot capture takes the memory of the frame on show only once that frame has been seen and nobody
 // reads it.
 // Roll takes the whole arena: its DMA ring in bank 0, the history in bank 1, snapshots in bank 2.
@@ -63,43 +66,51 @@ struct CaptureBuffer {
 // record survives an AutoSetup and comes back unchanged when it is cancelled or fails.
 class AcquisitionArena {
 public:
-    static constexpr uint32_t BankBytes = 131072, Banks = 4, Bytes = BankBytes * Banks;
+#ifdef OPENOSC_GD32H737
+    static constexpr uint32_t BankBytes = 32768;
+#else
+    static constexpr uint32_t BankBytes = 131072;
+#endif
+    static constexpr uint32_t Banks = 4, Bytes = BankBytes * Banks;
+    // Banks 1-3 from bank(1): one AXI SRAM block, a workspace while no record or Roll needs it.
+    static constexpr uint32_t UpperBytes = BankBytes * (Banks - 1);
     static constexpr uint32_t TrialBytes = 16384;
     static constexpr uint32_t MaximumSegment = 32768; // Transfers; a power of two below the 16-bit NDTR limit.
     static constexpr uint32_t MaximumLaneTransfers = BankBytes; // One channel in the full-arena slot.
     static constexpr uint32_t FullSpeedHeadroom = 4096; // Points; see SamplePlan.
-    static constexpr uint32_t RollRingPoints = 65536, RollWindow = 65536; // Words: 16384 per lane in bank 0.
+    // Words: the Roll DMA ring is bank 0 (a quarter per lane), its history and snapshot a bank each.
+    static constexpr uint32_t RollRingPoints = BankBytes / 2, RollWindow = BankBytes / 2;
     enum Region : uint8_t { SlotA = 1, SlotB = 2, RollCapture = 4, RollSnapshot = 8, Trial = 16 };
     static constexpr uint8_t Slots = SlotA | SlotB, Roll = RollCapture | RollSnapshot;
     // Standard: the four lanes in banks 0-3. Balanced (two channels only): two lanes in AHB and two
-    // in AXI SRAM, one of each per DMA controller (planned at the full rate, see fullRate); only the
-    // 64K budget below half the full rate takes it now. Split (two channels only, one slot): every lane
+    // in AXI SRAM, one of each per DMA controller (planned at the full rate, see fullRate); STM32
+    // uses it for the 64K budget below half the full rate. Split (two channels only, one slot): every lane
     // rings through a quarter of bank 0 and the MDMA keeps its older words in a quarter of banks 1-3,
     // so the capture DMA writes only AHB SRAM; whatever the budget, the ring is the whole arena and the
     // record holds the budget's points (at most HistorySchedule::capacity less the stop headroom). Compact
     // (two channels only, one slot, budgets up to one bank): every lane rings through a quarter of
-    // bank 0 and nothing else, so no capture DMA write goes to AXI SRAM; its ring of 65536 points
-    // per channel holds 32768 with room to spare, or 65536 less the full-speed headroom.
+    // bank 0 and nothing else, so no capture DMA write goes to AXI SRAM; its ring of BankBytes / 2
+    // points per channel (65536 on the STM32H7B0) holds half of it with room to spare, or all of it
+    // less the full-speed headroom. The GD32H737's smallest budget is two banks: no compact record.
     enum class Geometry : uint8_t { Standard, Balanced, Split, Compact };
     static constexpr uint32_t SplitCopyTransfers = 128; // HistorySchedule block: 256 bytes of a lane.
     static unsigned slots(uint32_t budget, Geometry geometry = Geometry::Standard);
-    // The geometry of a record: `fast` when its plan needs more than half the full rate. Two fast
-    // channels take Compact up to 128K and Split above it (256K and 512K: Balanced held at most 131072
-    // points per channel, half of the 512K budget). On the ZT703S at 280 MHz the 512K split ring kept
-    // 258592 points per channel at 140 MS/s for 300 s with a clean stop (HIL 2026-11-11, candidate17
-    // local1); 256K and the 200/320 MHz profiles are not measured on the device.
+    // On STM32 two channels above half the full rate take Compact up to one bank and Split
+    // above it. GD32 uses single 32-bit writes into Standard slots.
+    // On the ZT703S at 280 MHz the 512K split ring kept 258592 points per channel at 140 MS/s for 300 s
+    // with a clean stop (HIL 2026-11-11, candidate17 local1).
     static Geometry geometry(uint32_t budget, bool ch1, bool ch2, bool fast);
-    // An interleaved CH1 record (always at the full word rate): every lane in AHB, as two fast channels.
-    static Geometry interleavedGeometry(uint32_t budget) { return budget <= BankBytes ? Geometry::Compact : Geometry::Split; }
+    // Interleaved CH1 uses the same word transfers as two fast channels.
+    static Geometry interleavedGeometry(uint32_t budget) { return geometry(budget, true, true, true); }
     // The capture layout of a record budget in one slot; false for an unlisted budget or no channel.
-    // A balanced ring holds at most 131072 points per channel, a compact one 65536; the plan keeps
-    // within it.
+    // A balanced ring holds at most BankBytes points per channel, a compact one BankBytes / 2; the plan
+    // keeps within it.
     // `interleaved`: CH1 alone as InterleavedWords (ch1 only): the budget's points in half as many
-    // words, laid out as two channels' words of the same budget (Compact up to one bank, else Split).
+    // words, laid out as two fast channels of the same budget.
     static bool record(uint32_t budget, bool ch1, bool ch2, unsigned slot, CaptureBuffer &out,
                        Geometry geometry = Geometry::Standard, bool interleaved = false);
-    // Whether the plan may take the full rate (timer clock / 2) in this buffer: bytes, or two channels
-    // with a lane in AHB on each DMA controller. This is a planning threshold, not a guarantee. Each
+    // GD32 record slots support packed writes. On STM32 the full-rate plan needs byte samples
+    // or a lane in AHB on each DMA controller. This is a planning threshold. Each
     // controller has one memory port for all its streams, and a word lane's FIFO has room for only
     // about 4 requests past its burst threshold (~114 ns at 140 MS/s), so a stalled write of any
     // stream on that controller can overrun the others (FE). On the ZT703S at 140 MS/s (HIL

@@ -3,17 +3,13 @@
 #include "openosc/generator/capabilities.hpp"
 
 namespace openosc::ui {
-// The generator's WAVEFORM (F1) and PARAMETERS (F3) panels and OUTPUT SETTINGS under PARAMETERS. Their
-// rows come from the board's generator (generator::Capabilities): ZT703S levels and DAC codes, ZT706S
-// module amplitude in volts. WAVEFORM: Shape, Duty, Level or Amplitude, Frequency (or Sample rate), AWG
-// file. PARAMETERS: Level or Amplitude, Duty, Preset, Frequency, Output settings (ZT703S: Square out and
-// the DAC limits), Layout.
+// F1 chooses a waveform and its file. F2 edits the frequency or sample rate. F3 holds the
+// parameters for this board and waveform, with a separate page for the DAC programs.
 class GeneratorEditor final : public PropertyList {
 public:
-    // File: the AWG file list, Layout: GENERATOR LAYOUT, OutputSettings: its page (each opened by MENU or Right).
-    enum class Row : uint8_t { Shape, Duty, Level, Amplitude, MinimumCode, MaximumCode, Preset, Frequency, Drive, Layout, File, OutputSettings,
-                               Mode, SweepStart, SweepStop, SweepTime, Direction, BurstCycles, BurstIdle };
-    enum class Page : uint8_t { Wave, Parameters, Output };
+    enum class Row : uint8_t { Shape, Duty, Level, Amplitude, Offset, MinimumCode, MaximumCode, Preset, Frequency, Drive, Layout, File,
+                               Program, Sweep, Burst, SweepStart, SweepStop, SweepTime, Direction, BurstCycles, BurstIdle, FullScale };
+    enum class Page : uint8_t { Wave, Parameters, Program };
     // The loaded Arbitrary waveform as the panel shows it (generator::Snapshot) and the file it came
     // from (empty: none, or not a file).
     struct Arbitrary {
@@ -36,18 +32,19 @@ public:
     }
     const generator::Settings &settings() const { return draft_.settings; }
     Page page() const { return page_; }
+    bool pairedHeader() const override { return page_ == Page::Program; }
     bool wave() const { return page_ == Page::Wave; }
     const char *title() const override {
-        return tr(page_ == Page::Wave ? TextId::WaveformTitle : page_ == Page::Output ? TextId::GeneratorOutputSettingsTitle : TextId::ParametersTitle);
+        return tr(page_ == Page::Wave ? TextId::WaveformTitle : pairedHeader() ? TextId::GeneratorProgram : TextId::ParametersTitle);
     }
-    int softKey() const override { return wave() ? 0 : 2; } // F1 Wave, F3 Params (Output settings under it).
+    int softKey() const override { return wave() ? 0 : 2; } // F1 Wave, F3 Params.
     const generator::Settings *preview() const override { return &draft_.settings; }
+    void previewChoice(unsigned row, unsigned option, generator::Settings &picture) const override;
     const char *notice() const override {
         return draft_.clamped ? tr(TextId::FrequencyClamped) : draft_.amplitudeClamped ? tr(TextId::AmplitudeClamped) : nullptr;
     }
     Row row(unsigned index) const;
     unsigned index(Row row) const; // The row's index on this page (0 when it has none).
-    static unsigned index(Page page, Row row); // On that page.
     void value(unsigned row, char *output, size_t capacity) const override;
     unsigned options(unsigned row) const override;
     unsigned option(unsigned row) const override;
@@ -65,12 +62,14 @@ public:
     PropertyKind kind(unsigned row) const override;
     TextId nameId(unsigned row) const override;
 private:
-    void limit(); // Frequency and amplitude within what the shape allows.
+    void adjustCodes(Row row, int step);
     void driveText(char *output, size_t capacity) const; // Square out's value: the choice and the path it gives.
     struct Draft {
         generator::Settings settings;
         bool clamped = false, amplitudeClamped = false; // What limit() lowered (the notice).
     };
+    void limit(Draft &draft) const;
+    bool applyChoice(Draft &draft, unsigned index, unsigned option) const;
     Draft draft_, checkpoint_;
     Page page_ = Page::Wave;
     uint32_t timerHz_ = 0;

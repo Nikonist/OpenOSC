@@ -10,6 +10,17 @@ namespace openosc::ui {
 // same pixels at any position, no antialiasing; the letters differ by shape, colour only adds to it.
 struct ProfileGlyph {
     static constexpr int Width = 5, Height = 7;
+#ifdef OPENOSC_GD32H737
+    // Numeric markers match the order of the five GD32 clock plans.
+    static constexpr char Letters[] = {'1', '2', '3', '4', '5'};
+    static constexpr uint8_t Rows[][Height] = {
+        {4, 12, 4, 4, 4, 4, 14},
+        {14, 17, 1, 2, 4, 8, 31},
+        {30, 1, 1, 14, 1, 1, 30},
+        {2, 6, 10, 18, 31, 2, 2},
+        {31, 16, 16, 30, 1, 1, 30},
+    };
+#else
     static constexpr char Letters[] = {'L', 'M', 'H'};
     // Rows top to bottom; bit Width-1 is the leftmost column.
     static constexpr uint8_t Rows[3][Height] = {
@@ -17,6 +28,7 @@ struct ProfileGlyph {
         {0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001}, // M
         {0b10001, 0b10001, 0b10001, 0b11111, 0b10001, 0b10001, 0b10001}, // H
     };
+#endif
     static constexpr bool shown(uint32_t mode) { return mode < RunModeCount; } // No glyph for the HSI fallback.
     static constexpr bool ink(uint32_t mode, int x, int y) {
         return shown(mode) && x >= 0 && x < Width && y >= 0 && y < Height && (Rows[mode][y] >> (Width - 1 - x)) & 1U;
@@ -26,8 +38,10 @@ struct ProfileGlyph {
     static constexpr uint32_t WarningDark[2] = {0xfbbf24, 0xf87171}, WarningLight[2] = {0xb45309, 0xb91c1c};
     static uint32_t color(uint32_t mode, uint32_t background, uint32_t neutral) {
         if (!mode || !shown(mode)) return neutral;
-        return (ColorContrast::light(background) ? WarningLight : WarningDark)[mode - 1];
+        const auto &colors = ColorContrast::light(background) ? WarningLight : WarningDark;
+        return colors[mode == 1 ? 0 : 1];
     }
 };
-static_assert(RunModeCount == 3, "One letter per run profile: L, M, H");
+static_assert(RunModeCount == sizeof ProfileGlyph::Letters &&
+              RunModeCount == sizeof ProfileGlyph::Rows / sizeof ProfileGlyph::Rows[0]);
 } // namespace openosc::ui

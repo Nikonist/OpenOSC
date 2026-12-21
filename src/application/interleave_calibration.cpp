@@ -19,10 +19,10 @@ void ApplicationController::interleaveOffsetAction(uint32_t now) {
     if (!prefs_.scope.interleave) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgTurnInterleaveCh1OnFirstPerformance), now); return; }
     if (board::Current::Features.adcInterleave) {
         const uint32_t mode = ClockControl::activeMode();
-        if (mode >= RunModeCount || RunModes[mode].coreHz != scope::InterleavePolicy::TimerHz) {
+        if (mode >= RunModeCount || RunModes[mode].coreHz != scope::InterleavePolicy::CoreHz) {
             char text[64];
             i18n::format<TextId::RunModeOutcomeMhz>(text, sizeof text, tr(TextId::InterleaveWaitRunMode),
-                                                    i18n::Integer(long(scope::InterleavePolicy::TimerHz / 1000000)));
+                                                    i18n::Integer(long(scope::InterleavePolicy::CoreHz / 1000000)));
             view_.notify(Tooltip::Unavailable, text, now);
             return;
         }

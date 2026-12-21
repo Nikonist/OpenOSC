@@ -6,6 +6,7 @@
 /*********************
  *      INCLUDES
  *********************/
+#include "openosc/gd32h737/hot_code.h"
 #include "../../../misc/lv_area_private.h"
 #include "lv_draw_sw_blend_private.h"
 #include "../../lv_draw_private.h"
@@ -73,7 +74,7 @@ bool LV_DRAW_SW_RGB565_FILL_HOOK(lv_layer_t * layer, const lv_area_t * area, con
  *   GLOBAL FUNCTIONS
  **********************/
 
-void lv_draw_sw_blend(lv_draw_task_t * t, const lv_draw_sw_blend_dsc_t * dsc)
+OPENOSC_GD32_HOT_CODE("service") void lv_draw_sw_blend(lv_draw_task_t * t, const lv_draw_sw_blend_dsc_t * dsc)
 {
     /*Do not draw transparent things*/
     if(dsc->opa <= LV_OPA_MIN) return;

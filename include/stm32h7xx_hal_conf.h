@@ -44,3 +44,6 @@
 #endif
 #define assert_param(expression) ((void)0U)
 
+#ifdef OPENOSC_GD32H737
+#include "openosc/gd32h737/peripherals.h"
+#endif

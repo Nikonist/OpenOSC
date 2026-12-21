@@ -39,6 +39,12 @@ template<class T> bool number(JsonObjectConst object, const char *key, T &value)
     value = object[key].as<T>();
     return true;
 }
+// The original settings index 16 denotes 200 kHz. Inserting 129 kHz just below it
+// exchanges these two indices in both directions. The remaining indices match.
+static_assert(generator::Program::Hertz[16] == 129000 && generator::Program::Hertz[17] == 200000);
+constexpr uint8_t sweepIndex(unsigned i) {
+    return uint8_t(i == 16 ? 17 : i == 17 ? 16 : i);
+}
 // One string instead of seven JSON slots leaves room for a maximum-length
 // AWG filename in a fully populated settings file on the MCU.
 bool readProgram(const char *text, generator::Program &program) {
@@ -52,8 +58,8 @@ bool readProgram(const char *text, generator::Program &program) {
         } while (*text >= '0' && *text <= '9');
         if (*text++ != (i == 6 ? '\0' : ',')) return false;
     }
-    program = {generator::Program::Mode(fields[0]), generator::Program::Direction(fields[1]), uint8_t(fields[2]),
-               uint8_t(fields[3]), uint16_t(fields[4]), uint8_t(fields[5]), uint8_t(fields[6])};
+    program = {generator::Program::Mode(fields[0]), generator::Program::Direction(fields[1]), sweepIndex(fields[2]),
+               sweepIndex(fields[3]), uint16_t(fields[4]), uint8_t(fields[5]), uint8_t(fields[6])};
     return program.valid();
 }
 bool section(JsonObjectConst root, const char *key) {
@@ -255,6 +261,10 @@ bool PreferencesJson::parse(const char *input, size_t bytes, Preferences &output
         !number(generator,"maximum_code",candidate.generatorMaximumCode) ||
         !number(generator, "arbitrary_rate_sps", candidate.generatorArbitraryRate)) // AWG (both boards); absent: the default.
         return false;
+    // A damaged display calibration must not discard the saved output codes or other preferences.
+    if (!number(generator, "full_scale_mv", candidate.generatorFullScaleMillivolts) ||
+        !generator::DacScale::valid(candidate.generatorFullScaleMillivolts))
+        candidate.generatorFullScaleMillivolts = generator::DacScale::Default;
     if (generator.containsKey("level")) {
         if (!generator["level"].is<const char *>()) return false;
         unsigned index=0;
@@ -376,13 +386,15 @@ size_t PreferencesJson::encode(const Preferences &values, char *output, size_t c
     if (generator::Capabilities::Levels && !program.same({})) {
         char text[32];
         std::snprintf(text, sizeof text, "%u,%u,%u,%u,%u,%u,%u", unsigned(program.mode), unsigned(program.direction),
-                      unsigned(program.low), unsigned(program.high), unsigned(program.tenths), unsigned(program.cycles), unsigned(program.idle));
+                      unsigned(sweepIndex(program.low)), unsigned(sweepIndex(program.high)), unsigned(program.tenths), unsigned(program.cycles), unsigned(program.idle));
         document["generator"]["program"] = text;
     }
     document["generator"]["shape"] = generatorShapes[values.generatorShape];
     document["generator"]["frequency_millihz"] = values.generatorMillihertz;
     document["generator"]["duty_permille"] = values.generatorDutyPermille;
     document["generator"]["amplitude_mv"] = values.generatorAmplitudeMillivolts;
+    if (values.generatorFullScaleMillivolts != generator::DacScale::Default)
+        document["generator"]["full_scale_mv"] = values.generatorFullScaleMillivolts;
     document["generator"]["level"] = generatorLevels[values.generatorLevel];
     document["generator"]["square_drive"] = generatorDrives[values.generatorSquareDrive];
     document["generator"]["startup_output"] = generatorStartups[values.generatorStartup];

@@ -1023,7 +1023,6 @@
             ]
         },
         "preset_reference": "Reference 1kHz",
-        "dac_codes_range": "DAC codes 0-4095",
         "not_available": "Not available",
         "codes_as_bytes": "Codes 0-4095 as 8-bit",
         "amplitude_nominal": {
@@ -1068,26 +1067,10 @@
         "frequency_clamped": "Frequency clamped to shape maximum",
         "amplitude_clamped": "Amplitude clamped to shape limit",
         "arbitrary_dac_codes": "DAC codes",
-        "arbitrary_dac_codes_detail": "AWG: the waveform's DAC codes 0-4095",
         "arbitrary_module_codes": "Codes 8-bit",
         "arbitrary_module_codes_detail": "AWG: codes 0-4095 sent as module bytes 0-255",
         "level_module_nominal": "Amplitude {volts} V, module nominal",
-        "level_custom_range": {
-            "full": "Custom DAC {low}-{high}",
-            "args": [
-                "low",
-                "high"
-            ]
-        },
         "level_pwm_label": "PWM logic level, factory label {label}V",
-        "level_dac_label": {
-            "full": "DAC {low}-{high}, factory label {label}V",
-            "args": [
-                "low",
-                "high",
-                "label"
-            ]
-        },
         "awg_not_text": "not a text file",
         "awg_line_too_long": "line too long",
         "awg_not_code": "not a code 0-4095",
@@ -2152,8 +2135,8 @@
         "bode_sampling": "Sampling",
         "bode_drive_title": "BODE DRIVE",
         "bode_sampling_title": "BODE SAMPLING",
-        "generator_output_settings": "Output settings",
-        "generator_output_settings_title": "OUTPUT SETTINGS",
+        "generator_program": "Sweep / Burst",
+        "generator_full_scale": "Full scale",
         "settings_keys_and_tips": "Keys & tips",
         "page_keys_and_tips": "KEYS & TIPS",
         "settings_status_bar": "Status bar",
@@ -2213,6 +2196,93 @@
         "scope_analog_zero_hint": "Hardware input zero. Shifts the ADC range for new captures.",
         "scope_analog_zero_hint_held": "Hardware input zero. Applies after RUN.",
         "scope_digital_offset_hint": "Moves only the drawn trace. Record and trigger stay unchanged.",
-        "msg_check_fat_recovery": "Disk read-only. Run Check FAT in Recovery"
+        "msg_check_fat_recovery": "Disk read-only. Run Check FAT in Recovery",
+        "controls_eye": {
+            "full": "Eye",
+            "note": "Scope view: the eye diagram, every bit of a record folded onto one to three unit intervals"
+        },
+        "eye_settings": {
+            "full": "Eye diagram",
+            "note": "Analyze row and Display page of the eye diagram view"
+        },
+        "eye_data": "Data input",
+        "eye_clock": {
+            "full": "Clock",
+            "note": "What places the bits: recovered from the data, the other channel's edges, or UART start bits"
+        },
+        "eye_recovered": {
+            "full": "Recovered",
+            "note": "Clock recovered from the data's own edges (software PLL)"
+        },
+        "eye_clock_rising": {
+            "full": "CH{channel} rising",
+            "note": "The data is sampled on the rising edges of this channel"
+        },
+        "eye_clock_falling": "CH{channel} falling",
+        "eye_clock_both": {
+            "full": "CH{channel} both edges",
+            "short": "CH{channel} both"
+        },
+        "eye_bit_rate": "Bit rate",
+        "eye_threshold": "Threshold",
+        "eye_window": {
+            "full": "Window",
+            "note": "How many unit intervals the plot shows"
+        },
+        "eye_mask": {
+            "full": "Mask",
+            "note": "A hexagon in the eye's opening that no trace should cross"
+        },
+        "eye_mask_small": "Small",
+        "eye_mask_medium": "Medium",
+        "eye_mask_large": "Large",
+        "eye_frame": {
+            "full": "UART frame",
+            "note": "Bits of one UART frame: start, data, parity and stop bits"
+        },
+        "eye_frame_bits": "{bits} bits",
+        "eye_waiting": "Waiting for a record",
+        "eye_no_signal": "No signal on CH{channel}",
+        "eye_few_bits": {
+            "full": "Too few bits: lengthen the time/div",
+            "short": "Too few bits"
+        },
+        "eye_no_clock": "No clock on CH{channel}",
+        "eye_undersampled": {
+            "full": "Too few samples a bit: shorten the time/div",
+            "short": "Too few samples a bit"
+        },
+        "eye_unstable": {
+            "full": "No lock: set the bit rate",
+            "short": "No lock"
+        },
+        "eye_phase_gaps": {
+            "full": "Few phases sampled: change the time/div",
+            "short": "Few phases sampled",
+            "note": "The bit clock is locked to the sample clock: parts of the bit are never sampled"
+        },
+        "eye_few_samples": "Few samples a bit",
+        "eye_bandwidth": {
+            "full": "Above the input bandwidth",
+            "short": "Above bandwidth",
+            "note": "The bit rate is above half the 50 MHz input bandwidth"
+        },
+        "eye_pass": {
+            "full": "PASS",
+            "note": "The eye's mask: no trace crossed it"
+        },
+        "eye_fail": {
+            "full": "FAIL",
+            "note": "The eye's mask: traces crossed it (their count follows)"
+        },
+        "analyze_protocol_decoder": {
+            "full": "Protocol decoder",
+            "note": "Analyze row opening the protocol decoder"
+        },
+        "eye_fast_edges": {
+            "full": "Edges faster than the sampling: shorten the time/div",
+            "short": "Edges faster than the sampling",
+            "note": "Jitter and edge times are limited by the sample period"
+        }
     }
 }

@@ -38,10 +38,10 @@ struct InterleaveConditions {
     }
 };
 struct InterleavePolicy {
-    // The factory's interleave needs a non-zero clock setting: here the 280 MHz profile (140 M words/s,
-    // 280 MS/s of CH1), the High one. 200 MHz (USB data) and the 360 MHz trial profile never interleave.
-    static constexpr uint32_t TimerHz = RunModes[1].coreHz;
-    static_assert(RunModes[1].coreHz == 280000000 && RunModes[1].adcDivider == 2, "Interleave runs on the 280 MHz profile");
+    // The ZT706S service calibration uses the 140 MS/s profile.
+    static constexpr uint32_t TimerHz = 280000000;
+    static constexpr uint32_t CoreHz = TimerHz * RunMode::TimerDivider;
+    static_assert(MaximumSampleRate >= TimerHz / 2 && adcDividerAt(TimerHz) == 2);
     static constexpr bool timebase(uint64_t timebaseNs) { return InterleaveConditions::timebase(timebaseNs); }
     // board: the build's Capabilities::adcInterleave.
     static constexpr bool enabled(bool board, uint32_t timerHz, uint64_t timebaseNs, bool ch1, bool ch2, bool rolling,
@@ -54,10 +54,10 @@ struct InterleavePolicy {
 // profile's ordinary DMA word rate. Not on the HSI fallback (no profile).
 struct SelectableInterleave {
     static constexpr bool profile(uint32_t timerHz) {
-        for (const auto &mode : RunModes) if (mode.coreHz == timerHz) return true;
+        for (const auto &mode : RunModes) if (mode.timerHz() == timerHz) return true;
         return false;
     }
-    static constexpr uint32_t rate(uint32_t timerHz) { return 2 * (timerHz / adcDividerAt(timerHz)); }
+    static constexpr uint32_t rate(uint32_t timerHz) { return 2 * (timerHz / interleaveDividerAt(timerHz)); }
     static constexpr uint32_t blockers(bool selected, const InterleaveConditions::Inputs &in) {
         return (selected ? 0U : uint32_t(InterleaveConditions::Off)) | (profile(in.timerHz) ? 0U : uint32_t(InterleaveConditions::Clock)) |
                InterleaveConditions::shared(in);
@@ -68,9 +68,10 @@ struct SelectableInterleave {
 // 280 MHz profiles (MKR has no 360 MHz one), with the capture blockers every automatic interleave has
 // here (no Roll, internal capture or DAC stream). Explicit On stays SelectableInterleave's.
 struct MkrInterleavePolicy {
-    static constexpr bool profile(uint32_t timerHz) { return timerHz == RunModes[0].coreHz || timerHz == RunModes[1].coreHz; }
-    static_assert(RunModes[0].coreHz == 200000000 && RunModes[1].coreHz == 280000000 && RunModes[0].adcDivider == 2 &&
-                  RunModes[1].adcDivider == 2, "MKR's profiles: 200 and 280 MHz at ADC divider 2");
+    // Auto uses profiles with a symmetric two-tick ADC clock. Explicit On can also use four ticks.
+    static constexpr bool profile(uint32_t timerHz) {
+        return SelectableInterleave::profile(timerHz) && adcDividerAt(timerHz) == 2;
+    }
     static constexpr uint32_t blockers(const InterleaveConditions::Inputs &in) {
         return (profile(in.timerHz) ? 0U : uint32_t(InterleaveConditions::Clock)) | InterleaveConditions::capture(in);
     }

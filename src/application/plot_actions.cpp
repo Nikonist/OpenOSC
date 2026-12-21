@@ -107,6 +107,11 @@ bool ApplicationController::applyDisplay(unsigned row, uint32_t now, const MenuR
     if (plotControls_.options.showsSpectrum() && !plotControls_.enabled[plotControls_.options.spectrum.channel] &&
         plotControls_.enabled[plotControls_.options.spectrum.channel ^ 1])
         plotControls_.options.spectrum.channel ^= 1;
+    if (auto eye = plotControls_.options.eye(); plotControls_.options.mode == plot::Mode::Eye && !plotControls_.enabled[eye.channel] &&
+        plotControls_.enabled[eye.channel ^ 1]) {
+        eye.channel ^= 1; // The data on an input that is on (a clock mode then reports the other off).
+        plotControls_.options.eye(eye);
+    }
     if (remote && plot::XyMode::crossed(widget.options().mode, plotControls_.options.mode)) remote->releaseCapture();
     if (!changePlotMode(plotControls_.options,widget.options().mode,now)) return refuse(tr(TextId::MsgFinishDataTransferFirst));
     if (row == plot::Controls::FftSource && plotControls_.options.spectrumOnly()) {

@@ -1,3 +1,4 @@
+#include "openosc/gd32h737/hot_code.h"
 #include "openosc/ui/scope/source.hpp"
 #include "openosc/ui/scope/column_cache.hpp"
 #include "openosc/ui/scope/math_scale.hpp"
@@ -70,7 +71,8 @@ __attribute__((noinline)) bool pairedMath(scope::FrameView::PairCursor &reader, 
 // Storage: the AXI SRAM that shares the capture arena has no room left.
 int16_t means[3][MaximumWidth];
 } // namespace
-bool Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache, Phosphor *light) {
+OPENOSC_GD32_HOT_CODE("main") bool
+Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache, Phosphor *light) {
     Source source(frame, options_, statistics_);
     constexpr unsigned math = MathView::TraceIndex;
     constexpr int DcLimit = 4096, AcLimit = 16384;

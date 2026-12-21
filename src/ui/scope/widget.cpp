@@ -150,7 +150,7 @@ void WaveformWidget::note(const char *text, uint32_t color) {
     if (!note_) return;
     const bool wasVisible = !lv_obj_is_hidden(note_);
     if (overlayLabel(note_, text, color, palette_.background)) sizeNote();
-    if (wasVisible != bool(*text) && (options().showsSpectrum() || options().cursors.time)) lv_obj_invalidate(object_);
+    if (wasVisible != bool(*text) && (options().showsSpectrum() || options().mode == plot::Mode::Eye || options().cursors.time)) lv_obj_invalidate(object_);
 }
 int WaveformWidget::noteRoom() const {
     const auto area = plotArea();
@@ -168,8 +168,8 @@ void WaveformWidget::counter(const char *text, uint32_t color) {
     if (!counter_) return;
     const bool wasVisible = !lv_obj_is_hidden(counter_);
     overlayLabel(counter_, text, color, palette_.background);
-    // The Math label moves when the counter appears or disappears, including on a held trace.
-    if (wasVisible != bool(*text) && model_.options().math != plot::Math::Off) lv_obj_invalidate(object_);
+    // Math and eye labels move with the counter, including on a held trace.
+    if (wasVisible != bool(*text) && (options().math != plot::Math::Off || options().mode == plot::Mode::Eye)) lv_obj_invalidate(object_);
 }
 void WaveformWidget::previewPositions(const scope::FrameMetadata *next) {
     if (model_.previewPositions(next) && object_)
@@ -212,7 +212,8 @@ void WaveformWidget::service(uint32_t now) {
     }
     const auto &options = model_.options();
     const bool finiteTrail = options.persistenceMs && options.persistenceMs != plot::InfinitePersistence;
-    if (!object_ || held_ || (!finiteTrail && !options.hasDensityDuration()) || !model_.hasFrame())
+    const bool fadingEye = options.mode == plot::Mode::Eye && options.eye().history; // Its own half-life (EyeOptions::history).
+    if (!object_ || held_ || (!finiteTrail && !options.hasDensityDuration() && !fadingEye) || !model_.hasFrame())
         return;
     if (uint32_t(now - fadeAt_) < 50)
         return;
@@ -262,7 +263,7 @@ void WaveformWidget::draw(lv_event_t *event) {
     lv_area_t area;
     lv_obj_get_coords(self.object_, &area);
     int counterHeight = 0;
-    if (self.model_.options().math != plot::Math::Off && self.counter_ && !lv_obj_is_hidden(self.counter_))
+    if ((self.options().math != plot::Math::Off || self.options().mode == plot::Mode::Eye) && self.counter_ && !lv_obj_is_hidden(self.counter_))
         counterHeight = lv_obj_get_height(self.counter_);
     const int noteHeight = self.note_ && !lv_obj_is_hidden(self.note_) ? noteTop(self.options()) + lv_obj_get_height(self.note_) : 0;
     plot::Painter(lv_event_get_layer(event), area, self.model_, self.palette_, self.inlineScales_, self.triggerMark_,

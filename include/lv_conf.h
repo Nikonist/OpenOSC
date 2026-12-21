@@ -12,7 +12,7 @@
 // OpenOSC: DMA2D runs asynchronously without an OS. A transfer is started and its task stays in
 // flight while the software unit draws independent tasks; completion is the hardware START bit
 // (the IRQ clears flags, records errors and requests a dispatch). A transfer longer than the
-// timeout is aborted and its task fails. While nothing can be dispatched, LVGL calls the idle
+// timeout is aborted and its task fails (LV_DRAW_DMA2D_FAILURE_LIMIT: drawn again). While nothing can be dispatched, LVGL calls the idle
 // hook: the application services acquisition and USB there (no LVGL calls).
 #define LV_DRAW_DMA2D_ASYNC_NO_OS 1
 #define LV_DRAW_DMA2D_TIMEOUT_MS 50
@@ -21,6 +21,24 @@
 // AXI and D2 SRAM (framebuffers, LVGL heap and draw buffers) are not cacheable (DmaMemory's MPU
 // regions); images DMA2D reads are in flash: no cache maintenance per transfer line.
 #define LV_DRAW_DMA2D_CACHE 0
+#ifdef OPENOSC_GD32H737
+// GD32H737 IPA: DMA2D's address, interrupt 90 and the register bits LVGL writes (modes 0-3, the
+// formats, alpha modes, flags and ITCTL as AMTCR). LvglDisplay clocks and resets it: the STM32 RCC
+// offsets LVGL would set are other RCU registers (0xD4 is RCU_USBCLKCTL). IPA_DIMS, the scaler's
+// output size, follows the image size. The IPA handles opaque draws that software can safely
+// repeat after a partial write. Software renders every task after LV_DRAW_DMA2D_FAILURE_LIMIT failures.
+#define LV_DRAW_DMA2D_EXTERNAL_CLOCK 1
+#define LV_DRAW_DMA2D_SCALED_SIZE (*(volatile uint32_t *)(DMA2D_BASE + 0x54U))
+#define LV_DRAW_DMA2D_FAILURE_LIMIT 3
+#ifdef OPENOSC_APPLICATION
+// Only immutable font tables in GD32 internal flash qualify. Glyph metrics
+// are CPU-only, unlike the bitmap and draw buffers read by IPA.
+#define LV_FONT_STATIC_TABLE(p) ((uintptr_t)(p) - 0x08000000U < 3840U * 1024U)
+#define LV_FONT_METRIC_STORAGE __attribute__((section(".gd32_cpu_axi.font"), aligned(32)))
+// Small CPU-only tables consulted for every style or word lookup.
+#define LV_ATTRIBUTE_HOT_CONST __attribute__((section(".dtcm_const")))
+#endif
+#endif
 // Rows of a skewed line's mask per blend (a steep 1..3 px stroke is one to a few bytes wide).
 #define LV_DRAW_SW_LINE_MASK_BYTES 320
 #if defined(__ARM_FEATURE_DSP)

@@ -1,3 +1,4 @@
+#include "openosc/gd32h737/hot_code.h"
 #include "openosc/instrument/data_access.hpp"
 #include "openosc/generator/control_bits.hpp"
 #include "openosc/platform/control_latch.hpp"
@@ -48,11 +49,16 @@ bool DataAccess::referenceAllowed() const {
     return generator::ReferencePolicy::allowed({referenceOutputEnabled_, initialized_, active_, stopping_, clockSuspended_,
                                                 scopeEnabled(), zeroBusy(), serial_.enabled()});
 }
-void DataAccess::serviceStreams(uint32_t now) {
+OPENOSC_GD32_HOT_CODE("service") void DataAccess::serviceStreams(uint32_t now) {
     timeUs_ += uint64_t(uint32_t(now - previousTick_)) * 1000;
     previousTick_ = now;
     StorageAdmission::service(now); // A NOR SPI stop that failed is tried again: the barrier goes once it holds.
+#if OPENOSC_BOARD == 703 && !defined(OPENOSC_GD32H737)
+    const bool parkIdle = initialized_ && active_ && !stopping_ && !clockSuspended_ && !zeroBusy() && !serial_.enabled();
+    generator_.reference(referenceAllowed(), parkIdle);
+#else
     generator_.reference(referenceAllowed()); // Let the Scope reference replace a queued boot OFF before transmission.
+#endif
     if (active_ && !stopping_ && scopeEnabled() && (ControlLatch::applied() & board::Current::GeneratorControlBits))
         generator_.powered(now); // The Scope word is latched (a DMM chip power-off word has the bits too).
     followMeterGenerator(); // Before the frame starts: an ON asked under the DMM has its bits first.

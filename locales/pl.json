@@ -913,7 +913,10 @@
             "full": "Częstotliwość",
             "short": "Częstotl."
         },
-        "square_out": "Wyjście prostokątne",
+        "square_out": {
+            "full": "Wyjście prostokątne",
+            "short": "Wyj. prostokątne"
+        },
         "awg_file": "Plik AWG",
         "shape_sine": "Sinus",
         "shape_square": "Prostokąt",
@@ -931,7 +934,6 @@
         "drive_factory": "Fabryczne: DAC <1kHz",
         "drive_now": "{drive}, teraz {path}",
         "preset_reference": "Wzorzec 1kHz",
-        "dac_codes_range": "Kody DAC 0-4095",
         "not_available": "Niedostępne",
         "codes_as_bytes": "Kody 0-4095 jako 8-bit",
         "amplitude_nominal": "{amplitude} V (maks. {maximum}) nom.",
@@ -946,13 +948,10 @@
         "frequency_clamped": "Częstotliwość ograniczona do maks. kształtu",
         "amplitude_clamped": "Amplituda ograniczona do limitu kształtu",
         "arbitrary_dac_codes": "Kody DAC",
-        "arbitrary_dac_codes_detail": "AWG: kody DAC przebiegu 0-4095",
         "arbitrary_module_codes": "Kody 8-bit",
         "arbitrary_module_codes_detail": "AWG: kody 0-4095 wysłane jako bajty modułu 0-255",
         "level_module_nominal": "Amplituda {volts} V, nominał modułu",
-        "level_custom_range": "Własny DAC {low}-{high}",
         "level_pwm_label": "Poziom logiczny PWM, etykieta fabr. {label}V",
-        "level_dac_label": "DAC {low}-{high}, etykieta fabr. {label}V",
         "awg_not_text": "to nie jest plik tekstowy",
         "awg_line_too_long": "linia jest zbyt długa",
         "awg_not_code": "to nie jest kod 0-4095",
@@ -1766,8 +1765,8 @@
         "bode_sampling": "Próbkowanie",
         "bode_drive_title": "POBUDZENIE BODE",
         "bode_sampling_title": "PRÓBKOWANIE BODE",
-        "generator_output_settings": "Ustawienia wyjścia",
-        "generator_output_settings_title": "USTAWIENIA WYJŚCIA",
+        "generator_program": "Przemiatanie / Impuls",
+        "generator_full_scale": "Pełna skala",
         "settings_keys_and_tips": "Klawisze i podpowiedzi",
         "page_keys_and_tips": {
             "full": "KLAWISZE I PODPOWIEDZI",
@@ -1830,6 +1829,57 @@
         "scope_analog_zero_hint": "Sprzętowe zero wejścia. Przesuwa zakres ADC dla nowych akwizycji.",
         "scope_analog_zero_hint_held": "Sprzętowe zero wejścia. Działa po RUN.",
         "scope_digital_offset_hint": "Przesuwa tylko rysowany ślad. Rekord i wyzwalanie bez zmian.",
-        "msg_check_fat_recovery": "Tylko odczyt. Check FAT w Recovery"
+        "msg_check_fat_recovery": "Tylko odczyt. Check FAT w Recovery",
+        "controls_eye": "Oko",
+        "eye_settings": "Diagram oka",
+        "eye_data": "Wejście danych",
+        "eye_clock": "Zegar",
+        "eye_recovered": "Odtworzony",
+        "eye_clock_rising": "CH{channel} narastające",
+        "eye_clock_falling": "CH{channel} opadające",
+        "eye_clock_both": {
+            "full": "CH{channel} oba zbocza",
+            "short": "CH{channel} oba"
+        },
+        "eye_bit_rate": "Przepływność",
+        "eye_threshold": "Próg",
+        "eye_window": "Okno",
+        "eye_mask": "Maska",
+        "eye_mask_small": "Mała",
+        "eye_mask_medium": "Średnia",
+        "eye_mask_large": "Duża",
+        "eye_frame": "Ramka UART",
+        "eye_frame_bits": "{bits} bitów",
+        "eye_waiting": "Oczekiwanie na zapis",
+        "eye_no_signal": "Brak sygnału na CH{channel}",
+        "eye_few_bits": {
+            "full": "Za mało bitów: dłuższy czas/dz",
+            "short": "Za mało bitów"
+        },
+        "eye_no_clock": "Brak zegara na CH{channel}",
+        "eye_undersampled": {
+            "full": "Za mało próbek na bit: krótszy czas/dz",
+            "short": "Za mało próbek"
+        },
+        "eye_unstable": {
+            "full": "Brak synchronizacji: ustaw przepływność",
+            "short": "Brak synchronizacji"
+        },
+        "eye_phase_gaps": {
+            "full": "Mało faz: zmień czas/dz",
+            "short": "Mało faz"
+        },
+        "eye_few_samples": "Mało próbek na bit",
+        "eye_bandwidth": {
+            "full": "Powyżej pasma wejścia",
+            "short": "Powyżej pasma"
+        },
+        "eye_pass": "OK",
+        "eye_fail": "BŁĄD",
+        "analyze_protocol_decoder": "Dekoder protokołów",
+        "eye_fast_edges": {
+            "full": "Zbocza szybsze niż próbkowanie: krótszy czas/dz",
+            "short": "Zbocza za szybkie"
+        }
     }
 }

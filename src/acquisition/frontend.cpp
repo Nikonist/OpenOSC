@@ -4,6 +4,9 @@
 #include "openosc/platform/board.hpp"
 #include "openosc/platform/control_latch.hpp"
 #include "openosc/platform/usb_trace.hpp"
+#ifdef OPENOSC_GD32H737
+#include "openosc/gd32h737/analog_registers.hpp"
+#endif
 
 namespace openosc::scope {
 namespace {
@@ -97,7 +100,12 @@ bool AnalogFrontend::scope(const FrontendSettings &settings,int16_t triggerLevel
     TIM8->CCR3 = compare[1];
     usbtrace::mark(usbtrace::Tag::Offset);
     if (!referenceReady_) {
+        // PA4: STM32 DAC1_OUT1 or GD32H737 DAC0_OUT0, the same register layout and base address.
+#ifdef OPENOSC_GD32H737
+        gd32::analog::rcu::enable(gd32::analog::rcu::Apb1En, gd32::analog::rcu::DacEnable);
+#else
         __HAL_RCC_DAC12_CLK_ENABLE();
+#endif
         GPIO_InitTypeDef reference{};
         reference.Pin = GPIO_PIN_4;
         reference.Mode = GPIO_MODE_ANALOG;

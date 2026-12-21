@@ -63,8 +63,10 @@ bool InterleaveMatchProfiles::parse(const char *text, size_t bytes, uint16_t fac
         entry.position = item["position"].as<int16_t>();
         const unsigned coupling = item["coupling"].as<uint8_t>();
         const uint32_t clock = uint32_t(entry.clockMhz) * 1000000U;
-        if (!InterleaveProfile::timing(clock, adcDividerAt(clock)) || !entry.rate.valid() ||
-            entry.rate.value() > double(clock) * 2 / adcDividerAt(clock) ||
+        const uint32_t timer = clock / RunMode::TimerDivider;
+        const auto divider = interleaveDividerAt(timer);
+        if (!InterleaveProfile::timing(clock, divider) || !entry.rate.valid() ||
+            entry.rate.value() > double(timer) * 2 / divider ||
             !scope::VoltageRanges::contains(entry.rangeMv) || entry.position < 0 || entry.position > 160 ||
             coupling > 1)
             return false;
@@ -86,8 +88,9 @@ bool InterleaveMatchProfiles::parse(const char *text, size_t bytes, uint16_t fac
 
 DataStatus InterleaveMatchProfiles::save(uint32_t clockHz, const Rational &rate, const scope::ChannelMetadata &channel,
                                          const scope::InterleaveMatch &filter, const uint32_t uid[3]) {
-    const auto divider = adcDividerAt(clockHz);
-    if (!InterleaveProfile::timing(clockHz, divider) || !rate.valid() || rate.value() > double(clockHz) * 2 / divider ||
+    const uint32_t timer = clockHz / RunMode::TimerDivider;
+    const auto divider = interleaveDividerAt(timer);
+    if (!InterleaveProfile::timing(clockHz, divider) || !rate.valid() || rate.value() > double(timer) * 2 / divider ||
         !channel.calibrated || !scope::VoltageRanges::contains(channel.millivoltsPerDivision) ||
         channel.analogPosition < 0 || channel.analogPosition > 160 || unsigned(channel.coupling) > 1 || !filter.valid())
         return DataStatus::InvalidArgument;

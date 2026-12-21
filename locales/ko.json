@@ -861,7 +861,6 @@
     "drive_factory": "공장: DAC <1kHz",
     "drive_now": {"full": "{drive}, 현재 {path}"},
     "preset_reference": "기준 1kHz",
-    "dac_codes_range": "DAC 코드 0-4095",
     "not_available": "사용 불가",
     "codes_as_bytes": "코드 0-4095를 8비트로",
     "amplitude_nominal": {"full": "{amplitude} V (최대 {maximum}) 공칭"},
@@ -876,13 +875,10 @@
     "frequency_clamped": "주파수를 파형 최대로 제한함",
     "amplitude_clamped": "진폭을 파형 한계로 제한함",
     "arbitrary_dac_codes": "DAC 코드",
-    "arbitrary_dac_codes_detail": "AWG: 파형의 DAC 코드 0-4095",
     "arbitrary_module_codes": "8비트 코드",
     "arbitrary_module_codes_detail": "AWG: 코드 0-4095를 모듈 바이트 0-255로 전송",
     "level_module_nominal": "진폭 {volts} V, 모듈 공칭",
-    "level_custom_range": {"full": "사용자 지정 DAC {low}-{high}"},
     "level_pwm_label": "PWM 로직 레벨, 공장 표기 {label}V",
-    "level_dac_label": {"full": "DAC {low}-{high}, 공장 표기 {label}V"},
     "awg_not_text": "텍스트 파일 아님",
     "awg_line_too_long": "줄이 너무 김",
     "awg_not_code": "0-4095 코드 아님",
@@ -1619,8 +1615,8 @@
     "bode_sampling": "샘플링",
     "bode_drive_title": "보드 구동",
     "bode_sampling_title": "보드 샘플링",
-    "generator_output_settings": "출력 설정",
-    "generator_output_settings_title": "출력 설정",
+    "generator_program": "스윕 / 버스트",
+    "generator_full_scale": "전체 범위",
     "settings_keys_and_tips": "키 및 도움말",
     "page_keys_and_tips": "키 및 도움말",
     "settings_status_bar": "상태 표시줄",
@@ -1680,6 +1676,54 @@
     "scope_analog_zero_hint": "입력 하드웨어 영점. 새 수집의 ADC 범위 이동.",
     "scope_analog_zero_hint_held": "입력 하드웨어 영점. RUN 후 적용.",
     "scope_digital_offset_hint": "표시된 트레이스만 이동. 기록과 트리거는 유지.",
-    "msg_check_fat_recovery": "읽기 전용. Recovery에서 Check FAT 실행"
-  }
+    "msg_check_fat_recovery": "읽기 전용. Recovery에서 Check FAT 실행",
+        "controls_eye": "아이",
+        "eye_settings": "아이 다이어그램",
+        "eye_data": "데이터 입력",
+        "eye_clock": "클록",
+        "eye_recovered": "복원",
+        "eye_clock_rising": "CH{channel} 상승",
+        "eye_clock_falling": "CH{channel} 하강",
+        "eye_clock_both": "CH{channel} 양쪽 에지",
+        "eye_bit_rate": "비트 레이트",
+        "eye_threshold": "임계값",
+        "eye_window": "창",
+        "eye_mask": "마스크",
+        "eye_mask_small": "작음",
+        "eye_mask_medium": "중간",
+        "eye_mask_large": "큼",
+        "eye_frame": "UART 프레임",
+        "eye_frame_bits": "{bits}비트",
+        "eye_waiting": "레코드 대기 중",
+        "eye_no_signal": "CH{channel}에 신호 없음",
+        "eye_few_bits": {
+            "full": "비트가 너무 적음: 시간/div 올리기",
+            "short": "비트가 너무 적음"
+        },
+        "eye_no_clock": "CH{channel}에 클록 없음",
+        "eye_undersampled": {
+            "full": "비트당 샘플이 너무 적음: 시간/div 줄이기",
+            "short": "비트당 샘플 부족"
+        },
+        "eye_unstable": {
+            "full": "잠금 안 됨: 비트 레이트 설정",
+            "short": "잠금 안 됨"
+        },
+        "eye_phase_gaps": {
+            "full": "샘플된 위상이 적음: 시간/div 변경",
+            "short": "위상 부족"
+        },
+        "eye_few_samples": "비트당 샘플 적음",
+        "eye_bandwidth": {
+            "full": "입력 대역폭 초과",
+            "short": "대역폭 초과"
+        },
+        "eye_pass": "합격",
+        "eye_fail": "불합격",
+        "analyze_protocol_decoder": "프로토콜 디코더",
+        "eye_fast_edges": {
+            "full": "에지가 샘플링보다 빠름: 시간/div 줄이기",
+            "short": "에지가 샘플링보다 빠름"
+        }
+    }
 }

@@ -20,6 +20,22 @@ public:
     void settle();
     const uint16_t* frame() const { return front_; }
     uint32_t flushes() const { return flushes_; }
+    // Frames LVGL finished drawing and handed to the panel; the newest one's flip may still wait
+    // for the vertical blanking (flushes() counts the flips done).
+    uint32_t presented() const { return presented_; }
+    // An invalidation LVGL has not drawn yet: its refresh timer runs from the first invalidation
+    // until the refresh that draws it starts.
+    static bool refreshOwed(lv_display_t *display) {
+        auto *timer = display ? lv_display_get_refr_timer(display) : nullptr;
+        return timer && !lv_timer_get_paused(timer);
+    }
+    bool refreshOwed() const { return refreshOwed(display_); }
+    // The next render() draws what is invalidated as soon as the back buffer is free: LVGL's refresh
+    // period (LV_DEF_REFR_PERIOD since the last refresh started) counts as elapsed.
+    static void refreshSoon(lv_display_t *display) {
+        if (auto *timer = display ? lv_display_get_refr_timer(display) : nullptr) lv_timer_ready(timer);
+    }
+    void refreshSoon() { refreshSoon(display_); }
 private:
     static void flush(lv_display_t*, const lv_area_t*, uint8_t* pixels);
     static void wait(lv_display_t*);
@@ -28,7 +44,7 @@ private:
     void resume();
     lv_display_t* display_ = nullptr;
     const uint16_t* front_ = nullptr;
-    uint32_t flushes_ = 0;
+    uint32_t flushes_ = 0, presented_ = 0;
     uint32_t bootShownAt_ = 0;
     bool bootShowing_ = false;
     bool waking_ = false; // Switched on, the LTDC restart has not succeeded yet.

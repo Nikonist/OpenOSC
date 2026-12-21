@@ -177,6 +177,10 @@ Status literal(Kind kind, const char *in, Value &value) {
 }
 // The object holding the setting's key (null: the file has none) and the key, in `copy`.
 JsonObject parent(JsonDocument &tree, const char *path, char (&copy)[PathBytes], char *&key) {
+#ifdef OPENOSC_GD32H737
+    // Keep the public SCPI path stable across MCU-specific settings files.
+    if (!std::strcmp(path, "scope.run_mode")) path = "scope.run_mode_gd32";
+#endif
     std::snprintf(copy, sizeof copy, "%s", path);
     JsonObject object = tree.as<JsonObject>();
     key = copy;

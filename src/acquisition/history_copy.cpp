@@ -5,6 +5,7 @@
 #include "openosc/acquisition/first_fault.hpp"
 #endif
 #include "stm32h7xx.h"
+#include "capture_lanes.hpp"
 
 namespace openosc::scope {
 namespace {
@@ -47,7 +48,7 @@ constexpr uint32_t GeneratorEvents[] = {1, 2, 2};
 // AHB word the pacer read is a harmless value; it is reached over the DMA peripheral bus, which
 // accesses all AHB peripherals (RM0455 2.1.6). Writes go over AHB1 rather than to an APB timer.
 DMA_Stream_TypeDef *const Sink = DMA1_Stream7;
-constexpr uint32_t Lane0Request = 23;  // DMAMUX1 request of TIM3 CH1, as CaptureDma programs channel 1.
+constexpr uint32_t Lane0Request = capture_dma::FirstRequest;
 // The copy's register contract, RM0455 14.5.6 (MDMA_CxTCR), both sides on the system/AXI bus (CTBR
 // SBUS = DBUS = 0: the AHB SRAM ring through the AXI interconnect, the AXI SRAM history):
 // - source: words (SSIZE = SINCOS = 32 bits: the ring is not read 64 bits wide), bursts of 8 beats;

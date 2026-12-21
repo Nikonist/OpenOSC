@@ -7,7 +7,7 @@
 
 namespace openosc::plot {
 bool Options::valid() const {
-    if (unsigned(mode) > unsigned(Mode::Waterfall) || unsigned(style) > 2 || unsigned(grid) > 3 || unsigned(math) > 2 || !spectrum.valid() || !counter.valid() ||
+    if (unsigned(mode) > unsigned(Mode::Eye) || !eyeValid() || unsigned(style) > 2 || unsigned(grid) > 3 || unsigned(math) > 2 || !spectrum.valid() || !counter.valid() ||
         unsigned(reduction)>2 || unsigned(interpolation)>2 || delayLabel >= DelayLabel::Count || !zoom || !zoomOut ||
         zoom > MaximumZoom || panPpb < -PanFull || panPpb > PanFull ||
         (persistenceMs > 10000 && persistenceMs!=InfinitePersistence) ||
@@ -43,6 +43,18 @@ void Options::restoreHeldView(const Options &saved) {
 }
 bool Options::sameWaterfall(const Options &b) const {
     return mode == b.mode && zoom == b.zoom && panPpb == b.panPpb && usesSquareGrid() == b.usesSquareGrid() && spectrum.same(b.spectrum);
+}
+bool Options::sameEye(const Options &b) const {
+    if (mode != Mode::Eye || b.mode != Mode::Eye || usesSquareGrid() != b.usesSquareGrid() || !eye().sameFold(b.eye()))
+        return false;
+    for (unsigned i = 0; i < 2; ++i) {
+        const auto &x = channels[i];
+        const auto &y = b.channels[i];
+        if (x.positionPermille != y.positionPermille || x.gainPercent != y.gainPercent || x.invert != y.invert ||
+            x.visible != y.visible || x.heldMillivoltsAtTip != y.heldMillivoltsAtTip)
+            return false;
+    }
+    return true;
 }
 bool Options::sameTransform(const Options &b) const {
     if (mode != b.mode || zoom != b.zoom || zoomOut != b.zoomOut || panPpb != b.panPpb || heldTimebaseNs != b.heldTimebaseNs ||

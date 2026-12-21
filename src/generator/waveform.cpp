@@ -68,14 +68,15 @@ double Program::frequency(uint32_t elapsedMs) const {
     return mode == Mode::Log ? a * std::pow(b / a, fraction) : a + (b - a) * fraction;
 }
 bool Settings::valid() const {
-    if (!program.valid() || (program.active() && (arbitrary() || board::Current::Features.generator != board::GeneratorDriver::Dac))) return false;
+    if (!DacScale::valid(scale.millivolts) || !program.valid() || (program.active() && (arbitrary() || board::Current::Features.generator != board::GeneratorDriver::Dac))) return false;
     return static_cast<unsigned>(shape) < ShapeCount && frequencyHz.valid() &&
            ArbitraryLimits::rate(arbitrarySamplesPerSecond) &&
            unsigned(level) <= unsigned(Level::Custom) && unsigned(squareDrive) <= unsigned(SquareDrive::Pwm) &&
            minimumCode <= maximumCode && maximumCode <= 4095 && dutyPermille <= 1000 && amplitudeMillivolts <= 5000;
 }
+bool DacCapabilities::plays(const Settings &s) { return !PwmOnly || Levels::pwm(s); }
 bool DacCapabilities::accepts(const Settings &s, uint32_t timerHz) {
-    if (!s.valid()) return false;
+    if (!s.valid() || !plays(s)) return false;
     if (s.arbitrary()) return DacArbitraryLimits::rate(s.arbitrarySamplesPerSecond, timerHz); // The codes are the waveform's.
     if (s.program.sweeping() && uint64_t(Program::Hertz[s.program.high]) * 1000 > maximumMillihertz(s.shape, s.limitLevel(), timerHz)) return false;
     const double millihertz = s.frequencyHz.value() * 1000;
@@ -142,7 +143,7 @@ bool OutputPlan::calculate(const Settings &settings, uint32_t clock, OutputPlan 
     if (!clock || !settings.valid()) return false;
     OutputPlan candidate;
     if (settings.arbitrary()) { // One DAC update a sample, at the waveform's own rate: no table to fit.
-        if (!DacArbitraryLimits::points(points) || !DacArbitraryLimits::rate(settings.arbitrarySamplesPerSecond, clock) ||
+        if (!Dac::plays(settings) || !DacArbitraryLimits::points(points) || !DacArbitraryLimits::rate(settings.arbitrarySamplesPerSecond, clock) ||
             !TimerPlan::calculate(clock, {settings.arbitrarySamplesPerSecond, 1}, candidate.timer, Dac::minimumDivider(clock)))
             return false;
         candidate.count = uint16_t(points);

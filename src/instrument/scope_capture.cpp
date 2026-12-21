@@ -1,3 +1,4 @@
+#include "openosc/gd32h737/hot_code.h"
 #include "openosc/instrument/data_access.hpp"
 #include "openosc/calibration/channel_scale.hpp"
 #include "openosc/acquisition/interleave.hpp"
@@ -144,9 +145,10 @@ bool DataAccess::zeroTrial() const {
 // A buffer the DMA cannot fill at the full rate (AcquisitionArena::fullRate) is planned at half
 // of it; a ring shorter than the depth (the compact 128K one, a split ring's capacity) keeps the record
 // within it, less the headroom at the full rate.
-uint32_t DataAccess::captureRateLimit() const {
+uint32_t DataAccess::captureRateLimit(bool interleaved) const {
     const uint32_t timer = TimerClock::apb1();
-    return timer / adcDividerAt(timer) / (generatorLoadsBus() ? 2U : 1U);
+    const uint32_t period = interleaved ? interleaveDividerAt(timer) : adcDividerAt(timer);
+    return timer / period / (generatorLoadsBus() ? 2U : 1U);
 }
 // The limit is in DMA transfers. The paired layout needs full-rate memory, carries two CH1 points
 // per transfer and expresses its plan and headroom in points, in groups of eight.
@@ -154,7 +156,7 @@ bool DataAccess::samplePlan(scope::SamplePlan &plan, const scope::CaptureBuffer 
     const uint32_t perTransfer=buffer.pointsPerTransfer();
     const bool full=scope::AcquisitionArena::fullRate(buffer);
     if (perTransfer>1 && !full) return false;
-    const uint32_t maximumRate=captureRateLimit()/(full ? 1U : 2U);
+    const uint32_t maximumRate=captureRateLimit(perTransfer == 2)/(full ? 1U : 2U);
     const uint32_t capacity=rolling ? scope::AcquisitionArena::RollWindow : buffer.capacityPoints();
     const uint32_t depth = internalCapture() ? buffer.ringPoints()
         : rolling ? std::min<uint32_t>(request_.depth(), scope::AcquisitionArena::RollWindow)
@@ -217,12 +219,12 @@ bool DataAccess::selectInterleave(scope::InterleaveMode mode) {
 float DataAccess::recordInterleaveOffset() const {
     if (interleaveMeasure_.active()) return 0.f;
     if (factoryInterleave()) return interleaveOffset();
-    const auto *clocked = scopeCalibration_.interleave().at(TimerClock::apb1(), adcDividerAt(TimerClock::apb1()));
-    return clocked ? clocked->offset : 0.f;
+    const auto *offset = interleaveOffsetAtClock();
+    return offset ? *offset : 0.f;
 }
 const float *DataAccess::interleaveOffsetAtClock() const { return interleaveOffsetAtClock(TimerClock::apb1()); }
 const float *DataAccess::interleaveOffsetAtClock(uint32_t timerHz) const {
-    const auto *clocked = scopeCalibration_.interleave().at(timerHz, adcDividerAt(timerHz));
+    const auto *clocked = scopeCalibration_.interleave().at(timerHz * RunMode::TimerDivider, interleaveDividerAt(timerHz));
     return clocked ? &clocked->offset : nullptr;
 }
 bool DataAccess::interleaveCalibrated() const {
@@ -239,12 +241,12 @@ DataStatus DataAccess::beginInterleaveOffset(uint32_t now) {
     if (!calibration_.valid()) return DataStatus::Uncalibrated; // The saved offset needs a factory CRC.
     if (interleaveMeasure_.active() || zeroBusy() || zeroBlocked_ || internalCapture() || recorder_.busy() ||
         scopeHeld_ || holdPending_ || !active_ || stopping_ || !scopeEnabled()) return DataStatus::Busy;
-    const uint32_t coreHz = TimerClock::apb1();
+    const uint32_t timerHz = TimerClock::apb1();
     // The single ZT706S offset is measured at the factory interleave clock.
-    if ((factoryInterleave() && coreHz != scope::InterleavePolicy::TimerHz) ||
+    if ((factoryInterleave() && timerHz != scope::InterleavePolicy::TimerHz) ||
         !interleaving(request_) || request_.rolling() || request_.trigger.mode != scope::TriggerMode::Auto)
         return DataStatus::InvalidArgument;
-    interleaveMeasure_.begin(now, coreHz, sequence_ + 1);
+    interleaveMeasure_.begin(now, timerHz * RunMode::TimerDivider, sequence_ + 1);
     interleaveGeneration_ = scopeCalibration_.generation();
     lastCalibration_ = LastCalibration::Interleave;
     ++calibrationRuns_;
@@ -262,7 +264,7 @@ void DataAccess::endInterleaveOffset(calibration::InterleaveOffsetMeasurement::R
 // The conditions it was begun under: not held, the same clock, the request still interleaving (the
 // choice, CH1 alone), Auto, Scope, and the front-end offsets (zero, PWM) it began under.
 bool DataAccess::interleaveMeasureHolds(const ScopeRequest &r) const {
-    return active_ && !stopping_ && !scopeHeld_ && !recorder_.busy() && TimerClock::apb1() == interleaveMeasure_.coreHz() &&
+    return active_ && !stopping_ && !scopeHeld_ && !recorder_.busy() && TimerClock::apb1() * RunMode::TimerDivider == interleaveMeasure_.coreHz() &&
            interleaving(r) && !r.rolling() && r.trigger.mode == scope::TriggerMode::Auto && scopeEnabled() &&
            interleaveGeneration_ == scopeCalibration_.generation();
 }
@@ -286,11 +288,13 @@ void DataAccess::finishInterleaveOffset() {
             profile = scopeCalibration_.interleave();
             // Update this timing, reusing a slot only if its timing is no longer a run mode.
             const auto current = [](uint32_t coreHz, uint32_t divider) {
-                for (const auto &mode : RunModes) if (mode.coreHz == coreHz && mode.adcDivider == divider) return true;
+                for (const auto &mode : RunModes)
+                    if (mode.coreHz == coreHz && interleaveDividerAt(mode.timerHz()) == divider) return true;
                 return false;
             };
             const uint32_t coreHz = interleaveMeasure_.coreHz();
-            valid = profile.measured(coreHz, adcDividerAt(coreHz), interleaveMeasure_.offset(), current);
+            valid = profile.measured(coreHz, interleaveDividerAt(coreHz / RunMode::TimerDivider),
+                                     interleaveMeasure_.offset(), current);
         }
         profile.factoryCrc = calibration_.crc();
         if (!valid || !saveInterleaveProfile(profile) || !scopeCalibration_.setInterleave(profile))
@@ -343,12 +347,14 @@ void DataAccess::observeInterleave(const scope::FrameView &frame) {
     const bool known=part.valid() && summary.valid && summary.hasFrequency && summary.frequencyHz>0 && 2*summary.frequencyHz<rate;
     interleave_.observe(known,known ? uint32_t(summary.frequencyHz+.5) : 0);
 }
-// Two channels at a rate above half the full rate take the compact geometry (every lane in AHB) up
-// to 128K and the split one (every lane in AHB, the older words copied to AXI SRAM by the MDMA) for
-// 256K and 512K; below half the full rate the standard one keeps the whole budget, and 64K two
-// channels stay balanced.
 scope::AcquisitionArena::Geometry DataAccess::recordGeometry() const {
     using Arena=scope::AcquisitionArena;
+#ifdef OPENOSC_GD32H737
+    // The GD32 uses the same packed DMA layout at every rate.
+    return Arena::Geometry::Standard;
+#else
+    // STM32 uses compact or split rings above half the full rate to keep
+    // capture DMA in AHB. At lower rates 64K dual-channel stays balanced.
     const uint32_t budget = recordBufferBudget();
     if (interleaving(request_)) return Arena::interleavedGeometry(budget);
     if (request_.trigger.videoSearchMs()) return Arena::Geometry::Standard;
@@ -362,6 +368,7 @@ scope::AcquisitionArena::Geometry DataAccess::recordGeometry() const {
                                                 scope::SamplePlan::FullSpeedHeadroom, 1, request_.windowPoints()) &&
                     plan.rate.value()>half;
     return Arena::geometry(request_.recordPoints,ch1,ch2,fast);
+#endif
 }
 #ifdef OPENOSC_INTERLEAVE_PROBE
 scope::InterleaveProbe::Inputs DataAccess::probeInputs(const ScopeRequest &r) const {
@@ -424,7 +431,7 @@ const scope::InterleaveMatch *DataAccess::matchFor(const scope::FrameMetadata &m
     if (!frontend.interleave || frontend.rangeBoost || metadata.rolling || zeroBusy() ||
         interleaveMeasure_.active() || !interleaveCalibrated() || !metadata.channels[0].calibrated)
         return nullptr;
-    return interleaveMatchProfiles_.find(TimerClock::apb1(), rate, metadata.channels[0]);
+    return interleaveMatchProfiles_.find(TimerClock::apb1() * RunMode::TimerDivider, rate, metadata.channels[0]);
 }
 #endif
 scope::TriggerSettings DataAccess::triggerForFrame(const scope::FrameMetadata &metadata) const {
@@ -462,6 +469,15 @@ bool DataAccess::describeNext(scope::FrameMetadata &metadata) {
     metadata=next;
     return true;
 }
+#ifdef OPENOSC_GD32H737
+bool DataAccess::pauseForScreenshot(bool pause) {
+    if (pause == screenshotPaused_) return true;
+    if (pause && (holdPending_ || internalCapture() ||
+                  (capture_.state() == scope::FrameMailbox::State::Capturing && !stopCapture(false)))) return false;
+    screenshotPaused_ = pause;
+    return true;
+}
+#endif
 bool DataAccess::stopCapture(bool stopClock) {
     if (!capture_.stop(stopClock)) return false;
     releaseCaptureRegion();
@@ -556,6 +572,9 @@ bool DataAccess::startCapture() {
     // A NOR SPI transfer is admitted (StorageAdmission): its end or a later poll starts this capture,
     // as a capture waiting for memory. Held back by SPI streams whose stop was not proven, the
     // instrument reads HardwareError until the retry proves it (the start then reports Ok).
+#ifdef OPENOSC_GD32H737
+    if (screenshotPaused_) { captureWaiting_ = true; return false; }
+#endif
     if (StorageAdmission::active()) {
         if (StorageAdmission::stuck()) status_ = DataStatus::HardwareError;
         captureWaiting_ = true; return false;
@@ -725,7 +744,7 @@ void DataAccess::holdScopeCore(bool hold) {
 }
 // Single detection, HOLD, and publication of a finished record where it lies: the store takes
 // over its arena region and the capture is free to start again in other memory.
-void DataAccess::serviceScopeFrames(uint32_t now) {
+OPENOSC_GD32_HOT_CODE("service") void DataAccess::serviceScopeFrames(uint32_t now) {
     serviceInterleaveOffset(now); // Its deadline and its conditions, before a record is inspected.
     // Every published frame is inspected once, also when a foreground reader (the asynchronous view,
     // its readout, USB) took it before this pass: Single must not wait for a frame nobody has read.

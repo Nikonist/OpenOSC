@@ -1,6 +1,6 @@
 # OpenOSC Wireless Module
 
-This ESP-IDF project runs on the ESP32-C3 SuperMini and the ESP32-S3 SuperMini. Both boards use the same sources and link protocol. Each board needs the images built for its chip. Both the ZT703S and ZT706S use the same add-on image for a given board and expose **Settings → Wireless Module**. Install the OpenOSC firmware for your instrument model.
+This ESP-IDF project runs on the ESP32-C3 SuperMini and the ESP32-S3 SuperMini. Both boards use the same sources and link protocol. Each board needs the images built for its chip. Both the ZT703S and ZT706S use the same add-on image for a given board and expose **Settings → Wireless Module**. Both modules support the original STM32H7B0 and the experimental GD32H737VMT6 replacement. Install the instrument firmware for your model and MCU.
 
 | Board | Release ZIP | Chip | Flash |
 | --- | --- | --- | --- |
@@ -24,15 +24,15 @@ On both SuperMini targets, **GPIO1** provides an active-high 3.3 V PWM signal fo
 
 On ZT703S, **Measurement → Alerts → Diode tones** signals a short with a steady tone up to 0.100 V. It gives two beeps from 0.101 to 0.449 V and one from 0.450 to 0.900 V. These forward-voltage bands are approximate. The steady tone requires module firmware that supports holding it, and the module stops it if the instrument stops renewing it.
 
-Disconnect the SWD debug probe before enabling the companion. Restart the instrument with the probe disconnected if the menu still reports an attached debugger. The instrument returns the pins to SWD when the link closes. The companion leaves its TX pin as an input before the handshake and during sleep. Disconnect the companion from the SWD pins when debugging or programming the STM32 over SWD.
+Disconnect the SWD debug probe before enabling the companion. Restart the instrument with the probe disconnected if the menu still reports an attached debugger. The instrument returns the pins to SWD when the link closes. The companion leaves its TX pin as an input before the handshake and during sleep. Disconnect the companion from the SWD pins before using a separate wired probe.
 
-PA13 and PA14 have no USART alternate function on the STM32H7B0. The instrument uses GPIO with LPTIM2/3 and BDMA2. The ESP uses UART1. The link starts at 500000 baud, 8N2, after each wake. Both sides can then negotiate up to 4000000 baud and step down when replies are missed. Earlier builds without speed negotiation run at 500000 baud. Update both firmwares to enable faster transfers. The PA14 wire idles low and a high pulse wakes the module. The ESP32-C3 wakes through its GPIO deep-sleep wakeup. The ESP32-S3 uses the EXT0 wakeup of RTC_GPIO13, which keeps its RTC peripherals powered during sleep. [STM32H7B0 datasheet](https://www.st.com/resource/en/datasheet/stm32h7b0vb.pdf)
+The instrument uses GPIO with LPTIM2/3 and BDMA2 on STM32H7B0 or TIMER15/16 and DMA0 on GD32H737. The ESP uses UART1. The link starts at 500000 baud, 8N2, after each wake. Both sides can then negotiate up to 4000000 baud and step down when replies are missed. Earlier builds without speed negotiation run at 500000 baud. Update both firmwares to enable faster transfers. The PA14 wire idles low and a high pulse wakes the module. The ESP32-C3 wakes through its GPIO deep-sleep wakeup. The ESP32-S3 uses the EXT0 wakeup of RTC_GPIO13, which keeps its RTC peripherals powered during sleep. [STM32H7B0 datasheet](https://www.st.com/resource/en/datasheet/stm32h7b0vb.pdf)
 
 The default Wi-Fi transmit-power limit is 8.5 dBm. The **Wi-Fi TX power** row and web settings offer limits from 2 to 20 dBm. The same saved limit applies in Access point and Station modes. Recovery uses it during a browser update. A Recovery started by the physical pin uses the default limit.
 
 The **Signal** row under the transmit power in web settings shows live RSSI, refreshed about once a second. In Station mode it shows the joined access point. In Access point mode it shows the weakest connected client and the client count. Bluetooth LE shows the connected central. Levels from −60 dBm are good, from −75 dBm fair, and lower levels weak. `GET /signal` returns the same reading as JSON, with `null` for a level without a current reading.
 
-Only the instrument opens a reply window. Roll and other low-rate captures can continue during wireless exchanges. At higher capture rates the instrument schedules exchanges between records to protect acquisition timing. If a fast capture stays armed while wireless work is pending, the instrument briefly pauses it for the exchange and then re-arms. **HOLD** frees the bus. With **Power** set to **Off**, the link uses no acquisition time. Ordinary companion functions use GPIO and support RDP1. The **Wireless SWD** menu item appears only on RDP0 development units.
+Only the instrument opens a reply window. Roll and other low-rate captures can continue during wireless exchanges. At higher capture rates the instrument schedules exchanges between records to protect acquisition timing. If a fast capture stays armed while wireless work is pending, the instrument briefly pauses it for the exchange and then re-arms. **HOLD** frees the bus. With **Power** set to **Off**, the link uses no acquisition time. Ordinary companion functions use GPIO and support RDP1. The **Wireless SWD** menu item appears only with readout protection off (STM32 RDP0 or GD32 effective SPC = 0xAA).
 
 ## Build and install
 
@@ -67,7 +67,7 @@ esptool.py --chip esp32s3 --port <esp32-s3-usb-port> write_flash 0x0 build/esp32
 
 Both USB images use DIO flash mode at 80 MHz with a 4 MiB flash size in their bootloader header.
 
-Build the matching STM32 firmware with `pio run -e firmware` for the ZT703S or `pio run -e zt706s_firmware` for the ZT706S. Install the model's `.OSC` file through OpenOSC Recovery.
+Build the matching STM32 firmware with `pio run -e firmware` for the ZT703S or `pio run -e zt706s_firmware` for the ZT706S. Install the model's `.OSC` file through OpenOSC Recovery. For a replacement GD32H737VMT6, select the separate [GD32 build targets](../../platformio.ini) for your model.
 
 ## Use from the instrument
 
@@ -79,7 +79,7 @@ Build the matching STM32 firmware with `pio run -e firmware` for the ZT703S or `
 
 The `openosc.local` address uses multicast DNS and works in both AP and Station modes from the same local network. If the client cannot resolve `.local` names or another instrument is using that name, open `http://192.168.4.1/` in AP mode or use the **IPv4 address** shown on the instrument in Station mode.
 
-Use **Save AP password** in the web admin to choose an 8–63 character WPA2 password. An active Access point restarts with the new password. Upgrade ESP Recovery before changing the password to keep browser updates on the same network. The AP password, Wi-Fi transmit-power limit, station credentials, Wi-Fi SCPI and Bluetooth LE choices and inactivity timeout are stored on the ESP. Bluetooth LE stays off until it is first turned on from the instrument or the web admin. With Development Mode off, Wi-Fi and Bluetooth start with their radios off after the STM32 wakes the companion. When the GPIO link is up, the module turns Bluetooth LE back on if it was last turned on, and the instrument re-applies the remembered Wi-Fi mode, as described in [Startup and status bar](#startup-and-status-bar).
+Use **Save AP password** in the web admin to choose an 8–63 character WPA2 password. An active Access point restarts with the new password. Upgrade ESP Recovery before changing the password to keep browser updates on the same network. The AP password, Wi-Fi transmit-power limit, station credentials, Wi-Fi SCPI and Bluetooth LE choices and inactivity timeout are stored on the ESP. Bluetooth LE stays off until it is first turned on from the instrument or the web admin. With Development Mode off, Wi-Fi and Bluetooth start with their radios off after the instrument wakes the companion. When the GPIO link is up, the module turns Bluetooth LE back on if it was last turned on, and the instrument re-applies the remembered Wi-Fi mode, as described in [Startup and status bar](#startup-and-status-bar).
 
 ### Startup and status bar
 
@@ -95,15 +95,15 @@ If a manual start gets no answer from a module that has yet to respond this boot
 
 ### Development Mode
 
-On an RDP0 instrument, turn on **Development Mode** in **Settings → Wireless Module → Development** or in **Services** in the web admin. Both firmwares must support the setting and the web control requires a current RDP0 confirmation from the instrument.
+On an instrument with readout protection off, turn on **Development Mode** in **Settings → Wireless Module → Development** or in **Services** in the web admin. Both firmwares must support the setting and the web control requires a current confirmation of that state from the instrument.
 
-Development Mode starts Wi-Fi when the module powers up. The module joins the saved station network, or starts its access point if no station network is saved. It skips idle sleep, ignores Power Off in the Wireless Module menu and keeps the web admin available during STM32 restarts. The STM32 link still provides SCPI and file access. Use **Power** to reconnect that link after an instrument restart. Turn off **Development Mode** to restore manual and idle sleep. This setting is off by default and is stored on the module.
+Development Mode starts Wi-Fi when the module powers up. The module joins the saved station network, or starts its access point if no station network is saved. It skips idle sleep, ignores Power Off in the Wireless Module menu and keeps the web admin available during MCU restarts. The GPIO link still provides SCPI and file access. Use **Power** to reconnect that link after an instrument restart. Turn off **Development Mode** to restore manual and idle sleep. This setting is off by default and is stored on the module.
 
-With Development Mode on, use **Services → Start Wireless SWD** in the web admin when the instrument is in Recovery or the GPIO link is disconnected. The companion checks the STM32 readout protection before opening TCP port 4441. If the GPIO link is active, use **Development → Wireless SWD** in the Wireless Module menu to hand over the pins.
+With Development Mode on, use **Services → Start Wireless SWD** in the web admin when the instrument is in Recovery or the GPIO link is disconnected. The companion checks the effective readout protection before opening TCP port 4441. If the GPIO link is active, use **Development → Wireless SWD** in the Wireless Module menu to hand over the pins.
 
 ## Browse instrument files
 
-Open **Files** in the web admin to browse the STM32's external SPI flash under `/openosc`.
+Open **Files** in the web admin to browse the instrument's external SPI flash under `/openosc`.
 Expand folders in the tree and select one to see its contents. Use the path above the list to move back up.
 The browser can download, upload, create, rename and delete files. It can also create, rename
 and delete empty folders. An upload uses a temporary file until it is complete. Uploading to a name
@@ -184,14 +184,27 @@ When a hosted page connects to the module, the browser may prompt for local netw
 
 ## Wireless SWD programmer
 
-OpenOCD and GDB can halt and resume the CPU, read and write memory and registers, set breakpoints, reset the STM32 through SWD, and program and verify flash. Disconnect any separate wired debug probe before enabling the companion.
+OpenOCD and GDB can halt and resume the CPU, read and write memory and registers, set breakpoints, and reset the instrument MCU through SWD. Choose the configuration for the installed MCU. The STM32 configuration includes its own flash driver. GD32 uses a separate SRAM loader. Disconnect any separate wired debug probe before enabling the companion.
 
 1. Press **HOLD** if a scope capture is running. Wake the companion in **Settings → Wireless Module**, bring up Wi-Fi or enable **Bluetooth LE**, then select **Development → Wireless SWD**. The instrument hands SWCLK and SWDIO over to the probe. In Development Mode, the web admin can also start the probe when the GPIO link is disconnected. SCPI and web administration are suspended while SWD owns the pins.
-2. Use OpenOCD with the **CMSIS-DAP TCP** backend. Stock OpenOCD 0.12.0 predates this backend. For a read-only connection check over Wi-Fi, use the address shown on the instrument:
+
+   If the web start fails, reopen **Services** to see where the check stopped. The probe first requests the debug port ID at 500 kHz. If that fails, it retries at 100 kHz with a line reset, then tries the JTAG and SWD dormant activation paths. It checks the Cortex-M7 and readout protection only after receiving a valid ID.
+
+   For example, `DPIDR ACK 7/7/7/7` means all four attempts sampled three high bits instead of a valid acknowledgement. This leaves the protection state unknown. The GPIO readings show what the ESP sensed locally when driving each line low and high. Expect `SWCLK 0/1` and `SWDIO 0/1`. These readings cannot confirm continuity to the MCU. A result of `0/0` or `1/1` warrants checking the corresponding line for shorts or another active driver.
+
+2. Use OpenOCD with the **CMSIS-DAP TCP** backend. Stock OpenOCD 0.12.0 predates this backend. For a connection check over Wi-Fi, choose one command and substitute the address shown on the instrument.
 
    ```sh
+   # STM32H7B0, either model
    OPENOSC_DAP_HOST=192.168.4.1 openocd -f src/esp32/zt703s-swd.cfg -c 'init; targets; shutdown'
    ```
+
+   ```sh
+   # GD32H737VMT6, either model
+   OPENOSC_DAP_HOST=192.168.4.1 openocd -f src/esp32/gd32h737-swd.cfg -c 'init; targets; gd32h737_check; shutdown'
+   ```
+
+   For GD32 installation and updates, use the [GD32 Wireless SWD tool](../../scripts/gd32_swd.py). Never use the STM32 flash driver on a GD32.
 
    Wi-Fi listens on TCP port 4441 only while SWD is enabled. The listener accepts any host that can reach it on the active network. AP mode uses the companion's existing WPA2 password to join the network.
 
@@ -202,13 +215,13 @@ OpenOCD and GDB can halt and resume the CPU, read and write memory and registers
    openocd -f src/esp32/zt703s-swd.cfg -c 'init; targets; shutdown'
    ```
 
-   The BLE bridge exits when OpenOCD disconnects. Start it again for another session. To run a GDB server, omit the `-c` argument and connect GDB to `127.0.0.1:3333`.
+   For GD32, run the GD32 command from step 2 without the `OPENOSC_DAP_HOST` assignment. The BLE bridge exits when OpenOCD disconnects. Start it again for another session. To run a GDB server, omit the `-c` argument and connect GDB to `127.0.0.1:3333`.
 
-4. When finished, run `python src/esp32/swd_probe.py --wifi <address> --close` or the same command with `--ble <device>`. The probe clears halting debug and releases the pins. It also detaches five seconds after OpenOCD disconnects normally. If the connection drops unexpectedly, the probe waits up to one minute for a reconnect so an interrupted flash write can be retried. The web admin and the selected radios return after a session started from the instrument or web admin. Select **Power** in **Wireless Module** to reconnect the STM32 link. If detach fails, the probe remains reachable so it can be retried. A probe waiting for its first connection expires after the configured idle period, or five minutes when **Never** is selected. An attached debugger can remain paused.
+4. When finished, run `python src/esp32/swd_probe.py --wifi <address> --close` or the same command with `--ble <device>`. The probe clears halting debug and releases the pins. It also detaches five seconds after OpenOCD disconnects normally. If the connection drops unexpectedly, the probe waits up to one minute for a reconnect so an interrupted flash write can be retried. The web admin and the selected radios return after a session started from the instrument or web admin. Select **Power** in **Wireless Module** to reconnect the GPIO link. If detach fails, the probe remains reachable so it can be retried. A probe waiting for its first connection expires after the configured idle period, or five minutes when **Never** is selected. An attached debugger can remain paused.
 
 ### Recover an instrument that cannot start OpenOSC
 
-Keep the STM32 powered and reset it to release its SWD pins. Temporarily connect **GPIO5 to GND** on the SuperMini and reset the **SuperMini**. GPIO5 is sampled at startup. The companion starts its WPA2 AP and BLE probe independently of the STM32. The SuperMini USB serial console prints the AP name, Wi-Fi password and pairing PIN. Remove the jumper for normal companion operation.
+Keep the instrument powered and reset it to release its SWD pins. Temporarily connect **GPIO5 to GND** on the SuperMini and reset the **SuperMini**. GPIO5 is sampled at startup. The companion starts its WPA2 AP and BLE probe independently of the instrument firmware. The SuperMini USB serial console prints the AP name, Wi-Fi password and pairing PIN. Remove the jumper for normal companion operation.
 
 After detaching a standalone probe, the ESP returns to deep sleep until the instrument wakes it.
 

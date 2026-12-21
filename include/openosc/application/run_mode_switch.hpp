@@ -6,19 +6,17 @@
 
 namespace openosc {
 // A run-mode (core clock) change without a restart, as one ordered transaction:
-//   1. suspend: every PLL1-timed user stops (Busy: nothing changed, the old mode keeps running;
+//   1. suspend: every system-clock user stops (Busy: nothing changed, the old mode keeps running;
 //      Disrupted: the clock is unchanged but a user that stopped did not start again);
-//      prepare(target), once the users and the host link are stopped and before PLL1 changes (the
+//      prepare(target), after suspension and before the clock changes (the STM32
 //      360 MHz guard is written here: no NOR write with a live USB link, STORE-02). Refusing it ends
 //      the change as Unguarded: the users resume and the link settles on the unchanged profile. A
 //      rollback retime after a failed target never prepares again;
-//   2. retime: PLL1 to the target profile;
+//   2. retime: system clock to the target profile;
 //      on failure the previous profile, then profile 0, so the instrument stays usable;
 //   3. resume: the users start again from the bus clocks actually running.
-// The host link (USB) is not kept across a real change: once the users are suspended it goes down
-// before the first retime; after resume, whatever the outcome, it is told the clock that then runs
-// and attaches again only where that clock allows it (usb::ClockPolicy), also when it was down
-// before. Unchanged, Refused and Disrupted leave it untouched.
+// STM32 detaches USB across a clock change. GD32 has an independent PLL for USB.
+// Both enforce ClockPolicy on the active clock after resuming, including fallback.
 // The result names the profile that runs (`active`), never the requested one when it failed, so
 // the caller stores a setting only for Applied and the UI shows the truth.
 class RunModeSwitch {
@@ -28,7 +26,7 @@ public:
         virtual ~Steps() = default;
         virtual ClockSuspend suspend() = 0;
         virtual bool prepare(uint32_t target) { (void)target; return true; } // False: `target` may not run now.
-        // After resume, before the link settles (still no USB): the profile that ran before and now.
+        // After resume, before the link settles: the profile that ran before and now.
         virtual void finished(uint32_t previous, uint32_t active) { (void)previous; (void)active; }
         virtual bool retime(uint32_t mode) = 0;       // True when `mode` now runs.
         virtual bool resume() = 0;
@@ -67,7 +65,7 @@ struct RunModeChoice {
         return chosen != saved || (committedRow && chosen != active);
     }
 };
-// USB Remote runs at 200 MHz (100 MS/s per channel), the only profile with a USB data link: Remote is
+// USB Remote runs at the default profile (100 MS/s per channel). Remote is
 // entered only when that profile runs with every user resumed, and changes made for Remote never
 // overwrite the user's Standalone profile (the setting), which is restored when Remote ends.
 struct RemoteClock {
@@ -84,7 +82,7 @@ struct RemoteClock {
                r.outcome != RunModeSwitch::Outcome::Disrupted && r.active != previous && previous < RunModeCount;
     }
     // A host may ask for any profile in Standalone (280/360 then end its own USB link: ClockPolicy);
-    // in Remote only for 200 MHz.
+    // in Remote only for the default profile.
     static constexpr bool allowed(uint32_t mode, bool remote) { return !remote || mode == Mode; }
     static constexpr bool persists(bool remote) { return !remote; }
 };

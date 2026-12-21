@@ -318,7 +318,8 @@
         "counter_fps": "Кадры/с",
         "counter_sample_rate": {
             "full": "Частота дискретизации",
-            "short": "Дискретизация"
+            "short": "Дискретизация",
+            "compact": "Дискр."
         },
         "pan_move_waveform": "Двигать сигнал",
         "pan_move_view": "Двигать окно",
@@ -1030,7 +1031,6 @@
         "drive_factory": "Заводской: ЦАП <1kHz",
         "drive_now": "{drive}, сейчас {path}",
         "preset_reference": "Опорный 1kHz",
-        "dac_codes_range": "Коды ЦАП 0-4095",
         "not_available": "Недоступно",
         "codes_as_bytes": "Коды 0-4095 как 8 бит",
         "amplitude_nominal": "{amplitude} V (макс {maximum}) ном.",
@@ -1045,13 +1045,10 @@
         "frequency_clamped": "Частота ограничена максимумом формы",
         "amplitude_clamped": "Амплитуда ограничена пределом формы",
         "arbitrary_dac_codes": "Коды ЦАП",
-        "arbitrary_dac_codes_detail": "AWG: коды ЦАП формы 0-4095",
         "arbitrary_module_codes": "Коды 8 бит",
         "arbitrary_module_codes_detail": "AWG: коды 0-4095 как байты модуля 0-255",
         "level_module_nominal": "Амплитуда {volts} V, номинал модуля",
-        "level_custom_range": "Свой ЦАП {low}-{high}",
         "level_pwm_label": "Логический ШИМ, заводская метка {label}V",
-        "level_dac_label": "ЦАП {low}-{high}, заводская метка {label}V",
         "awg_not_text": "не текстовый файл",
         "awg_line_too_long": "слишком длинная строка",
         "awg_not_code": "не код 0-4095",
@@ -1075,7 +1072,7 @@
         "generator_sweep_log": "Лог.",
         "generator_burst_cycles": "Циклов в пачке",
         "generator_burst_idle": "Пауза пачки",
-        "generator_group_burst": "Пакет",
+        "generator_group_burst": "Пачка",
         "awg_loading": "Загрузка {file}...",
         "awg_loaded": "Загружено {file}: {points} точек",
         "measurement_title": "ИЗМЕРЕНИЕ",
@@ -1881,8 +1878,8 @@
         "bode_sampling": "Выборка",
         "bode_drive_title": "ВОЗБУЖДЕНИЕ БОДЕ",
         "bode_sampling_title": "ВЫБОРКА БОДЕ",
-        "generator_output_settings": "Параметры выхода",
-        "generator_output_settings_title": "ПАРАМЕТРЫ ВЫХОДА",
+        "generator_program": "Свип / Пачка",
+        "generator_full_scale": "Полная шкала",
         "settings_keys_and_tips": "Клавиши и подсказки",
         "page_keys_and_tips": {
             "full": "КЛАВИШИ И ПОДСКАЗКИ",
@@ -1945,6 +1942,57 @@
         "scope_analog_zero_hint": "Аппаратный ноль входа. Сдвигает диапазон АЦП для новых записей.",
         "scope_analog_zero_hint_held": "Аппаратный ноль входа. Применится после RUN.",
         "scope_digital_offset_hint": "Сдвигает только изображение луча. Запись и запуск не меняются.",
-        "msg_check_fat_recovery": "Диск только для чтения. Check FAT в Recovery"
+        "msg_check_fat_recovery": "Диск только для чтения. Check FAT в Recovery",
+        "controls_eye": "Глаз",
+        "eye_settings": "Глаз-диаграмма",
+        "eye_data": "Вход данных",
+        "eye_clock": "Такт",
+        "eye_recovered": "Восстановлен",
+        "eye_clock_rising": "CH{channel} фронт",
+        "eye_clock_falling": "CH{channel} спад",
+        "eye_clock_both": {
+            "full": "CH{channel} оба фронта",
+            "short": "CH{channel} оба"
+        },
+        "eye_bit_rate": "Битрейт",
+        "eye_threshold": "Порог",
+        "eye_window": "Окно",
+        "eye_mask": "Маска",
+        "eye_mask_small": "Малая",
+        "eye_mask_medium": "Средняя",
+        "eye_mask_large": "Большая",
+        "eye_frame": "Кадр UART",
+        "eye_frame_bits": "{bits} бит",
+        "eye_waiting": "Ожидание записи",
+        "eye_no_signal": "Нет сигнала на CH{channel}",
+        "eye_few_bits": {
+            "full": "Мало битов: больше времени/дел",
+            "short": "Мало битов"
+        },
+        "eye_no_clock": "Нет такта на CH{channel}",
+        "eye_undersampled": {
+            "full": "Мало отсчётов на бит: меньше времени/дел",
+            "short": "Мало отсчётов"
+        },
+        "eye_unstable": {
+            "full": "Нет захвата: задайте битрейт",
+            "short": "Нет захвата"
+        },
+        "eye_phase_gaps": {
+            "full": "Мало фаз: измените время/дел",
+            "short": "Мало фаз"
+        },
+        "eye_few_samples": "Мало отсчётов на бит",
+        "eye_bandwidth": {
+            "full": "Выше полосы входа",
+            "short": "Выше полосы"
+        },
+        "eye_pass": "ГОДЕН",
+        "eye_fail": "БРАК",
+        "analyze_protocol_decoder": "Декодер протоколов",
+        "eye_fast_edges": {
+            "full": "Фронты быстрее дискретизации: меньше времени/дел",
+            "short": "Фронты быстрее дискретизации"
+        }
     }
 }

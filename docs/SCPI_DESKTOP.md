@@ -163,6 +163,11 @@ estimate. The option defaults to Off and is stored as `plot.fft.thd` in the
 theme when enabled. The readout follows the FFT window and averaging settings.
 With the Rectangular window, THD requires the fundamental to fall on an FFT bin.
 
+Send `DISP:CONT VIEW,5` to open the [eye diagram](EYE_DIAGRAM.md). Its controls use zero-based
+indices. For example, `DISP:CONT EYECLOCK,0` selects clock recovery and `DISP:CONT EYEWINDOW,1`
+shows two unit intervals. Read a selection with `DISP:CONT? EYECLOCK`. The diagram uses the
+captured samples and does not change the waveform returned by `WAV:DATA?`.
+
 The Bode flags use the same bits as the CSV.
 The gain is valid when `flags & 0x3F7` is zero. Phase additionally requires
 `flags & 0x08` to be zero. Bit `0x400` marks an average with fewer valid records
@@ -616,7 +621,7 @@ after erasing it. `SYST:REC` still opens the Recovery menu.
 ## Serial decoder results
 
 Select **UART (TTL)**, **RS-232**, **RS-485** or **DMX512** on the instrument under
-**Analyze → Decoder** or with `DEC:PROT`. [Protocol decoder setup](#protocol-decoder-setup)
+**Analyze → Protocol decoder** or with `DEC:PROT`. [Protocol decoder setup](#protocol-decoder-setup)
 
 `DEC:PROT?` and `DEC:RES?` report `UART`, `RS232`, `RS485` or `DMX512` for these protocols.
 The CSV returned by `DEC:DATA?` uses the protocol names `uart`, `rs232`,
@@ -812,7 +817,7 @@ DMX512 or Modbus RTU is AC coupled.
 ## Protocol decoder setup
 
 The `DEC` commands set up the protocol decoder on the ZT703S and ZT706S. They
-change the same settings as **Analyze → Decoder**, and the instrument saves them
+change the same settings as **Analyze → Protocol decoder**, and the instrument saves them
 in the same way. An open decoder menu shows the new values at once. If a value
 was being edited on the instrument at that moment, the edit is discarded.
 

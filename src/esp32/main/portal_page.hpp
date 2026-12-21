@@ -5,6 +5,8 @@
 #include "ota/web_page.hpp"
 #include "scpi_trusted_hosts.hpp"
 #include "signal_page.hpp"
+#include "swd/swd_check.hpp"
+#include <cstdio>
 #include "target.hpp"
 #include "web_layout.hpp"
 
@@ -85,7 +87,7 @@ inline constexpr char SettingsRest[] = R"html(
 )html";
 inline constexpr char DevelopmentStart[] = R"html(
 <form class="row" method="post" action="/development">
-<div><h3>Development Mode</h3><p class="hint">Keep Wi-Fi available while the instrument is powered, including during STM32 restarts.</p></div>
+<div><h3>Development Mode</h3><p class="hint">Keep Wi-Fi available while the instrument is powered, including during MCU restarts.</p></div>
 <div class="fields"><label>Development Mode <select name="mode">
 )html";
 inline constexpr char RelayForm[] = R"html(
@@ -153,8 +155,29 @@ inline esp_err_t trustedScpiHosts(httpd_req_t *req, const char *hosts) {
     return httpd_resp_sendstr_chunk(req, "</textarea></label><button>Save hostnames</button></form>");
 }
 
+inline esp_err_t swdFailure(httpd_req_t *req, SwdCheck check) {
+    using Stage = SwdCheck::Stage;
+    if (check.stage == Stage::Idle || check.stage == Stage::Ready) return ESP_OK;
+    const char *stage = check.stage == Stage::Id ? "DPIDR" : check.stage == Stage::Port ? "DP/AP" :
+                        check.stage == Stage::Cpu ? "CPUID" : check.stage == Stage::Options ? "RDP/SPC" : "RDP/SPC != 0xAA";
+    char text[144];
+    if (check.pins & SwdCheck::Sampled) {
+        char replies[2 * SwdCheck::Attempts] = {};
+        for (unsigned i = 0; i < SwdCheck::Attempts && check.response(i) != SwdCheck::Unused; ++i) {
+            if (i) replies[2*i - 1] = '/';
+            replies[2*i] = char('0' + check.response(i));
+        }
+        std::snprintf(text, sizeof text, "%s &middot; DPIDR ACK %s<br>ESP GPIO (0/1) &middot; SWCLK %d/%d &middot; SWDIO %d/%d",
+                      stage, replies, !!(check.pins & SwdCheck::ClockLow), !!(check.pins & SwdCheck::ClockHigh),
+                      !!(check.pins & SwdCheck::DataLow), !!(check.pins & SwdCheck::DataHigh));
+    } else std::snprintf(text, sizeof text, "%s", stage);
+    if (httpd_resp_sendstr_chunk(req, "<p class=\"hint\">Wireless SWD did not start.<br><code>") != ESP_OK ||
+        httpd_resp_sendstr_chunk(req, text) != ESP_OK) return ESP_FAIL;
+    return httpd_resp_sendstr_chunk(req, "</code></p>");
+}
+
 inline esp_err_t settings(httpd_req_t *req, uint8_t power, const SignalSnapshot::Reading &signal, bool development,
-                          bool developmentEnabled, bool swdReady, bool swdFailed, bool relayEnabled, bool relayConnected,
+                          bool developmentEnabled, bool swdReady, SwdCheck check, bool relayEnabled, bool relayConnected,
                           const char *scpiHosts) {
     wifi_mode_t mode = WIFI_MODE_NULL;
     esp_wifi_get_mode(&mode);
@@ -173,7 +196,7 @@ inline esp_err_t settings(httpd_req_t *req, uint8_t power, const SignalSnapshot:
         (development && developmentMode(req, developmentEnabled) != ESP_OK)) return ESP_FAIL;
     if (developmentEnabled &&
         (httpd_resp_sendstr_chunk(req, SwdStart) != ESP_OK ||
-         (swdFailed && httpd_resp_sendstr_chunk(req, "<p class=\"hint\">Wireless SWD did not start. Check target power and RDP0.</p>") != ESP_OK) ||
+         swdFailure(req, check) != ESP_OK ||
          httpd_resp_sendstr_chunk(req, swdReady ? "<button>Start Wireless SWD</button></form>" :
                                   "<button disabled>Start Wireless SWD</button></form>") != ESP_OK)) return ESP_FAIL;
     if (httpd_resp_sendstr_chunk(req, SettingsEnd) != ESP_OK || ota::updateControls(req, true) != ESP_OK ||

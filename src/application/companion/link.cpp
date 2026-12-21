@@ -544,6 +544,19 @@ void Link::abortSession(InstrumentUsb &usb) {
     ++statistics_.aborted;
 }
 
+#ifdef OPENOSC_GD32H737
+void Link::retime(uint32_t timerHz) {
+    uart_.timerClock(timerHz);
+    if (state_ != State::On) return;
+    // Re-evaluate the fastest exact rate. For an incompatible current
+    // rate, wait for the module's silence timeout before the next Link.
+    ceiling_ = PreferredSpeed;
+    best_ = 0;
+    speed_ = Speed::Untried;
+    if (!uart_.supports(uart_.baud())) peerMayBeFast_ = true;
+}
+#endif
+
 void Link::poll(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engine &engine) {
     pollWire(now, busWindow, usb, engine);
     // The parser can start a capture and revoke a transfer just armed. Keep it after the UART.
@@ -609,6 +622,9 @@ void Link::pollWire(uint32_t now, bool busWindow, InstrumentUsb &usb, scpi::Engi
         if (pending_ != Command{} || state_ == State::Debug || !engaged() || wakePending_ || inputAt_ != inputSize_) return;
     }
     revertAfterSilence(now);
+#ifdef OPENOSC_GD32H737
+    if (speed_ == Speed::Untried && peerMayBeFast_ && !uart_.supports(uart_.baud())) return;
+#endif
     if (state_ == State::Starting) {
         if (int32_t(now - deadline_) >= 0) launch(Command::Hello, reinterpret_cast<const uint8_t *>("OSC1"), 4, now);
     } else if (state_ == State::Stopping) launch(stopCommand_, nullptr, 0, now);
