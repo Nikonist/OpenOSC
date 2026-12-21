@@ -6,9 +6,9 @@ namespace openosc::plot {
 constexpr unsigned MaximumWidth = 320, MaximumHeight = 240, MaximumXYPoints = 640;
 constexpr int16_t Missing = -32768;
 constexpr uint16_t InfinitePersistence=65535;
-// Waterfall (GitHub #571): the FFT's history, one row per record. The values are stored and listed
-// in this order: a new view goes last.
-enum class Mode : uint8_t { Time, XY, Spectrum, SpectrumOverlay, Waterfall };
+// Waterfall (GitHub #571): the FFT's history, one row per record. Eye: the eye diagram (EyeOptions,
+// docs/EYE_DIAGRAM.md). The values are stored and listed in this order: a new view goes last.
+enum class Mode : uint8_t { Time, XY, Spectrum, SpectrumOverlay, Waterfall, Eye };
 enum class Style : uint8_t { Vectors, Points, Envelope };
 enum class Grid : uint8_t { Full, Major, Axes, None };
 enum class DelayLabel : uint8_t { Off, Auto, Always, Count };
@@ -109,6 +109,86 @@ struct MathView {
                removeDc == o.removeDc && scaleStep == o.scaleStep;
     }
 };
+// The eye diagram (docs/EYE_DIAGRAM.md): every bit of each record folded onto a window of one to
+// three unit intervals (UI) and counted per pixel. The clock that places the bits: Recovered from the
+// data's own edges (a software PLL), the other channel's Rising, Falling or both edges (SPI, I2S, DDR:
+// the data sampled on them), or Uart: each frame placed by its start bit at the bit rate.
+enum class EyeClock : uint8_t { Recovered, Rising, Falling, Both, Uart, Count };
+// A hexagon in the eye's opening that no trace should cross; the size it takes of the opening.
+enum class EyeMask : uint8_t { Off, Small, Medium, Large, Count };
+struct EyeOptions {
+    // The bit rates to choose from (Auto first) and the thresholds (Auto, then percent of the swing):
+    // Options keeps an index of each (packed()).
+    static constexpr uint32_t Rates[] = {0, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200, 230400, 250000, 460800, 500000,
+                                         921600, 1000000, 1500000, 2000000, 2500000, 3000000, 4000000, 5000000, 8000000, 10000000,
+                                         12000000, 12500000, 16000000, 20000000, 25000000, 30000000, 40000000, 50000000};
+    static constexpr unsigned RateCount = sizeof Rates / sizeof *Rates;
+    static constexpr uint8_t Thresholds[] = {0, 10, 20, 30, 40, 50, 60, 70, 80, 90};
+    static constexpr unsigned ThresholdCount = sizeof Thresholds;
+    static constexpr uint32_t MaximumBitRate = 50000000;
+    static constexpr uint8_t MinimumFrameBits = 7, MaximumFrameBits = 13, DefaultFrameBits = 10, MaximumWindow = 3;
+    static constexpr unsigned Histories = 3; // Infinite, then a half-life of 1 s or 5 s.
+    uint32_t bitRate = 0; // Bits per second, one of Rates; 0: Auto, from the record's own edges.
+    uint8_t channel = 0;  // The data input; the clock modes take the other.
+    EyeClock clock = EyeClock::Recovered;
+    uint8_t threshold = 0; // One of Thresholds: 0 Auto (halfway between the levels), else percent of the swing.
+    uint8_t window = 2;    // Unit intervals across the plot.
+    EyeMask mask = EyeMask::Off;
+    uint8_t frameBits = DefaultFrameBits; // Uart: start, data, parity and stop bits.
+    uint8_t history = 0;
+    static constexpr uint16_t halfLifeMs(uint8_t history) { return history == 1 ? 1000 : history == 2 ? 5000 : 0; }
+    static constexpr unsigned rateIndex(uint32_t rate) {
+        for (unsigned i = 0; i < RateCount; ++i) if (Rates[i] == rate) return i;
+        return RateCount;
+    }
+    // The listed rate nearest to `rate` (a UART decoder's own: 0 stays Auto).
+    static constexpr uint32_t nearestRate(uint32_t rate) {
+        uint32_t best = 0;
+        for (unsigned i = 1; i < RateCount; ++i) {
+            const uint32_t d = Rates[i] > rate ? Rates[i] - rate : rate - Rates[i], b = best > rate ? best - rate : rate - best;
+            if (rate && (best == 0 || d < b)) best = Rates[i];
+        }
+        return best;
+    }
+    static constexpr unsigned thresholdIndex(uint8_t percent) {
+        for (unsigned i = 0; i < ThresholdCount; ++i) if (Thresholds[i] == percent) return i;
+        return ThresholdCount;
+    }
+    bool clocked() const { return clock == EyeClock::Rising || clock == EyeClock::Falling || clock == EyeClock::Both; }
+    bool valid() const {
+        return rateIndex(bitRate) < RateCount && channel < 2 && clock < EyeClock::Count && thresholdIndex(threshold) < ThresholdCount &&
+               window >= 1 && window <= MaximumWindow && mask < EyeMask::Count && frameBits >= MinimumFrameBits &&
+               frameBits <= MaximumFrameBits && history < Histories;
+    }
+    // What the folded bits depend on: another of these starts the eye again. The mask and the history keep it.
+    bool sameFold(const EyeOptions &o) const {
+        return bitRate == o.bitRate && channel == o.channel && clock == o.clock && threshold == o.threshold && window == o.window &&
+               frameBits == o.frameBits;
+    }
+    bool operator==(const EyeOptions &o) const { return sameFold(o) && mask == o.mask && history == o.history; }
+    // Three bytes, all zero for the defaults (Options keeps them in its padding):
+    // [0] rate index (5 bits), channel (1), window code (2: 2, 1, 3 UI); [1] clock (3), mask (2), history (2);
+    // [2] threshold index (4), frame code (3: 10, 11, 12, 13, 7, 8, 9 bits).
+    struct Packed { uint8_t a = 0, b = 0, c = 0; };
+    Packed packed() const {
+        const unsigned w = window == 1 ? 1 : window == 3 ? 2 : 0, f = unsigned(frameBits + 7 - DefaultFrameBits) % 7;
+        return {uint8_t((rateIndex(bitRate) % RateCount) | (channel & 1) << 5 | w << 6),
+                uint8_t((unsigned(clock) & 7) | (unsigned(mask) & 3) << 3 | (history & 3) << 5),
+                uint8_t((thresholdIndex(threshold) % ThresholdCount) | f << 4)};
+    }
+    // False for bytes no EyeOptions packs (a hand-edited or corrupt value).
+    static bool unpack(Packed p, EyeOptions &out) {
+        const unsigned rate = p.a & 31, w = p.a >> 6, clock = p.b & 7, mask = p.b >> 3 & 3, history = p.b >> 5 & 3,
+                       threshold = p.c & 15, f = p.c >> 4 & 7;
+        if (rate >= RateCount || w > 2 || clock >= unsigned(EyeClock::Count) || history >= Histories || threshold >= ThresholdCount ||
+            f > 6 || (p.b & 0x80) || (p.c & 0x80))
+            return false;
+        out.bitRate = Rates[rate]; out.channel = uint8_t(p.a >> 5 & 1); out.window = uint8_t(w == 1 ? 1 : w == 2 ? 3 : 2);
+        out.clock = EyeClock(clock); out.mask = EyeMask(mask); out.history = uint8_t(history);
+        out.threshold = Thresholds[threshold]; out.frameBits = uint8_t((f + DefaultFrameBits - MinimumFrameBits) % 7 + MinimumFrameBits);
+        return true;
+    }
+};
 struct Options {
     Mode mode = Mode::Time;
     Style style = Style::Vectors;
@@ -117,9 +197,11 @@ struct Options {
     Reduction reduction = Reduction::Peak;
     Interpolation interpolation = Interpolation::Linear;
     DelayLabel delayLabel = DelayLabel::Auto;
+    uint8_t eyePacked0 = 0; // The eye diagram's settings (eye()): in the padding of three places, so Options keeps its size.
     ChannelOptions channels[2];
     CursorOptions cursors;
     scope::SpectrumOptions spectrum;
+    uint8_t eyePacked1 = 0;
     uint16_t zoom = 1, persistenceMs = 0;
     int32_t panPpb = 0; // Parts per billion of the record (PanFull: all of it).
     static constexpr int32_t PanFull = 1000000000;
@@ -131,6 +213,7 @@ struct Options {
     bool lockTrigger = true, showTrigger = true, showZero = true, glow = false, peakHold = false,
          showScale = true, showGeneratorDetails = true;
     bool triggerLinesOnFocus = false; // Restrict the dashed guides to F3, keeping the edge markers (#625).
+    uint8_t eyePacked2 = 0;
     // The time/div a held record is shown at: the next capture's, chosen in HOLD (issue #7), so the
     // held view shows what RUN will use. 0: the record's own. View only, never the record's metadata.
     uint64_t heldTimebaseNs = 0;
@@ -139,6 +222,17 @@ struct Options {
     bool squareGrid = false;
     CounterOptions counter;
     MathView mathView;
+    // The eye diagram's settings, unpacked (invalid bytes read as the defaults; valid() refuses them).
+    EyeOptions eye() const {
+        EyeOptions e;
+        EyeOptions::unpack({eyePacked0, eyePacked1, eyePacked2}, e);
+        return e;
+    }
+    void eye(const EyeOptions &e) {
+        const auto p = e.packed();
+        eyePacked0 = p.a; eyePacked1 = p.b; eyePacked2 = p.c;
+    }
+    bool eyeValid() const { EyeOptions e; return EyeOptions::unpack({eyePacked0, eyePacked1, eyePacked2}, e); }
     bool usesSquareGrid() const { return squareGrid; }
     bool showsSpectrum() const { return mode == Mode::Spectrum || mode == Mode::SpectrumOverlay || mode == Mode::Waterfall; }
     // A view of the FFT alone: no time traces, markers or time-domain history.

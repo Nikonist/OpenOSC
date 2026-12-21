@@ -5,6 +5,7 @@
 #include "openosc/ui/editors/scope_actions.hpp"
 #include "openosc/ui/editors/measurement_editor.hpp"
 #include "openosc/ui/scope/display_properties.hpp"
+#include <algorithm>
 
 namespace openosc {
 namespace {
@@ -285,7 +286,7 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
         view_.waveform().cursorLines(cursors); queuePlotSave(now);
         syncCursorFocus();
         if (cursors.time || cursors.voltage) {
-            if (shown.mode == plot::Mode::XY || shown.mode == plot::Mode::Waterfall) view_.notify(Tooltip::Unavailable, tr(TextId::MsgCursorsNeedAYTOrFft), now);
+            if (shown.mode == plot::Mode::XY || shown.mode == plot::Mode::Waterfall || shown.mode == plot::Mode::Eye) view_.notify(Tooltip::Unavailable, tr(TextId::MsgCursorsNeedAYTOrFft), now);
             else enterCursors(now); // The menu stays; the arrows move the cursors once it closes.
         }
         showScopeMenu();
@@ -318,6 +319,22 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
         sectionDirect_ = true; // Back returns to Analyze.
         pushScopeReturn();
         openPanel(Panel::Display, ui::DisplayProperties(plotControls_), plotControls_.index(plot::Controls::FftSource)); return;
+    case Actions::Eye:
+        preparePlotControls();
+        // Another view becomes the eye diagram at once, on the selected channel, its clock and rate from
+        // a UART or SPI decoder that is set up; in the eye its settings are edited as they are.
+        if (plotControls_.options.mode != plot::Mode::Eye) {
+            auto eye = plotControls_.options.eye();
+            eye.channel = uint8_t(plotControls_.enabled[selectedChannel_] ? selectedChannel_ : selectedChannel_ ^ 1);
+            eyeFromDecoder(eye);
+            plotControls_.options.eye(eye);
+            plotControls_.options.mode = plot::Mode::Eye;
+            if (!applyDisplay(plot::Controls::Count, now)) return;
+        }
+        plotControls_.open(plot::Controls::EyeClockSource);
+        sectionDirect_ = true; // Back returns to Analyze.
+        pushScopeReturn();
+        openPanel(Panel::Display, ui::DisplayProperties(plotControls_), plotControls_.index(plot::Controls::EyeClockSource)); return;
     case Actions::Measurements: pushScopeReturn(); openMeasurements(); return;
     case Actions::Display:
         preparePlotControls();
@@ -331,6 +348,25 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
     default:
         if (analyzeAction(action, now)) closePanel();
         return;
+    }
+}
+// The eye diagram's clock from the decoder (Analyze > Eye diagram): a UART line's input, bit rate and frame
+// (start, data, parity and stop bits); an SPI bus's data input and the clock edge it is sampled on (modes
+// 0 and 3: rising, 1 and 2: falling). Any other decoder, or none, leaves the eye's own settings.
+void ApplicationController::eyeFromDecoder(plot::EyeOptions &eye) const {
+    const auto &d = prefs_.scope.decoder;
+    if (!d.enabled) return;
+    using P = decoding::Protocol;
+    if ((d.protocol == P::Uart || d.protocol == P::Rs232) && !d.difference()) {
+        eye.channel = d.channel & 1;
+        eye.clock = plot::EyeClock::Uart;
+        eye.bitRate = plot::EyeOptions::nearestRate(d.uart.baud); // The listed rate nearest the decoder's.
+        const unsigned bits = 1 + d.uart.dataBits + (d.uart.parity ? 1 : 0) + (d.uart.stopHalfBits >= 4 ? 2 : 1);
+        eye.frameBits = uint8_t(std::clamp<unsigned>(bits, plot::EyeOptions::MinimumFrameBits, plot::EyeOptions::MaximumFrameBits));
+    } else if (d.protocol == P::Spi) {
+        eye.channel = uint8_t((d.spi.clockChannel & 1) ^ 1);
+        eye.clock = d.spi.mode == 1 || d.spi.mode == 2 ? plot::EyeClock::Falling : plot::EyeClock::Rising;
+        eye.bitRate = 0;
     }
 }
 // ANALYZE's action rows, from its keys and ANAL:ACT: false when refused (said) or not an action.

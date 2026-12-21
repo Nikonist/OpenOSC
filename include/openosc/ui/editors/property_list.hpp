@@ -21,6 +21,8 @@ public:
     // With an Arbitrary preview: the loaded waveform's codes (null: none), their count and revision.
     virtual const uint16_t *previewSamples(unsigned &points, uint32_t &revision) const { points = 0; revision = 0; return nullptr; }
     virtual unsigned count() const = 0;
+    // A thin line above the row, grouping the rows below it (not a row: the cursor never stops on it).
+    virtual bool separatorAbove(unsigned) const { return false; }
     virtual PropertyKind kind(unsigned row) const = 0;
     // The row's name: a localized text (whose shorter versions MenuRow may take), or Count when the
     // list builds it at run time in name(). By default name() writes nameId()'s text.

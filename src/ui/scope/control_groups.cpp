@@ -3,7 +3,7 @@
 
 namespace openosc::plot {
 namespace {
-constexpr uint8_t rows[][8] = {
+constexpr uint8_t rows[][9] = {
     {Controls::View, Controls::Channel, Controls::Visible, Controls::Invert, Controls::Gain, Controls::Position},
     {Controls::TraceStyle, Controls::SampleReduction, Controls::TraceInterpolation, Controls::Average, Controls::PeakHold,
      Controls::Glow},
@@ -16,11 +16,14 @@ constexpr uint8_t rows[][8] = {
      Controls::CursorBX, Controls::CursorAY, Controls::CursorBY, Controls::PairedCursors},
     {Controls::Persistence, Controls::Channel, Controls::Reference, Controls::Clear},
     {Controls::CounterSource, Controls::CounterAverage, Controls::CounterDecimals, Controls::CounterPpm, Controls::CounterEstimate,
-     Controls::CounterTimed}
+     Controls::CounterTimed},
+    {Controls::EyeChannel, Controls::EyeClockSource, Controls::EyeBitRate, Controls::EyeThreshold, Controls::EyeWindow,
+     Controls::EyeMask, Controls::EyeFrame, Controls::EyeHistory, Controls::Clear}
 };
-constexpr unsigned counts[] = {6, 6, 4, 2, 5, 7, 8, 4, 6};
+constexpr unsigned counts[] = {6, 6, 4, 2, 5, 7, 8, 4, 6, 9};
 constexpr TextId names[] = {TextId::ControlsView, TextId::ControlsTrace, TextId::ControlsGrid, TextId::Count, TextId::ScopeZoomAndPan,
-                            TextId::AnalyzeSpectrumSettings, TextId::ShortcutCursorSettings, TextId::ControlsHistory, TextId::ControlsCounter};
+                            TextId::AnalyzeSpectrumSettings, TextId::ShortcutCursorSettings, TextId::ControlsHistory, TextId::ControlsCounter,
+                            TextId::EyeSettings};
 static_assert(sizeof counts / sizeof *counts == unsigned(Controls::Group::Count) && sizeof names / sizeof *names == unsigned(Controls::Group::Count));
 }
 TextId Controls::groupId(unsigned g) { return g < unsigned(Group::Count) ? names[g] : TextId::Count; }

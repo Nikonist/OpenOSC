@@ -1864,6 +1864,57 @@
     "scope_analog_zero_hint": "Hardware-Nullpunkt des Eingangs. Verschiebt den ADC-Bereich für neue Erfassungen.",
     "scope_analog_zero_hint_held": "Hardware-Nullpunkt des Eingangs. Gilt nach RUN.",
     "scope_digital_offset_hint": "Verschiebt nur die gezeichnete Kurve. Aufzeichnung und Trigger bleiben.",
-    "msg_check_fat_recovery": "Nur Lesen. Check FAT in Recovery starten"
-  }
+    "msg_check_fat_recovery": "Nur Lesen. Check FAT in Recovery starten",
+        "controls_eye": "Auge",
+        "eye_settings": "Augendiagramm",
+        "eye_data": "Dateneingang",
+        "eye_clock": "Takt",
+        "eye_recovered": "Rückgewonnen",
+        "eye_clock_rising": "CH{channel} steigend",
+        "eye_clock_falling": "CH{channel} fallend",
+        "eye_clock_both": {
+            "full": "CH{channel} beide Flanken",
+            "short": "CH{channel} beide"
+        },
+        "eye_bit_rate": "Bitrate",
+        "eye_threshold": "Schwelle",
+        "eye_window": "Fenster",
+        "eye_mask": "Maske",
+        "eye_mask_small": "Klein",
+        "eye_mask_medium": "Mittel",
+        "eye_mask_large": "Groß",
+        "eye_frame": "UART-Rahmen",
+        "eye_frame_bits": "{bits} Bit",
+        "eye_waiting": "Warte auf Aufzeichnung",
+        "eye_no_signal": "Kein Signal an CH{channel}",
+        "eye_few_bits": {
+            "full": "Zu wenige Bits: mehr Zeit/div",
+            "short": "Zu wenige Bits"
+        },
+        "eye_no_clock": "Kein Takt an CH{channel}",
+        "eye_undersampled": {
+            "full": "Zu wenige Abtastwerte pro Bit: weniger Zeit/div",
+            "short": "Zu wenige Abtastwerte"
+        },
+        "eye_unstable": {
+            "full": "Kein Lock: Bitrate einstellen",
+            "short": "Kein Lock"
+        },
+        "eye_phase_gaps": {
+            "full": "Wenige Phasen abgetastet: Zeit/div ändern",
+            "short": "Wenige Phasen"
+        },
+        "eye_few_samples": "Wenige Abtastwerte pro Bit",
+        "eye_bandwidth": {
+            "full": "Über der Eingangsbandbreite",
+            "short": "Über Bandbreite"
+        },
+        "eye_pass": "OK",
+        "eye_fail": "FEHLER",
+        "analyze_protocol_decoder": "Protokolldecoder",
+        "eye_fast_edges": {
+            "full": "Flanken schneller als die Abtastung: weniger Zeit/div",
+            "short": "Flanken schneller als Abtastung"
+        }
+    }
 }

@@ -59,6 +59,8 @@ bool Model::configure(const Options &options) {
             clearHistory();
         }
     }
+    if (options_.mode == Mode::Eye && options.mode == Mode::Eye && options_.eye().mask != options.eye().mask)
+        eye().clearMaskCount(); // Another mask: its hits count from now on.
     if (options_.peakHold != options.peakHold)
         for (auto &trace : storage_.peaks)
             trace.enabled = false;
@@ -188,6 +190,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     if (fresh && held_) prepareSingle(); // A record taken while held (Single) has no stream behind it.
     bool success = true;
     if (options_.mode == Mode::XY) success = projectXY(frame);
+    else if (options_.mode == Mode::Eye) success = projectEye(frame, fresh, now);
     else if (storage_.persistence.phosphor()) success = projectPhosphor(frame, fresh, now, cache);
     else if (!options_.spectrumOnly()) success = projectTime(frame, fresh, now, cache);
     if (options_.showsSpectrum())
@@ -206,7 +209,17 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     valid_ = true;
     return true;
 }
+bool Model::projectEye(const scope::FrameView &frame, bool fresh, uint32_t now) {
+    // A record is folded once: a repaint, a held record or another projection of it adds nothing, except
+    // into an empty eye (cleared by a change while the record is shown). The FFT's input buffer is the
+    // rate estimate's scratch: this view has no FFT.
+    auto history = eye();
+    if (fresh || history.empty())
+        history.add(frame, options_.eye(), axes_, viewport_.width, viewport_.height, spectrum_.real, now);
+    return true;
+}
 bool Model::agePersistence(uint32_t now) {
+    if (options_.mode == Mode::Eye) return !held_ && eye().age(now, options_.eye().history);
     auto &p = storage_.persistence;
     bool changed = p.advance(now, options_.persistenceMs);
     if (!held_) {

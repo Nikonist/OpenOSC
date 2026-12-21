@@ -7,7 +7,7 @@
 
 namespace openosc::plot {
 bool Options::valid() const {
-    if (unsigned(mode) > unsigned(Mode::Waterfall) || unsigned(style) > 2 || unsigned(grid) > 3 || unsigned(math) > 2 || !spectrum.valid() || !counter.valid() ||
+    if (unsigned(mode) > unsigned(Mode::Eye) || !eyeValid() || unsigned(style) > 2 || unsigned(grid) > 3 || unsigned(math) > 2 || !spectrum.valid() || !counter.valid() ||
         unsigned(reduction)>2 || unsigned(interpolation)>2 || delayLabel >= DelayLabel::Count || !zoom || !zoomOut ||
         zoom > MaximumZoom || panPpb < -PanFull || panPpb > PanFull ||
         (persistenceMs > 10000 && persistenceMs!=InfinitePersistence) ||
@@ -48,7 +48,8 @@ bool Options::sameTransform(const Options &b) const {
     if (mode != b.mode || zoom != b.zoom || zoomOut != b.zoomOut || panPpb != b.panPpb || heldTimebaseNs != b.heldTimebaseNs ||
         lockTrigger != b.lockTrigger || centerHeldTrigger != b.centerHeldTrigger || usesSquareGrid() != b.usesSquareGrid() ||
         averaging != b.averaging || math != b.math || !(mathView == b.mathView) ||
-        reduction != b.reduction || interpolation != b.interpolation || !spectrum.same(b.spectrum))
+        reduction != b.reduction || interpolation != b.interpolation || !spectrum.same(b.spectrum) ||
+        (mode == Mode::Eye && !eye().sameFold(b.eye())))
         return false;
     for (unsigned i = 0; i < 2; ++i) {
         const auto &x = channels[i];

@@ -1,4 +1,5 @@
 #include "openosc/ui/components/scope_footer.hpp"
+#include "openosc/data/decimal.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/counter_estimate.hpp"
 #include "openosc/ui/scope/display_scale.hpp"
@@ -55,6 +56,7 @@ void ScopeFooter::frame(const plot::Model &model) {
     model_ = &model;
     // Readout cells change with a result; the scales and the spectrum with every frame.
     if (!replan() && !first && pages_.count() && pages_.kind() == FooterPages::Kind::Readouts) return;
+    // The eye's pages change with every record it folds, like the spectrum's.
     paint();
 }
 void ScopeFooter::readouts(const scope::ReadoutResult &result, const ReadoutState &state) {
@@ -77,13 +79,14 @@ void ScopeFooter::nextPage() {
 }
 bool ScopeFooter::replan() {
     bool enabled[2] = {true, true};
-    bool spectrum = false, scales = false;
+    bool spectrum = false, scales = false, eye = false;
     if (model_) {
         for (unsigned c = 0; c < 2; ++c) enabled[c] = model_->metadata().channels[c].enabled;
         spectrum = model_->options().spectrumOnly();
         scales = model_->options().showScale;
+        eye = model_->options().mode == plot::Mode::Eye;
     } else if (countersValid_) for (unsigned c = 0; c < 2; ++c) enabled[c] = counters_.enabled & (1U << c);
-    return pages_.plan(selection_, enabled, spectrum, scales);
+    return pages_.plan(selection_, enabled, spectrum, scales, eye);
 }
 bool ScopeFooter::enabled(unsigned channel) const {
     return model_ ? model_->metadata().channels[channel].enabled : !countersValid_ || (counters_.enabled & (1U << channel));
@@ -116,6 +119,7 @@ void ScopeFooter::paint() {
     case FooterPages::Kind::Readouts: readoutPage(); break;
     case FooterPages::Kind::Scales: scalesPage(); break;
     case FooterPages::Kind::Spectrum: spectrumPage(); break;
+    case FooterPages::Kind::Eye: eyePage(); break;
     }
     for (auto &panel : panels_) panel.commit(count != 0);
     // A dot per page, the one on show bright; none when there is only one.
@@ -234,5 +238,76 @@ void ScopeFooter::spectrumPage() {
     panels_[0].add(0, text, color);
     ReadoutText::fit("", true, (model_->spectrumFrequency(1000) - model_->spectrumFrequency(0)) / 10, "Hz", Layout::TextWidth, text, sizeof text, "/div");
     panels_[1].add(0, text, neutral());
+}
+} // namespace openosc::ui
+namespace openosc::ui {
+// The eye diagram's measurements (docs/EYE_DIAGRAM.md), two to a panel: the first page the eye's height
+// and width, then its jitter and Q (or the clock modes' setup and hold); the second the edge times, then
+// where the edges cross and the UART line's rate against the one set (or the jitter's peak-to-peak).
+void ScopeFooter::eyePage() {
+    if (!model_) return;
+    const auto options = model_->options().eye();
+    const auto r = model_->eyeResult();
+    const unsigned data = options.channel & 1;
+    const auto &channel = model_->metadata().channels[data];
+    double perCode = 0, zero = 0, one = 0;
+    if (channel.volts(0, zero) && channel.volts(1, one)) perCode = one - zero;
+    const uint32_t dataColor = channelColor(data), other = options.clocked() ? channelColor(data ^ 1) : neutral();
+    // No float printf in the firmware (newlib-nano): numbers go through Format and Decimal. Edges faster than
+    // the sampling (EyeResult::edgesUnresolved): jitter and edge times are at most ("<"), the width at least (">").
+    struct Cell { const char *tag; char value[20]; };
+    Cell cells[2][2] = {};
+    const char *most = r.edgesUnresolved ? "<" : "", *least = r.edgesUnresolved ? ">" : "";
+    const auto none = [](char *v, size_t n) { std::snprintf(v, n, "--"); };
+    const auto quantity = [&](char *v, size_t n, bool valid, double value, const char *unit, const char *mark = "") {
+        if (!valid) { none(v, n); return; }
+        char number[18];
+        plot::Format::quantity(value, unit, number, sizeof number, 3);
+        std::snprintf(v, n, "%s%s", mark, number);
+    };
+    const auto fixed = [&](char *v, size_t n, bool valid, double value, unsigned decimals, const char *prefix, const char *suffix) {
+        char number[16];
+        if (!valid || !Decimal::fixed(value, decimals, number, sizeof number)) { none(v, n); return; }
+        std::snprintf(v, n, "%s%s%s", prefix, number, suffix);
+    };
+    const bool levels = r.levels && perCode > 0;
+    if (pages_.eyePage() == 0) {
+        cells[0][0].tag = "H"; quantity(cells[0][0].value, 20, levels, r.height * perCode, "V");
+        cells[0][1].tag = "W"; fixed(cells[0][1].value, 20, r.timing, r.widthUi, 2, least, "UI");
+        if (options.clocked()) {
+            cells[1][0].tag = "tsu"; quantity(cells[1][0].value, 20, r.setupHold, r.setup, "s");
+            cells[1][1].tag = "th"; quantity(cells[1][1].value, 20, r.setupHold, r.hold, "s");
+        } else {
+            cells[1][0].tag = "J"; quantity(cells[1][0].value, 20, r.timing, r.jitterRms, "s", most);
+            cells[1][1].tag = "Q";
+            if (r.levels && r.q >= 99.5) std::snprintf(cells[1][1].value, 20, ">99");
+            else fixed(cells[1][1].value, 20, r.levels, r.q, 1, "", "");
+        }
+    } else {
+        cells[0][0].tag = "tr"; quantity(cells[0][0].value, 20, r.rise, r.riseTime, "s", most);
+        cells[0][1].tag = "tf"; quantity(cells[0][1].value, 20, r.fall, r.fallTime, "s", most);
+        cells[1][0].tag = "X"; fixed(cells[1][0].value, 20, r.crossing, r.crossingPercent, 0, "", "%");
+        if (options.clock == plot::EyeClock::Uart && options.bitRate) {
+            cells[1][1].tag = "Baud"; fixed(cells[1][1].value, 20, r.baud, r.baudErrorPercent, 2, r.baudErrorPercent > 0 ? "+" : "", "%");
+        } else if (options.clocked()) {
+            cells[1][1].tag = "J"; quantity(cells[1][1].value, 20, r.timing, r.jitterRms, "s", most);
+        } else {
+            cells[1][1].tag = "Jpp"; quantity(cells[1][1].value, 20, r.timing, r.jitterPp, "s", most);
+        }
+    }
+    for (unsigned p = 0; p < 2; ++p) {
+        const uint32_t color = p ? other : dataColor;
+        look(p, &color);
+        const uint32_t tag = light(theme_->background) ? color : mix(color, theme_->background, Tag);
+        for (unsigned k = 0; k < 2; ++k) {
+            constexpr int Gap = 3; // Between a tag and its value, as the readouts keep it.
+            const char *label = cells[p][k].tag;
+            const int x = int(k) * Layout::CellWidth;
+            const bool narrow = Elements::textWidth(label, 12) + Gap + Elements::textWidth(cells[p][k].value, 12) > Layout::CellWidth - Layout::CellGap;
+            const unsigned size = narrow ? 11 : 12;
+            panels_[p].add(x, label, tag, size);
+            panels_[p].add(x + Elements::textWidth(label, size) + Gap, cells[p][k].value, color, size);
+        }
+    }
 }
 } // namespace openosc::ui
