@@ -252,6 +252,10 @@ struct Options {
     bool sameTransform(const Options &other) const;
     // The waterfall's rows stay valid: the same transform, scale and shown bins (GitHub #571).
     bool sameWaterfall(const Options &other) const;
+    // The eye diagram's counts stay valid: its fold and what places a code on a row (a channel's gain,
+    // position, inversion and held scale, the plot's grid). Zoom, pan, the held time/div, the FFT, the
+    // trace looks and the persistence do not take part in it.
+    bool sameEye(const Options &other) const;
     // What HOLD may change to explore one record; a new capture starts from `saved` again.
     void restoreHeldView(const Options &saved);
 };

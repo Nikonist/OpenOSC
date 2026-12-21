@@ -44,12 +44,23 @@ void Options::restoreHeldView(const Options &saved) {
 bool Options::sameWaterfall(const Options &b) const {
     return mode == b.mode && zoom == b.zoom && panPpb == b.panPpb && usesSquareGrid() == b.usesSquareGrid() && spectrum.same(b.spectrum);
 }
+bool Options::sameEye(const Options &b) const {
+    if (mode != Mode::Eye || b.mode != Mode::Eye || usesSquareGrid() != b.usesSquareGrid() || !eye().sameFold(b.eye()))
+        return false;
+    for (unsigned i = 0; i < 2; ++i) {
+        const auto &x = channels[i];
+        const auto &y = b.channels[i];
+        if (x.positionPermille != y.positionPermille || x.gainPercent != y.gainPercent || x.invert != y.invert ||
+            x.visible != y.visible || x.heldMillivoltsAtTip != y.heldMillivoltsAtTip)
+            return false;
+    }
+    return true;
+}
 bool Options::sameTransform(const Options &b) const {
     if (mode != b.mode || zoom != b.zoom || zoomOut != b.zoomOut || panPpb != b.panPpb || heldTimebaseNs != b.heldTimebaseNs ||
         lockTrigger != b.lockTrigger || centerHeldTrigger != b.centerHeldTrigger || usesSquareGrid() != b.usesSquareGrid() ||
         averaging != b.averaging || math != b.math || !(mathView == b.mathView) ||
-        reduction != b.reduction || interpolation != b.interpolation || !spectrum.same(b.spectrum) ||
-        (mode == Mode::Eye && !eye().sameFold(b.eye())))
+        reduction != b.reduction || interpolation != b.interpolation || !spectrum.same(b.spectrum))
         return false;
     for (unsigned i = 0; i < 2; ++i) {
         const auto &x = channels[i];

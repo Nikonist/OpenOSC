@@ -827,6 +827,39 @@ bool eyeView(ApplicationView &view, lv_display_t *display, const Theme &theme, c
     if (capture(5, false) != 1) fail("another threshold kept the old fold");
     widget.clearHistory();
     if (!model.eye().empty() || capture(6, false) != 1) fail("Clear kept the eye");
+    // Panning, another FFT window or a Y-T persistence kept in the settings leave what the eye counted.
+    options.panPpb = 250000000;
+    options.spectrum.window = scope::SpectrumWindow::Blackman;
+    options.persistenceMs = plot::InfinitePersistence;
+    widget.configure(options);
+    if (model.eye().records() != 1) fail("panning, the FFT or the persistence cleared the eye");
+    // A Y-T record's traces, still enabled when the view becomes the eye, draw no trail into its counts.
+    options.mode = plot::Mode::Time;
+    widget.configure(options);
+    capture(7, false);
+    options.mode = plot::Mode::Eye;
+    widget.configure(options);
+    if (capture(8, false) != 1 || capture(9, false) != 2 || model.storage().persistence.hasPixels())
+        fail("a Y-T trail was drawn into the eye's bitmap");
+    // Roll: a snapshot overlapping the one folded last adds nothing; one past its end, or a new Roll
+    // history, folds; without a phase only an empty eye takes one.
+    const uint32_t points = m.samples;
+    m.rolling = true;
+    m.triggered = false;
+    m.rollPhase = 0;
+    if (capture(10, false) != 1) fail("the first Roll snapshot did not start a new eye");
+    m.rollPhase = points / 2;
+    if (capture(11, false) != 1) fail("an overlapping Roll snapshot was folded again");
+    m.rollPhase = points;
+    if (capture(12, false) != 2) fail("a Roll snapshot past the last one was not folded");
+    m.rollPhase = 0;
+    if (capture(13, false) != 3) fail("a new Roll history was not folded");
+    m.rollPhase = scope::FrameMetadata::NoRollPhase;
+    if (capture(14, false) != 3) fail("a Roll snapshot without a phase was folded into a full eye");
+    m = record.metadata;
+    options.panPpb = 0;
+    options.spectrum.window = plot::Options{}.spectrum.window;
+    options.persistenceMs = 0;
     options.mode = plot::Mode::Time;
     widget.configure(options);
     const auto &bitmap = model.storage().persistence;
@@ -840,7 +873,7 @@ bool eyeView(ApplicationView &view, lv_display_t *display, const Theme &theme, c
         controls.value(controls.row(i), value, sizeof value);
         if (!value[0] && controls.row(i) != plot::Controls::Clear) fail("an eye row has no value");
     }
-    if (ok) std::puts("Eye: a fold a record, HOLD, palette, footer pages, mask, clears on its fold, Y-T clean, its page");
+    if (ok) std::puts("Eye: a fold a record, HOLD, palette, footer pages, mask, clears on its fold, keeps on pan/FFT/persistence, no Y-T trail, Roll once, Y-T clean, its page");
     return ok;
 }
 

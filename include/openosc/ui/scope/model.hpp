@@ -195,6 +195,7 @@ private:
     uint32_t heldAt_ = 0;
     AdaptiveChoice adaptive_[2]; // Reduction::Adaptive, per input channel (GitHub #215).
     scope::TriggerEdge densityEdge_; // The last live triggered record's: a new definition clears the density.
+    struct EyeRoll { uint64_t start = 0, end = 0; } eyeRoll_; // The Roll points the eye folded last (projectEye).
 };
 Storage &applicationStorage();
 scope::SpectrumStorage &applicationSpectrum();

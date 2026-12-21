@@ -112,9 +112,9 @@ void Painter::eye() {
         break;
     }
     int x = 3;
-    if (result.mask && planes.data && result.status != EyeStatus::Waiting) { // PASS or FAIL and the hits.
+    if (result.maskTested && planes.data && result.status == EyeStatus::Locked) { // PASS or FAIL and the hits.
         char verdict[32];
-        const auto hits = long(result.maskHits + 0.5);
+        const auto hits = long(std::min(result.maskHits + 0.5, 2147483647.0));
         if (hits) std::snprintf(verdict, sizeof verdict, "%s %ld", tr(TextId::EyeFail), hits);
         else std::snprintf(verdict, sizeof verdict, "%s", tr(TextId::EyePass));
         constexpr uint32_t Pass = 0x16a34a, Fail = 0xdc2626;

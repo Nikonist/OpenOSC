@@ -318,10 +318,26 @@ void test_masks_count_traces_through_the_opening() {
     TEST_ASSERT_TRUE(rgt > l);
     std::memset(bytes, 0, sizeof bytes);
     Signal bad; bad.rate = 20e6; bad.rise = 30e-9; bad.rj = 3e-9; bad.noise = 8; bad.bits = 8000; // A closing eye.
-    e = fold(eye, Record(synthesize(bad, 65536), nullptr, bad.fs), o, 2);
+    const Record r(synthesize(bad, 65536), nullptr, bad.fs);
+    e = fold(eye, r, o, 2);
     TEST_ASSERT_TRUE(e.maskFailed());
-    eye.clearMaskCount();
+    const unsigned count = eye.records();
+    eye.changeMask(EyeMask::Small, r.axes[0]);
     TEST_ASSERT_EQUAL_FLOAT(0, eye.result().maskHits);
+    TEST_ASSERT_FALSE(eye.result().maskTested);
+    TEST_ASSERT_TRUE(eye.maskCorners(x, y));
+    const int top = y[1], bottom = y[4];
+    Axis inverted = r.axes[0];
+    inverted.factor = -inverted.factor;
+    eye.changeMask(EyeMask::Small, inverted);
+    TEST_ASSERT_TRUE(eye.maskCorners(x, y));
+    TEST_ASSERT_TRUE(y[1] > y[4] && top < bottom);
+    TEST_ASSERT_TRUE(eye.maskSpan(unsigned(y[1]), l, rgt));
+    TEST_ASSERT_EQUAL_INT(x[2] - x[1], rgt - l);
+    eye.changeMask(EyeMask::Off, inverted);
+    TEST_ASSERT_FALSE(eye.maskCorners(x, y));
+    TEST_ASSERT_FALSE(eye.result().mask);
+    TEST_ASSERT_EQUAL_UINT(count, eye.records());
 }
 void test_the_history_fades_and_the_counts_stay_in_range() {
     std::memset(bytes, 0, sizeof bytes);
@@ -342,6 +358,92 @@ void test_the_history_fades_and_the_counts_stay_in_range() {
     TEST_ASSERT_FLOAT_WITHIN(uis * 0.01, uis / 2, eye.result().uis);
     eye.clear();
     TEST_ASSERT_TRUE(eye.empty());
+}
+void test_extreme_thresholds_and_expired_timing() {
+    std::vector<int16_t> data(8193);
+    for (unsigned i = 0; i < data.size(); ++i) data[i] = (i / 16) & 1 ? 60 : -60;
+    const Record r(data, nullptr, 16e6);
+    EyeHistory eye(bytes, sizeof bytes);
+    EyeOptions o;
+    for (uint8_t threshold : {10, 90}) {
+        eye.clear();
+        o.threshold = threshold;
+        const auto result = fold(eye, r, o);
+        TEST_ASSERT_EQUAL(EyeStatus::Locked, result.status);
+        TEST_ASSERT_TRUE(result.timing);
+        TEST_ASSERT_FLOAT_WITHIN(200, 1e6, result.bitRate);
+        TEST_ASSERT_TRUE(eye.age(2000, 1));
+        const auto aged = eye.result();
+        TEST_ASSERT_FALSE(aged.timing);
+        TEST_ASSERT_TRUE(std::isfinite(aged.jitterPp) && std::isfinite(aged.widthUi));
+    }
+}
+void test_uart_idle_before_the_fold_and_slow_start_bits() {
+    for (unsigned period : {16U, 256U}) {
+        const unsigned idle = 72000;
+        std::vector<int16_t> data(idle + 96 * period, 60);
+        for (unsigned i = idle; i < data.size(); ++i) {
+            const unsigned n = (i - idle) / period % 16;
+            if (n < 9 && !(n & 1)) data[i] = -60;
+        }
+        const Record r(data, nullptr, 1e6 * period);
+        EyeOptions o;
+        o.clock = EyeClock::Uart;
+        o.bitRate = 1000000;
+        EyeHistory eye(bytes, sizeof bytes);
+        eye.clear();
+        const auto result = fold(eye, r, o);
+        TEST_ASSERT_EQUAL(EyeStatus::Locked, result.status);
+        TEST_ASSERT_TRUE(result.baud && result.levels && result.timing);
+        TEST_ASSERT_FLOAT_WITHIN(0.01, 0, result.baudErrorPercent);
+        TEST_ASSERT_TRUE(lit(eye) > 200);
+    }
+}
+void test_clock_pair_order_nyquist_and_packed_fade_tails() {
+    std::vector<int16_t> clock(8195), data(clock.size());
+    for (unsigned i = 0; i < clock.size(); ++i) {
+        clock[i] = (i & 1) ? 64 : -64;
+        data[i] = (i / 8) & 1 ? -50 : 50;
+    }
+    const Record r(clock, &data, 40e6);
+    EyeOptions o;
+    o.channel = 1;
+    o.clock = EyeClock::Falling;
+    o.window = 1;
+    // An unaligned buffer, odd width and odd row count exercise both partial words.
+    constexpr unsigned width = 297, height = 191;
+    const size_t size = EyeHistory::bytesFor(width, EyeHistory::rows(height));
+    std::vector<uint8_t> storage(size + 2, 0);
+    storage.front() = storage.back() = 0xa5;
+    EyeHistory eye(storage.data() + 1, size);
+    TEST_ASSERT_EQUAL(EyeStatus::Waiting, eye.add(r.view(), o, r.axes, 1, height, scratch, 0));
+    TEST_ASSERT_EQUAL(EyeStatus::Locked, eye.add(r.view(), o, r.axes, width, height, scratch, 0));
+    TEST_ASSERT_FLOAT_WITHIN(1, 20e6, eye.result().bitRate);
+    TEST_ASSERT_TRUE(eye.hasClockTrace());
+    TEST_ASSERT_TRUE(lit(eye) > 0);
+    const auto plane = eye.planes();
+    const unsigned pixels = plane.width * plane.height;
+    auto *levels = const_cast<uint8_t *>(plane.data);
+    auto *clocks = const_cast<uint8_t *>(plane.clock);
+    for (unsigned i = 0; i < (pixels + 1) / 2; ++i) levels[i] = uint8_t(i);
+    for (unsigned i = 0; i < (pixels + 3) / 4; ++i) clocks[i] = uint8_t(i);
+    unsigned elapsed = 0;
+    for (unsigned steps : {1U, 2U, 16U}) {
+        elapsed += steps;
+        TEST_ASSERT_TRUE(eye.age(1000 * elapsed, 1));
+        for (unsigned i = 0; i < (pixels + 1) / 2; ++i) {
+            const auto decay = [elapsed](int n) { return std::max(0, n - int(elapsed)); };
+            TEST_ASSERT_EQUAL_UINT8(decay(i & 15) | (decay((i >> 4) & 15) << 4), levels[i]);
+        }
+        for (unsigned i = 0; i < (pixels + 3) / 4; ++i) {
+            unsigned expected = 0;
+            for (unsigned j = 0; j < 8; j += 2)
+                expected |= unsigned(std::max(0, int((i >> j) & 3) - int(elapsed))) << j;
+            TEST_ASSERT_EQUAL_UINT8(expected, clocks[i]);
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT8(0xa5, storage.front());
+    TEST_ASSERT_EQUAL_UINT8(0xa5, storage.back());
 }
 void test_window_and_clock_place_the_opening() {
     EyeOptions o;
@@ -392,6 +494,9 @@ int main(int, char **) {
     RUN_TEST(test_uart_frames_and_the_line_rate_against_the_one_set);
     RUN_TEST(test_masks_count_traces_through_the_opening);
     RUN_TEST(test_the_history_fades_and_the_counts_stay_in_range);
+    RUN_TEST(test_extreme_thresholds_and_expired_timing);
+    RUN_TEST(test_uart_idle_before_the_fold_and_slow_start_bits);
+    RUN_TEST(test_clock_pair_order_nyquist_and_packed_fade_tails);
     RUN_TEST(test_window_and_clock_place_the_opening);
     RUN_TEST(test_options_pack_into_three_bytes_and_keep_their_size);
     return UNITY_END();

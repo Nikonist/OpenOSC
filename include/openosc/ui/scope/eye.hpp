@@ -56,17 +56,17 @@ struct EyeResult {
     bool baud = false;          // Uart with a bit rate set: how far the line's own rate is from it.
     double baudErrorPercent = 0;
     bool mask = false;          // A mask is on: the traces that crossed it (pixel visits) and the bits it saw.
+    bool maskTested = false; // At least one record folded since changing the mask.
     double maskHits = 0;
-    bool maskFailed() const { return mask && maskHits > 0; }
+    bool maskFailed() const { return maskTested && maskHits >= 0.5; }
 };
 class EyeHistory {
 public:
     static constexpr unsigned DataLevels = 16, ClockLevels = 4;
     static constexpr unsigned StripHeight = 16;      // The scale strip below the eye, when there is room.
     static constexpr unsigned Coverage = 64;         // Phase bins the gaps check uses.
-    // Per record: the samples read for the statistics (every stride-th of a slow signal's, about 20 a
-    // unit interval), and the unit intervals of them drawn into the plane, which costs the most. The rest
-    // of a long record is skipped: the eye fills over the records.
+    // Bound the fold in strides (one sample or about 1/20 of a slow bit) and the drawing
+    // in unit intervals. Keep full-rate samples within a stride for edge timing.
     static constexpr unsigned SampleBudget = 65536, DrawBudget = 1024;
     static constexpr unsigned ScratchCount = 2048;   // Edge intervals the rate estimate reads (the caller's floats).
     static constexpr double BandwidthHz = 50e6;      // ZT703S/ZT706S analog input bandwidth.
@@ -99,7 +99,7 @@ public:
     // EyeOptions::history: halves every count and statistic once each half-life. True when it did.
     bool age(uint32_t now, uint8_t history);
     void clear();
-    void clearMaskCount(); // Another mask: its hits count again from now on.
+    void changeMask(EyeMask mask, const Axis &axis); // Reposition even on HOLD and start counting again.
     EyeResult result() const;
     // The planes as a painter reads them: one unit interval `width` columns wide, which the window
     // repeats (column(x) of the plot's column x, over its first `shown` columns); a pixel's levels
@@ -139,9 +139,10 @@ public:
     int thresholdRow() const;
     int edgeColumn() const;
 
-    struct Header; // The statistics and the mask's rows, at the start of the bytes (eye.cpp).
+    struct Header; // The statistics at the start of the bytes (eye.cpp).
 
 private:
+    void placeMask(Header &header, EyeMask mask, const Axis &axis);
     bool load(Header &header) const;
     void store(const Header &header);
     uint8_t *data(const Header &header);

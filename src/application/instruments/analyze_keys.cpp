@@ -360,7 +360,11 @@ void ApplicationController::eyeFromDecoder(plot::EyeOptions &eye) const {
     if ((d.protocol == P::Uart || d.protocol == P::Rs232) && !d.difference()) {
         eye.channel = d.channel & 1;
         eye.clock = plot::EyeClock::Uart;
-        eye.bitRate = plot::EyeOptions::nearestRate(d.uart.baud); // The listed rate nearest the decoder's.
+        // The listed rate nearest the decoder's when within 3 % of it (a UART's tolerance); else Auto, which
+        // measures the line (300 Bd, an unlisted rate).
+        const uint32_t nearest = plot::EyeOptions::nearestRate(d.uart.baud);
+        const uint32_t apart = nearest > d.uart.baud ? nearest - d.uart.baud : d.uart.baud - nearest;
+        eye.bitRate = uint64_t(apart) * 100 <= uint64_t(d.uart.baud) * 3 ? nearest : 0;
         const unsigned bits = 1 + d.uart.dataBits + (d.uart.parity ? 1 : 0) + (d.uart.stopHalfBits >= 4 ? 2 : 1);
         eye.frameBits = uint8_t(std::clamp<unsigned>(bits, plot::EyeOptions::MinimumFrameBits, plot::EyeOptions::MaximumFrameBits));
     } else if (d.protocol == P::Spi) {

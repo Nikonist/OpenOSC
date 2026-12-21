@@ -12,7 +12,7 @@ floor and no bit-error-rate extrapolation. See [Limits](#limits).
 
 * **Analyze > Eye diagram** switches the Scope to the eye on the selected channel and opens its settings.
   When the protocol decoder is set up, the eye takes its clock from it: UART or RS-232 gives the UART
-  clock at the decoder's baud rate (the nearest listed rate) and frame. SPI gives the data input and
+  clock and frame. It selects the nearest listed rate within 3% of the decoder's rate, or Auto. SPI gives the data input and
   the clock edge its mode samples on (modes 0 and 3 rising, modes 1 and 2 falling).
 * **Display > View > Eye** switches the view with the settings it had. **Display > Eye diagram** opens
   its page.
@@ -33,8 +33,9 @@ floor and no bit-error-rate extrapolation. See [Limits](#limits).
 | Clear | | Starts the eye again (also Display > History > Clear). |
 
 The eye also starts again when the data input, clock, bit rate, threshold, window or frame changes, and
-on any change of V/div, position, sample rate, record length or channel. A new mask keeps the eye and
-counts its hits from then on.
+on any change of V/div, position, sample rate, record length or channel. Pan, zoom, FFT settings and Y-T persistence leave the eye intact.
+Changing the mask updates its outline immediately, including on HOLD. The verdict returns with the
+next folded record and counts hits from then on. In Roll, only non-overlapping snapshots contribute.
 
 Remote control: `DISP:CONT EYECHANNEL|EYECLOCK|EYEBITRATE|EYETHRESHOLD|EYEWINDOW|EYEMASK|EYEFRAME|EYEHISTORY`.
 Each takes the index of its choice, in the order of the table above. `VIEW` 5 is the eye.
@@ -42,7 +43,7 @@ Each takes the index of its choice, in the order of the table above. `VIEW` 5 is
 ### Clocks
 
 * **Recovered**: a software clock-data recovery. The intervals between the first edges give the unit
-  interval (the shortest common multiple of the runs, refined by least squares). A line through those
+  interval (estimated from short runs and refined by least squares). A line through those
   edges gives the starting phase. A second-order PLL then tracks every edge, with a loop bandwidth of the
   bit rate / 1667 and damping 0.707 (the "golden PLL" of serial standards). Jitter is measured against
   this clock, so it excludes wander slower than the loop. For NRZ data: RS-485, CAN, SPI MOSI alone,
@@ -136,9 +137,9 @@ such records in a row, so one disturbed record does not lose what was folded.
 * **Probes.** Use ×10. A ×1 probe has only a few MHz of bandwidth.
 * **Vertical.** 8-bit ADC codes. On the ZT706S's interleaved CH1 (and the ZT703S with Interleave CH1 on),
   the two ADCs' small mismatch adds some spread.
-* **Cost per record.** Each record reads at most 65,536 samples for the statistics (every k-th one of a
-  slow signal: about 20 per UI) and draws at most 1,024 UI of traces. The eye fills over the following
-  records.
+* **Cost per record.** The fold covers up to 65,536 sample steps. For slow signals a step spans
+  about 1/20 UI and the intervening samples still contribute to edge timing. At most 1,024 UI of
+  traces are drawn per record.
 
 ## How it works
 
@@ -148,9 +149,12 @@ such records in a row, so one disturbed record does not lose what was folded.
 Each record is read three times:
 
 1. **Levels.** A histogram of the data's codes (Otsu's split) gives the two levels, the swing, the
-   threshold and a hysteresis of a tenth of the swing.
+   threshold and hysteresis. Near either level, the hysteresis is reduced so a clean edge can still
+   cross the band. The histogram uses up to 65,536 points in contiguous runs across the first
+   524,288 samples, including both phases of a two-sample clock.
 2. **Clock.** The first edges give the unit interval and phase (Recovered, UART), or the clock channel's
-   edges give its period (clock modes).
+   edges give its period (clock modes). On Cortex-M7 the DSP instructions compare four corrected
+   samples at once on settled levels. The fold reads both channels from each shared ADC word.
 3. **Fold.** Every sample is placed by its phase within its bit, and the statistics are taken alongside.
 
 The traces between samples are counted into a **plane of one unit interval** (4 bits per pixel). The
