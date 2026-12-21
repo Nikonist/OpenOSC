@@ -187,6 +187,11 @@ When a hosted page connects to the module, the browser may prompt for local netw
 OpenOCD and GDB can halt and resume the CPU, read and write memory and registers, set breakpoints, and reset the instrument MCU through SWD. Choose the configuration for the installed MCU. The STM32 configuration includes its own flash driver. GD32 uses a separate SRAM loader. Disconnect any separate wired debug probe before enabling the companion.
 
 1. Press **HOLD** if a scope capture is running. Wake the companion in **Settings → Wireless Module**, bring up Wi-Fi or enable **Bluetooth LE**, then select **Development → Wireless SWD**. The instrument hands SWCLK and SWDIO over to the probe. In Development Mode, the web admin can also start the probe when the GPIO link is disconnected. SCPI and web administration are suspended while SWD owns the pins.
+
+   If the web start fails, reopen **Services** to see where the check stopped. The probe first requests the debug port ID at 500 kHz. If that fails, it retries at 100 kHz with a line reset, then tries the JTAG and SWD dormant activation paths. It checks the Cortex-M7 and readout protection only after receiving a valid ID.
+
+   For example, `DPIDR ACK 7/7/7/7` means all four attempts sampled three high bits instead of a valid acknowledgement. This leaves the protection state unknown. The GPIO readings show what the ESP sensed locally when driving each line low and high. Expect `SWCLK 0/1` and `SWDIO 0/1`. These readings cannot confirm continuity to the MCU. A result of `0/0` or `1/1` warrants checking the corresponding line for shorts or another active driver.
+
 2. Use OpenOCD with the **CMSIS-DAP TCP** backend. Stock OpenOCD 0.12.0 predates this backend. For a connection check over Wi-Fi, choose one command and substitute the address shown on the instrument.
 
    ```sh

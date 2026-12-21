@@ -73,7 +73,7 @@ inline constexpr char DictionaryZhCn[] = R"json({
   "Apply Development Mode": "应用开发模式",
   "Wireless SWD": "无线 SWD",
   "Start the probe on TCP port 4441 when the instrument is in Recovery or the GPIO link is off. Use the instrument menu while the link is active.": "当仪器处于 Recovery 或 GPIO 链路关闭时，在 TCP 端口 4441 上启动调试探针。链路处于活动状态时，请使用仪器菜单。",
-  "Wireless SWD did not start. Check target power and RDP0/SPC=0xAA.": "无线 SWD 未能启动。请检查目标设备供电和 RDP0/SPC=0xAA。",
+  "Wireless SWD did not start.": "无线 SWD 未能启动。",
   "Start Wireless SWD": "启动无线 SWD",
   "Update the {chip} Wireless Module here. To update the instrument, use OpenOSC Recovery on the instrument.": "在此更新 {chip} 无线模块。要更新仪器，请在仪器上使用 OpenOSC Recovery。",
   "Module application": "模块应用程序",

@@ -234,7 +234,7 @@ public:
             if (network_.receive(change)) {
                 if (change.action == PortalRequest::Action::StartSwd) {
                     if (swdReady()) {
-                        portal_.swdResult(switchToProbe(true));
+                        switchToProbe(true);
                         reconnectAt = now = milliseconds();
                     }
                 } else apply(change, now);
@@ -257,7 +257,7 @@ public:
     }
 
 private:
-    bool switchToProbe(bool checkReadoutProtection) {
+    void switchToProbe(bool checkReadoutProtection) {
         buzzer_.stop();
         uart_wait_tx_done(Uart, pdMS_TO_TICKS(10) + 1);
         uart_driver_delete(Uart);
@@ -265,20 +265,23 @@ private:
         gpio_reset_pin(Receive);
         network_.clearDevelopmentAccess();
         vTaskDelay(pdMS_TO_TICKS(25) + 1); // Let the instrument finish handing off its pins.
-        const bool started = probe(checkReadoutProtection);
+        probe(checkReadoutProtection);
         startUart();
         wire_.reset();
         speed_ = fetches_ = 0;
         switchTo_ = SpeedCount;
         haveReply_ = false;
         prepared_ = 0;
-        return started;
     }
 
-    bool probe(bool checkReadoutProtection = false) {
+    void probe(bool checkReadoutProtection = false) {
         {
             SwdService service(bridge_, milliseconds());
-            if (checkReadoutProtection && !service.readoutUnprotected()) return false;
+            if (checkReadoutProtection) {
+                const auto check = service.checkTarget();
+                portal_.swdResult(check);
+                if (check.stage != SwdCheck::Stage::Ready) return;
+            }
             const uint32_t timeout = (network_.idle() ? network_.idle() : 5u) * 60000u;
             remote_.poll(false);
             portal_.stop();
@@ -297,7 +300,6 @@ private:
         bluetooth_.disconnect();
         network_.useDebugPort(false);
         bridge_.close();
-        return true;
     }
 
     // About once a second, and at once when a link the reading belongs to comes or goes.

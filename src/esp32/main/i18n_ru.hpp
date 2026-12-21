@@ -73,7 +73,7 @@ inline constexpr char DictionaryRu[] = R"json({
   "Apply Development Mode": "Применить режим разработки",
   "Wireless SWD": "Беспроводной SWD",
   "Start the probe on TCP port 4441 when the instrument is in Recovery or the GPIO link is off. Use the instrument menu while the link is active.": "Запускает отладочный зонд на TCP-порту 4441, когда прибор находится в Recovery или связь по GPIO выключена. Пока связь активна, используйте меню прибора.",
-  "Wireless SWD did not start. Check target power and RDP0/SPC=0xAA.": "Беспроводной SWD не запустился. Проверьте питание целевого устройства и RDP0/SPC=0xAA.",
+  "Wireless SWD did not start.": "Беспроводной SWD не запустился.",
   "Start Wireless SWD": "Запустить беспроводной SWD",
   "Update the {chip} Wireless Module here. To update the instrument, use OpenOSC Recovery on the instrument.": "Здесь обновляется беспроводной модуль {chip}. Чтобы обновить прибор, используйте OpenOSC Recovery на самом приборе.",
   "Module application": "Приложение модуля",

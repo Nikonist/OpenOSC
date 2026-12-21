@@ -197,7 +197,7 @@ esp_err_t Portal::settingsPage(httpd_req_t *req) {
     char hosts[ScpiTrustedHosts::TextBytes];
     trustedScpiHosts_.text(hosts);
     return web::settings(req, network_.wifiPower(), signal_.load(), network_.developmentAllowed(), network_.developmentEnabled(),
-                         swdReady_.load(), swdFailed_.load(), remote_.enabled(), remote_.connected(), hosts);
+                         swdReady_.load(), swdCheck_.load(), remote_.enabled(), remote_.connected(), hosts);
 }
 
 esp_err_t Portal::scpiHostSettings(httpd_req_t *req) {
