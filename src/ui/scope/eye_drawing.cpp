@@ -111,20 +111,26 @@ void Painter::eye() {
         else if (result.fewSamples) i18n::copy(message, sizeof message, TextId::EyeFewSamples);
         break;
     }
-    int x = 3;
+    // The generator note and frequency counter are LVGL children drawn above this layer.
+    // Keep their row clear, even when either overlay is toggled on a held record.
+    int x = 3, statusY = 2 + std::max(counterHeight_, noteHeight_);
     if (result.maskTested && planes.data && result.status == EyeStatus::Locked) { // PASS or FAIL and the hits.
         char verdict[32];
         const auto hits = long(std::min(result.maskHits + 0.5, 2147483647.0));
         if (hits) std::snprintf(verdict, sizeof verdict, "%s %ld", tr(TextId::EyeFail), hits);
         else std::snprintf(verdict, sizeof verdict, "%s", tr(TextId::EyePass));
         constexpr uint32_t Pass = 0x16a34a, Fail = 0xdc2626;
-        tag(verdict, x, 2, 0xffffff, hits ? Fail : Pass);
+        tag(verdict, x, statusY, 0xffffff, hits ? Fail : Pass);
         x += ui::Elements::textWidth(verdict) + 8;
+    }
+    if (message[0] && x > 3 && ui::Elements::textWidth(message) > width - x - 4) {
+        x = 3;
+        statusY += LabelBox::Height;
     }
     if (message[0] && width - x > 24) {
         const auto fitted = ui::TextFit::choose(ui::TextCandidates::of(message), policy, width - x - 4, LabelBox::Height);
         if (fitted.fits())
-            text(fitted.text, x, 2, warning ? 0xfbbf24 : palette_.readout, fitted.width + 2, true, fitted.face ? 11 : 12);
+            text(fitted.text, x, statusY, warning ? 0xfbbf24 : palette_.readout, fitted.width + 2, true, fitted.face ? 11 : 12);
     }
     // The strip: the bit rate on the left, the time a division on the right, samples a UI and bits between,
     // in a panel framed as the footer's are. Without them (nothing folded yet) the graticule stays whole.
