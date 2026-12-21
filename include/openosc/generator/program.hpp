@@ -2,13 +2,15 @@
 #include <cstdint>
 
 namespace openosc::generator {
-// ZT703S DAC programs (based on Nikonist's #666). Bounds index the same 1-2-5 scale
-// as the editor. A single mode keeps sweeps and repeating bursts mutually exclusive.
+// ZT703S DAC programs (based on Nikonist's #666). The editor's 1-2-5 scale includes
+// each waveform and timer profile's upper limit in whole hertz. A single mode keeps
+// sweeps and repeating bursts mutually exclusive.
 struct Program {
     enum class Mode : uint8_t { Continuous, Linear, Log, Burst };
     enum class Direction : uint8_t { Up, Down, UpDown };
     static constexpr unsigned MaximumCycles = 36;
-    static constexpr uint32_t Hertz[] = {1,2,5,10,20,50,100,200,500,1000,2000,5000,10000,20000,50000,100000,200000};
+    static constexpr uint32_t Hertz[] = {1,2,5,10,20,50,100,200,500,1000,2000,5000,10000,20000,50000,100000,
+                                         129000,200000,223214,294000,344000};
     static constexpr unsigned Bounds = sizeof Hertz / sizeof *Hertz;
     Mode mode = Mode::Continuous;
     Direction direction = Direction::Up;
@@ -22,7 +24,7 @@ struct Program {
     unsigned periods() const { return bursting() ? cycles + idle : 1; }
     bool valid() const {
         return mode <= Mode::Burst && direction <= Direction::UpDown && low < high && high < Bounds &&
-               tenths >= 1 && tenths <= 6000 && cycles && idle && cycles + idle <= MaximumCycles;
+               tenths >= 1 && tenths <= 6000 && cycles && cycles + idle <= MaximumCycles;
     }
     bool sameOutput(const Program &p) const {
         if (mode != p.mode) return false;

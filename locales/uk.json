@@ -1067,7 +1067,7 @@
         "level_custom": "Свій",
         "drive_pwm": "ШІМ",
         "drive_pwm_always": "Завжди ШІМ",
-        "drive_factory": "Заводський: ЦАП <1kHz",
+        "drive_factory": "ЦАП <1kHz (зав.)",
         "drive_now": "{drive}, зараз {path}",
         "preset_reference": "Опорний 1kHz",
         "not_available": "Недоступно",
@@ -1088,8 +1088,8 @@
         "arbitrary_module_codes_detail": "AWG: коди 0-4095 як байти модуля 0-255",
         "level_module_nominal": "Амплітуда {volts} V, номінал модуля",
         "level_pwm_label": {
-            "full": "Логічний рівень ШІМ, заводська позначка {label}V",
-            "short": "Логічний ШІМ, позначка {label}V"
+            "full": "Логічний ШІМ, заводська мітка {label}V",
+            "short": "Логічний ШІМ, мітка {label}V"
         },
         "awg_not_text": "не текстовий файл",
         "awg_line_too_long": "задовгий рядок",

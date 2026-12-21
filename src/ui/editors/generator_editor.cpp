@@ -268,8 +268,11 @@ void GeneratorEditor::adjust(unsigned index, int direction) {
         p.tenths = uint16_t(std::clamp<int>((n / stride + (step > 0)) * stride, 1, 6000));
         break;
     }
-    case Row::BurstCycles: p.cycles = uint8_t(std::clamp<int>(p.cycles + step, 1, Program::MaximumCycles - p.idle)); break;
-    case Row::BurstIdle: p.idle = uint8_t(std::clamp<int>(p.idle + step, 1, Program::MaximumCycles - p.cycles)); break;
+    case Row::BurstCycles:
+        p.cycles = uint8_t(std::clamp<int>(p.cycles + step, 1, Program::MaximumCycles));
+        if (p.periods() > Program::MaximumCycles) p.idle = uint8_t(Program::MaximumCycles - p.cycles);
+        break;
+    case Row::BurstIdle: p.idle = uint8_t(std::clamp<int>(p.idle + step, 0, Program::MaximumCycles - p.cycles)); break;
     case Row::Duty:
         if (Caps::duty(draft_.settings.shape))
             draft_.settings.dutyPermille = uint16_t(std::clamp<int>(int(draft_.settings.dutyPermille) + step * Caps::DutyStepPermille,
@@ -297,7 +300,7 @@ void GeneratorEditor::value(unsigned index, char *output, size_t capacity) const
     char requested[24], maximum[24];
     switch (row(index)) {
     case Row::SweepStart: case Row::SweepStop:
-        plot::Format::quantity(number(index), "Hz", output, capacity);
+        plot::Format::quantity(number(index), "Hz", output, capacity, 6);
         return;
     case Row::SweepTime:
         std::snprintf(output, capacity, "%u.%u s", unsigned(number(index)) / 10, unsigned(number(index)) % 10);

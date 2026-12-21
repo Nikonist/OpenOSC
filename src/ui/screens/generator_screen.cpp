@@ -81,7 +81,7 @@ void GeneratorScreen::update(const generator::Snapshot &snapshot) {
         i18n::format<TextId::GeneratorAppliedPoints>(text, sizeof text, applied, i18n::Integer(long(snapshot.arbitraryPoints)), rate);
     } else i18n::format<TextId::GeneratorApplied>(text, sizeof text, applied);
     elements.text(ElementId::Measurements, text);
-    // Every preset alike: Applied in the frequency block, the level line under the preview's curve.
+    // Every preset alike: Applied in the frequency block, the level in the preview caption.
     snapshot_ = snapshot; shown_ = true;
     cards();
     host_.preview().update(snapshot.requested,

@@ -5,13 +5,14 @@
 
 namespace openosc::generator {
 // A waveform file below /openosc/AWG as its path from there (GitHub #666): its folders and its name
-// joined by '/' ("Sine.csv", "Sweeps/Log_8192Sps.csv"), at most Capacity - 1 bytes in all. A name
+// joined by '/' ("Sine.csv", "Sweeps/Log_8192Sps.csv"), at most Capacity - 1 (71) bytes in all, as
+// the generator's 72-byte awg_file of #666 (1be74a37). A name
 // from before folders is such a path. Never absolute, never a drive, a backslash, an empty, "." or
 // ".." part: it cannot leave /openosc/AWG. Keep it outside the frequently copied Preferences, but
 // in the same settings document and its verified copies.
 class AwgFilename {
 public:
-    static constexpr unsigned Capacity = 64;
+    static constexpr unsigned Capacity = 72;
     // A folder's or a file's own name, `size` bytes: no separator, wildcard or control byte, nothing
     // FAT would strip (a trailing dot or space, so "." and ".." too).
     static bool part(const char *name, size_t size) {

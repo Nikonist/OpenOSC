@@ -27,6 +27,8 @@ In the **Wave** selector, move the highlight to preview a shape. Press **MENU** 
 4. Press **MENU** on the CSV to load it. With the output off, loading selects **Arbitrary** and leaves the output off. With the output on, confirm before switching the live signal. **Cancel** or **F4** returns to the file list without replacing the waveform.
 5. Choose the suggested sample rate if offered, or keep the current rate. You can also change **Sample rate (F2)** on the generator screen. Press **Output (F4)** to start playback if the output is off.
 
+The **Wave** list previews the highlighted waveform beside its name. Highlight **Arbitrary** to see the loaded table. Press **MENU** to use it or **F4** to keep the current waveform.
+
 To suggest a rate, end the filename with a number and `Sps`, `kSps` or `MSps` before the `.csv` extension. For example, `Sweep_8192Sps.csv` and `Sweep_8.192kSps.csv` both suggest 8192 samples per second. The suffix is case-insensitive. Use a dot for decimals and an underscore before the number. The suggestion appears only for a different, whole number of samples per second supported at the current clock. It sets the sample rate, not the repetition frequency.
 
 Use one decimal code per line. The first non-comment line may be a column heading. Blank lines and lines starting with `#` are allowed. Both LF and CRLF line endings work.
@@ -96,7 +98,7 @@ The ZT706S sends the waveform to its generator module as the 512-byte frame the 
 | Codes | Whole numbers from 0 to 4095. |
 | Sample rate | Whole S/s from 1 S/s. ZT703S: up to 6.25 MS/s at 200 MHz and 10 MS/s at 280 or 360 MHz. ZT706S: up to 200 MS/s, nominal. |
 | Frequency | Applied sample rate ÷ points. For example, 1024 points at 1.024 MS/s repeat at 1 kHz on the ZT703S, and 20 points at 200 MS/s repeat at 10 MHz on the ZT706S. |
-| CSV file | A `.csv` under `/openosc/AWG`, up to 64 KiB, lines up to 64 characters. The relative path including folder names and separators can be up to 63 bytes. |
+| CSV file | A `.csv` under `/openosc/AWG`, up to 64 KiB, lines up to 64 characters. The relative path including folder names and separators can be up to 71 bytes. |
 
 The instrument checks the whole file or block before it replaces the loaded table. If that check fails, the previous table and output stay unchanged. The generator screen shows the line number for errors in individual CSV rows.
 

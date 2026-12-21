@@ -48,12 +48,17 @@ void ApplicationView::properties(const ui::PropertyList &properties, const ui::P
     auto *counter = menuContent_.text(menu_, page, 252, 7);
     lv_obj_set_size(counter, 40, 16);
     lv_obj_set_style_text_align(counter, LV_TEXT_ALIGN_RIGHT, 0);
-    // A short choice list leaves space above the plot. Keep the old fields and "More" out of it.
+    // A short choice list leaves space below it. Keep the old fields and "More" out of it.
     if (!previewChoice) rows.draw(menuContent_, menu_, properties, navigator, menuPalette_);
     if (draft && noticeHeight <= 16) {
         if (!draftPreviewObject_) draftPreviewObject_ = draftPreview_.create(menu_);
-        lv_obj_set_pos(draftPreviewObject_, 10, 130);
-        lv_obj_set_size(draftPreviewObject_, 284, 36);
+        // An open choice: the highlighted option's picture beside the list (placed by choice()); else
+        // the strip under the rows.
+        draftPreview_.compact(previewChoice);
+        if (!previewChoice) {
+            lv_obj_set_pos(draftPreviewObject_, 10, 130);
+            lv_obj_set_size(draftPreviewObject_, 284, 36);
+        }
         lv_obj_set_hidden(draftPreviewObject_, false);
         auto picture = *draft;
         if (previewChoice) properties.previewChoice(navigator.row(), navigator.draft(), picture);
@@ -65,9 +70,18 @@ void ApplicationView::properties(const ui::PropertyList &properties, const ui::P
     choice(properties, navigator, 24);
 }
 void ApplicationView::choice(const ui::PropertyList &list, const ui::PropertyNavigator &navigator, int top) {
-    if (navigator.mode() == ui::PropertyNavigator::Mode::Choice)
-        choicePopup_.show(menu_, top, list, navigator.row(), navigator.draft(), menuPalette_);
-    else choicePopup_.hide();
+    if (navigator.mode() != ui::PropertyNavigator::Mode::Choice) { choicePopup_.hide(); return; }
+    // The generator's lists (GitHub #666): its whole page of options, the picture of the highlighted
+    // one as tall as the list on its right. Every other list keeps the menu's width.
+    constexpr int Inset = 4, Gap = 4, PictureWidth = 120, PictureHeight = 96;
+    const bool picture = list.preview() && draftPreviewObject_ && !lv_obj_is_hidden(draftPreviewObject_);
+    const auto popup = choicePopup_.show(menu_, top, list, navigator.row(), navigator.draft(), menuPalette_, picture ? PictureWidth + Gap : 0);
+    if (!picture || !popup.height) return;
+    const int room = lv_obj_get_height(menu_) - Inset, y = popup.y + 2;
+    const int height = std::min(room - y, std::max(PictureHeight, popup.height - 4));
+    lv_obj_set_pos(draftPreviewObject_, lv_obj_get_width(menu_) - Inset - PictureWidth, y);
+    lv_obj_set_size(draftPreviewObject_, PictureWidth, height);
+    lv_obj_move_foreground(draftPreviewObject_);
 }
 void ApplicationView::keyboard(ui::TextRef title, const char *target, const ui::TextKeyboard &keys) {
     using K = ui::TextKeyboard;

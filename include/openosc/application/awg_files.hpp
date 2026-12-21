@@ -7,7 +7,7 @@
 namespace openosc {
 // GEN > Waveform > AWG file (both boards, GitHub #175, docs/AWG.md): the waveform files in /openosc/AWG
 // and its folders (GitHub #666: "../" first below it, then the folders as "name/" and *.CSV files, a
-// page of names at a time, as the screenshots' list; only what a 63-byte AwgFilename path reaches,
+// page of names at a time, as the screenshots' list; only what a 71-byte AwgFilename path reaches,
 // so the file loaded can always be remembered) and the chosen one read in slices
 // (SliceBytes a main-loop pass) through ArbitraryCsv into the generator's stage. While the list shows,
 // a file is held only for the selected one's preview (openPreview, AwgPreview), read the same way. The

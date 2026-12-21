@@ -47,7 +47,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
 // The boot's first notice, the most important one. Its own frame: the texts are not on run()'s
 // stack under the main loop's deepest calls.
 [[gnu::noinline]] void ApplicationController::bootNotice(const PreferencesResult &applied) {
-    char result[112]; applied.text(result,sizeof result);
+    char result[128]; applied.text(result, sizeof result); // A translated AWG error and a 71-byte path.
     if (bootStart_.notice != TextId::Count) view_.notify(Tooltip::Critical, tr(bootStart_.notice), Board::milliseconds());
     else if (fs_.readOnly()) view_.notify(Tooltip::Critical, tr(TextId::MsgCheckFatRecovery), Board::milliseconds());
     else if (!applied.ok()) view_.notify(Tooltip::Critical, result,Board::milliseconds());

@@ -14,6 +14,7 @@
 #include "openosc/generator/capabilities.hpp"
 #include "openosc/generator/waveform.hpp"
 #include "openosc/i18n/text.hpp"
+#include "openosc/platform/input.hpp"
 #include "openosc/ui/application_view.hpp"
 #include "openosc/ui/components/menu_row.hpp"
 #include "openosc/ui/components/text_fit.hpp"
@@ -23,6 +24,7 @@
 #include "openosc/ui/editors/scope_actions.hpp"
 #include "openosc/ui/editors/meter_current_loop_properties.hpp"
 #include "openosc/ui/editors/meter_voltage_warning_properties.hpp"
+#include "openosc/ui/editors/property_navigator.hpp"
 #include "openosc/ui/editors/trigger_editor.hpp"
 #include "openosc/ui/screens/meter_screen.hpp"
 #include "openosc/ui/scope/controls.hpp"
@@ -1372,6 +1374,28 @@ int main(int argc, char **argv) {
             begin("generator-preview-steps");
             view.generator(table);
             shot(display);
+            // Keep the selected waveform unchanged while navigating the list and replacing a table.
+            ui::GeneratorEditor picker;
+            picker.begin(output.requested, ui::GeneratorEditor::Page::Wave);
+            ui::PropertyNavigator nav;
+            nav.keys(Keypad::Menu, picker);
+            begin("generator-choice");
+            view.properties(picker, nav);
+            shot(display);
+            nav.keys(Keypad::Up, picker);
+            assert(nav.draft() == unsigned(generator::Shape::Arbitrary));
+            begin("generator-choice-empty");
+            view.properties(picker, nav);
+            shot(display);
+            picker.arbitrary({steps, stepCount, 2, "Steps.csv"});
+            begin("generator-choice-steps");
+            view.properties(picker, nav);
+            shot(display);
+            nav.keys(Keypad::F4, picker);
+            assert(picker.settings().same(output.requested));
+            begin("generator-choice-cancel");
+            view.properties(picker, nav);
+            shot(display);
             ui::ImageList files; files.location = "/openosc/AWG/Signals";
             files.total = files.visible = 3;
             files.names[0] = "Sweep_8.192kSps.csv"; files.values[0] = "5 KiB";
@@ -1390,6 +1414,11 @@ int main(int argc, char **argv) {
             shot(display);
             view.measurement(state);
             if (generator::Capabilities::Levels) {
+                generator::Snapshot square = output;
+                square.requested.shape = generator::Shape::Square;
+                begin("generator-preview-pwm");
+                view.generator(square);
+                shot(display);
                 generator::Snapshot small = output;
                 small.requested.level = generator::Level::Custom;
                 small.requested.minimumCode = 1800; small.requested.maximumCode = 2300;
@@ -1404,6 +1433,11 @@ int main(int argc, char **argv) {
                 program.requested.program.mode = Program::Mode::Burst;
                 program.requested.program.cycles = 3; program.requested.program.idle = 5;
                 begin("generator-preview-burst");
+                view.generator(program);
+                shot(display);
+                program.requested.program.cycles = Program::MaximumCycles;
+                program.requested.program.idle = 0;
+                begin("generator-preview-full-burst");
                 view.generator(program);
                 shot(display);
                 program.requested.program.mode = Program::Mode::Log;
@@ -1423,8 +1457,23 @@ int main(int argc, char **argv) {
         wave.begin(output.requested, ui::GeneratorEditor::Page::Parameters);
         view.properties(wave, 0);
         shot(display);
+        const auto optionList = [&](ui::GeneratorEditor::Row row, const char *name) {
+            ui::PropertyNavigator nav;
+            nav.reset(wave.index(row));
+            nav.keys(Keypad::Menu, wave);
+            assert(nav.mode() == ui::PropertyNavigator::Mode::Choice);
+            begin(name);
+            view.properties(wave, nav);
+            shot(display);
+        };
+        optionList(ui::GeneratorEditor::Row::Preset, "generator-choice-preset");
         if (generator::Capabilities::Levels && !generator::PwmOnly) {
             auto settings = output.requested;
+            optionList(ui::GeneratorEditor::Row::Level, "generator-choice-level");
+            settings.shape = generator::Shape::Square;
+            wave.begin(settings, ui::GeneratorEditor::Page::Parameters);
+            optionList(ui::GeneratorEditor::Row::Drive, "generator-choice-drive");
+            settings.shape = generator::Shape::Sine;
             settings.level = generator::Level::Custom;
             settings.program.mode = generator::Program::Mode::Linear;
             wave.begin(settings, ui::GeneratorEditor::Page::Parameters);
@@ -1435,13 +1484,20 @@ int main(int argc, char **argv) {
                 view.properties(wave, row);
                 shot(display);
             }
-            wave.begin(settings, ui::GeneratorEditor::Page::Program);
+            wave.begin(settings, ui::GeneratorEditor::Page::Program, 200000000);
             begin("generator-sweep");
             view.properties(wave, 0);
+            shot(display);
+            for (unsigned i = 0; i < generator::Program::Bounds; ++i)
+                wave.adjust(wave.index(ui::GeneratorEditor::Row::SweepStop), 1);
+            begin("generator-sweep-limit");
+            view.properties(wave, wave.index(ui::GeneratorEditor::Row::SweepStop));
             shot(display);
             begin("generator-direction");
             view.properties(wave, wave.index(ui::GeneratorEditor::Row::Direction));
             shot(display);
+            optionList(ui::GeneratorEditor::Row::Sweep, "generator-choice-sweep");
+            optionList(ui::GeneratorEditor::Row::Direction, "generator-choice-direction");
             settings.program.mode = generator::Program::Mode::Burst;
             wave.begin(settings, ui::GeneratorEditor::Page::Program);
             begin("generator-burst");

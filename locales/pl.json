@@ -913,7 +913,10 @@
             "full": "Częstotliwość",
             "short": "Częstotl."
         },
-        "square_out": "Wyjście prostokątne",
+        "square_out": {
+            "full": "Wyjście prostokątne",
+            "short": "Wyj. prostokątne"
+        },
         "awg_file": "Plik AWG",
         "shape_sine": "Sinus",
         "shape_square": "Prostokąt",

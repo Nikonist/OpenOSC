@@ -16,7 +16,8 @@ The faint horizontal line marks the midpoint of the preview scale. When the gene
 
 ## Sweep
 
-- **Sweep start** and **Sweep stop** set the lower and upper limits in 1–2–5 steps. The maximum depends on the waveform and timer clock. Select **Up**, **Down** or **Up-down** to choose the direction.
+- **Sweep start** and **Sweep stop** set the lower and upper limits. The 1–2–5 steps include extra stops at the DAC limits. Select **Up**, **Down** or **Up-down** to choose the direction.
+- At a 200 MHz timer clock, sine and positive sine reach 223.214 kHz. At 280 or 360 MHz, sine reaches 344 kHz and positive sine reaches 294 kHz. Half sine reaches 129 kHz and the other built-in shapes reach 100 kHz at all three clocks. If you switch to a slower profile that cannot play the saved sweep, the output stops. Reduce **Sweep stop** or return to a compatible profile before starting again.
 - **Sweep time** is the duration of one pass, from 0.1 to 600 seconds. Up-down takes twice that time for a round trip. Stopping and starting begins a new pass.
 - The main display shows the timer-derived frequency during playback. The preview illustrates the direction and shape of the sweep, with a compressed frequency range. Use CH1 to measure the actual output.
 - This is a stepped sweep. The foreground loop advances the timer about every 10 ms and the frequency readout updates about every 100 ms. Rendering and file operations can delay a step. The next step follows elapsed time, so some frequencies may be skipped. A prescaler change can extend a sample. The timer's resolution also limits the number of distinct frequencies at the upper end.
@@ -25,7 +26,9 @@ The DAC reuses the same waveform table throughout a sweep. Its sample count and 
 
 ## Burst
 
-**Burst cycles** and **Burst idle** each count whole periods. Each must be at least one, with a combined limit of 36. At 1 kHz, 3 active cycles and 4 idle periods give 3 ms of signal and 4 ms of pause, repeating every 7 ms. Idle is the midpoint for sine and the minimum code for other shapes. The preview shows a full group.
+**Burst cycles** sets 1 to 36 active periods. **Burst idle** adds a pause of 0 to 35 periods. With zero pause the groups play back to back. Increasing the active count shortens the pause if needed to keep the group within 36 periods. Turn **Burst** off to leave this mode.
+
+At 1 kHz, 3 active cycles and 4 idle periods give 3 ms of signal and 4 ms of pause, repeating every 7 ms. Idle is the midpoint for sine and the minimum code for other shapes. The preview shows a full group.
 
 The complete group fits in one 1024-sample DMA buffer. Longer groups leave fewer samples per period. A duty cycle that would lose a narrow pulse is refused. Both programs use the DAC, including dedicated square waves, so the DAC frequency and simultaneous acquisition limits apply.
 
