@@ -9,6 +9,12 @@ namespace openosc::dmm {
 UartDma *UartDma::active_ = nullptr;
 namespace {
 alignas(32) uint8_t receiveBuffer[64] __attribute__((section(".dma")));
+#ifdef OPENOSC_GD32H737
+// UART5 maps to GD32 UART4, where the receiver acknowledge bit is reserved.
+constexpr uint32_t EnableAcknowledgement = USART_ISR_TEACK;
+#else
+constexpr uint32_t EnableAcknowledgement = USART_ISR_TEACK | USART_ISR_REACK;
+#endif
 }
 bool UartDma::start() {
     if (lease_.valid())
@@ -81,7 +87,7 @@ bool UartDma::start() {
     UART5->CR3 = USART_CR3_DMAR | USART_CR3_EIE;
     UART5->CR1 = USART_CR1_TE | USART_CR1_RE | USART_CR1_IDLEIE | USART_CR1_UE;
     const uint32_t ready = Board::milliseconds();
-    while ((UART5->ISR & (USART_ISR_TEACK | USART_ISR_REACK)) != (USART_ISR_TEACK | USART_ISR_REACK)) {
+    while ((UART5->ISR & EnableAcknowledgement) != EnableAcknowledgement) {
         Board::service();
         if (Board::milliseconds() - ready > 10) {
             // A stop that failed keeps its HardwareError (the lease stays held).
