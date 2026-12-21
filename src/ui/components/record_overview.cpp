@@ -71,7 +71,7 @@ OverviewGeometry OverviewGeometry::calculate(const scope::FrameMetadata &m, cons
     g.budgetShort = m.budgetShort;
     // Each point owns one unit of the record, so its last point still has a width.
     const int64_t length = int64_t(m.samples) << 16, last = int64_t(m.samples - 1) << 16;
-    if (mode != plot::Mode::Spectrum && mode != plot::Mode::Waterfall && view.spanQ16) {
+    if (mode != plot::Mode::Spectrum && mode != plot::Mode::Waterfall && mode != plot::Mode::Eye && view.spanQ16) {
         const int64_t first = view.startQ16, end = view.startQ16 + int64_t(view.spanQ16);
         if (end < 0) g.before = true;
         else if (first > last) g.after = true;

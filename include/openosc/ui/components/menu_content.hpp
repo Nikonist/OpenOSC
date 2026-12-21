@@ -5,11 +5,19 @@
 namespace openosc::ui {
 class MenuContent {
 public:
-    void reset() { for (auto &row:rows_) row=MenuRow{}; for (auto &label:labels_) label=nullptr; }
+    void reset() { for (auto &row:rows_) row=MenuRow{}; for (auto &label:labels_) label=nullptr; separator_=nullptr; }
     void begin() {
         nextRow_=nextLabel_=0;
         for (auto &row:rows_) row.visible(false);
         for (auto *label:labels_) if (label) lv_obj_set_hidden(label,true);
+        if (separator_) lv_obj_set_hidden(separator_,true);
+    }
+    // One line between two groups of rows (PropertyList::separatorAbove): a plain object one pixel high.
+    void separator(lv_obj_t *parent,int x,int y,int width,uint32_t color) {
+        if (!separator_) { separator_=lv_obj_create(parent); lv_obj_remove_style_all(separator_); lv_obj_set_style_bg_opa(separator_,LV_OPA_COVER,0); }
+        lv_obj_set_pos(separator_,x,y); lv_obj_set_size(separator_,width,1);
+        lv_obj_set_style_bg_color(separator_,lv_color_hex(color),0);
+        lv_obj_set_hidden(separator_,false);
     }
     // Texts of one draw: title, uptime, path or notice, header, page counter, "More". Past
     // Labels the last one is reused rather than writing beyond the array.
@@ -35,6 +43,7 @@ public:
 private:
     MenuRow rows_[5];
     lv_obj_t *labels_[Labels]{};
+    lv_obj_t *separator_=nullptr;
     unsigned nextRow_=0,nextLabel_=0;
 };
 }

@@ -5,6 +5,7 @@
 #include "openosc/ui/scope/viewport.hpp"
 #include "openosc/ui/scope/persistence.hpp"
 #include "openosc/ui/scope/waterfall.hpp"
+#include "openosc/ui/scope/eye.hpp"
 #include "openosc/acquisition/analysis.hpp"
 
 namespace openosc::plot {
@@ -139,6 +140,10 @@ public:
     WaterfallHistory waterfall() const { return {storage_.persistence.bytes(), storage_.persistence.byteCount()}; }
     // The waterfall's rows changed since the last call (whole in another view), for the repaint.
     WaterfallHistory::Change takeWaterfallRows();
+    // The eye diagram (Mode::Eye, docs/EYE_DIAGRAM.md) in the persistence bitmap, which that view borrows
+    // as the waterfall does; Model keeps no state of its own for it.
+    EyeHistory eye() const { return {storage_.persistence.bytes(), storage_.persistence.byteCount()}; }
+    EyeResult eyeResult() const { return options_.mode == Mode::Eye ? eye().result() : EyeResult{}; }
 
 private:
     int64_t triggerPosition() const { // The Q16 record position triggerX marks.
@@ -155,6 +160,8 @@ private:
     // bands: the robust estimate of each channel, from the columns when aggregated; completed here.
     void screenSeries(const scope::FrameView &frame, const Source &source, scope::BandEstimate (&bands)[2]);
     bool projectXY(const scope::FrameView &frame);
+    // Folds a new record (or the shown one into an empty eye) into the eye diagram.
+    bool projectEye(const scope::FrameView &frame, bool fresh, uint32_t now);
     // continuing: a new frame in the shown spectrum's context, which joins its mean (FFT averages).
     bool projectSpectrum(const scope::FrameView &frame, bool recalculate, bool continuing);
     void updateSpectrumThd();
@@ -188,6 +195,7 @@ private:
     uint32_t heldAt_ = 0;
     AdaptiveChoice adaptive_[2]; // Reduction::Adaptive, per input channel (GitHub #215).
     scope::TriggerEdge densityEdge_; // The last live triggered record's: a new definition clears the density.
+    struct EyeRoll { uint64_t start = 0, end = 0; } eyeRoll_; // The Roll points the eye folded last (projectEye).
 };
 Storage &applicationStorage();
 scope::SpectrumStorage &applicationSpectrum();

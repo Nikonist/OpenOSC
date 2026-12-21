@@ -212,7 +212,8 @@ void WaveformWidget::service(uint32_t now) {
     }
     const auto &options = model_.options();
     const bool finiteTrail = options.persistenceMs && options.persistenceMs != plot::InfinitePersistence;
-    if (!object_ || held_ || (!finiteTrail && !options.hasDensityDuration()) || !model_.hasFrame())
+    const bool fadingEye = options.mode == plot::Mode::Eye && options.eye().history; // Its own half-life (EyeOptions::history).
+    if (!object_ || held_ || (!finiteTrail && !options.hasDensityDuration() && !fadingEye) || !model_.hasFrame())
         return;
     if (uint32_t(now - fadeAt_) < 50)
         return;

@@ -1911,6 +1911,57 @@
         "scope_analog_zero_hint": "Zéro d'entrée matériel. Décale la plage ADC des nouvelles acquisitions.",
         "scope_analog_zero_hint_held": "Zéro d'entrée matériel. Appliqué après RUN.",
         "scope_digital_offset_hint": "Déplace seulement le tracé affiché. Acquisition et déclenchement inchangés.",
-        "msg_check_fat_recovery": "Lecture seule. Check FAT dans Recovery"
+        "msg_check_fat_recovery": "Lecture seule. Check FAT dans Recovery",
+        "controls_eye": "Œil",
+        "eye_settings": "Diagramme de l'œil",
+        "eye_data": "Entrée données",
+        "eye_clock": "Horloge",
+        "eye_recovered": "Récupérée",
+        "eye_clock_rising": "CH{channel} montant",
+        "eye_clock_falling": "CH{channel} descendant",
+        "eye_clock_both": {
+            "full": "CH{channel} deux fronts",
+            "short": "CH{channel} deux"
+        },
+        "eye_bit_rate": "Débit binaire",
+        "eye_threshold": "Seuil",
+        "eye_window": "Fenêtre",
+        "eye_mask": "Masque",
+        "eye_mask_small": "Petit",
+        "eye_mask_medium": "Moyen",
+        "eye_mask_large": "Grand",
+        "eye_frame": "Trame UART",
+        "eye_frame_bits": "{bits} bits",
+        "eye_waiting": "En attente d'un enregistrement",
+        "eye_no_signal": "Pas de signal sur CH{channel}",
+        "eye_few_bits": {
+            "full": "Trop peu de bits : plus de temps/div",
+            "short": "Trop peu de bits"
+        },
+        "eye_no_clock": "Pas d'horloge sur CH{channel}",
+        "eye_undersampled": {
+            "full": "Trop peu d'échantillons par bit : moins de temps/div",
+            "short": "Trop peu d'échantillons"
+        },
+        "eye_unstable": {
+            "full": "Pas d'accrochage : réglez le débit",
+            "short": "Pas d'accrochage"
+        },
+        "eye_phase_gaps": {
+            "full": "Peu de phases échantillonnées : changez le temps/div",
+            "short": "Peu de phases"
+        },
+        "eye_few_samples": "Peu d'échantillons par bit",
+        "eye_bandwidth": {
+            "full": "Au-delà de la bande passante",
+            "short": "Hors bande passante"
+        },
+        "eye_pass": "OK",
+        "eye_fail": "ÉCHEC",
+        "analyze_protocol_decoder": "Décodeur de protocole",
+        "eye_fast_edges": {
+            "full": "Fronts plus rapides que l'échantillonnage : moins de temps/div",
+            "short": "Fronts trop rapides"
+        }
     }
 }

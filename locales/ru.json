@@ -1945,6 +1945,57 @@
         "scope_analog_zero_hint": "Аппаратный ноль входа. Сдвигает диапазон АЦП для новых записей.",
         "scope_analog_zero_hint_held": "Аппаратный ноль входа. Применится после RUN.",
         "scope_digital_offset_hint": "Сдвигает только изображение луча. Запись и запуск не меняются.",
-        "msg_check_fat_recovery": "Диск только для чтения. Check FAT в Recovery"
+        "msg_check_fat_recovery": "Диск только для чтения. Check FAT в Recovery",
+        "controls_eye": "Глаз",
+        "eye_settings": "Глаз-диаграмма",
+        "eye_data": "Вход данных",
+        "eye_clock": "Такт",
+        "eye_recovered": "Восстановлен",
+        "eye_clock_rising": "CH{channel} фронт",
+        "eye_clock_falling": "CH{channel} спад",
+        "eye_clock_both": {
+            "full": "CH{channel} оба фронта",
+            "short": "CH{channel} оба"
+        },
+        "eye_bit_rate": "Битрейт",
+        "eye_threshold": "Порог",
+        "eye_window": "Окно",
+        "eye_mask": "Маска",
+        "eye_mask_small": "Малая",
+        "eye_mask_medium": "Средняя",
+        "eye_mask_large": "Большая",
+        "eye_frame": "Кадр UART",
+        "eye_frame_bits": "{bits} бит",
+        "eye_waiting": "Ожидание записи",
+        "eye_no_signal": "Нет сигнала на CH{channel}",
+        "eye_few_bits": {
+            "full": "Мало битов: больше времени/дел",
+            "short": "Мало битов"
+        },
+        "eye_no_clock": "Нет такта на CH{channel}",
+        "eye_undersampled": {
+            "full": "Мало отсчётов на бит: меньше времени/дел",
+            "short": "Мало отсчётов"
+        },
+        "eye_unstable": {
+            "full": "Нет захвата: задайте битрейт",
+            "short": "Нет захвата"
+        },
+        "eye_phase_gaps": {
+            "full": "Мало фаз: измените время/дел",
+            "short": "Мало фаз"
+        },
+        "eye_few_samples": "Мало отсчётов на бит",
+        "eye_bandwidth": {
+            "full": "Выше полосы входа",
+            "short": "Выше полосы"
+        },
+        "eye_pass": "ГОДЕН",
+        "eye_fail": "БРАК",
+        "analyze_protocol_decoder": "Декодер протоколов",
+        "eye_fast_edges": {
+            "full": "Фронты быстрее дискретизации: меньше времени/дел",
+            "short": "Фронты быстрее дискретизации"
+        }
     }
 }

@@ -1749,6 +1749,57 @@
         "scope_analog_zero_hint": "Zero hardware dell'ingresso. Sposta il range ADC delle nuove acquisizioni.",
         "scope_analog_zero_hint_held": "Zero hardware dell'ingresso. Si applica dopo RUN.",
         "scope_digital_offset_hint": "Sposta solo la traccia disegnata. Record e trigger restano invariati.",
-        "msg_check_fat_recovery": "Sola lettura. Check FAT in Recovery"
+        "msg_check_fat_recovery": "Sola lettura. Check FAT in Recovery",
+        "controls_eye": "Occhio",
+        "eye_settings": "Diagramma a occhio",
+        "eye_data": "Ingresso dati",
+        "eye_clock": "Clock",
+        "eye_recovered": "Recuperato",
+        "eye_clock_rising": "CH{channel} salita",
+        "eye_clock_falling": "CH{channel} discesa",
+        "eye_clock_both": {
+            "full": "CH{channel} entrambi i fronti",
+            "short": "CH{channel} entrambi"
+        },
+        "eye_bit_rate": "Bit rate",
+        "eye_threshold": "Soglia",
+        "eye_window": "Finestra",
+        "eye_mask": "Maschera",
+        "eye_mask_small": "Piccola",
+        "eye_mask_medium": "Media",
+        "eye_mask_large": "Grande",
+        "eye_frame": "Frame UART",
+        "eye_frame_bits": "{bits} bit",
+        "eye_waiting": "In attesa di una registrazione",
+        "eye_no_signal": "Nessun segnale su CH{channel}",
+        "eye_few_bits": {
+            "full": "Troppo pochi bit: più tempo/div",
+            "short": "Troppo pochi bit"
+        },
+        "eye_no_clock": "Nessun clock su CH{channel}",
+        "eye_undersampled": {
+            "full": "Pochi campioni per bit: meno tempo/div",
+            "short": "Pochi campioni per bit"
+        },
+        "eye_unstable": {
+            "full": "Nessun aggancio: imposta il bit rate",
+            "short": "Nessun aggancio"
+        },
+        "eye_phase_gaps": {
+            "full": "Poche fasi campionate: cambia il tempo/div",
+            "short": "Poche fasi"
+        },
+        "eye_few_samples": "Pochi campioni per bit",
+        "eye_bandwidth": {
+            "full": "Oltre la banda passante",
+            "short": "Oltre banda"
+        },
+        "eye_pass": "OK",
+        "eye_fail": "ERRORE",
+        "analyze_protocol_decoder": "Decoder di protocollo",
+        "eye_fast_edges": {
+            "full": "Fronti più rapidi del campionamento: meno tempo/div",
+            "short": "Fronti troppo rapidi"
+        }
     }
 }
