@@ -163,6 +163,11 @@ estimate. The option defaults to Off and is stored as `plot.fft.thd` in the
 theme when enabled. The readout follows the FFT window and averaging settings.
 With the Rectangular window, THD requires the fundamental to fall on an FFT bin.
 
+Send `DISP:CONT VIEW,5` to open the [eye diagram](EYE_DIAGRAM.md). Its controls use zero-based
+indices. For example, `DISP:CONT EYECLOCK,0` selects clock recovery and `DISP:CONT EYEWINDOW,1`
+shows two unit intervals. Read a selection with `DISP:CONT? EYECLOCK`. The diagram uses the
+captured samples and does not change the waveform returned by `WAV:DATA?`.
+
 The Bode flags use the same bits as the CSV.
 The gain is valid when `flags & 0x3F7` is zero. Phase additionally requires
 `flags & 0x08` to be zero. Bit `0x400` marks an average with fewer valid records
