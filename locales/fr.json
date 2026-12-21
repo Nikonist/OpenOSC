@@ -1911,6 +1911,42 @@
         "scope_analog_zero_hint": "Zéro d'entrée matériel. Décale la plage ADC des nouvelles acquisitions.",
         "scope_analog_zero_hint_held": "Zéro d'entrée matériel. Appliqué après RUN.",
         "scope_digital_offset_hint": "Déplace seulement le tracé affiché. Acquisition et déclenchement inchangés.",
-        "msg_check_fat_recovery": "Lecture seule. Check FAT dans Recovery"
+        "msg_check_fat_recovery": "Lecture seule. Check FAT dans Recovery",
+        "analyze_waveform_clone": "Cloner la forme d'onde",
+        "clone_source": "Source",
+        "clone_part": "Partie",
+        "clone_one_period": "Une période",
+        "clone_screen": "Écran entier",
+        "clone_cursors": "Entre curseurs",
+        "clone_level": "Niveau",
+        "clone_invert": "Inverser",
+        "clone_result": {
+            "full": "{points} points à {frequency}",
+            "short": "{points} pts {frequency}"
+        },
+        "clone_send": "Envoyer au générateur",
+        "clone_save": "Enregistrer en fichier AWG",
+        "clone_no_record": "Aucun enregistrement : capturez d'abord un signal",
+        "clone_no_period": {
+            "full": "Pas de période entière : augmentez le temps/div",
+            "short": "Pas de période entière"
+        },
+        "clone_flat": "Signal plat : rien à cloner",
+        "clone_too_fast": {
+            "full": "Trop rapide pour le générateur : augmentez le temps/div",
+            "short": "Trop rapide"
+        },
+        "clone_too_slow": {
+            "full": "Trop lent pour le générateur : réduisez le temps/div",
+            "short": "Trop lent"
+        },
+        "clone_channel_off": "CH{channel} est éteint",
+        "clone_roll": "Pas en Roll : utilisez Y-T",
+        "clone_need_cursors": "Activez d'abord les curseurs de temps (Analyse > Curseurs)",
+        "clone_sent": "Envoyé au générateur : {points} points à {frequency}",
+        "clone_sent_off": "Envoyé : {points} points à {frequency}. Sortie coupée : activez-la dans GEN",
+        "clone_saved": "{name} enregistré dans /openosc/AWG",
+        "clone_save_failed": "Échec de l'enregistrement : disque non inscriptible",
+        "clone_refresh": "Prendre l'enregistrement récent"
     }
 }

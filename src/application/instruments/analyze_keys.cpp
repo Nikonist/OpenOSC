@@ -128,7 +128,7 @@ bool ApplicationController::scopeMenuBack() {
             return true;
         }
         break;
-    case Panel::Measurements: case Panel::Acquisition: case Panel::Decoder: case Panel::ScopeLayout: case Panel::ScopeColors: break;
+    case Panel::Measurements: case Panel::Acquisition: case Panel::Decoder: case Panel::ScopeLayout: case Panel::ScopeColors: case Panel::Clone: break;
     default: return false;
     }
     if (popScopeReturn()) return true;
@@ -318,6 +318,7 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
         sectionDirect_ = true; // Back returns to Analyze.
         pushScopeReturn();
         openPanel(Panel::Display, ui::DisplayProperties(plotControls_), plotControls_.index(plot::Controls::FftSource)); return;
+    case Actions::Clone: pushScopeReturn(); openClone(now); return;
     case Actions::Measurements: pushScopeReturn(); openMeasurements(); return;
     case Actions::Display:
         preparePlotControls();

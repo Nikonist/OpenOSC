@@ -1830,6 +1830,42 @@
         "scope_analog_zero_hint": "Sprzętowe zero wejścia. Przesuwa zakres ADC dla nowych akwizycji.",
         "scope_analog_zero_hint_held": "Sprzętowe zero wejścia. Działa po RUN.",
         "scope_digital_offset_hint": "Przesuwa tylko rysowany ślad. Rekord i wyzwalanie bez zmian.",
-        "msg_check_fat_recovery": "Tylko odczyt. Check FAT w Recovery"
+        "msg_check_fat_recovery": "Tylko odczyt. Check FAT w Recovery",
+        "analyze_waveform_clone": "Klonowanie przebiegu",
+        "clone_source": "Źródło",
+        "clone_part": "Fragment",
+        "clone_one_period": "Jeden okres",
+        "clone_screen": "Cały ekran",
+        "clone_cursors": "Między kursorami",
+        "clone_level": "Poziom",
+        "clone_invert": "Odwróć",
+        "clone_result": {
+            "full": "{points} punktów, {frequency}",
+            "short": "{points} pkt {frequency}"
+        },
+        "clone_send": "Wyślij do generatora",
+        "clone_save": "Zapisz jako plik AWG",
+        "clone_no_record": "Brak rekordu: najpierw przechwyć sygnał",
+        "clone_no_period": {
+            "full": "Brak pełnego okresu: zwiększ czas/dz",
+            "short": "Brak pełnego okresu"
+        },
+        "clone_flat": "Płaski sygnał: nic do sklonowania",
+        "clone_too_fast": {
+            "full": "Za szybki dla generatora: zwiększ czas/dz",
+            "short": "Za szybki"
+        },
+        "clone_too_slow": {
+            "full": "Za wolny dla generatora: zmniejsz czas/dz",
+            "short": "Za wolny"
+        },
+        "clone_channel_off": "CH{channel} wyłączony",
+        "clone_roll": "Nie w trybie Roll: użyj Y-T",
+        "clone_need_cursors": "Najpierw włącz kursory czasu (Analiza > Kursory)",
+        "clone_sent": "Wysłano do generatora: {points} punktów, {frequency}",
+        "clone_sent_off": "Wysłano: {points} punktów, {frequency}. Wyjście wyłączone: włącz w GEN",
+        "clone_saved": "Zapisano {name} w /openosc/AWG",
+        "clone_save_failed": "Nie zapisano: dysk tylko do odczytu",
+        "clone_refresh": "Weź najnowszy rekord"
     }
 }

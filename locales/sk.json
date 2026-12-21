@@ -1949,6 +1949,42 @@
         "scope_analog_zero_hint": "Hardvérová nula vstupu. Posúva rozsah ADC pre nové zachytenia.",
         "scope_analog_zero_hint_held": "Hardvérová nula vstupu. Uplatní sa po RUN.",
         "scope_digital_offset_hint": "Posúva iba vykreslenú stopu. Záznam a trigger sa nemenia.",
-        "msg_check_fat_recovery": "Iba na čítanie. Check FAT v Recovery"
+        "msg_check_fat_recovery": "Iba na čítanie. Check FAT v Recovery",
+        "analyze_waveform_clone": "Klonovať priebeh",
+        "clone_source": "Zdroj",
+        "clone_part": "Úsek",
+        "clone_one_period": "Jedna perióda",
+        "clone_screen": "Celá obrazovka",
+        "clone_cursors": "Medzi kurzormi",
+        "clone_level": "Úroveň",
+        "clone_invert": "Invertovať",
+        "clone_result": {
+            "full": "{points} bodov pri {frequency}",
+            "short": "{points} b. {frequency}"
+        },
+        "clone_send": "Odoslať do generátora",
+        "clone_save": "Uložiť ako súbor AWG",
+        "clone_no_record": "Žiadny záznam: najprv zachyťte signál",
+        "clone_no_period": {
+            "full": "Žiadna celá perióda: zväčšite čas/dielik",
+            "short": "Žiadna celá perióda"
+        },
+        "clone_flat": "Plochý signál: nie je čo klonovať",
+        "clone_too_fast": {
+            "full": "Príliš rýchle pre generátor: zväčšite čas/dielik",
+            "short": "Príliš rýchle"
+        },
+        "clone_too_slow": {
+            "full": "Príliš pomalé pre generátor: zmenšite čas/dielik",
+            "short": "Príliš pomalé"
+        },
+        "clone_channel_off": "CH{channel} je vypnutý",
+        "clone_roll": "Nie v režime Roll: použite Y-T",
+        "clone_need_cursors": "Najprv zapnite časové kurzory (Analýza > Kurzory)",
+        "clone_sent": "Odoslané do generátora: {points} bodov pri {frequency}",
+        "clone_sent_off": "Odoslané: {points} bodov pri {frequency}. Výstup vypnutý: zapnite v GEN",
+        "clone_saved": "{name} uložený v /openosc/AWG",
+        "clone_save_failed": "Nepodarilo sa uložiť: disk nie je zapisovateľný",
+        "clone_refresh": "Vziať najnovší záznam"
     }
 }

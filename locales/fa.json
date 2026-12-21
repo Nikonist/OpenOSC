@@ -4989,6 +4989,42 @@
         "language_english_name": {
             "full": "Persian"
         },
-        "msg_check_fat_recovery": "فقط خواندنی. Check FAT را در Recovery اجرا کنید"
+        "msg_check_fat_recovery": "فقط خواندنی. Check FAT را در Recovery اجرا کنید",
+        "analyze_waveform_clone": "کپی شکل موج",
+        "clone_source": "منبع",
+        "clone_part": "بخش",
+        "clone_one_period": "یک دوره",
+        "clone_screen": "کل صفحه",
+        "clone_cursors": "بین مکان‌نماها",
+        "clone_level": "سطح",
+        "clone_invert": "وارونه",
+        "clone_result": {
+            "full": "{points} نقطه در {frequency}",
+            "short": "{points} نقطه {frequency}"
+        },
+        "clone_send": "ارسال به ژنراتور",
+        "clone_save": "ذخیره به‌عنوان فایل AWG",
+        "clone_no_record": "رکوردی نیست: ابتدا سیگنالی ضبط کنید",
+        "clone_no_period": {
+            "full": "دوره کامل روی صفحه نیست",
+            "short": "دوره کامل نیست"
+        },
+        "clone_flat": "سیگنال صاف: چیزی برای کپی نیست",
+        "clone_too_fast": {
+            "full": "برای ژنراتور خیلی سریع",
+            "short": "خیلی سریع"
+        },
+        "clone_too_slow": {
+            "full": "برای ژنراتور خیلی کند",
+            "short": "خیلی کند"
+        },
+        "clone_channel_off": "CH{channel} خاموش است",
+        "clone_roll": "در حالت Roll نه: از Y-T استفاده کنید",
+        "clone_need_cursors": "ابتدا مکان‌نماهای زمان را روشن کنید (تحلیل > مکان‌نماها)",
+        "clone_sent": "به ژنراتور ارسال شد: {points} نقطه در {frequency}",
+        "clone_sent_off": "ارسال شد: {points} نقطه در {frequency}. خروجی خاموش است: در GEN روشن کنید",
+        "clone_saved": "{name} در /openosc/AWG ذخیره شد",
+        "clone_save_failed": "ذخیره نشد: دیسک قابل نوشتن نیست",
+        "clone_refresh": "گرفتن آخرین رکورد"
     }
 }

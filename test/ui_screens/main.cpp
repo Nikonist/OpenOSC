@@ -20,6 +20,7 @@
 #include "openosc/ui/editors/generator_editor.hpp"
 #include "openosc/ui/editors/meter_menu.hpp"
 #include "openosc/ui/editors/scope_actions.hpp"
+#include "openosc/ui/editors/waveform_clone_properties.hpp"
 #include "openosc/ui/editors/meter_current_loop_properties.hpp"
 #include "openosc/ui/editors/meter_voltage_warning_properties.hpp"
 #include "openosc/ui/editors/trigger_editor.hpp"
@@ -33,6 +34,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <deque>
 
 using namespace openosc;
 
@@ -170,8 +172,10 @@ bool clearAboveKeys(lv_display_t *display) {
     return true;
 }
 void begin(const char *name) {
-    screen = name;
-    ui::TextDiagnostics::screen(name);
+    static std::deque<std::string> names; // The diagnostics keep the pointer: a built name must outlive its screen.
+    names.emplace_back(name);
+    screen = names.back().c_str();
+    ui::TextDiagnostics::screen(names.back().c_str());
 }
 void shot(lv_display_t *display) {
     lv_obj_invalidate(lv_screen_active());
@@ -1009,6 +1013,28 @@ int main(int argc, char **argv) {
         auto rows = metadata;
         for (unsigned i = 0; i < 40; ++i, ++rows.sequence) view.capture(scope::FrameView(rows, banks, Samples), false, 0, DataStatus::Ok);
         shot(display);
+        // Waveform clone: one period of the eye's UART record made a waveform (its preview, points and rate),
+        // and a part that is refused (no whole period at this span).
+        {
+            fresh();
+            view.measurement(state);
+            static ui::CloneDraft clone; // 2 KiB of codes: off the stack.
+            clone = ui::CloneDraft{};
+            clone.request.first = 0; clone.request.last = 4000;
+            clone.request.maximumPoints = generator::ArbitraryLimits::MaximumPoints;
+            clone.request.minimumPoints = generator::ArbitraryLimits::MinimumPoints;
+            clone.request.maximumRate = generator::ArbitraryLimits::maximumSamplesPerSecond();
+            clone.result = scope::WaveformClone::make(scope::FrameView(metadata, banks, Samples), clone.request, clone.codes);
+            clone.preview.shape = generator::Shape::Arbitrary;
+            clone.preview.arbitrarySamplesPerSecond = clone.result.rate;
+            ++clone.revision;
+            clone.cursors = true;
+            panel("waveform-clone", ui::WaveformCloneProperties(&clone));
+            clone.request.last = 20;
+            clone.result = scope::WaveformClone::make(scope::FrameView(metadata, banks, Samples), clone.request, clone.codes);
+            ++clone.revision;
+            panel("waveform-clone-no-period", ui::WaveformCloneProperties(&clone));
+        }
         // The decoder over the record: its table and strip, then its panel.
         fresh();
         begin("decoder");

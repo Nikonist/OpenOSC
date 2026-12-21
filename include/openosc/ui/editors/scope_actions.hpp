@@ -11,8 +11,9 @@ class ScopeActions final : public PropertyList {
 public:
     // Bode: the frequency response analysis (GitHub #72), with either board's generator (ZT703S DAC, ZT706S module).
     // The waveform saves are the gzip ones only (GitHub #187); ScopeRecorder keeps its plain RAW and CSV formats.
+    // Clone: Waveform clone (docs/WAVEFORM_CLONE.md), a part of the record sent to the generator.
     enum Action { Display, Measurements, Cursors, Acquisition, Decoder, ArmSingle, SaveCsvGz, SaveRawGz, Spectrum,
-                  CenterChannels, ResetPan, TriggerMidpoint, Bode, CenterTrigger, ResetZoom, SaveWaveform, PositionReset, All };
+                  CenterChannels, ResetPan, TriggerMidpoint, Bode, CenterTrigger, ResetZoom, SaveWaveform, PositionReset, Clone, All };
     static constexpr unsigned Count = All;
     explicit ScopeActions(const plot::Options &options = {}) : cursors_(options.cursors),
           spectrum_(options.showsSpectrum()) {}
@@ -21,7 +22,7 @@ public:
     PropertyKind kind(unsigned row) const override {
         switch (row) {
         case Cursors: return PropertyKind::Choice;
-        case Display: case Measurements: case Acquisition: case Decoder: case Bode: case SaveWaveform: case PositionReset: return PropertyKind::Page;
+        case Display: case Measurements: case Acquisition: case Decoder: case Bode: case SaveWaveform: case PositionReset: case Clone: return PropertyKind::Page;
         default: return PropertyKind::Action;
         }
     }
@@ -30,7 +31,7 @@ public:
         static constexpr T names[] = {T::AnalyzeDisplay, T::ShortcutMeasurements, T::AnalyzeCursors, T::ShortcutAcquisition,
             T::AnalyzeDecoder, T::AnalyzeRearmSingle, T::ScopeSaveCsvGz, T::ScopeSaveRawGz, T::AnalyzeSpectrum,
             T::AnalyzeCenterChannels, T::AnalyzeResetPan, T::AnalyzeTriggerMidpoint, T::AnalyzeBode, T::TriggerCenter,
-            T::ResetZoomPan, T::ScopeSaveWaveform, T::ScopePositionAndReset};
+            T::ResetZoomPan, T::ScopeSaveWaveform, T::ScopePositionAndReset, T::AnalyzeWaveformClone};
         static_assert(sizeof names / sizeof *names == Count);
         return row == Spectrum && spectrum_ ? T::AnalyzeSpectrumSettings : row < Count ? names[row] : T::Count;
     }
@@ -53,7 +54,7 @@ private:
     bool spectrum_ = false; // An FFT view: the Spectrum row opens its fields.
 };
 // ANALYZE as the keys show it (GitHub #201 menu map): the first screen chooses what to capture, how
-// to show it and what to measure; Decoder and Bode close the list, one Up from its first row.
+// to show it and what to measure; Waveform clone, Decoder and Bode close the list, one Up from its first row.
 class AnalyzeMenu final : public MappedList {
 public:
     enum class Page : uint8_t { Root, Save, Position, Count };
@@ -83,11 +84,11 @@ public:
     unsigned count() const override { return size(page_); }
     unsigned map(unsigned row) const override { return at(page_, row); }
 private:
-    static unsigned size(Page page) { return page == Page::Root ? 10 : page == Page::Save ? 2 : page == Page::Position ? 5 : 0; }
+    static unsigned size(Page page) { return page == Page::Root ? 11 : page == Page::Save ? 2 : page == Page::Position ? 5 : 0; }
     static unsigned at(Page page, unsigned row) {
         using A = ScopeActions;
         static constexpr uint8_t root[] = {A::Display, A::Acquisition, A::Measurements, A::Cursors, A::Spectrum, A::ArmSingle,
-                                           A::SaveWaveform, A::PositionReset, A::Decoder, A::Bode};
+                                           A::SaveWaveform, A::PositionReset, A::Clone, A::Decoder, A::Bode};
         static constexpr uint8_t save[] = {A::SaveCsvGz, A::SaveRawGz};
         static constexpr uint8_t position[] = {A::ResetPan, A::CenterChannels, A::CenterTrigger, A::TriggerMidpoint, A::ResetZoom};
         if (row >= size(page)) return A::Count;

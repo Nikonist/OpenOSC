@@ -1735,6 +1735,42 @@
         "scope_analog_zero_hint": "输入端硬件零点。新采集的 ADC 范围将偏移。",
         "scope_analog_zero_hint_held": "输入端硬件零点。RUN 后生效。",
         "scope_digital_offset_hint": "仅移动显示的波形。记录和触发不变。",
-        "msg_check_fat_recovery": "磁盘已启用写保护。请在 Recovery 中运行 Check FAT"
+        "msg_check_fat_recovery": "磁盘已启用写保护。请在 Recovery 中运行 Check FAT",
+        "analyze_waveform_clone": "波形克隆",
+        "clone_source": "信源",
+        "clone_part": "片段",
+        "clone_one_period": "一个周期",
+        "clone_screen": "整个屏幕",
+        "clone_cursors": "光标之间",
+        "clone_level": "电平",
+        "clone_invert": "反相",
+        "clone_result": {
+            "full": "{points} 点，{frequency}",
+            "short": "{points} 点 {frequency}"
+        },
+        "clone_send": "发送到信号源",
+        "clone_save": "保存为 AWG 文件",
+        "clone_no_record": "无记录：请先采集信号",
+        "clone_no_period": {
+            "full": "屏幕上没有完整周期：请增大时基",
+            "short": "没有完整周期"
+        },
+        "clone_flat": "信号平坦：无可克隆内容",
+        "clone_too_fast": {
+            "full": "对信号源太快：请增大时基",
+            "short": "太快"
+        },
+        "clone_too_slow": {
+            "full": "对信号源太慢：请减小时基",
+            "short": "太慢"
+        },
+        "clone_channel_off": "CH{channel} 已关闭",
+        "clone_roll": "滚动模式不可用：请用 Y-T",
+        "clone_need_cursors": "请先打开时间光标（分析 > 光标）",
+        "clone_sent": "已发送到信号源：{points} 点，{frequency}",
+        "clone_sent_off": "已发送：{points} 点，{frequency}。输出已关闭：请在 GEN 中打开",
+        "clone_saved": "{name} 已保存到 /openosc/AWG",
+        "clone_save_failed": "无法保存：磁盘不可写",
+        "clone_refresh": "获取最新记录"
     }
 }
