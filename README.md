@@ -20,8 +20,6 @@
 
 Open-source firmware for the **ZT703S** and **ZT706S** handheld oscilloscope multimeters.
 
-Boards modified with a GD32H737VMT6 use separate [experimental build targets](platformio.ini).
-
 [**Install OpenOSC**](https://github.com/bve/OpenOSC/wiki/Installation) · [Stable release](https://github.com/bve/OpenOSC/releases/latest) · [Pre-releases](https://github.com/bve/OpenOSC/releases) · [User guide](https://github.com/bve/OpenOSC/wiki) · [Discussions](https://github.com/bve/OpenOSC/discussions)
 
 <a name="screenshots"></a>
