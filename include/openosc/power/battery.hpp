@@ -43,10 +43,10 @@ public:
     const BatteryState &state() const { return state_; }
     // PC9 has completed its first debounce: state().external is an observation from then on.
     bool externalKnown() const { return known_; }
-    // A new trim shows at once on a measured level (no deadband, no new window); out of bounds: none.
+    // A new trim shows at once on a measured level (no deadband, no new window). One out of bounds is
+    // refused: the trim in use stays (GitHub #697).
     void trim(int gainPermille, int offsetMv) {
-        if (!trimValid(gainPermille, offsetMv)) gainPermille = offsetMv = 0;
-        if (gainPermille == gain_ && offsetMv == offset_) return;
+        if (!trimValid(gainPermille, offsetMv) || (gainPermille == gain_ && offsetMv == offset_)) return;
         gain_ = int8_t(gainPermille); offset_ = int16_t(offsetMv);
         if (state_.measured) show(uint16_t((filtered_+8)/16), true);
     }
