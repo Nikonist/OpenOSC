@@ -40,22 +40,20 @@ void test_other_functions_leave_at_once() {
     TEST_ASSERT_FALSE(ExitToVoltage::needed(packet(Kind::Unknown, Quantity::Unknown, "")));
     TEST_ASSERT_FALSE(ExitToVoltage::needed(Result{})); // No reading yet.
 }
-void test_the_key_is_owed_until_sent() {
+void test_a_previous_session_cannot_trigger_the_key() {
+    auto old = ohms();
+    old.timestampUs = 1000;
+    TEST_ASSERT_FALSE(ExitToVoltage::needed(old, 1001));
+    TEST_ASSERT_TRUE(ExitToVoltage::needed(old, 1000));
+}
+void test_only_a_voltage_packet_settles_it() {
     ExitToVoltage exit;
     TEST_ASSERT_FALSE(exit.active());
-    exit.begin();
+    TEST_ASSERT_FALSE(exit.settled(voltsDc()));
+    exit.begin(1000);
     TEST_ASSERT_TRUE(exit.active());
-    TEST_ASSERT_TRUE(exit.keyOwed());
-    TEST_ASSERT_FALSE(exit.settled(voltsDc())); // A packet before the key went out is not its answer.
-    TEST_ASSERT_FALSE(exit.expired(100000));    // No deadline before the key.
-    exit.sent(1000);
-    TEST_ASSERT_FALSE(exit.keyOwed());
-    TEST_ASSERT_TRUE(exit.active());
-}
-void test_a_packet_outside_the_group_settles_it() {
-    ExitToVoltage exit;
-    exit.begin();
-    exit.sent(1000);
+    TEST_ASSERT_FALSE(exit.settled(packet(Kind::Dc, Quantity::Current, "mA")));
+    TEST_ASSERT_FALSE(exit.settled(packet(Kind::Dc, Quantity::Voltage, "mV")));
     TEST_ASSERT_FALSE(exit.settled(ohms())); // The controller still shows the old function.
     TEST_ASSERT_FALSE(exit.settled(packet(Kind::Unknown, Quantity::Unknown, "")));
     TEST_ASSERT_TRUE(exit.settled(voltsDc()));
@@ -63,8 +61,7 @@ void test_a_packet_outside_the_group_settles_it() {
 }
 void test_the_deadline_runs_from_the_key() {
     ExitToVoltage exit;
-    exit.begin();
-    exit.sent(0xffffff00u); // Across the millisecond counter's wrap.
+    exit.begin(0xffffff00u); // Across the millisecond counter's wrap.
     TEST_ASSERT_FALSE(exit.expired(0xffffff00u + ExitToVoltage::DeadlineMs - 1));
     TEST_ASSERT_TRUE(exit.expired(0xffffff00u + ExitToVoltage::DeadlineMs));
     exit.end();
@@ -76,8 +73,8 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_the_ohm_group_needs_the_v_key);
     RUN_TEST(test_other_functions_leave_at_once);
-    RUN_TEST(test_the_key_is_owed_until_sent);
-    RUN_TEST(test_a_packet_outside_the_group_settles_it);
+    RUN_TEST(test_a_previous_session_cannot_trigger_the_key);
+    RUN_TEST(test_only_a_voltage_packet_settles_it);
     RUN_TEST(test_the_deadline_runs_from_the_key);
     return UNITY_END();
 }

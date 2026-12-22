@@ -468,9 +468,9 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     // DmmCloseMs; past that, or a UART fault, the commands are abandoned and the UART stops all the same.
     void serviceDmmClose(uint32_t now);
     void stopDmmUart();
-    // Leaving the DMM from the Ohm group (GitHub #691): the V key and its packet before the supply goes,
-    // bounded by dmm::ExitToVoltage::DeadlineMs. finish cuts the supply now (also when nothing is owed:
-    // then it does nothing); select, setParallel and shutdown call it first, a clock change waits for it.
+    // Both a mode change and leaving parallel operation can turn off the meter under Scope.
+    bool needsExitToVoltage() const;
+    void beginExitToVoltage();
     void serviceExitToVoltage(uint32_t now);
     void finishExitToVoltage(uint32_t now);
     dmm::ExitToVoltage exitToVoltage_;

@@ -3,39 +3,27 @@
 #include <cstdint>
 
 namespace openosc::dmm {
-// Leaving the DMM screen from the Ohm key group (resistance, continuity, diode, capacitance; GitHub
-// #691). The DMM controller keeps its group while its supply is off, so the input it leaves in that
-// group stays on the resistance source and loads a circuit the scope probes through the same point.
-// The V key goes first: the controller stays powered beside the scope until a packet shows a function
-// outside the group, or DeadlineMs after the key, and only then loses its supply. The user's saved
-// function is not changed: the next DMM entry selects it again.
-// No hardware here: DataAccess sends the key, feeds the packets and cuts the supply.
+// Powering down in the Ohm group can leave the DMM input loading a shared probe point (#691).
+// Keep power until the controller reports V or the deadline passes. The saved function stays intact.
 class ExitToVoltage {
 public:
     static constexpr uint32_t DeadlineMs = 2500; // From the key: past it the supply goes all the same.
-    // The reading shown when the DMM is left: the Ohm group needs the V key first. Unknown, or no reading
-    // yet, does not (nothing tells it from V).
-    static bool needed(const Result &latest) {
-        return latest.sequence && Functions::identify(latest) != Function::Unknown &&
+    // A quick return to Scope can precede the first packet of this DMM session.
+    static bool needed(const Result &latest, uint64_t activatedAtUs = 0) {
+        return latest.sequence && latest.timestampUs >= activatedAtUs &&
                Functions::group(Functions::identify(latest)) == CommandGroup::ResistanceGroup;
     }
-    void begin() { state_ = State::KeyOwed; }
-    bool active() const { return state_ != State::Idle; }
-    bool keyOwed() const { return state_ == State::KeyOwed; }
-    void sent(uint32_t nowMs) { state_ = State::Waiting; deadline_ = nowMs + DeadlineMs; }
-    // A packet after the key: true once it shows a known function outside the Ohm group. The controller
-    // can show the old function for a while after a key (FunctionSelector), and Unknown is neither.
+    void begin(uint32_t nowMs) { deadline_ = nowMs + DeadlineMs; active_ = true; }
+    bool active() const { return active_; }
+    // The controller may still report the previous function for several packets.
     bool settled(const Result &packet) const {
-        if (state_ != State::Waiting) return false;
-        const auto function = Functions::identify(packet);
-        return function != Function::Unknown && Functions::group(function) != CommandGroup::ResistanceGroup;
+        return active_ && Functions::group(Functions::identify(packet)) == CommandGroup::Voltage;
     }
-    bool expired(uint32_t nowMs) const { return state_ == State::Waiting && int32_t(nowMs - deadline_) >= 0; }
-    void end() { state_ = State::Idle; }
+    bool expired(uint32_t nowMs) const { return active_ && int32_t(nowMs - deadline_) >= 0; }
+    void end() { active_ = false; }
 
 private:
-    enum class State : uint8_t { Idle, KeyOwed, Waiting };
-    State state_ = State::Idle;
+    bool active_ = false;
     uint32_t deadline_ = 0;
 };
 } // namespace openosc::dmm
