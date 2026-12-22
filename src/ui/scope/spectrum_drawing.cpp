@@ -92,7 +92,7 @@ void Painter::spectrum() {
         levelTop=ui::Elements::textWidth(top)+2;
         levelBottom=ui::Elements::textWidth(bottom)+2;
     }
-    char thd[36];
+    char thd[48];
     const unsigned thdSize = width < 180 ? 11 : 12;
     const auto &plot = model_.options();
     const bool thdAtFoot = plot.mode == Mode::Spectrum ||
@@ -100,15 +100,36 @@ void Painter::spectrum() {
     int tw = 0;
     if (options.thd) {
         const auto measurement = model_.spectrumThd();
-        if (measurement.valid()) {
-            char percent[20];
-            Decimal::fixed(measurement.percent, 2, percent, sizeof percent);
-            if (measurement.highestHarmonic == 2)
-                std::snprintf(thd, sizeof thd, "THD %s%% H2", percent);
-            else
-                std::snprintf(thd, sizeof thd, "THD %s%% H2-H%u", percent, unsigned(measurement.highestHarmonic));
+        const auto readout = options.readout();
+        char number[20];
+        if (readout == scope::SpectrumDistortion::Thd) {
+            if (measurement.valid()) {
+                Decimal::fixed(measurement.percent, 2, number, sizeof number);
+                if (measurement.highestHarmonic == 2)
+                    std::snprintf(thd, sizeof thd, "THD %s%% H2", number);
+                else
+                    std::snprintf(thd, sizeof thd, "THD %s%% H2-H%u", number, unsigned(measurement.highestHarmonic));
+            } else {
+                std::snprintf(thd, sizeof thd, "THD --");
+            }
         } else {
-            std::snprintf(thd, sizeof thd, "THD --");
+            // THD+N and SINAD over the audio band, named by its top; with no tone, the band's noise level.
+            const bool sinad = readout == scope::SpectrumDistortion::Sinad;
+            const char *name = sinad ? "SINAD" : "THD+N";
+            char top[16] = "";
+            const auto band = scope::SpectrumBand::of(result, options.window);
+            if (band.valid()) Format::quantity(band.topHz, "Hz", top, sizeof top, 3);
+            const float noise = result.hasPeak ? 0 : model_.spectrumNoise();
+            if (measurement.noiseValid()) {
+                if (sinad) Decimal::fixed(measurement.sinad(), 1, number, sizeof number);
+                else Decimal::fixed(measurement.noisePercent, 2, number, sizeof number);
+                std::snprintf(thd, sizeof thd, "%s %s%s <%s", name, number, sinad ? "dB" : "%", top);
+            } else if (noise > 0) {
+                Decimal::fixed(scope::SpectrumLevel::dbfs(noise) + scope::SpectrumLevel::offset(shown, factor), 1, number, sizeof number);
+                std::snprintf(thd, sizeof thd, "N %s%s <%s", number, scope::SpectrumLevel::unit(shown), top);
+            } else {
+                std::snprintf(thd, sizeof thd, "%s --", name);
+            }
         }
         tw = ui::Elements::textWidth(thd, thdSize) + 2;
     }

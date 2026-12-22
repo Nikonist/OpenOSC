@@ -60,6 +60,7 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
     o.spectrum.fullRate = false; // An older plot without fft.full_rate uses whole-record decimation.
     o.spectrum.averages = 1;     // GitHub #335: written only when on; a plot without it has FFT averages Off.
     o.spectrum.thd = false;
+    o.spectrum.distortion = 0;
     o.showGeneratorDetails = true; // Older plots and the default omit this field.
     o.delayLabel = plot::DelayLabel::Auto;
     o.triggerLinesOnFocus = false; // Older themes always draw the trigger lines.
@@ -123,9 +124,17 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
             auto refined=o.spectrum.scale;
             if (choice(input,"scale_exact",refined,exact) && scope::SpectrumLevel::absolute(refined)) o.spectrum.scale=refined;
         }
+        // distortion refines thd only. A value this build does not know keeps THD.
+        constexpr const char *distortions[]={"thd","thdn","sinad"};
+        auto readout=scope::SpectrumDistortion::Thd;
+        if (thd && input.containsKey("distortion")) {
+            if (!input["distortion"].is<const char *>()) return false;
+            if (!choice(input,"distortion",readout,distortions)) readout=scope::SpectrumDistortion::Thd;
+        }
         o.spectrum.removeDc=removeDc;
         o.spectrum.fullRate=fullRate;
         o.spectrum.thd=thd;
+        o.spectrum.distortion=uint8_t(readout);
     }
     plot::EyeOptions e; // Absent before the eye diagram, and while all its settings are their defaults.
     if (object.containsKey("eye")) {

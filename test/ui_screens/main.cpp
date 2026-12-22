@@ -1169,6 +1169,18 @@ int main(int argc, char **argv) {
             }
             shot(display);
         }
+        // THD+N and SINAD over the audio band, in the readout's place, on the dBV scale.
+        options.spectrum.scale = scope::SpectrumScale::Dbv;
+        options.spectrum.thd = true;
+        for (const auto readout : {scope::SpectrumDistortion::ThdN, scope::SpectrumDistortion::Sinad}) {
+            options.spectrum.distortion = uint8_t(readout);
+            view.waveform().configure(options);
+            view.capture(frame, true, 0, DataStatus::Ok);
+            begin(readout == scope::SpectrumDistortion::ThdN ? "scope-fft-thdn" : "scope-fft-sinad");
+            shot(display);
+        }
+        options.spectrum.thd = false;
+        options.spectrum.distortion = 0;
         options.spectrum.scale = scope::SpectrumScale::Dbfs;
         options.mode = plot::Mode::SpectrumOverlay;
         options.squareGrid = true;

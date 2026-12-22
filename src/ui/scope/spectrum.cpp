@@ -71,8 +71,17 @@ WaterfallHistory::Change Model::takeWaterfallRows() {
 }
 void Model::updateSpectrumThd() {
     if (!options_.spectrum.thd || thdRevision_ == spectrumRevision_) return;
-    spectrumThd_ = scope::SpectrumThd::estimate(spectrum_.result, spectrum_.amplitude, options_.spectrum.window);
+    spectrumThd_ = scope::SpectrumThd::estimate(spectrum_.result, spectrum_.amplitude, options_.spectrum.window, spectrum_.lobe);
     thdRevision_ = spectrumRevision_;
+}
+scope::SpectrumThd Model::measureSpectrumThd() const {
+    if (!spectrumCurrent()) return {};
+    return scope::SpectrumThd::estimate(spectrum_.result, spectrum_.amplitude, options_.spectrum.window, spectrum_.lobe);
+}
+float Model::spectrumNoise() const {
+    if (!spectrumCurrent()) return 0;
+    return scope::SpectrumBand::of(spectrum_.result, options_.spectrum.window)
+        .noiseCodes(spectrum_.amplitude, options_.spectrum.window, spectrum_.lobe);
 }
 double Model::spectrumFrequency(unsigned permille) const {
     return (firstBin_+binSpan_*std::min(permille,1000U)/1000)*spectrum().binHz;

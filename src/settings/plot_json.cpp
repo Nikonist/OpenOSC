@@ -60,6 +60,10 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
     if (o.spectrum.fullRate) spectrum["full_rate"]=true;
     if (o.spectrum.averages>1) spectrum["averages"]=o.spectrum.averages; // GitHub #335: written only when on.
     if (o.spectrum.thd) spectrum["thd"]=true;
+    // THD+N and SINAD keep thd, which older firmware reads as THD, and add distortion, which it ignores.
+    constexpr const char *distortions[]={"thd","thdn","sinad"};
+    if (o.spectrum.thd && o.spectrum.readout()!=scope::SpectrumDistortion::Thd)
+        spectrum["distortion"]=distortions[o.spectrum.distortion%scope::SpectrumDistortions];
     if (const auto e = o.eye(); !(e == plot::EyeOptions{})) { // The eye diagram: only the settings that differ from their defaults (the
         // theme document's reserve holds a few more members, not a whole object of them).
         static constexpr const char *clocks[] = {"recovered", "rising", "falling", "both", "uart"}, *masks[] = {"off", "small", "medium", "large"};

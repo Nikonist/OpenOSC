@@ -7,6 +7,9 @@ enum class SpectrumWindow : uint8_t { Rectangular,Hann,Hamming,Blackman };
 enum class SpectrumScale : uint8_t { Linear,Dbfs,Dbv,Dbu };
 constexpr unsigned SpectrumScales=4;
 constexpr bool logarithmic(SpectrumScale s) { return s!=SpectrumScale::Linear; }
+// The distortion readout while SpectrumOptions::thd is on (SpectrumThd).
+enum class SpectrumDistortion : uint8_t { Thd,ThdN,Sinad };
+constexpr unsigned SpectrumDistortions=3;
 struct SpectrumOptions {
     SpectrumWindow window=SpectrumWindow::Hann;
     SpectrumScale scale=SpectrumScale::Dbfs;
@@ -15,11 +18,16 @@ struct SpectrumOptions {
     bool removeDc : 1;
     bool fullRate : 1;
     bool thd : 1;
+    uint8_t distortion : 2; // SpectrumDistortion: the readout thd shows.
     // FFT averages (GitHub #335): 1 (Off), 4, 16 or 64 frames in the shown running power mean.
     uint8_t averages=1;
-    constexpr SpectrumOptions() : removeDc(true), fullRate(false), thd(false) {}
+    constexpr SpectrumOptions() : removeDc(true), fullRate(false), thd(false), distortion(0) {}
+    SpectrumDistortion readout() const { return SpectrumDistortion(distortion); }
     static constexpr bool validAverages(unsigned n) { return n==1 || n==4 || n==16 || n==64; }
-    bool valid() const { return unsigned(window)<4 && unsigned(scale)<SpectrumScales && channel<2 && validAverages(averages); }
+    bool valid() const {
+        return unsigned(window)<4 && unsigned(scale)<SpectrumScales && channel<2 && validAverages(averages) &&
+               distortion<SpectrumDistortions;
+    }
     // A change of logarithmic units only relabels the plot. Keep the waterfall rows and overlay trails.
     bool same(const SpectrumOptions &b) const {
         return window==b.window && logarithmic(scale)==logarithmic(b.scale) &&

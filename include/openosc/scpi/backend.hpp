@@ -23,6 +23,15 @@ struct SpectrumReading {
     double binHz = 0, peakHz = 0, voltsPerCode = 0;
     bool hasPeak = false;
 };
+// WAV:SPEC:DIST?: the shown FFT's distortion and audio-band noise (SpectrumThd, SpectrumBand).
+struct SpectrumDistortionReading {
+    bool valid = false; // A usable FFT is shown.
+    uint32_t revision = 0; // As SpectrumReading's.
+    float thdPercent = 0, thdnPercent = 0; // 0 without a reading.
+    unsigned harmonic = 0; // THD's highest harmonic; 0 without a reading.
+    float noiseCodes = 0; // The band's RMS as a tone's amplitude, with no tone resolved; else 0.
+    double bandHz = 0, voltsPerCode = 0; // The band's top; at the probe tip, 0 uncalibrated.
+};
 struct BodeReading {
     const scope::BodePoint *results = nullptr;
     const char *state = "IDLE";
@@ -295,6 +304,7 @@ public:
     virtual const char *decodeSaved() const { return ""; }
     // The results stay valid during foreground dispatch. The engine copies them before returning.
     virtual SpectrumReading spectrumReading() const { return {}; }
+    virtual SpectrumDistortionReading spectrumDistortion() const { return {}; }
     virtual BodeReading bodeReading() const { return {}; }
     virtual InstrumentFeatures instrumentFeatures() const { return {}; }
     // usb.legacy_identity (GitHub #551): *IDN? names the session profile's legacy model (DS1052 or

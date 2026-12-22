@@ -579,6 +579,24 @@ scpi::SpectrumReading InstrumentBackend::spectrumReading() const {
     return {model.spectrumMagnitudes(), model.spectrumRevision(), unsigned(options.channel) + 1,
             result.bins, result.averaged, unsigned(options.window), result.binHz, result.peakHz, scale, result.hasPeak};
 }
+scpi::SpectrumDistortionReading InstrumentBackend::spectrumDistortion() const {
+    const auto reading = spectrumReading(); // The same conditions: a usable FFT is shown.
+    if (!reading.amplitudes) return {};
+    const auto &model = application_.view_.waveform().model();
+    const auto &result = model.spectrum();
+    const auto thd = model.measureSpectrumThd();
+    const auto band = scope::SpectrumBand::of(result, model.options().spectrum.window);
+    scpi::SpectrumDistortionReading d;
+    d.valid = true;
+    d.revision = reading.revision;
+    d.thdPercent = thd.valid() ? thd.percent : 0;
+    d.harmonic = thd.valid() ? thd.highestHarmonic : 0;
+    d.thdnPercent = thd.noisePercent;
+    d.noiseCodes = result.hasPeak ? 0 : model.spectrumNoise();
+    d.bandHz = band.valid() ? band.topHz : 0;
+    d.voltsPerCode = reading.voltsPerCode;
+    return d;
+}
 bool InstrumentBackend::frameKey(char *out, size_t capacity) const {
     if (!lease_.valid()) return false;
     const auto &k = leaseKey_;

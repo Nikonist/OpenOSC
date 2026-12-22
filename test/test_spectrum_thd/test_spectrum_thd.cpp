@@ -1,4 +1,4 @@
-// THD of the FFT's peak (src/acquisition/spectrum_thd.cpp) on one-sided spectra of 2048 samples,
+// THD, THD+N and the noise level of the FFT (src/acquisition/spectrum_thd.cpp) on one-sided spectra of 2048 samples,
 // scaled as Spectrum scales them: 2 / sum(weights), a sine of amplitude A codes reading A on its bin.
 #include "openosc/acquisition/spectrum_thd.hpp"
 #include <algorithm>
@@ -8,6 +8,7 @@
 #include <vector>
 #include <unity.h>
 
+using openosc::scope::SpectrumBand;
 using openosc::scope::SpectrumResult;
 using openosc::scope::SpectrumThd;
 using openosc::scope::SpectrumWindow;
@@ -60,9 +61,9 @@ void spectrum(SpectrumWindow w,const Signal &s) {
     }
 }
 // The result Spectrum reports: its peak the largest bin past DC's lobe and short of the band's last bin.
-SpectrumResult result(unsigned bins=Bins) {
+SpectrumResult result(unsigned bins=Bins,double binHz=1) {
     SpectrumResult r;
-    r.valid=true; r.count=Count; r.bins=bins; r.binHz=1;
+    r.valid=true; r.count=Count; r.bins=bins; r.binHz=binHz;
     for (unsigned k=3;k+1<bins;++k) if (amplitude[k]>amplitude[r.peakBin]) r.peakBin=k;
     r.hasPeak=r.peakBin!=0; r.peakHz=r.peakBin;
     return r;
@@ -251,6 +252,154 @@ void test_a_spur_between_harmonics_is_left_out() {
     }
 }
 
+// THD+N of s in a band of bins first..last: its harmonics there and uniform noise of s.noise codes peak
+// to peak, whose power 2 sigma^2 in amplitude squared spreads evenly over Count/2 bins.
+double expectedNoise(const Signal &s,unsigned first,unsigned last) {
+    double power=0;
+    for (const auto &h : s.harmonics) if (h.order*s.bin>=first && h.order*s.bin<=last) power+=h.amplitude*h.amplitude;
+    power+=2*s.noise*s.noise/12*(last-first+1)/(Count/2);
+    return 100*std::sqrt(power)/s.amplitude;
+}
+void assertNoise(SpectrumWindow w,const Signal &s,double relative,unsigned bins=Bins,double binHz=1) {
+    spectrum(w,s);
+    const SpectrumResult r=result(bins,binHz);
+    const SpectrumThd t=SpectrumThd::estimate(r,amplitude,w);
+    const SpectrumBand band=SpectrumBand::of(r,w);
+    const double want=expectedNoise(s,band.first,band.last);
+    char message[160];
+    std::snprintf(message,sizeof message,"%s, f %.3f: THD+N %.5f%%, expected %.5f%%",Names[unsigned(w)],s.bin,t.noisePercent,want);
+    TEST_ASSERT_TRUE_MESSAGE(t.noiseValid(),message);
+    TEST_ASSERT_TRUE_MESSAGE(std::fabs(t.noisePercent-want)<=relative*want+.002,message);
+}
+const SpectrumWindow NoiseWindows[]={SpectrumWindow::Rectangular,SpectrumWindow::Hann,SpectrumWindow::Blackman};
+
+// Harmonics alone: THD+N is their THD, between bins too, with the fundamental's skirt taken out.
+void test_thd_plus_noise_of_harmonics_alone() {
+    for (auto w : NoiseWindows)
+        for (double bin : {100.,100.25,100.5,137.8}) {
+            Signal s; s.bin=onBin(w,bin); s.harmonics={{2,1,.3},{3,.5,1.1},{5,.2,2}};
+            assertNoise(w,s,.01);
+            Signal pure; pure.bin=s.bin;
+            spectrum(w,pure);
+            const SpectrumThd t=SpectrumThd::estimate(result(),amplitude,w);
+            TEST_ASSERT_TRUE_MESSAGE(t.percent<.001 && t.noisePercent<.005,Names[unsigned(w)]);
+        }
+}
+
+// Broadband noise reads its RMS over the band, alone and with harmonics.
+void test_thd_plus_noise_of_known_noise() {
+    for (auto w : NoiseWindows)
+        for (double level : {2.,6.}) {
+            Signal s; s.bin=onBin(w,97.31); s.noise=level;
+            assertNoise(w,s,.05);
+            s.harmonics={{2,.8,.4},{3,.4,.9}};
+            assertNoise(w,s,.05);
+        }
+}
+
+// The quantized record of a large sine reads near the 8-bit SINAD of its level.
+void test_sinad_of_a_quantized_record() {
+    for (auto w : NoiseWindows) {
+        Signal s; s.bin=onBin(w,97.31); s.amplitude=120; s.quantize=true; s.noise=1;
+        spectrum(w,s);
+        const SpectrumThd t=SpectrumThd::estimate(result(),amplitude,w);
+        // Codes rounded after uniform noise of 1 code: 1/12 + 1/12 of a code squared, over 1004 of 1024 bins.
+        const double want=-20*std::log10(std::sqrt(2*(2./12)*1004/1024)/120);
+        char message[96];
+        std::snprintf(message,sizeof message,"%s: SINAD %.2f dB, expected %.2f dB",Names[unsigned(w)],t.sinad(),want);
+        TEST_ASSERT_TRUE_MESSAGE(t.noiseValid(),message);
+        TEST_ASSERT_TRUE_MESSAGE(std::fabs(t.sinad()-want)<.5,message);
+    }
+}
+
+// Hamming reads THD but no THD+N; Rectangular reads neither off a bin.
+void test_thd_plus_noise_windows() {
+    Signal s; s.bin=100.3; s.harmonics={{2,1,.3}}; s.noise=1;
+    spectrum(SpectrumWindow::Hamming,s);
+    SpectrumThd t=SpectrumThd::estimate(result(),amplitude,SpectrumWindow::Hamming);
+    TEST_ASSERT_TRUE(t.valid());
+    TEST_ASSERT_FALSE(t.noiseValid());
+    spectrum(SpectrumWindow::Rectangular,s);
+    t=SpectrumThd::estimate(result(),amplitude,SpectrumWindow::Rectangular);
+    TEST_ASSERT_FALSE(t.valid());
+    TEST_ASSERT_FALSE(t.noiseValid());
+}
+
+// 20 Hz to 20 kHz: spurs outside are left out; a narrower FFT band ends at its last bin but one.
+void test_the_audio_band() {
+    for (auto w : NoiseWindows) {
+        // 40 Hz bins: 20 kHz is bin 500. A spur at 24 kHz is left out; one at 16 kHz counts.
+        Signal s; s.bin=onBin(w,50.3); s.harmonics={{2,1,.3}}; s.extra=3; s.extraBin=600;
+        spectrum(w,s);
+        SpectrumResult r=result(Decimated,40);
+        SpectrumThd t=SpectrumThd::estimate(r,amplitude,w);
+        TEST_ASSERT_EQUAL_FLOAT(20000,SpectrumBand::of(r,w).topHz);
+        TEST_ASSERT_EQUAL_UINT(500,SpectrumBand::of(r,w).last);
+        TEST_ASSERT_FLOAT_WITHIN(.01,expected(s,5),t.noisePercent);
+        s.extraBin=400;
+        spectrum(w,s);
+        t=SpectrumThd::estimate(r,amplitude,w);
+        TEST_ASSERT_FLOAT_WITHIN(.01,100*std::sqrt(1+9)/s.amplitude,t.noisePercent);
+        // 1 Hz bins: bins below 20 Hz are left out.
+        s.extraBin=10;
+        spectrum(w,s);
+        t=SpectrumThd::estimate(result(),amplitude,w);
+        TEST_ASSERT_FLOAT_WITHIN(.01,expected(s,5),t.noisePercent);
+        // 5 Hz bins: the band ends at bin 767, 3835 Hz.
+        s.extra=0;
+        spectrum(w,s);
+        r=result(Decimated,5);
+        t=SpectrumThd::estimate(r,amplitude,w);
+        TEST_ASSERT_EQUAL_FLOAT(3835,SpectrumBand::of(r,w).topHz);
+        TEST_ASSERT_FLOAT_WITHIN(.01,expected(s,5),t.noisePercent);
+        TEST_ASSERT_EQUAL_UINT(767,SpectrumBand::of(r,w).last);
+        // A fundamental past 20 kHz reads THD but no THD+N.
+        s.bin=onBin(w,120.3); // 200 Hz bins: 24 kHz; 20 kHz is bin 100.
+        spectrum(w,s);
+        r=result(Bins,200);
+        t=SpectrumThd::estimate(r,amplitude,w);
+        TEST_ASSERT_TRUE(t.valid());
+        TEST_ASSERT_FALSE(t.noiseValid());
+    }
+    SpectrumResult none;
+    TEST_ASSERT_FALSE(SpectrumBand::of(none,SpectrumWindow::Hann).valid());
+}
+
+// No tone: the band's RMS as a tone's amplitude; bins 1, 2 from the offset-corrected lobe.
+void test_the_noise_level() {
+    for (auto w : Windows) {
+        Signal s; s.amplitude=0; s.noise=4;
+        spectrum(w,s);
+        const SpectrumResult r=result();
+        const SpectrumBand band=SpectrumBand::of(r,w);
+        const float codes=band.noiseCodes(amplitude,w);
+        const double want=std::sqrt(2*16./12*(band.last-band.first+1)/(Count/2));
+        char message[96];
+        std::snprintf(message,sizeof message,"%s: %.4f codes, expected %.4f",Names[unsigned(w)],codes,want);
+        TEST_ASSERT_TRUE_MESSAGE(std::fabs(codes-want)<.03*want,message);
+        TEST_ASSERT_EQUAL_FLOAT(1023,band.topHz); // 1 Hz bins: the band ends at its last bin but one.
+    }
+    // 10 Hz bins start the band at bin 2, which an offset's leak may fill.
+    Signal s; s.amplitude=0; s.noise=4;
+    spectrum(SpectrumWindow::Hann,s);
+    const SpectrumBand band=SpectrumBand::of(result(Bins,10),SpectrumWindow::Hann);
+    TEST_ASSERT_EQUAL_UINT(2,band.first);
+    const float clean=band.noiseCodes(amplitude,SpectrumWindow::Hann);
+    const float lobe[2]={amplitude[1],amplitude[2]};
+    amplitude[2]=50;
+    TEST_ASSERT_EQUAL_FLOAT(clean,band.noiseCodes(amplitude,SpectrumWindow::Hann,lobe));
+    TEST_ASSERT_TRUE(band.noiseCodes(amplitude,SpectrumWindow::Hann)>clean*2);
+    TEST_ASSERT_EQUAL_FLOAT(0,band.noiseCodes(nullptr,SpectrumWindow::Hann));
+    TEST_ASSERT_EQUAL_FLOAT(0,SpectrumBand{}.noiseCodes(amplitude,SpectrumWindow::Hann));
+}
+
+void test_sinad_is_the_inverse_of_thd_plus_noise() {
+    SpectrumThd t;
+    TEST_ASSERT_EQUAL_FLOAT(0,t.sinad());
+    t.noisePercent=1;
+    TEST_ASSERT_FLOAT_WITHIN(1e-4,40,t.sinad());
+}
+
 void test_no_spectrum_is_no_reading() {
     Signal s;
     spectrum(SpectrumWindow::Hann,s);
@@ -282,5 +431,12 @@ int main() {
     RUN_TEST(test_an_unresolved_pair_is_no_reading);
     RUN_TEST(test_a_spur_between_harmonics_is_left_out);
     RUN_TEST(test_no_spectrum_is_no_reading);
+    RUN_TEST(test_thd_plus_noise_of_harmonics_alone);
+    RUN_TEST(test_thd_plus_noise_of_known_noise);
+    RUN_TEST(test_sinad_of_a_quantized_record);
+    RUN_TEST(test_thd_plus_noise_windows);
+    RUN_TEST(test_the_audio_band);
+    RUN_TEST(test_the_noise_level);
+    RUN_TEST(test_sinad_is_the_inverse_of_thd_plus_noise);
     return UNITY_END();
 }

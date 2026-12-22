@@ -137,6 +137,11 @@ public:
     scope::SpectrumThd spectrumThd() const {
         return options_.spectrum.thd && spectrumCurrent() ? spectrumThd_ : scope::SpectrumThd{};
     }
+    // The shown FFT's THD, THD+N and noise level, calculated now whatever the readout shows (SCPI);
+    // spectrumThd() keeps the readout's. noise: the RMS over the audio band (SpectrumBand::noiseCodes).
+    // Both are empty without a current FFT.
+    scope::SpectrumThd measureSpectrumThd() const;
+    float spectrumNoise() const;
     double spectrumFrequency(unsigned permille) const;
     // The FFT waterfall's rows (GitHub #571) in the persistence bitmap, which that view borrows.
     // Model keeps no state of its own for them (its size is the stack budget's).
