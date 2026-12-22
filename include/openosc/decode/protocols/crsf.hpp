@@ -4,12 +4,12 @@
 
 namespace openosc::decoding::protocols {
 struct CrsfOptions {
-    uint32_t baud = 420000; // TBS Crossfire and ExpressLRS run the FC link at 420 kBd.
-    bool inverted = false;  // A normal (idle high) UART line.
+    uint32_t baud = 420000; // TBS Crossfire and ExpressLRS run the FC link at 420 kBd; a handset's module link at 115.2 kBd to 5.25 MBd.
+    bool inverted = false;  // A normal (idle high) UART line; a handset's one-wire link may be inverted.
     bool valid() const { return baud != 0; }
 };
-// TBS Crossfire / ExpressLRS (CRSF) on one UART line, 420 kBd 8N1, not inverted (plan §8.1, modelled on
-// the Modbus decoder). A frame is length-delimited by its second byte, so a sync-like byte in the payload
+// TBS Crossfire / ExpressLRS (CRSF) on one UART line, 8N1 at the options' rate and polarity (plan §8.1,
+// modelled on the Modbus decoder; 420 kBd and not inverted by default). A frame is length-delimited by its second byte, so a sync-like byte in the payload
 // is data. A sync byte seen while hunting may still be one inside a payload (the record began mid-frame,
 // or a byte was lost): a frame whose CRC does not match and holds another sync byte is read again from its
 // second byte (ByteReplay), its first byte then a fragment, so the frames it swallowed decode. One without

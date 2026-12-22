@@ -744,7 +744,8 @@ The single-ended serial and motor-signal decoders report these CSV events.
 | SDI-12 | `sdi12_command`, `sdi12_response`, `sdi12_break`, `sdi12_fragment` | The address character in `id_hex`, the message's characters in `data_hex` (a response without its CR LF). A response that ends in a CRC has `crc16_sdi12` in `crc_model` and the result in `crc_state`. |
 
 MAVLink uses the shared UART baud rate and polarity with fixed 8N1 framing.
-CRSF uses 420 kbaud, fixed 8N1 framing and the shared UART polarity.
+CRSF uses its own baud rate (`DEC:CRSF:BAUD`, 420 kbaud by default), fixed 8N1
+framing and the shared UART polarity.
 SBUS uses 100 kbaud and 8E2. Use `DEC:SBUS:POL` to choose the signal's idle level.
 DShot detects the bit rate from the capture. Select bidirectional mode to
 decode the ESC's telemetry replies.
@@ -871,6 +872,7 @@ and keywords are case-insensitive, in their short or long form.
 | `DEC:UART:SOUR CHAN1\|CHAN2` | shared single-ended input channel | `CHAN1` | UART, RS-232, LIN, 1-Wire, WS2812, IR remote (NEC, RC-5, RC-6), RS-485, DMX512 and Modbus RTU receiver mode; MDIO (MDC channel), SWD (SWCLK channel), cJTAG (TCKC channel); MAVLink, SBUS, CRSF, DShot, DCF77, SDI-12 |
 | `DEC:SWD:TURN 1..4` | SWCLK cycles per turnaround | `1` | SWD |
 | `DEC:SWD:DATA OFF\|ON` | Extra data phase on WAIT or FAULT | `OFF` | SWD |
+| `DEC:CRSF:BAUD <n>` | 50000 to 6000000 baud, rounded to 100 baud | 420000 | CRSF |
 | `DEC:SBUS:POL NORM\|INV` | idle high, idle low | `INV` | SBUS |
 | `DEC:DSHOT:MODE NORM\|BID` | unidirectional, bidirectional | `NORM` | DShot |
 | `DEC:DCF77:POL NORM\|INV` | idle high (active-low), idle low (active-high) | `NORM` | DCF77 |

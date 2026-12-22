@@ -65,6 +65,9 @@ constexpr Node Nodes[] = {
      [](const Settings &s) -> int64_t { return s.uart.inverted; }, [](Settings &s, int64_t v) { s.uart.inverted = uint8_t(v); }},
     {"DECode:UART:FORMat", Kind::Choice, UartFormats, 0, 1,
      [](const Settings &s) -> int64_t { return s.uart.ascii; }, [](Settings &s, int64_t v) { s.uart.ascii = uint8_t(v); }},
+    // CRSF's own rate (GitHub #704), kept to the nearest Settings::CrsfBaudStep; its polarity is UART's.
+    {"DECode:CRSF:BAUD", Kind::Integer, nullptr, Protocols::MinimumCrsfBaud, Protocols::MaximumCrsfBaud,
+     [](const Settings &s) -> int64_t { return s.crsfBaud(); }, [](Settings &s, int64_t v) { s.crsfBaud(uint32_t(v)); }},
     {"DECode:SBUS:POLarity", Kind::Choice, Polarities, 0, 1,
      [](const Settings &s) -> int64_t { return !s.sbusNormal; }, [](Settings &s, int64_t v) { s.sbusNormal = !v; }},
     {"DECode:DSHOT:MODE", Kind::Choice, DshotModes, 0, 1,

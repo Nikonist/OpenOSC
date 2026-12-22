@@ -573,7 +573,7 @@ private:
     void decoderSummary(); // Save CSV's and Detect baud's values in the panel.
     void recordResult(DataStatus status, char *text, size_t capacity); // Analyze -> Save RAW / CSV's toast.
     void baudAction(uint32_t now);                         // Detect baud: search the held record, or apply its hint.
-    bool baudHintReady() const;                            // A confirmed hint for the settings in force.
+    uint32_t baudHintRate() const;                         // A confirmed hint for the settings in force: its rate (0: none).
     void baudHintText(char *out, size_t capacity) const;
     void baudSearchOutcome(uint32_t now);                  // A search that ended without a sure rate: why, once.
     void applyDecoder(const decoding::Settings &settings, uint32_t now); // Saved, the job and the view follow.

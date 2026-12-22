@@ -55,11 +55,12 @@ public:
     // The published result if it is of exactly this record (full RecordKey, this generation, and
     // the settings in force), else none: annotations are never drawn over another record.
     const ResultSet *shows(const scope::FrameMetadata &metadata) const;
-    // UART autobaud (plan §6.3; RS-232 and RS-485 too, CH1 - CH2 included): a hint, never applied here. On a held record (HOLD's, offered by the
+    // UART autobaud (plan §6.3; RS-232 and RS-485 too, CH1 - CH2 included, and CRSF as 8N1 characters): a hint,
+    // never applied here. On a held record (HOLD's, offered by the
     // controller): the record's transitions through BaudEstimator (a candidate), then all of them again
     // through BaudValidator (that rate, half and a third: exactly one clean, at least MinFrames correct
     // characters and at most one bad per eight). Bounded slices as a decode; revoked as one; decoding
-    // waits meanwhile (no record is taken). False: not UART, a record running, no scale, channel off;
+    // waits meanwhile (no record is taken). False: no such protocol (Protocols::baudSearch), a record running, no scale, channel off;
     // `why`, when given, then says which source problem as a decode's status would (else Unsupported).
     struct BaudSearch {
         enum class State : uint8_t { Idle, Running, Done, Cancelled };
@@ -80,6 +81,9 @@ public:
     };
     bool searchBaud(scope::FrameLease &lease, DecodeStatus *why = nullptr);
     const BaudSearch &baudSearch() const { return search_; }
+    // The controller took the hint. The next MENU on Detect baud searches again, also when the rate was
+    // the one already set and the settings' hash stays as it was.
+    void forgetBaudSearch() { if (search_.state != BaudSearch::State::Running) search_ = {}; }
     bool measuring() const { return measuring_ && lease_.valid(); } // Auto: the record's swing is being read.
     unsigned searchPercent() const { return task_ != Task::Decode && lease_.valid() && lease_.view().metadata().samples
         ? unsigned(uint64_t(position_) * 100 / lease_.view().metadata().samples) : 0; }
