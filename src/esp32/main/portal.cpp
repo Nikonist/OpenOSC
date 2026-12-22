@@ -2,12 +2,12 @@
 #include "http_origin.hpp"
 #include "http_fields.hpp"
 #include "file_portal.hpp"
-#include "local_name.hpp"
 #include "network_identity.hpp"
 #include "ota/boot.hpp"
 #include "ota/upload.hpp"
 #include "ota/web_network.hpp"
 #include "portal_page.hpp"
+#include "roaming_form.hpp"
 #include "target.hpp"
 #include "freertos/task.h"
 #include "lwip/sockets.h"
@@ -52,12 +52,20 @@ uint32_t localIpv4(httpd_req_t *req) {
 #endif
     return 0;
 }
+}
 
-bool localAdminOrigin(httpd_req_t *req) {
+bool Portal::localAdmin(httpd_req_t *req) const {
     char origin[80];
     return httpd_req_get_hdr_value_str(req, "Origin", origin, sizeof origin) == ESP_OK &&
-           LocalName::matchesHttpOrigin(origin, localIpv4(req));
+           hostname_.matchesHttpOrigin(origin, localIpv4(req));
 }
+esp_err_t Portal::localAdminOnly(httpd_req_t *req, const char *task) const {
+    Hostname::Text host;
+    hostname_.text(host);
+    char message[160];
+    std::snprintf(message, sizeof message, "Open the Wireless Module admin page at %s.local or its IPv4 address to %s.", host, task);
+    httpd_resp_set_status(req, "403 Forbidden");
+    return httpd_resp_sendstr(req, message);
 }
 
 #if OPENOSC_PANEL_BUNDLE
@@ -123,6 +131,17 @@ esp_err_t Portal::serve(httpd_req_t *req) {
     if (!std::strcmp(req->uri, "/update/recovery")) return update(req, true);
     if (!std::strcmp(req->uri, "/remote")) return remoteSettings(req);
     if (!std::strcmp(req->uri, "/scpi-hosts")) return scpiHostSettings(req);
+    if (!std::strcmp(req->uri, "/hostname")) return hostnameSettings(req);
+    if (!std::strcmp(req->uri, "/roaming")) {
+        if (!localAdmin(req)) return localAdminOnly(req, "configure Wi-Fi roaming");
+        char form[128];
+        RoamingSettings settings;
+        if (!readForm(req, form, sizeof form) || !web::roamingForm(form, settings))
+            return web::fail(req, "400 Bad Request", "Invalid roaming settings.");
+        if (!network_.saveRoamingSettings(settings))
+            return web::fail(req, "500 Internal Server Error", "Could not save roaming settings.");
+        return web::accepted(req, "Roaming settings saved.", "network");
+    }
     if (!std::strcmp(req->uri, "/swd")) {
         if (req->content_len) return web::fail(req, "400 Bad Request", "Unexpected request body");
         if (!network_.developmentEnabled()) {
@@ -196,15 +215,40 @@ esp_err_t Portal::serve(httpd_req_t *req) {
 esp_err_t Portal::settingsPage(httpd_req_t *req) {
     char hosts[ScpiTrustedHosts::TextBytes];
     trustedScpiHosts_.text(hosts);
-    return web::settings(req, network_.wifiPower(), signal_.load(), network_.developmentAllowed(), network_.developmentEnabled(),
+    Hostname::Text host;
+    hostname_.text(host);
+    return web::settings(req, host, network_.wifiPower(), network_.roamingSettings(), signal_.load(),
+                         network_.developmentAllowed(), network_.developmentEnabled(),
                          swdReady_.load(), swdCheck_.load(), remote_.enabled(), remote_.connected(), hosts);
 }
 
-esp_err_t Portal::scpiHostSettings(httpd_req_t *req) {
-    if (!localAdminOrigin(req)) {
-        httpd_resp_set_status(req, "403 Forbidden");
-        return httpd_resp_sendstr(req, "Open the Wireless Module admin page at openosc.local or its IPv4 address to edit trusted hostnames.");
+// The name is saved here, where a storage failure can still be reported. The main loop then moves the
+// network to it, after the answer has left through the connection the change may close.
+esp_err_t Portal::hostnameSettings(httpd_req_t *req) {
+    if (!localAdmin(req)) return localAdminOnly(req, "change the hostname");
+    char form[3 * Hostname::Bytes + sizeof "name=" + 8], name[Hostname::Bytes + 9];
+    if (!readForm(req, form, sizeof form) || !field(form, "name", name, sizeof name))
+        return web::fail(req, "400 Bad Request", web::HostnameRule);
+    if (!network_.canSubmit()) return web::fail(req, "400 Bad Request", "Settings could not be queued");
+    Hostname::Text before, saved;
+    hostname_.text(before);
+    switch (hostname_.save(name)) {
+    case ModuleHostname::SaveResult::Saved: break;
+    case ModuleHostname::SaveResult::Invalid: return web::fail(req, "400 Bad Request", web::HostnameRule);
+    case ModuleHostname::SaveResult::StorageFailure:
+        return web::fail(req, "500 Internal Server Error", "Could not save the hostname.");
     }
+    hostname_.text(saved);
+    const auto sent = web::hostnameSaved(req, saved);
+    if (std::strcmp(before, saved)) {
+        vTaskDelay(pdMS_TO_TICKS(300));
+        network_.submit({PortalRequest::Action::Hostname});
+    }
+    return sent;
+}
+
+esp_err_t Portal::scpiHostSettings(httpd_req_t *req) {
+    if (!localAdmin(req)) return localAdminOnly(req, "edit trusted hostnames");
     // The browser can encode each character as %XX and sends textarea line endings as CRLF.
     constexpr size_t MaxFormBytes = 3 * ScpiTrustedHosts::InputBytes + sizeof "hosts=";
     if (req->content_len >= MaxFormBytes)
@@ -228,10 +272,8 @@ esp_err_t Portal::scpiHostSettings(httpd_req_t *req) {
 
 esp_err_t Portal::remoteSettings(httpd_req_t *req) {
     wifi_mode_t mode;
-    if (esp_wifi_get_mode(&mode) != ESP_OK || mode == WIFI_MODE_NULL || !localAdminOrigin(req)) {
-        httpd_resp_set_status(req, "403 Forbidden");
-        return httpd_resp_sendstr(req, "Open the Wireless Module admin page at openosc.local or its IPv4 address to configure internet access.");
-    }
+    if (esp_wifi_get_mode(&mode) != ESP_OK || mode == WIFI_MODE_NULL || !localAdmin(req))
+        return localAdminOnly(req, "configure internet access");
     RemoteSettings settings;
     char form[3 * sizeof settings.url + sizeof settings.token + 32];
     uint32_t enabled;
@@ -276,8 +318,8 @@ void Portal::poll(bool up, bool swdReady) {
     if (!up) { stop(); return; }
     if (server_) return;
     static constexpr const char *Paths[] = {
-        "/", "/mode", "/join", "/services", "/remote", "/scpi-hosts", "/development", "/swd", "/time",
-        "/tx-power", "/ap-password", "/language", "/files", "/update", "/update/recovery", "/update/status", "/signal",
+        "/", "/mode", "/join", "/services", "/remote", "/scpi-hosts", "/hostname", "/development", "/swd", "/time",
+        "/tx-power", "/roaming", "/ap-password", "/language", "/files", "/update", "/update/recovery", "/update/status", "/signal",
 #if OPENOSC_PANEL_BUNDLE
         "/panel", "/panel/", "/panel/download",
 #endif

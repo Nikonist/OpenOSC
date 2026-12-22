@@ -13,9 +13,11 @@ view as `"mode": "waterfall"` in `plot`.
 The strip below the rows shows the frequency at the left and right edges, the FFT source, its
 coupling and window, and the transform length. A tick marks each horizontal division when the grid
 is on. The footer shows the peak frequency and the frequency span of one division.
+On logarithmic scales it also shows the estimated peak tone level.
 
 With the dBFS scale, colors run from black at −80 dBFS through blue, cyan, green, yellow and red
-to white at 0 dBFS. With the linear scale, the same colors run from zero to the ADC's full-scale
+to white at 0 dBFS. Switching between dBFS, dBV and dBu preserves the colors and existing rows.
+With the linear scale, the same colors run from zero to the ADC's full-scale
 amplitude, so a color means the same amplitude in every row.
 
 Each row comes from one record, so the time between rows follows the acquisition. It depends on the
@@ -30,10 +32,11 @@ record. **Zoom** and **Pan** in **Analyze → Display → Zoom & pan** select th
 
 The rows are cleared when the frequency axis or the colors would change their meaning:
 
-- another FFT source, window, scale, Remove DC or Full rate setting;
-- another zoom, pan or square grid setting;
-- another acquisition timebase, sample rate, or bin spacing;
-- another input range, coupling, probe setting, or calibration for the FFT source;
+- another FFT source, window, Remove DC or Full rate setting
+- a switch between linear and logarithmic scales
+- another zoom, pan or square grid setting
+- another acquisition timebase, record length, sample rate or bin spacing
+- another input range, coupling, probe setting or calibration for the FFT source
 - another view, or **Analyze → Display → History → Clear history and reference**.
 
 Digital trace gain, trace position, and persistence settings leave the rows in place.

@@ -28,6 +28,4 @@ private:
     const char *error_=nullptr;
     uint8_t rowData_[BitmapLayout::Width*3];
 };
-uint16_t *previewMemory();
-uint16_t *snapshotFrame(const uint16_t *frame);
 } // namespace openosc::screenshot

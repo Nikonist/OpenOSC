@@ -36,6 +36,19 @@ void ApplicationView::uptime(uint64_t elapsedUs) {
         fitUptime(menuUptime_, uptimeSeconds_);
     }
 }
+void ApplicationView::clearMenuContent() {
+    lv_obj_clean(menu_);
+    menuContent_.reset();
+    menuRetained_ = false;
+    choicePopup_.reset();
+    draftPreviewObject_ = nullptr;
+    menuUptime_ = nullptr;
+    sessionTrend_ = nullptr;
+    sessionTrendLive_ = false;
+}
+void ApplicationView::releaseHiddenMenu() {
+    if (menu_ && lv_obj_is_hidden(menu_)) clearMenuContent();
+}
 // Every menu sits above the keys' cards (ScreenLayout::MenuKeysY, over the physical keys; their
 // captions: ui::SoftKeys), the same frame for the instruments' panels, Settings and the image list;
 // `instrument` only picks the accent. Its palette (Menu contrast, ui::MenuPalette) is resolved here
@@ -57,9 +70,7 @@ void ApplicationView::menuFrame(ui::TextRef title, bool instrument, bool retaine
     lv_obj_set_style_text_color(menu_, lv_color_hex(menuPalette_.text), 0);
     lv_obj_set_hidden(menu_, false);
     lv_obj_set_style_border_width(menu_,1,0);
-    if (!retained || !menuRetained_) {
-        lv_obj_clean(menu_); menuContent_.reset(); choicePopup_.reset(); draftPreviewObject_=nullptr; sessionTrendLive_=false;
-    }
+    if (!retained || !menuRetained_) clearMenuContent();
     menuRetained_=retained;
     menuContent_.begin();
     if (draftPreviewObject_) lv_obj_set_hidden(draftPreviewObject_,true);

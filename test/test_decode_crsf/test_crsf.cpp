@@ -1,5 +1,7 @@
 // CRSF decoder (src/decode/protocols/crsf.cpp) on a synthetic UART line: 8.4 MS/s at 420 kBd, 20 points a
 // bit, 8N1 (200 points a character), not inverted. Frames: address, length, type, payload, CRC-8/DVB-S2.
+// The rate and polarity of a handset's module link come from the decoder's settings (GitHub #704).
+#include "openosc/decode/machine.hpp"
 #include "openosc/decode/protocols/crsf.hpp"
 #include "openosc/decode/protocols/sbus.hpp"
 #include "openosc/decode/table_text.hpp"
@@ -281,6 +283,131 @@ void test_two_frames() {
     TEST_ASSERT_EQUAL_UINT(2, frames);
 }
 
+// A handset's one-wire module link (GitHub #704): another rate, inverted, the module's address 0xEE. The
+// same 20 points a bit are 400 kBd at 8 MS/s. At the default 420 kBd the bit centres still fall inside
+// their bits, so the control record is 115.2 kBd, where no character is right at 420 kBd.
+void test_handset_link_rate_and_polarity() {
+    Line line;
+    line.idle();
+    line.bytes(frame(CrsfDecoder::AddrTx, 0x16, Bytes(22, 0x5A)));
+    line.idle();
+    CrsfOptions handset;
+    handset.baud = 400000; handset.inverted = true;
+    decode(line, handset, Rational{8000000, 1});
+    const DecodeEvent *e = firstOf(CrsfFrame);
+    TEST_ASSERT_NOT_NULL(e);
+    TEST_ASSERT_EQUAL_UINT(CrsfDecoder::AddrTx, CrsfDecoder::address(*e));
+    TEST_ASSERT_EQUAL_UINT(22, e->count);
+    TEST_ASSERT_FALSE(e->flags & (CheckFailed | Framing | NotChecked));
+    // Read as an idle-high line, the inverted record holds no frame.
+    CrsfOptions normal;
+    normal.baud = 400000;
+    CrsfDecoder decoder;
+    TEST_ASSERT_TRUE(decoder.configure(normal, Rational{8000000, 1}));
+    result.reset(RecordKey{}, 0, Protocol::Crsf);
+    decoder.start(result, line.levels.front() ^ 1);
+    const auto swapped = line.transitions(true);
+    decoder.feed(swapped.data(), unsigned(swapped.size()), result);
+    decoder.finish(line.points(), result);
+    TEST_ASSERT_NULL(firstOf(CrsfFrame));
+    // 115.2 kBd: found at its own rate only.
+    CrsfOptions slow;
+    slow.baud = 115200;
+    decode(line, slow, Rational{2304000, 1});
+    TEST_ASSERT_NOT_NULL(firstOf(CrsfFrame));
+    decode(line, CrsfOptions{}, Rational{2304000, 1});
+    TEST_ASSERT_NULL(firstOf(CrsfFrame));
+}
+
+// The rate is kept in steps of 100 Bd within 50 kBd..6 MBd; it is part of the result's hash for CRSF
+// only, and it is the rate Detect baud sets for CRSF (the shared UART one for the other protocols).
+void test_settings_rate() {
+    Settings s;
+    TEST_ASSERT_EQUAL_UINT32(420000, s.crsfBaud());
+    TEST_ASSERT_TRUE(s.valid());
+    s.crsfBaud(416666); // TBS Crossfire's nominal rate.
+    TEST_ASSERT_EQUAL_UINT32(416700, s.crsfBaud());
+    s.crsfBaud(115249);
+    TEST_ASSERT_EQUAL_UINT32(115200, s.crsfBaud());
+    s.crsfBaud(115250);
+    TEST_ASSERT_EQUAL_UINT32(115300, s.crsfBaud());
+    for (uint32_t baud : {Protocols::MinimumCrsfBaud, uint32_t(1870000), uint32_t(5250000), Protocols::MaximumCrsfBaud}) {
+        s.crsfBaud(baud);
+        TEST_ASSERT_EQUAL_UINT32(baud, s.crsfBaud());
+        TEST_ASSERT_TRUE(s.valid());
+    }
+    for (uint32_t baud : {uint32_t(0), Protocols::MinimumCrsfBaud - 100, Protocols::MaximumCrsfBaud + 100, uint32_t(20000000), UINT32_MAX}) {
+        s.crsfBaud(baud);
+        TEST_ASSERT_FALSE(s.valid());
+    }
+    Settings a, b;
+    a.protocol = b.protocol = Protocol::Crsf;
+    b.crsfBaud(400000);
+    TEST_ASSERT_TRUE(a != b);
+    TEST_ASSERT_NOT_EQUAL(a.hash(), b.hash());
+    a.protocol = b.protocol = Protocol::Uart; // Another protocol's result does not depend on it.
+    TEST_ASSERT_TRUE(a != b);
+    TEST_ASSERT_EQUAL_UINT32(a.hash(), b.hash());
+    // Detect baud's rate: CRSF's own setting in its steps, UART's as it is.
+    Settings crsf;
+    crsf.protocol = Protocol::Crsf;
+    crsf.characterBaud(399873);
+    TEST_ASSERT_EQUAL_UINT32(399900, crsf.characterBaud());
+    TEST_ASSERT_EQUAL_UINT32(399900, crsf.crsfBaud());
+    TEST_ASSERT_EQUAL_UINT32(115200, crsf.uart.baud);
+    TEST_ASSERT_EQUAL_UINT32(399900, Protocols::characterBaud(Protocol::Crsf, 399873));
+    TEST_ASSERT_TRUE(Protocols::characterBaudValid(Protocol::Crsf, 399900));
+    TEST_ASSERT_FALSE(Protocols::characterBaudValid(Protocol::Crsf, 9600));
+    Settings uart;
+    uart.protocol = Protocol::Uart;
+    uart.characterBaud(399873);
+    TEST_ASSERT_EQUAL_UINT32(399873, uart.characterBaud());
+    TEST_ASSERT_EQUAL_UINT32(399873, uart.uart.baud);
+    TEST_ASSERT_EQUAL_UINT32(420000, uart.crsfBaud());
+    TEST_ASSERT_EQUAL_UINT32(399873, Protocols::characterBaud(Protocol::Uart, 399873));
+    TEST_ASSERT_TRUE(Protocols::characterBaudValid(Protocol::Uart, 9600));
+    TEST_ASSERT_TRUE(Protocols::baudSearch(Protocol::Crsf) && Protocols::baudSearch(Protocol::Uart));
+    TEST_ASSERT_FALSE(Protocols::baudSearch(Protocol::Mavlink) || Protocols::baudSearch(Protocol::Sbus));
+}
+
+// The record's machine reads CRSF at the settings' rate and polarity, and Detail names both.
+void test_machine_follows_settings() {
+    Line line;
+    line.idle();
+    line.bytes(frame(CrsfDecoder::AddrTx, 0x08, {1, 2, 3}));
+    line.idle();
+    Settings s;
+    s.enabled = 1; s.protocol = Protocol::Crsf; s.uart.inverted = 1;
+    s.crsfBaud(400000);
+    scope::FrameMetadata metadata;
+    metadata.samplesPerSecond = Rational{8000000, 1};
+    metadata.samples = line.points();
+    ProtocolMachine machine;
+    TEST_ASSERT_TRUE(machine.configure(s, metadata));
+    result.reset(RecordKey{}, 0, Protocol::Crsf);
+    result.samplesPerSecond = metadata.samplesPerSecond;
+    machine.decoder().start(result, line.levels.front() ^ 1);
+    const auto t = line.transitions(true);
+    machine.decoder().feed(t.data(), unsigned(t.size()), result);
+    machine.decoder().finish(line.points(), result);
+    int index = -1;
+    for (unsigned i = 0; i < result.count(); ++i) if (result.event(i).kind == CrsfFrame) index = int(i);
+    TEST_ASSERT_TRUE(index >= 0);
+    TEST_ASSERT_FALSE(result.event(unsigned(index)).flags & (CheckFailed | Framing | NotChecked));
+    result.status = DecodeStatus::Done;
+    result.samples = result.processed = line.points();
+    bool named = false;
+    TableText::Line text;
+    for (unsigned n = 0; TableText::detail(result, unsigned(index), s, n, text); ++n)
+        named |= std::strstr(text, "CRC ok  400000 8N1 inv RX CH1") != nullptr;
+    TEST_ASSERT_TRUE(named);
+    s.uart.inverted = 0; s.crsfBaud(5250000);
+    named = false;
+    for (unsigned n = 0; TableText::detail(result, unsigned(index), s, n, text); ++n)
+        named |= std::strstr(text, "CRC ok  5250000 8N1 RX CH1") != nullptr;
+    TEST_ASSERT_TRUE(named);
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_crc8_vector);
@@ -296,5 +423,8 @@ int main(int, char **) {
     RUN_TEST(test_two_frames);
     RUN_TEST(test_false_sync_resync);
     RUN_TEST(test_nested_false_syncs);
+    RUN_TEST(test_handset_link_rate_and_polarity);
+    RUN_TEST(test_settings_rate);
+    RUN_TEST(test_machine_follows_settings);
     return UNITY_END();
 }

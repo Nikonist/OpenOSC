@@ -31,22 +31,29 @@ bool ApplicationController::decoderScreen() const {
 // UART autobaud (plan §6.3), a hint only. MENU on Detect baud in HOLD: the held record is searched in
 // the job's bounded slices (decoding waits). A confirmed rate (one clean rate, >= 3 correct characters,
 // at most one bad per eight) is shown as "rate? MENU" and applied only by that next MENU, and only
-// while the settings are those it was found with; anything else is said, never applied.
-bool ApplicationController::baudHintReady() const {
+// while the settings are those it was found with; anything else is said, never applied. The rate goes
+// to the protocol's own setting (Settings::characterBaud: CRSF's in its steps, else UART's), and is
+// offered as that setting keeps it; one outside the setting's range is never offered.
+uint32_t ApplicationController::baudHintRate() const {
+    using decoding::Protocols;
     const auto &search = decoder_.baudSearch();
-    return search.state == decoding::DecodeJob::BaudSearch::State::Done && search.hint.confirmed &&
-           search.settingsHash == decoder_.settings().hash();
+    if (search.state != decoding::DecodeJob::BaudSearch::State::Done || !search.hint.confirmed ||
+        search.settingsHash != decoder_.settings().hash()) return 0;
+    const auto protocol = decoder_.settings().protocol;
+    const uint32_t rate = Protocols::characterBaud(protocol, search.hint.baud);
+    return Protocols::characterBaudValid(protocol, rate) ? rate : 0;
 }
 void ApplicationController::baudAction(uint32_t now) {
     const auto &search = decoder_.baudSearch();
-    if (baudHintReady()) {
+    if (const uint32_t rate = baudHintRate()) {
         auto settings = prefs_.scope.decoder;
-        settings.uart.baud = search.hint.baud;
+        settings.characterBaud(rate);
         const unsigned valid = search.hint.valid, invalid = search.hint.invalid;
-        applyDecoder(settings, now); // A new hash: the hint is stale now (never applied twice).
+        applyDecoder(settings, now);
+        decoder_.forgetBaudSearch(); // Never applied twice, also when the rate equals the one in force.
         char text[128];
         const char *mode = decoding::Protocols::name(settings.protocol);
-        i18n::format<TextId::DecodeBaudApplied>(text, sizeof text, mode, i18n::Integer(long(settings.uart.baud)), i18n::Integer(long(valid)),
+        i18n::format<TextId::DecodeBaudApplied>(text, sizeof text, mode, i18n::Integer(long(settings.characterBaud())), i18n::Integer(long(valid)),
                                                 i18n::Integer(long(invalid)));
         view_.notify(Tooltip::Done, text, now);
         return;
@@ -96,7 +103,7 @@ void ApplicationController::baudHintText(char *out, size_t capacity) const {
     case State::Running: i18n::format<TextId::DecodeMeasuringPercent>(out, capacity, i18n::Integer(long(decoder_.searchPercent()))); return;
     case State::Cancelled: i18n::copy(out, capacity, TextId::DecodeCancelled); return;
     case State::Done:
-        if (baudHintReady()) { std::snprintf(out, capacity, "%lu? MENU", static_cast<unsigned long>(search.hint.baud)); return; }
+        if (const uint32_t rate = baudHintRate()) { std::snprintf(out, capacity, "%lu? MENU", static_cast<unsigned long>(rate)); return; }
         if (search.settingsHash == decoder_.settings().hash()) { i18n::copy(out, capacity, TextId::DecodeNoSureRate); return; }
         break;
     case State::Idle: break;
@@ -165,13 +172,10 @@ __attribute__((noinline)) void ApplicationController::decoderPanelKeys(uint32_t 
         const auto row = decoderEditor_.row(navigator_.row());
         if (row == ui::DecoderProperties::Row::SaveCsv) saveDecoderCsv(now);
         if (row == ui::DecoderProperties::Row::DetectBaud) baudAction(now);
-        decoderSummary();
-        view_.properties(decoderEditor_, navigator_);
-        return;
-    }
-    if (key != FieldKey::Committed) return;
-    applyDecoder(decoderEditor_.settings(), now);
-    // The editor stays (its LIN ID cursor too) unless the settings in force differ from it.
+    } else if (key == FieldKey::Committed) applyDecoder(decoderEditor_.settings(), now);
+    else return;
+    // The editor stays (its LIN ID cursor too) unless the settings in force differ from it: a refused
+    // field, or the rate Detect baud applied, which the Baud row shows and the next field keeps.
     if (decoderEditor_.settings() != prefs_.scope.decoder) decoderEditor_ = ui::DecoderProperties(prefs_.scope.decoder, decoderEditor_.page());
     decoderSummary();
     view_.properties(decoderEditor_, navigator_);

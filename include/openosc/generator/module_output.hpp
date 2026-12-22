@@ -75,6 +75,7 @@ public:
     enum class Commit : uint8_t { Done, Lost, Refused };
     // A nonzero selectRate selects Arbitrary and its new rate in the same transition as the table.
     Commit commitArbitrary(const void *owner, unsigned points, ArbitrarySource source, uint32_t selectRate = 0);
+    bool savedArbitrary(uint32_t revision) { return banks_.saved(revision); }
     void abortArbitrary(const void *owner) { banks_.abort(owner); }
     bool holdsArbitrary(const void *owner) const { return banks_.holds(owner); }
     const uint16_t *arbitrarySamples() const { return banks_.samples(); } // points() codes; null: none.

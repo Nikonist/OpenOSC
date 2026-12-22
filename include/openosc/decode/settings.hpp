@@ -102,6 +102,10 @@ struct Settings {
     uint8_t smbusPec = 2;    // SMBus PEC (protocols::SmbusPec): 0 Off, 1 On, 2 Auto. SMBus takes its SDA line from i2c.
     uint8_t swdTurnaround = 1; // SWCLK cycles per direction change.
     uint8_t swdDataPhase = 0;  // WAIT/FAULT includes a discarded data phase when overrun detection is enabled.
+    // CRSF's own rate (GitHub #704) in units of CrsfBaudStep, which fits the existing padding: 420 kBd from a
+    // receiver to a flight controller, 115.2 kBd to 5.25 MBd between a handset and its module.
+    static constexpr uint32_t CrsfBaudStep = 100;
+    uint16_t crsfBaudUnits = 4200;
     int32_t thresholdMv[2] = {1650, 1650}; // At the probe tip, per channel.
     uint32_t hysteresisMv = 200;        // Manual: the total width around the threshold.
     uint32_t minPulseNs = 0;            // Anti-glitch: 0 off everywhere (plan §6.2).
@@ -112,6 +116,17 @@ struct Settings {
     CanSettings can;
     Rs485Settings rs485;
     bool rs485Line() const { return protocol == Protocol::Rs485 || protocol == Protocol::Dmx512 || protocol == Protocol::Modbus; }
+    // A rate to the nearest step. One past the field's reach is its largest value, which valid() refuses.
+    static constexpr uint16_t crsfUnits(uint32_t baud) {
+        const uint32_t units = baud / CrsfBaudStep + (baud % CrsfBaudStep >= CrsfBaudStep / 2);
+        return uint16_t(units < 0xFFFFu ? units : 0xFFFFu);
+    }
+    uint32_t crsfBaud() const { return crsfBaudUnits * CrsfBaudStep; }
+    void crsfBaud(uint32_t baud) { crsfBaudUnits = crsfUnits(baud); }
+    // The rate of the UART characters the protocol reads, which Detect baud measures and sets: CRSF's own,
+    // the shared UART one for the others.
+    uint32_t characterBaud() const { return protocol == Protocol::Crsf ? crsfBaud() : uart.baud; }
+    void characterBaud(uint32_t baud) { if (protocol == Protocol::Crsf) crsfBaud(baud); else uart.baud = baud; }
     bool uartInverted() const { return protocol == Protocol::Rs232 || (rs485Line() ? rs485.inverted : uart.inverted); }
     int32_t threshold(unsigned c) const { return protocol == Protocol::Rs232 ? uart.rs232ThresholdMv : thresholdMv[c]; }
     // CH1 - CH2 is decoded (the CAN bus or an RS-485 pair), against differenceThreshold().
@@ -135,6 +150,9 @@ struct Protocols {
     static bool available(Protocol protocol) { return protocol != Protocol::Off && protocol < Protocol::Count; }
     // The protocols framed by UartSettings (baud, data bits, parity, stop bits, bit order) and UartDecoder.
     static bool uartFraming(Protocol protocol) { return protocol == Protocol::Uart || protocol == Protocol::Rs232 || protocol == Protocol::Rs485; }
+    // Detect baud (DecodeJob::searchBaud) reads the line as UART characters: the framed protocols in their
+    // own format, CRSF as 8N1.
+    static bool baudSearch(Protocol protocol) { return uartFraming(protocol) || protocol == Protocol::Crsf; }
     // The event family of a protocol, as in protocols::protocolOf. SMBus shares 2 with I2C (its events are
     // I2C transactions), I3C too (with kinds of its own). UART, RS-232, RS-485 and SDI-12 share
     // 1 (SDI-12 with kinds of its own: the 16 families are all taken). Other active protocols have
@@ -149,6 +167,15 @@ struct Protocols {
     static constexpr int32_t Rs232ThresholdLimitMv = 25000;
     static constexpr uint32_t HysteresisLimitMv = 100000, MinPulseLimitNs = 1000000;
     static constexpr uint32_t MinimumBaud = 50, MaximumBaud = 20000000;      // UART, LIN
+    static constexpr uint32_t MinimumCrsfBaud = 50000, MaximumCrsfBaud = 6000000; // Multiples of Settings::CrsfBaudStep.
+    // `baud` as the protocol's setting keeps it (Settings::characterBaud): CRSF's to its step. Whether that
+    // setting takes the kept rate.
+    static uint32_t characterBaud(Protocol protocol, uint32_t baud) {
+        return protocol == Protocol::Crsf ? Settings::crsfUnits(baud) * Settings::CrsfBaudStep : baud;
+    }
+    static bool characterBaudValid(Protocol protocol, uint32_t baud) {
+        return protocol == Protocol::Crsf ? baud >= MinimumCrsfBaud && baud <= MaximumCrsfBaud : baud >= MinimumBaud && baud <= MaximumBaud;
+    }
     static constexpr uint32_t MinimumBitrate = 5000, MaximumBitrate = 1000000; // CAN nominal (arbitration) phase
     static constexpr uint32_t MaximumDataBitrate = 10000000;                    // CAN FD data phase, >= the nominal
     static constexpr uint32_t GapLimitNs = 100000000;

@@ -26,7 +26,8 @@ constexpr Action Generator[KeyGuide::HoldMode] = {
     {T::CardOutput}, {T::KeyGuideScreenshot}, {T::NoneValue}, {T::ConfirmPowerOff}, {T::NoneValue}, {T::NoneValue}};
 constexpr Action Shortcuts[] = {
     {T::HoldProbeOrMath}, {T::Count, "AC/DC / MATH"}, {T::ResetHomeView}, {T::ResetZoomPan}, {T::HoldPretriggerAndLevel},
-    {T::ShortcutCursorSettings}, {T::ShortcutMeasurements}, {T::ShortcutAcquisition}, {T::SettingsRecordMemory}, {T::SettingsInterleaveCh1}};
+    {T::ShortcutCursorSettings}, {T::ShortcutMeasurements}, {T::ShortcutAcquisition}, {T::SettingsRecordMemory}, {T::Recorder},
+    {T::SettingsInterleaveCh1}};
 static_assert(sizeof Shortcuts / sizeof *Shortcuts == unsigned(ScopeKeys::Shortcut::Count));
 static_assert(unsigned(Key::F4) + 1 == ScopeKeys::FunctionCount);
 void write(Action action, char *output, size_t capacity) {

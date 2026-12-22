@@ -1,6 +1,6 @@
 # Arbitrary waveform generator
 
-The STM32 ZT703S and the ZT706S can play a repeating waveform loaded from a CSV file or over SCPI/VISA. Each point is a code from 0 to 4095, on both models. The codes set the output level. Level presets, the ZT706S amplitude setting and square-wave duty control apply to the built-in waveforms.
+The STM32 ZT703S and the ZT706S can play a repeating waveform loaded from a CSV file, uploaded over SCPI/VISA or [cloned from Scope](WAVEFORM_CLONE.md). Each point is a code from 0 to 4095, on both models. The codes set the output level. Level presets, the ZT706S amplitude setting and square-wave duty control apply to the built-in waveforms.
 
 > [!WARNING]
 > OpenOSC is in active development. Hardware checks on a GD32H737 ZT706S covered a 32-point waveform at 32 and 64 kS/s. CH1 measured approximately 1 and 2 kHz at 25% duty. The module's voltage scale and maximum sample rate remain unverified.

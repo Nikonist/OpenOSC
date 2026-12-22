@@ -8,6 +8,7 @@
 // argv[1]: the output directory (report.tsv; with --screenshots, <code>-<screen>.bmp).
 #include <cassert>
 #include "openosc/ui/components/recorder_view.hpp"
+#include "openosc/ui/editors/meter_qc_properties.hpp"
 #include "openosc/decode/protocols/types.hpp"
 #include "openosc/decode/result.hpp"
 #include "openosc/decode/table_history.hpp"
@@ -22,6 +23,7 @@
 #include "openosc/ui/editors/generator_editor.hpp"
 #include "openosc/ui/editors/meter_menu.hpp"
 #include "openosc/ui/editors/scope_actions.hpp"
+#include "openosc/ui/editors/waveform_clone_properties.hpp"
 #include "openosc/ui/scope/display_properties.hpp"
 #include "openosc/ui/editors/meter_current_loop_properties.hpp"
 #include "openosc/ui/editors/meter_voltage_warning_properties.hpp"
@@ -1148,6 +1150,57 @@ int main(int argc, char **argv) {
             }
             fftOutput.enabled = true;
         }
+        // dBV and dBu (SpectrumLevel): the scale ends in volts at the tip and the footer's peak level.
+        for (const auto scale : {scope::SpectrumScale::Dbv, scope::SpectrumScale::Dbu}) {
+            options.mode = plot::Mode::Spectrum;
+            options.squareGrid = false;
+            options.cursors.voltage = true;
+            options.spectrum.scale = scale;
+            view.waveform().configure(options);
+            view.capture(frame, true, 0, DataStatus::Ok);
+            while (view.scopeFooter().pages().page() != 0) view.scopeFooterPage();
+            begin(scale == scope::SpectrumScale::Dbv ? "scope-fft-dbv" : "scope-fft-dbu");
+            char footer[128];
+            view.scopeFooter().describe(footer, sizeof footer);
+            const char *level = scale == scope::SpectrumScale::Dbv ? "-11.0dBV" : "-8.7dBu";
+            if (!std::strstr(footer, level)) {
+                std::printf("%s %s FAILED: expected %s in %s\n", language.c_str(), screen.c_str(), level, footer);
+                return 1;
+            }
+            shot(display);
+        }
+        // THD+N and SINAD over the audio band, in the readout's place, on the dBV scale.
+        // Give the sine an explicit second harmonic so the audio band contains
+        // a measurable residual even when the fundamental is centered on a bin.
+        auto audio = metadata;
+        audio.samplesPerSecond = {102400, 1};
+        ++audio.sequence;
+        static uint16_t audioSamples[Samples];
+        for (unsigned i = 0; i < Samples; ++i) {
+            const double phase = i * 2 * 3.141592653589793 / 64;
+            audioSamples[i] = uint8_t(std::lround(80 * std::sin(phase) + 2 * std::sin(2 * phase)));
+        }
+        const uint16_t *audioBanks[] = {audioSamples, nullptr, nullptr, nullptr};
+        const scope::FrameView audioFrame(audio, audioBanks, Samples);
+        options.spectrum.scale = scope::SpectrumScale::Dbv;
+        options.spectrum.thd = true;
+        for (const auto readout : {scope::SpectrumDistortion::ThdN, scope::SpectrumDistortion::Sinad}) {
+            options.spectrum.distortion = uint8_t(readout);
+            view.waveform().configure(options);
+            view.capture(audioFrame, true, 0, DataStatus::Ok);
+            begin(readout == scope::SpectrumDistortion::ThdN ? "scope-fft-thdn" : "scope-fft-sinad");
+            shot(display);
+            if (!view.waveform().model().spectrumThd().noiseValid()) {
+                std::printf("%s %s FAILED: expected a measured tone\n", language.c_str(), screen.c_str());
+                return 1;
+            }
+        }
+        options.spectrum.thd = false;
+        options.spectrum.distortion = 0;
+        options.spectrum.scale = scope::SpectrumScale::Dbfs;
+        options.mode = plot::Mode::SpectrumOverlay;
+        options.squareGrid = true;
+        options.cursors.voltage = false;
         // Always on retains D 0 alongside GEN, even on the narrower split plot.
         begin("scope-ytfft-gen-decoder");
         view.decoder(true, decoding::View::Split);
@@ -1295,6 +1348,28 @@ int main(int argc, char **argv) {
             mathControls.options.math = plot::Math::Multiply;
             if (mathControls.count() != 2 || mathControls.row(1) != plot::Controls::MathCoupling) return 1;
         }
+        // Waveform clone: one period of the eye's UART record made a waveform (its preview, points and rate),
+        // and a part that is refused (no whole period at this span).
+        {
+            fresh();
+            view.measurement(state);
+            static ui::CloneDraft clone; // 2 KiB of codes: off the stack.
+            clone = ui::CloneDraft{};
+            clone.request.first = 0; clone.request.last = 4000;
+            clone.request.maximumPoints = generator::ArbitraryLimits::MaximumPoints;
+            clone.request.minimumPoints = generator::ArbitraryLimits::MinimumPoints;
+            clone.request.maximumRate = generator::ArbitraryLimits::maximumSamplesPerSecond();
+            clone.result = scope::WaveformClone::make(scope::FrameView(metadata, banks, Samples), clone.request, clone.codes);
+            clone.preview.shape = generator::Shape::Arbitrary;
+            clone.preview.arbitrarySamplesPerSecond = clone.result.rate;
+            ++clone.revision;
+            clone.cursors = true;
+            panel("waveform-clone", ui::WaveformCloneProperties(&clone));
+            clone.request.last = 20;
+            clone.result = scope::WaveformClone::make(scope::FrameView(metadata, banks, Samples), clone.request, clone.codes);
+            ++clone.revision;
+            panel("waveform-clone-no-period", ui::WaveformCloneProperties(&clone));
+        }
         // The decoder over the record: its table and strip, then its panel.
         fresh();
         begin("decoder");
@@ -1405,6 +1480,120 @@ int main(int argc, char **argv) {
         begin("dmm-high-voltage");
         view.multimeter(mains, false, DataStatus::Ok, warningContext);
         shot(display);
+        {   // QC check: PASS, FAIL and "no limits", with the statistics shown and off.
+            auto part = result;
+            part.kind = dmm::Kind::Resistance;
+            part.primary = {1012, Quantity::Resistance, DataStatus::Ok};
+            std::strcpy(part.unit, "Ohm"); std::strcpy(part.mainText, "1.012"); part.rawMagnitude = 1012; part.decimals = 3;
+            ui::MeterContext qc;
+            qc.statistics = &statistics;
+            qc.qcActive = true;
+            qc.qcVerdict = dmm::QcVerdict::Pass;
+            qc.qcLimits = "950.0 \xCE\xA9 .. 1.050 k\xCE\xA9";
+            char counts[64];
+            std::snprintf(counts, sizeof counts, "%s 12  %s 3", tr(TextId::QcPass), tr(TextId::QcFail));
+            qc.qcCounts = counts;
+            qc.qcTag = "QC \xC2\xB1" "5%"; // The pill after LIVE.
+            begin("dmm-qc-pass");
+            view.multimeter(part, false, DataStatus::Ok, qc);
+            shot(display);
+            begin("dmm-qc-fail");
+            qc.qcVerdict = dmm::QcVerdict::Fail;
+            view.multimeter(part, false, DataStatus::Ok, qc);
+            shot(display);
+            begin("dmm-qc-direction");
+            qc.qcLabel = tr(TextId::LevelHigh);
+            view.multimeter(part, false, DataStatus::Ok, qc);
+            shot(display);
+            qc.qcLabel = nullptr;
+            begin("dmm-qc-nolimits");
+            qc.qcVerdict = dmm::QcVerdict::None;
+            qc.qcLimits = tr(TextId::QcNoLimits);
+            view.multimeter(part, false, DataStatus::Ok, qc);
+            shot(display);
+            begin("dmm-qc-nostats");
+            qc.showStatistics = false;
+            qc.qcVerdict = dmm::QcVerdict::Pass;
+            qc.qcLimits = "950.0 \xCE\xA9 .. 1.050 k\xCE\xA9";
+            view.multimeter(part, false, DataStatus::Ok, qc);
+            shot(display);
+            {   // The trend view: no band, the pill after LIVE.
+                ui::MeterContext trend = qc;
+                trend.display = 2;
+                trend.qcVerdict = dmm::QcVerdict::Fail;
+                begin("dmm-qc-trend");
+                view.multimeter(part, false, DataStatus::Ok, trend);
+                shot(display);
+            }
+            {   // The analog dial: the pill after LIVE (or HOLD) says the check is on and its method, in the verdict's colours.
+                ui::MeterContext analog{&statistics, nullptr, nullptr, 3, true, 0, 0};
+                analog.qcActive = true;
+                analog.qcVerdict = dmm::QcVerdict::Pass;
+                analog.qcTag = "QC \xC2\xB1" "5%";
+                begin("dmm-qc-analog-pass");
+                view.multimeter(part, false, DataStatus::Ok, analog);
+                shot(display);
+                analog.qcVerdict = dmm::QcVerdict::Fail;
+                analog.qcTag = tr(TextId::QcLow) ? "QC Min-Max" : "";
+                begin("dmm-qc-analog-fail");
+                view.multimeter(part, false, DataStatus::Ok, analog);
+                shot(display);
+                analog.qcVerdict = dmm::QcVerdict::None;
+                begin("dmm-qc-analog-hold");
+                view.multimeter(part, true, DataStatus::Ok, analog);
+                shot(display);
+            }
+            dmm::QcSettings settings;
+            settings.enabled = true;
+            settings.function = dmm::Function::Resistance;
+            settings.nominal = 1000; settings.nominalSet = true;
+            ui::MeterQcProperties editor(settings);
+            editor.counts(12, 3);
+            ui::PropertyNavigator navigator;
+            begin("dmm-qc-menu");
+            view.properties(editor, navigator);
+            shot(display);
+            { // The cursor on Nominal: the hint how to take it from the probes.
+                ui::PropertyNavigator onNominal;
+                onNominal.reset(editor.index(ui::MeterQcProperties::Row::Nominal));
+                editor.focus(onNominal.row());
+                begin("dmm-qc-hint");
+                view.properties(editor, onNominal);
+                shot(display);
+                editor.focus(0);
+            }
+            ui::MeterQcProperties live(settings);
+            live.counts(12, 3).capture(ui::MeterQcProperties::Row::Nominal, true, 1003.5);
+            begin("dmm-qc-capture");
+            view.properties(live, navigator);
+            shot(display);
+            settings.mode = dmm::QcMode::Limits;
+            settings.low = 900; settings.lowSet = true;
+            ui::MeterQcProperties limits(settings);
+            begin("dmm-qc-menu-limits");
+            view.properties(limits, navigator);
+            shot(display);
+            settings.enabled = false;
+            ui::MeterQcProperties off(settings);
+            begin("dmm-qc-menu-off");
+            view.properties(off, navigator);
+            shot(display);
+            begin("dmm-qc-files");
+            ui::ImageList list;
+            static const char *names[] = {"QC00007.CSV", "QC00006.CSV", "QC00004.CSV"};
+            static const char *none[] = {"", "", ""};
+            for (unsigned i = 0; i < 3; ++i) { list.names[i] = names[i]; list.values[i] = none[i]; }
+            list.visible = 3; list.total = 3; list.location = "/openosc/LOGS";
+            view.sessions(list, tr(TextId::QcFilesTitle));
+            shot(display);
+            begin("dmm-qc-log");
+            static const char *checks[] = {"#0 \xC2\xB1" "5.0%", "#1 PASS", "#2 FAIL", "#3 PASS"}; // Line 0: the parameters.
+            static const char *values[] = {"950.0 \xCE\xA9..1.050 k\xCE\xA9", "1.003 k\xCE\xA9", "1.113 k\xCE\xA9", "998.0 \xCE\xA9"};
+            for (unsigned i = 0; i < 4; ++i) { list.names[i] = checks[i]; list.values[i] = values[i]; }
+            list.visible = 4; list.total = 14; list.first = 0; list.selected = 1; list.location = "";
+            view.sessions(list, "QC00007.CSV");
+            shot(display);
+        }
         begin("dmm-high-voltage-analog"); // The default: the sign only.
         warningContext.warningColor = MeterPreferences::DefaultWarningColor;
         warningContext.display = 3;
@@ -1572,6 +1761,33 @@ int main(int argc, char **argv) {
             graph.begin(0, 60000000);
             graph.hold(0, 60000000, f.low, dmm::LogStatus::Ok);
             begin("recorder-dmm-warning"); recorder.show(f); shot(display);
+            // #681: HOLD freezes the graph of a recording under a cursor. The header then holds the most
+            // it ever does: two badges, the warning, a long count and elapsed time, the battery at 100%.
+            f.frozen = true;
+            f.cursor = 200;
+            f.cursorTime = 46875000;
+            f.count = 349999;
+            f.elapsed = uint64_t(123 * 3600 + 45 * 60 + 59) * 1000000;
+            f.battery.valid = f.battery.measured = true;
+            f.battery.percent = 100;
+            f.battery.bars = 5;
+            begin("recorder-frozen-warning"); recorder.show(f); shot(display);
+            if (front[49 * 320 + 6 + 200 * 308 / 256] != marker) {
+                std::puts("Recorder cursor missing on a frozen recording");
+                return 1;
+            }
+            f.warning = false;
+            f.battery.percent = 7;
+            f.battery.bars = 1;
+            f.battery.low = true;
+            begin("recorder-frozen-low-battery"); recorder.show(f); shot(display);
+            f.battery.low = false;
+            f.battery.external = true; // Charging: a plus in the icon, no percentage.
+            f.phase = ui::RecorderFrame::Phase::Ready;
+            begin("recorder-frozen-charging"); recorder.show(f); shot(display);
+            f.frozen = false;
+            f.battery = {};
+            f.phase = ui::RecorderFrame::Phase::Recording;
             using Browser = ui::RecorderFrame::Browser;
             f.phase = ui::RecorderFrame::Phase::Ready;
             f.browser = Browser::List;

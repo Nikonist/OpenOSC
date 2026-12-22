@@ -125,6 +125,7 @@ public:
     const char *serial() const override { return serial_; }
     const char *version() const override;
     scpi::SpectrumReading spectrumReading() const override;
+    scpi::SpectrumDistortionReading spectrumDistortion() const override;
     scpi::BodeReading bodeReading() const override;
     scpi::InstrumentFeatures instrumentFeatures() const override;
     bool legacyIdentity() const override;

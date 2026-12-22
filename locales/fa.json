@@ -7,6 +7,7 @@
     },
     "strings": {
         "recorder_release_hold": "F4 و سپس لغو HOLD",
+        "recorder_hold_to_record": "برای ثبت، F3 را نگه دارید",
         "recorder_memory": "حافظه برای ثبت داده کافی نیست",
         "recorder": "ثبت داده",
         "controls_delay_label": "تأخیر (D)",
@@ -38,6 +39,43 @@
         "analog_zero": {
             "full": "صفر آنالوگ"
         },
+        "analyze_waveform_clone": "کپی شکل موج",
+        "clone_source": "منبع",
+        "clone_part": "بخش",
+        "clone_one_period": "یک دوره",
+        "clone_screen": "کل صفحه",
+        "clone_cursors": "بین مکان‌نماها",
+        "clone_level": "سطح",
+        "clone_invert": "وارونه",
+        "clone_result": {
+            "full": "{points} نقطه در {frequency}",
+            "short": "{points} نقطه {frequency}"
+        },
+        "clone_send": "ارسال به ژنراتور",
+        "clone_save": "ذخیره به‌عنوان فایل AWG",
+        "clone_no_record": "رکوردی نیست: ابتدا سیگنالی ضبط کنید",
+        "clone_no_period": {
+            "full": "دوره کامل روی صفحه نیست",
+            "short": "دوره کامل نیست"
+        },
+        "clone_flat": "سیگنال صاف: چیزی برای کپی نیست",
+        "clone_too_fast": {
+            "full": "برای ژنراتور خیلی سریع",
+            "short": "خیلی سریع"
+        },
+        "clone_too_slow": {
+            "full": "برای ژنراتور خیلی کند",
+            "short": "خیلی کند"
+        },
+        "clone_channel_off": "CH{channel} خاموش است",
+        "clone_time_view": "به Y-T یا Y-T + FFT بروید",
+        "clone_roll": "در حالت Roll نه: از Y-T استفاده کنید",
+        "clone_need_cursors": "ابتدا مکان‌نماهای زمان را روشن کنید (تحلیل > مکان‌نماها)",
+        "clone_sent": "به ژنراتور ارسال شد: {points} نقطه در {frequency}",
+        "clone_sent_off": "ارسال شد: {points} نقطه در {frequency}. خروجی خاموش است: در GEN روشن کنید",
+        "clone_saved": "{name} در /openosc/AWG ذخیره شد",
+        "clone_save_failed": "ذخیره نشد: دیسک قابل نوشتن نیست",
+        "clone_refresh": "گرفتن آخرین رکورد",
         "analyze_bode": {
             "full": "بود (FRA)"
         },
@@ -906,6 +944,12 @@
         },
         "controls_dbfs": {
             "full": "dBFS"
+        },
+        "controls_dbv": {
+            "full": "dBV"
+        },
+        "controls_dbu": {
+            "full": "dBu"
         },
         "controls_digital_gain": {
             "full": "بهره دیجیتال CH{channel}"
@@ -1910,6 +1954,37 @@
         "hold_title": {
             "full": "HOLD"
         },
+        "qc_title": "کنترل کیفیت",
+        "qc_limits": "روش",
+        "qc_mode_tolerance": "نامی ± تلرانس",
+        "qc_mode_limits": "حداقل و حداکثر",
+        "qc_nominal": "نامی",
+        "qc_tolerance": "تلورانس",
+        "qc_low": "حداقل",
+        "qc_high": "حداکثر",
+        "qc_beep": "بوق",
+        "qc_results": "نتایج",
+        "qc_pass": "قبول",
+        "qc_fail": "رد",
+        "qc_notice": "MENU مقدار زنده را نشان می‌دهد؛ قطعه یا منبع را اندازه بگیرید و دوباره MENU را برای ذخیره بزنید.",
+        "qc_no_limits": "بدون حد",
+        "qc_other_function": "حدود برای {function}",
+        "qc_reset": "بازنشانی تنظیمات",
+        "qc_files": "فایل‌های گزارش",
+        "qc_files_title": "گزارش‌های QC",
+        "qc_notice_capture": "مقدار زنده. MENU برای ذخیره.",
+        "msg_qc_on": "QC روشن: {function}",
+        "msg_qc_off": "QC خاموش",
+        "msg_qc_off_saved": "QC خاموش. گزارش: {name}",
+        "msg_qc_not_here": "QC در این حالت موجود نیست",
+        "msg_qc_other_key": "کلید حالت فعلی را نگه دارید",
+        "msg_qc_reset": "تنظیمات QC بازنشانی شد",
+        "msg_qc_value_saved": "ذخیره شد: {value}",
+        "msg_no_qc_files": "گزارش QC وجود ندارد",
+        "msg_qc_files_cleared": "گزارش‌های QC حذف شد",
+        "msg_qc_needs_reading": "به مقدار معتبر نیاز است",
+        "msg_qc_saved": "{name} ذخیره شد",
+        "msg_qc_save_failed": "ذخیره نتایج ممکن نشد",
         "hold_zero_threshold": {
             "full": "آستانه صفر"
         },

@@ -1,0 +1,42 @@
+# DMM QC check
+
+Use the multimeter to sort components or check a source against a reference. The screen shows the result immediately. OpenOSC counts and logs each check once the reading settles. The original QC feature was contributed by Nikonist.
+
+## Set up a check
+
+1. Select the measurement function in the DMM. Use F1 for voltage, F2 for resistance or capacitance, F3 for current, or F4 for mV, mA or temperature. QC is unavailable for continuity, diode and the 4–20 mA loop.
+2. Hold the key for the selected function for one second. QC turns on and opens the settings for that function. You can also edit these settings from **Measurement → QC check** while QC is off.
+3. Choose a method. For **Nominal ± tolerance**, measure a reference and select a tolerance from 0.1% to 50%. For **Min and Max**, measure the two limits in either order. Both endpoints are included.
+4. To measure a value, highlight **Nominal**, **Min** or **Max** and press MENU. Watch the live value in the field. Keep the probes on the reference and press MENU again to save it. Another key cancels capture.
+5. Choose **PASS / FAIL** or the low, OK and high indications under **Display**. On a ZT703S with a Wireless Module, **Beep** gives a short tone for a pass and two tones for a fail.
+6. Press F4 to go back. The digital view shows the result, limits and counts. The QC indicator next to LIVE or HOLD shows the method and changes colour in the digital, analog and trend views.
+
+Each function has its own settings in `/openosc/SETTINGS/qc.json`. **Reset settings** resets just the selected function. QC starts off after a restart.
+
+## Check a series
+
+Keep the probes on each part until it registers. A pass requires three consecutive steady readings and a fail requires five. OpenOSC checks the spread across the whole sequence. A change in the live colour alone does not add an entry. The counters and sound follow the saved readings.
+
+Lift the probes between parts. An overload (OL), missing reading or a value below one fifth of the nearer limit's magnitude rearms the counter. When the limits include zero, only an invalid or missing reading rearms it. A stable pass sufficiently far from a previous fail can also register on a floating input.
+
+**An open component can look like disconnected probes.** OL and readings near zero outside a nonzero range can go uncounted. Check for these cases separately. At a nominal value of zero the window uses the function's smallest unit. For example, 5% in V DC gives ±0.5 mV.
+
+QC uses the absolute measurement even when REL shows a difference. The menu and manual HOLD pause counting. With an automatic HOLD snapshot the digits and their colour follow the snapshot while QC continues to check fresh measurements. Temperature limits and readings follow the DMM's display unit. Percentage limits are calculated in degrees Celsius.
+
+To finish the series, hold the same key again or tap any of F1–F4. The first tap ends QC and keeps the current function. Leaving the DMM, including via SCPI, also ends the series.
+
+## Review and export results
+
+Open **Measurement → QC check → Log files** to see the newest 200 saved logs. Press MENU to open a file. In the viewer, use Up and Down to move one row, F1 and F2 to change pages, F3 to jump to the first or last row and F4 to go back. In the file list, F3 deletes the selected log and F2 deletes all QC logs, including older ones outside the list. Both actions require confirmation.
+
+OpenOSC appends each settled reading to `/openosc/LOGS/QCWORK.TMP`. It renames the file to `QCnnnnn.CSV` when the series ends or the file reaches the viewer's row limit. After an interruption, it tries to finalize the working file when writable storage returns. If storage is unavailable, the screen can still show a verdict, but counting and logging pause. Wait for storage to return before testing the next part.
+
+CSV values use volts, amperes, ohms, farads and degrees Celsius, including when the display shows mV, mA or °F. Row zero records the settings at the start of a file and after a change of limits. The nominal field is empty for min/max checks. Each numbered row contains the measured value and the limits used for that check.
+
+```csv
+# OpenOSC QC check results
+number,function,result,value,low,high,unit,method
+0,voltage_dc,SETUP,5,4.75,5.25,V,tolerance 5.0%
+1,voltage_dc,PASS,5.012,4.75,5.25,V,
+2,voltage_dc,FAIL,5.31,4.75,5.25,V,
+```

@@ -331,7 +331,7 @@ unsigned DecodeJob::scanBlock(const scope::FrameView &frame, uint32_t n) {
 }
 bool DecodeJob::searchBaud(scope::FrameLease &lease, DecodeStatus *why) {
     const auto refuse = [why](DecodeStatus status) { if (why) *why = status; return false; };
-    if (!settings_.enabled || !Protocols::uartFraming(settings_.protocol) || lease_.valid() || !lease.valid())
+    if (!settings_.enabled || !Protocols::baudSearch(settings_.protocol) || lease_.valid() || !lease.valid())
         return refuse(DecodeStatus::Unsupported);
     const auto &m = lease.view().metadata();
     const unsigned channel = settings_.channel;
@@ -401,9 +401,11 @@ bool DecodeJob::stepSearch(const Budget &budget) {
     if (task_ == Task::Estimate) { // A candidate bit time, then every transition again at it, half and a third.
         const uint64_t q16 = estimator_->pointsQ16();
         const bool undersampled = !q16 && estimator_->undersampled(); // Before the validator takes its place.
-        protocols::CharacterFormat format;
-        format.dataBits = settings_.uart.dataBits; format.parity = protocols::Parity(settings_.uart.parity);
-        format.stopHalfBits = settings_.uart.stopHalfBits; format.msbFirst = settings_.uart.msbFirst;
+        protocols::CharacterFormat format; // 8N1, LSB first: CRSF's. The framed protocols have their own.
+        if (Protocols::uartFraming(settings_.protocol)) {
+            format.dataBits = settings_.uart.dataBits; format.parity = protocols::Parity(settings_.uart.parity);
+            format.stopHalfBits = settings_.uart.stopHalfBits; format.msbFirst = settings_.uart.msbFirst;
+        }
         validator_ = &machine_.validator(); // In place of the estimator: its candidate is kept in q16.
         estimator_ = nullptr;
         if (!q16 || !validator_->begin(q16, format, settings_.uartInverted(), m.samplesPerSecond)) {

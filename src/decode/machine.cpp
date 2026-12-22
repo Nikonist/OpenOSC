@@ -94,9 +94,9 @@ bool ProtocolMachine::configure(const Settings &s, const scope::FrameMetadata &m
         o.inverted = !s.sbusNormal;
         return emplace<SbusDecoder>().configure(o, fs);
     }
-    case Protocol::Crsf: { // 420 kBd 8N1, not inverted; the IdleLevel row allows an inverted tap.
+    case Protocol::Crsf: { // 8N1 at its own rate (420 kBd by default); the IdleLevel row allows an inverted line.
         CrsfOptions o;
-        o.inverted = s.uart.inverted;
+        o.baud = s.crsfBaud(); o.inverted = s.uart.inverted;
         return emplace<CrsfDecoder>().configure(o, fs);
     }
     case Protocol::Dshot: { // The bit rate is auto-detected.

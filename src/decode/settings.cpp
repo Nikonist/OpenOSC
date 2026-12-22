@@ -24,6 +24,7 @@ bool Settings::valid() const {
            rate(uart.baud) && uart.dataBits >= 5 && uart.dataBits <= 9 && uart.parity <= 4 && uart.stopHalfBits >= 2 &&
            uart.stopHalfBits <= 4 && uart.msbFirst <= 1 && uart.inverted <= 1 && uart.ascii <= 1 &&
            sbusNormal <= 1 && dshotBidirectional <= 1 && dcf77Inverted <= 1 && dcf77Carrier <= 1 && sdi12Normal <= 1 && smbusPec <= 2 &&
+           Protocols::characterBaudValid(Protocol::Crsf, crsfBaud()) &&
            swdTurnaround >= 1 && swdTurnaround <= 4 && swdDataPhase <= 1 &&
            within(uart.rs232ThresholdMv, Protocols::Rs232ThresholdLimitMv) && i2c.sdaChannel <= 1 &&
            spi.clockChannel <= 1 && spi.mode <= 3 && spi.bits >= 4 && spi.bits <= 16 && spi.msbFirst <= 1 && spi.manual <= 1 &&
@@ -47,6 +48,7 @@ uint32_t Settings::hash() const {
     for (uint8_t b : lin.lengths) h = mix(h, b);
     if (protocol == Protocol::Rs232) h = mix(h, uint32_t(uart.rs232ThresholdMv));
     if (protocol == Protocol::Sbus) h = mix(h, sbusNormal);
+    if (protocol == Protocol::Crsf) h = mix(h, crsfBaudUnits);
     if (protocol == Protocol::Dshot) h = mix(h, dshotBidirectional);
     if (protocol == Protocol::Dcf77) h = mix(mix(h, dcf77Inverted), dcf77Carrier);
     if (protocol == Protocol::Sdi12) h = mix(h, sdi12Normal);
@@ -71,7 +73,7 @@ bool Settings::operator==(const Settings &o) const {
            rs485 == o.rs485 && sbusNormal == o.sbusNormal && dshotBidirectional == o.dshotBidirectional &&
            dcf77Inverted == o.dcf77Inverted && dcf77Carrier == o.dcf77Carrier &&
            sdi12Normal == o.sdi12Normal && smbusPec == o.smbusPec &&
-           swdTurnaround == o.swdTurnaround && swdDataPhase == o.swdDataPhase;
+           swdTurnaround == o.swdTurnaround && swdDataPhase == o.swdDataPhase && crsfBaudUnits == o.crsfBaudUnits;
 }
 const char *Protocols::name(Protocol p) {
     static constexpr const char *names[] = {"Off", "UART (TTL)", "I2C", "SPI", "LIN", "CAN", "RS-232", "RS-485", "DMX512", "1-Wire", "Modbus RTU", "WS2812", "IR remote", "MDIO", "MAVLink", "SBUS", "CRSF", "DShot", "DCF77", "SDI-12", "SMBus", "SWD", "cJTAG", "I3C"};

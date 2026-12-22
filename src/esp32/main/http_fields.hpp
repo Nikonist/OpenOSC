@@ -35,9 +35,8 @@ inline bool field(const char *form, const char *name, char *out, size_t cap) {
     }
     return false;
 }
-inline bool number(const char *form, const char *name, uint32_t &value, uint32_t max) {
-    char text[11];
-    if (!field(form, name, text, sizeof text) || !*text) return false;
+inline bool decimal(const char *text, uint32_t &value, uint32_t max) {
+    if (!*text) return false;
     value = 0;
     for (const auto *p = text; *p; ++p) {
         if (*p < '0' || *p > '9') return false;
@@ -46,5 +45,9 @@ inline bool number(const char *form, const char *name, uint32_t &value, uint32_t
         value = value * 10 + digit;
     }
     return true;
+}
+inline bool number(const char *form, const char *name, uint32_t &value, uint32_t max) {
+    char text[11];
+    return field(form, name, text, sizeof text) && decimal(text, value, max);
 }
 }

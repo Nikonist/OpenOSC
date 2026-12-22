@@ -82,6 +82,12 @@ public:
 
     void preview(uint64_t nowUs, uint64_t silenceUs = SilenceUs);
     bool live() const { return state_ == State::Preview || recording(); }
+    // Live only (GitHub #681): the graph stops following, so a cursor can read its columns, while every
+    // row is still taken and, when recording, written. No second graph: the release rebuilds this one
+    // from the live ring. False outside live or when nothing changes. A new preview or record, and the
+    // end of a record, release it.
+    bool freeze(bool on);
+    bool frozen() const { return frozen_ && live(); }
     // A new record from nowUs into the next free RECnnnnn. Any view or failure before it is dropped.
     // source/unit: short ASCII (UTF-8 kept), cut to SourceBytes-1/UnitBytes-1; line breaks become '_'.
     // False with status(): Busy (committing or loading), InvalidArgument, NoSpace, IoError, Overflow.
@@ -130,13 +136,14 @@ public:
     // Navigation: Viewing only (false otherwise, or when nothing changed). zoom > 0 in (half the
     // span), < 0 out; pan by half windows; cursor by columns (pans a quarter past an edge); fit the whole
     // record. A changed window starts a window pass (Loading) that service() reads in slices.
+    // The cursor also moves over a frozen live graph, from its oldest row to its newest moment.
     bool zoom(int direction);
     bool pan(int direction);
     bool cursor(int columns);
     bool fit();
     const dmm::TrendNavigator &navigator() const { return navigator_; }
-    unsigned cursorColumn() const { return navigator_.cursorColumn(); }
-    // Viewing: the cursor's column. Recording: the latest row (its time, its value as min and max).
+    unsigned cursorColumn() const { return frozen() ? liveCursor_ : navigator_.cursorColumn(); }
+    // Viewing or frozen: the cursor's column. Live: the latest row (its time, its value as min and max).
     Readout readout() const;
 
 private:
@@ -151,6 +158,7 @@ private:
     bool storageLow();
     void remember(uint64_t timeUs, double value, dmm::LogStatus status); // The live ring.
     void refreshLive(bool force);
+    unsigned knownColumn(bool newest) const;
     // Reading.
     void note(uint32_t offset, uint64_t timeUs); // A row start for the checkpoint table.
     bool openReader(const char *path);
@@ -185,6 +193,8 @@ private:
     uint8_t liveStatus_[LiveRows]{};
     unsigned liveFirst_ = 0, liveCount_ = 0;
     uint64_t liveTick_ = UINT64_MAX; // The live column of the latest time drawn (UINT64_MAX: redraw).
+    bool frozen_ = false;            // freeze(): graph_ stays as drawn, liveCursor_ reads it.
+    uint16_t liveCursor_ = 0;
     // Checkpoints: row starts by time, every stride_-th row, thinned when full.
     Checkpoint checkpoints_[Checkpoints];
     unsigned checkpointCount_ = 0;

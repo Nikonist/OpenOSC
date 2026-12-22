@@ -14,8 +14,8 @@ namespace openosc::ui {
 // its own) and the minimum pulse; none for the DCF77 carrier's envelope. Protocol Off leaves the
 // decoder; Live (no accepted snapshot) is listed and refused with its reason.
 // Numbers: rates step through the standard ones with Up/Down and by 1 % with Left/Right (the UART
-// baud: to the neighbour of three significant digits or a standard rate, reversible on that scale,
-// an off-scale rate snaps to it); thresholds
+// and CRSF baud: to the neighbour of three significant digits or a standard rate, reversible on that
+// scale, an off-scale rate snaps to it); thresholds
 // by 100 mV / 1 mV; the SPI pause through 1-2-5 / 1 %. The CAN data rate is never below the nominal:
 // raising the nominal raises it with it.
 class DecoderProperties final : public PropertyList {
@@ -31,6 +31,7 @@ public:
         Dcf77Mode,                                                               // DCF77: Baseband or 77.5 kHz AM carrier
         SwdTurnaround, SwdDataPhase,
         SmbusPec,                                                                // SMBus: PEC Off, On or Auto
+        CrsfBaud,                                                                // CRSF: its own rate (DetectBaud beside it)
         Threshold1, Threshold2, Difference, HysteresisMode, Hysteresis, MinPulse, // Hysteresis: Manual only
         SaveCsv,                                                                 // Stage 7: the shown result to a file
         ProtocolSettings, Thresholds,                                            // Main: the other pages

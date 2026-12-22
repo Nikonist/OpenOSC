@@ -89,7 +89,7 @@ void startUart() {
 
 class Controller {
 public:
-    Controller() { trustedScpiHosts_.load(); }
+    Controller() { trustedScpiHosts_.load(); hostname_.load(); }
     [[noreturn]] void standalone() {
         if (!network_.initialize()) sleep();
         const bool wifi = network_.mode(Mode::AccessPoint, milliseconds());
@@ -240,11 +240,11 @@ public:
                 } else apply(change, now);
                 sleepTimer.activity(now);
             }
-            network_.poll(now);
+            const auto signal = sampleSignal(now);
+            network_.poll(now, portal_.updating() || files_.active() ? SignalUnavailable : signal.levels.wifi);
             const auto ip = network_.ipv4();
             remote_.poll(linked && remote_.enabled() && network_.mode() == Mode::Station &&
                          ip && !portal_.updating() && Network::utc());
-            sampleSignal(now);
             portal_.poll(ip != 0, swdReady());
             bluetooth_.poll(now);
         }
@@ -401,6 +401,7 @@ private:
         case PortalRequest::Action::ApPassword: network_.setApPassword(request.password, now); break;
         case PortalRequest::Action::Development: network_.setDevelopment(request.mode, now); break;
         case PortalRequest::Action::StartSwd: break; // Handled in the main loop with the GPIO link state.
+        case PortalRequest::Action::Hostname: network_.renamed(now); break; // The portal has saved the name.
         }
     }
     // A choice made on the instrument or in the web admin, saved for the next instrument link.
@@ -504,12 +505,13 @@ private:
     }
     Bridge bridge_;
     ScpiTrustedHosts trustedScpiHosts_;
-    Network network_{bridge_, trustedScpiHosts_};
+    ModuleHostname hostname_;
+    Network network_{bridge_, trustedScpiHosts_, hostname_};
     RemoteScpi remote_{bridge_};
     FileMailbox files_;
     Buzzer buzzer_;
     SignalSnapshot signal_;
-    Portal portal_{network_, files_, remote_, signal_, trustedScpiHosts_};
+    Portal portal_{network_, files_, remote_, signal_, trustedScpiHosts_, hostname_};
     Bluetooth bluetooth_{bridge_};
     Receiver wire_;
     LongFrame long_{};

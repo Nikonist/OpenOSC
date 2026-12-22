@@ -6,13 +6,14 @@
 #include "esp_event.h"
 #include "esp_netif.h"
 #include "local_name.hpp"
+#include "station_roaming.hpp"
 #include "esp_wifi.h"
 #include "freertos/queue.h"
 #include "nvs.h"
 
 namespace openosc::companion {
 struct PortalRequest {
-    enum class Action : uint8_t { Join, Mode, Services, Time, WifiPower, ApPassword, Development, StartSwd } action{};
+    enum class Action : uint8_t { Join, Mode, Services, Time, WifiPower, ApPassword, Development, StartSwd, Hostname } action{};
     uint8_t mode = 0, ble = 0, tcp = 0, idle = 0, power = 0;
     uint32_t epoch = 0;
     char ssid[SsidBytes + 1]{};
@@ -21,11 +22,11 @@ struct PortalRequest {
 
 class Network {
 public:
-    Network(Bridge &bridge, const ScpiTrustedHosts &trustedScpiHosts)
-        : bridge_(bridge), webScpi_(bridge, trustedScpiHosts) {}
+    Network(Bridge &bridge, const ScpiTrustedHosts &trustedScpiHosts, const ModuleHostname &hostname)
+        : bridge_(bridge), hostname_(hostname), webScpi_(bridge, trustedScpiHosts, hostname) {}
     bool initialize();
     void shutdown();
-    void poll(uint32_t now);
+    void poll(uint32_t now, int8_t stationRssi = SignalUnavailable);
     bool canSubmit() const { return uxQueueSpacesAvailable(commands_) != 0; }
     void submit(const PortalRequest &request) { xQueueSend(commands_, &request, 0); }
     bool receive(PortalRequest &request) { return xQueueReceive(commands_, &request, 0) == pdTRUE; }
@@ -43,6 +44,8 @@ public:
     const char *name() const { return name_; }
     const char *apPassword() const { return apPassword_; }
     uint8_t wifiPower() const { return wifiPower_.load(); }
+    RoamingSettings roamingSettings() const { return RoamingSettings::fromWord(roamingPolicy_.load()); }
+    bool saveRoamingSettings(const RoamingSettings &settings);
     const char *ssid() const { return ssid_; }
     uint32_t passkey() const { return passkey_; }
     bool tcp() const { return tcp_; }
@@ -58,6 +61,9 @@ public:
     bool setIdle(uint8_t value);
     bool setWifiPower(uint8_t value);
     bool setApPassword(const char *value, uint32_t now);
+    // The web admin saved another hostname. A station joins its network again, so the router's DHCP
+    // server takes the name. An access point stays up and only moves its .local address.
+    bool renamed(uint32_t now);
     Mode startupMode() const { return *ssid_ ? Mode::Station : Mode::AccessPoint; }
     bool developmentAllowed() const { return developmentAllowed_.load(); }
     bool developmentEnabled() const { return developmentEnabled_.load(); }
@@ -74,7 +80,9 @@ private:
     void serveDns();
     void offerDns(uint32_t ip);
     bool saveDevelopment(bool enabled);
+    void announceHostname(); // The station's DHCP client name (for its next lease) and the .local address.
     Bridge &bridge_;
+    const ModuleHostname &hostname_;
     ScpiWebSocket webScpi_;
     LocalName localName_;
     esp_netif_t *sta_ = nullptr, *ap_ = nullptr;
@@ -85,7 +93,10 @@ private:
     Mode mode_ = Mode::Off;
     bool up_ = false, sntp_ = false, tcp_ = false, bluetooth_ = false, scanning_ = false, dnsOffered_ = false, debug_ = false;
     bool scpiLowLatency_ = false;
-    std::atomic<bool> scanDone_{false}, apClients_{false}, stationDisconnected_{false};
+    std::atomic<bool> apClients_{false}, stationDisconnected_{false};
+    std::atomic<ScanResult> scanResult_{ScanResult::Pending};
+    std::atomic<uint32_t> roamingPolicy_{RoamingSettings{}.word()};
+    StationRoaming roaming_;
     std::atomic<bool> developmentAllowed_{false}, developmentEnabled_{false};
     std::atomic<uint8_t> wifiPower_{DefaultWifiPower};
     uint8_t idle_ = DefaultIdleMinutes;

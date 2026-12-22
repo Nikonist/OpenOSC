@@ -441,15 +441,13 @@ uint32_t InstrumentBackend::screenCapture() {
     if (!a.uiReady_ || a.shots_.busy() || a.imageShowing_ || a.imageReader_.busy()) return 0; // Owned.
     const uint32_t ticket = a.screenLease_.take(now);
     if (!ticket) return 0; // Another stream's.
-    lv_refr_now(nullptr);
-    a.display_.settle(); // The frame just drawn is on screen, as for a screenshot.
-    screenshot::snapshotFrame(a.display_.frame());
+    a.display_.snapshot();
     return ticket;
 }
 void InstrumentBackend::screenEnd(uint32_t ticket) { application_.screenLease_.end(ticket); }
 size_t InstrumentBackend::screenRead(uint32_t ticket, uint32_t offset, uint8_t *out, size_t size) {
     if (!application_.screenLease_.read(ticket, Board::milliseconds())) return 0; // Gone: the engine pads (-230).
-    return BmpImage(screenshot::previewMemory()).read(offset, out, size);
+    return BmpImage(application_.display_.borrowedBuffer()).read(offset, out, size);
 }
 bool InstrumentBackend::factoryCalibration(FactoryCalibration &f) const {
     const auto &record = application_.data_.scopeCalibration().factory();
@@ -578,6 +576,25 @@ scpi::SpectrumReading InstrumentBackend::spectrumReading() const {
     const double scale = channel.calibrated ? channel.voltsPerCode * channel.probeNumerator / channel.probeDenominator : 0;
     return {model.spectrumMagnitudes(), model.spectrumRevision(), unsigned(options.channel) + 1,
             result.bins, result.averaged, unsigned(options.window), result.binHz, result.peakHz, scale, result.hasPeak};
+}
+scpi::SpectrumDistortionReading InstrumentBackend::spectrumDistortion() const {
+    const auto reading = spectrumReading(); // The same conditions: a usable FFT is shown.
+    if (!reading.amplitudes) return {};
+    const auto &model = application_.view_.waveform().model();
+    const auto &result = model.spectrum();
+    const auto thd = model.measureSpectrumThd();
+    const auto band = scope::SpectrumBand::of(result, model.options().spectrum.window);
+    scpi::SpectrumDistortionReading d;
+    d.valid = true;
+    d.revision = reading.revision;
+    d.thdPercent = thd.valid() ? thd.percent : 0;
+    d.harmonic = thd.valid() ? thd.highestHarmonic : 0;
+    d.thdnPercent = thd.noisePercent;
+    d.noiseCodes = thd.noiseCodes;
+    d.bandHz = band.topHz;
+    d.bandLowHz = band.bottomHz;
+    d.voltsPerCode = reading.voltsPerCode;
+    return d;
 }
 bool InstrumentBackend::frameKey(char *out, size_t capacity) const {
     if (!lease_.valid()) return false;

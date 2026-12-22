@@ -18,6 +18,9 @@ constexpr int Coarse = 1000; // coarseStep() of the rows whose Up/Down step thro
 constexpr uint32_t UartRates[] = {300, 600, 1200, 2400, 4800, 9600, 14400, 19200, 28800, 38400, 57600, 76800, 100000, 115200,
                                   128000, 153600, 230400, 250000, 256000, 460800, 500000, 576000, 921600, 1000000, 1500000,
                                   2000000, 2500000, 3000000, 4000000, 5000000, 10000000, 20000000};
+// CRSF (GitHub #704): 420 kBd from a receiver to a flight controller (400 and 460.8 kBd where a controller
+// cannot make it), the rates of a handset's module link (EdgeTX, ExpressLRS) around them.
+constexpr uint32_t CrsfRates[] = {115200, 230400, 400000, 420000, 460800, 921600, 1870000, 3750000, 5250000};
 constexpr uint32_t LinRates[] = {1200, 2400, 4800, 9600, 10417, 19200, 20000};
 constexpr uint32_t CanRates[] = {10000, 20000, 33333, 50000, 62500, 83333, 100000, 125000, 250000, 500000, 800000, 1000000};
 constexpr uint32_t CanDataRates[] = {125000, 250000, 500000, 1000000, 2000000, 4000000, 5000000, 8000000, 10000000};
@@ -33,22 +36,28 @@ template <size_t N> uint32_t stepRate(uint32_t v, int steps, const uint32_t (&se
 // scale, the rates of three significant digits with the standard rates in it (9600 -> 9610, 115000 ->
 // 115200 -> 116000): from a rate on the scale, Right then Left gives it back. A rate off the scale
 // (from the saved settings or Detect baud) is kept until a key moves it, then snaps to its nearest
-// scale neighbour on that side, and is not given back.
-uint32_t stepBaud(uint32_t v, int steps) {
-    if (steps >= Coarse || steps <= -Coarse) return stepRate(v, steps, UartRates, Protocols::MinimumBaud, Protocols::MaximumBaud);
+// scale neighbour on that side, and is not given back. The CRSF baud likewise, with its own standard
+// rates and range: every rate of its scale is a multiple of Settings::CrsfBaudStep.
+template <size_t N> uint32_t stepBaud(uint32_t v, int steps, const uint32_t (&series)[N], uint32_t low, uint32_t high) {
+    if (steps >= Coarse || steps <= -Coarse) return stepRate(v, steps, series, low, high);
     const auto unit = [](uint32_t x) { uint32_t u = 1; while (x / u >= 1000) u *= 10; return u; }; // Third digit's weight.
-    for (; steps > 0 && v < Protocols::MaximumBaud; --steps) {
+    for (; steps > 0 && v < high; --steps) {
         uint32_t next = (v / unit(v) + 1) * unit(v);
-        for (uint32_t r : UartRates) if (r > v) { next = std::min(next, r); break; }
-        v = std::min(next, Protocols::MaximumBaud);
+        for (uint32_t r : series) if (r > v) { next = std::min(next, r); break; }
+        v = std::min(next, high);
     }
-    for (; steps < 0 && v > Protocols::MinimumBaud; ++steps) {
+    for (; steps < 0 && v > low; ++steps) {
         uint32_t below = ((v - 1) / unit(v - 1)) * unit(v - 1);
-        for (size_t i = std::size(UartRates); i-- > 0;) if (UartRates[i] < v) { below = std::max(below, UartRates[i]); break; }
-        v = std::max(below, Protocols::MinimumBaud);
+        for (size_t i = N; i-- > 0;) if (series[i] < v) { below = std::max(below, series[i]); break; }
+        v = std::max(below, low);
     }
     return v;
 }
+constexpr bool crsfRatesOnStep() {
+    for (uint32_t rate : CrsfRates) if (rate % decoding::Settings::CrsfBaudStep) return false;
+    return Protocols::MinimumCrsfBaud >= 100 * decoding::Settings::CrsfBaudStep; // From there on the scale's unit is the step or more.
+}
+static_assert(crsfRatesOnStep(), "CRSF's standard rates and three-digit scale keep to its step");
 // The SPI pause: Up/Down through 1-2-5 (ns), Left/Right by 1 %.
 uint32_t stepPause(uint32_t v, int steps) {
     if (steps >= Coarse || steps <= -Coarse) {
@@ -67,7 +76,7 @@ uint32_t stepPause(uint32_t v, int steps) {
 }
 const char *lineRole(Protocol p, bool first, const decoding::Settings &s) { // The role of channel 1 (first) or 2.
     switch (p) {
-    case Protocol::Uart: case Protocol::Rs232: return "RX";
+    case Protocol::Uart: case Protocol::Rs232: case Protocol::Mavlink: case Protocol::Sbus: case Protocol::Crsf: return "RX"; // As their CSV and Detail name it.
     case Protocol::Lin: return "LIN";
     case Protocol::OneWire: return "DQ";
     case Protocol::Ws2812: return "DIN";
@@ -129,7 +138,7 @@ void DecoderProperties::protocolRows() {
     case Protocol::Cjtag: add(R::Line); break; // TCKC's channel; TMSC on the other.
     case Protocol::Mavlink: for (R r : {R::Line, R::UartBaud, R::IdleLevel}) add(r); break; // 8N1, LSB first.
     case Protocol::Sbus: for (R r : {R::Line, R::IdleLevel}) add(r); break; // 100 kBd 8E2; the toggle picks the polarity.
-    case Protocol::Crsf: for (R r : {R::Line, R::IdleLevel}) add(r); break; // 420 kBd 8N1; idle high by default.
+    case Protocol::Crsf: for (R r : {R::Line, R::CrsfBaud, R::DetectBaud, R::IdleLevel}) add(r); break; // 8N1; 420 kBd and idle high by default.
     case Protocol::Dshot: for (R r : {R::Line, R::IdleLevel}) add(r); break; // Auto bit rate.
     case Protocol::Dcf77:
         for (R r : {R::Line, R::Dcf77Mode, R::IdleLevel}) add(r);
@@ -173,6 +182,7 @@ void DecoderProperties::summary(char *output, size_t capacity) const {
     case Protocol::Uart: case Protocol::Rs232: case Protocol::Rs485: case Protocol::Modbus: case Protocol::Mavlink:
         std::snprintf(rate, sizeof rate, "%lu bd", static_cast<unsigned long>(s.uart.baud)); break;
     case Protocol::Lin: std::snprintf(rate, sizeof rate, "%lu bd", static_cast<unsigned long>(s.lin.baud)); break;
+    case Protocol::Crsf: std::snprintf(rate, sizeof rate, "%lu bd", static_cast<unsigned long>(s.crsfBaud())); break;
     case Protocol::Can: TableText::quantity(s.can.bitrate, "bit/s", rate, sizeof rate); break;
     default: break;
     }
@@ -197,7 +207,7 @@ const char *DecoderProperties::notice() const {
     if (settings_.protocol == Protocol::Rs232) return tr(TextId::DecoderNoticeRs232);
     if (settings_.protocol == Protocol::Dmx512) return tr(TextId::DecoderNoticeDmx);
     if (settings_.protocol == Protocol::Rs485 || settings_.protocol == Protocol::Modbus) return tr(TextId::DecoderNoticeRs485);
-    if (settings_.protocol == Protocol::Uart) return tr(TextId::DecoderNoticeUart);
+    if (settings_.protocol == Protocol::Uart || settings_.protocol == Protocol::Crsf) return tr(TextId::DecoderNoticeUart);
     return tr(TextId::DecoderNoticeWhole);
 }
 const char *DecoderProperties::protocolName(Protocol protocol) { // Off in the language in force; the protocols by their names.
@@ -210,7 +220,7 @@ const char *DecoderProperties::viewName(decoding::View view) {
 PropertyKind DecoderProperties::kind(unsigned i) const {
     switch (row(i)) {
     case R::UartBaud: case R::PauseNs: case R::ManualStart: case R::LinBaud: case R::LinId: case R::CanBitrate: case R::SamplePoint:
-    case R::DataBitrate: case R::DataSamplePoint:
+    case R::DataBitrate: case R::DataSamplePoint: case R::CrsfBaud:
     case R::Threshold1: case R::Threshold2: case R::Difference: case R::Hysteresis: case R::MinPulse: return PropertyKind::Number;
     case R::SaveCsv: case R::DetectBaud: return PropertyKind::Action;
     case R::ProtocolSettings: case R::Thresholds: return PropertyKind::Page;
@@ -223,7 +233,7 @@ TextId DecoderProperties::nameId(unsigned i) const {
     case R::Protocol: return T::MsgProtocol;
     case R::View: return T::MsgView;
     case R::Update: return T::DecoderUpdate;
-    case R::UartBaud: case R::LinBaud: return T::DecoderBaud;
+    case R::UartBaud: case R::LinBaud: case R::CrsfBaud: return T::DecoderBaud;
     case R::DataBits: return T::DecoderDataBits;
     case R::Parity: return T::DecoderParity;
     case R::StopBits: return T::DecoderStopBits;
@@ -281,6 +291,7 @@ void DecoderProperties::value(unsigned i, char *output, size_t capacity) const {
     switch (row(i)) {
     case R::UartBaud: std::snprintf(output, capacity, "%lu bd", static_cast<unsigned long>(s.uart.baud)); return;
     case R::LinBaud: std::snprintf(output, capacity, "%lu bd", static_cast<unsigned long>(s.lin.baud)); return;
+    case R::CrsfBaud: std::snprintf(output, capacity, "%lu bd", static_cast<unsigned long>(s.crsfBaud())); return;
     case R::CanBitrate: TableText::quantity(s.can.bitrate, "bit/s", output, unsigned(capacity)); return;
     case R::DataBitrate: TableText::quantity(s.can.dataBitrate, "bit/s", output, unsigned(capacity)); return;
     case R::PauseNs: TableText::quantity(s.spi.gapNs * 1e-9, "s", output, unsigned(capacity)); return;
@@ -463,7 +474,7 @@ bool DecoderProperties::choose(unsigned i, unsigned index) {
 }
 int DecoderProperties::coarseStep(unsigned i) const {
     switch (row(i)) {
-    case R::UartBaud: case R::LinBaud: case R::CanBitrate: case R::DataBitrate: case R::PauseNs: case R::ManualStart: return Coarse;
+    case R::UartBaud: case R::LinBaud: case R::CrsfBaud: case R::CanBitrate: case R::DataBitrate: case R::PauseNs: case R::ManualStart: return Coarse;
     case R::SamplePoint: case R::DataSamplePoint: return 25;
     case R::LinId: return 8;
     default: return 100; // mV, ns
@@ -472,7 +483,8 @@ int DecoderProperties::coarseStep(unsigned i) const {
 void DecoderProperties::adjust(unsigned i, int steps) {
     auto &s = settings_;
     switch (row(i)) {
-    case R::UartBaud: s.uart.baud = stepBaud(s.uart.baud, steps); return;
+    case R::UartBaud: s.uart.baud = stepBaud(s.uart.baud, steps, UartRates, Protocols::MinimumBaud, Protocols::MaximumBaud); return;
+    case R::CrsfBaud: s.crsfBaud(stepBaud(s.crsfBaud(), steps, CrsfRates, Protocols::MinimumCrsfBaud, Protocols::MaximumCrsfBaud)); return;
     case R::LinBaud: s.lin.baud = stepRate(s.lin.baud, steps, LinRates, Protocols::MinimumBaud, Protocols::MaximumBaud); return;
     case R::CanBitrate:
         s.can.bitrate = stepRate(s.can.bitrate, steps, CanRates, Protocols::MinimumBitrate, Protocols::MaximumBitrate);
@@ -491,6 +503,7 @@ int32_t DecoderProperties::number(unsigned i) const {
     switch (row(i)) {
     case R::UartBaud: return int32_t(s.uart.baud);
     case R::LinBaud: return int32_t(s.lin.baud);
+    case R::CrsfBaud: return int32_t(s.crsfBaud());
     case R::CanBitrate: return int32_t(s.can.bitrate);
     case R::DataBitrate: return int32_t(s.can.dataBitrate);
     case R::PauseNs: return int32_t(s.spi.gapNs);
@@ -512,6 +525,7 @@ void DecoderProperties::setNumber(unsigned i, int32_t value) {
     switch (row(i)) {
     case R::UartBaud: s.uart.baud = uint32_t(clamp(Protocols::MinimumBaud, Protocols::MaximumBaud)); break;
     case R::LinBaud: s.lin.baud = uint32_t(clamp(Protocols::MinimumBaud, Protocols::MaximumBaud)); break;
+    case R::CrsfBaud: s.crsfBaud(uint32_t(clamp(Protocols::MinimumCrsfBaud, Protocols::MaximumCrsfBaud))); break;
     case R::CanBitrate: s.can.bitrate = uint32_t(clamp(Protocols::MinimumBitrate, Protocols::MaximumBitrate)); keepDataRate(s.can); break;
     case R::DataBitrate: s.can.dataBitrate = uint32_t(clamp(s.can.bitrate, Protocols::MaximumDataBitrate)); break;
     case R::PauseNs: s.spi.gapNs = uint32_t(clamp(1, Protocols::GapLimitNs)); break;

@@ -196,6 +196,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         serviceMeterLog(now);
         if (recorder_) serviceRecorder(now);
         serviceAwgFiles(now);
+        serviceClone();
         // Step the decoder before displayData() so a newly published ResultSet is handed to
         // DecodeTable/DecodeStrip with its matching revision before render() draws (avoids a
         // one-frame stale-revision flash where DecodeTable::draw() resets c.set to nullptr).
@@ -275,6 +276,13 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
 // One refresh; its waits on DMA2D reduce the next frame ahead (prepareColumns). The look at that
 // frame ends with the refresh: no lease stays held between loops (clock changes, SCPI).
 OPENOSC_GD32_HOT_CODE("main") void ApplicationController::render() {
+    // A stream can finish in USB service during an LVGL draw. Change buffers
+    // only here, between refreshes, including on cancellation or an idle host.
+    if (display_.borrowedBuffer() && !shots_.busy() && !imageReader_.busy() && !imageShowing_ &&
+        !screenLease_.busy(Board::milliseconds())) {
+        screenLease_.revoke();
+        display_.returnBackBuffer();
+    }
     rendering_ = true;
 #if defined(OPENOSC_GD32H737) && !defined(OPENOSC_GD32H737_FPS_TRIALS)
     const auto &request = data_.scopeRequest();
@@ -430,6 +438,10 @@ void ApplicationController::onKeys(const KeyEvents& events, uint32_t now) {
         // F4 explicitly stops a clear and reports its progress. Never silently abandon a partial clear.
         if (logsClearing() || !leave) { sessionKeys(events, keys, now); return; }
     }
+    if (panel_ == Panel::QcFiles) { // The saved QC logs: every key but MODE, the MENU hold and the HOLD hold.
+        const bool leave = ((events.shortPress | events.longPress) & Keypad::Mode) || (events.longPress & (Keypad::Menu | Keypad::HoldSave));
+        if (!leave) { qcFilesKeys(events, keys, now); return; }
+    }
     if ((events.shortPress | events.longPress) & Keypad::Mode) {
         const auto target = events.shortPress & Keypad::Mode ? nextMode(state_.mode) : heldMode(state_.mode);
         if (selectMode(target, now) == ModeChange::Refused) view_.notify(Tooltip::Critical, tr(TextId::MsgCannotSwitchMeasurementHardware),now);
@@ -440,6 +452,8 @@ void ApplicationController::onKeys(const KeyEvents& events, uint32_t now) {
         openSettings();
     } else if (events.longPress & Keypad::HoldSave) {
         startScreenshot(now);
+    } else if (meterQcHold(events.longPress, now)) {
+        // F1-F4 held on the DMM screen: QC check on or off for the mode in use.
     } else if (scopeHoldKeys(events.longPress, now)) {
         // F1-F4 held on the Scope waveform screen; a hold never also gives its tap (KeyGestures).
     } else if (state_.settingsOpen) settingsKeys(keys, now);

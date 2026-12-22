@@ -136,6 +136,7 @@ started without a working display, and writes return `-221`.
 | Command | Result |
 | --- | --- |
 | `WAV:SPEC?` | The spectrum shown by the scope's FFT, FFT overlay or [waterfall](SCOPE_WATERFALL.md) view. The payload begins with `revision,CHANn,bins,binHz,peakHz,voltsPerCode,window,averaged` and LF, followed by `bins` float32 magnitudes in ADC codes, starting at DC. |
+| `WAV:SPEC:DIST?` | `revision,thd,harmonic,thdn,sinad,noise_dbfs,noise_vrms,band_hz,band_low_hz` for the same spectrum. See the distortion readout below. |
 | `BODE:STAT?` | `state,points,measured,sweep`. States are `IDLE`, `RUN`, `DONE`, `STOPPED`, and `FAILED`. The sweep ID starts at zero and changes when a sweep starts, including sweeps started at the instrument. |
 | `BODE:DATA?` | The same status fields and LF, followed by `measured` rows. Each row contains frequency in Hz, gain in dB, and phase in degrees as float32, then the point flags as uint32. |
 
@@ -155,13 +156,57 @@ FFT → FFT averages**, or use `DISP:CONT FFTAVERAGE`. The selected count is sto
 as `plot.fft.averages` in the theme when averaging is on. Changes to the FFT input
 or view restart the mean. Repainting a held frame leaves the count unchanged.
 
-Enable **Analyze → Display → FFT → THD**, or send `DISP:CONT FFTTHD,1` to show
-the harmonic distortion of a resolved tone in **FFT** and **Y-T+FFT**. The
-readout gives the percentage and the measured range, from H2 through at most
-H5. It shows `THD --` when the displayed spectrum cannot support a reliable
-estimate. The option defaults to Off and is stored as `plot.fft.thd` in the
-theme when enabled. The readout follows the FFT window and averaging settings.
-With the Rectangular window, THD requires the fundamental to fall on an FFT bin.
+Select **Analyze → Display → FFT → THD** or use `DISP:CONT FFTTHD` to change
+the readout in **FFT** and **Y-T+FFT**.
+
+| Value | Readout | Meaning |
+| --- | --- | --- |
+| 0 | Off | Hide the readout (default). |
+| 1 | THD | RMS of the measured harmonics relative to the fundamental, in percent. The label shows which harmonics were measured, from H2 up to H5. |
+| 2 | THD+N | RMS of harmonics, spurs and noise in the available audio band relative to the fundamental, in percent. |
+| 3 | SINAD | The same measurement in dB, calculated as `−20 log10(THD+N / 100)` with THD+N in percent. |
+
+THD+N and SINAD use FFT bins with centers between 20 Hz and 20 kHz, excluding
+DC and the last FFT bin. The readout shows the first and last included centers,
+rounded for display, for example `THD+N 0.97% 49.2Hz-20kHz`. The timebase and
+decimation determine the spacing. With 2048 samples, a single FFT cannot resolve
+20 Hz and cover the entire audio band at the same time. The window spreads energy
+between bins, so a 50 or 60 Hz hum near the lower edge can read differently
+with different windows and phases. Compare readings at the same settings.
+The 8-bit input and the analog front end also contribute noise and distortion.
+
+For a single steady sine, use Hann or Blackman and keep the signal clear of both
+ADC rails. Rectangular requires a tone centered on a bin. Hamming supports THD
+only for a resolved tone. THD+N and SINAD also require the fundamental inside
+the measured band. A clipped capture or an unsuitable tone gives `--`. With no
+resolved tone, these modes show the band's RMS level as `N` in dBV or dBu on those
+scales and in dBFS otherwise. This includes any unresolved signals.
+
+The theme saves `plot.fft.thd` when enabled and adds `plot.fft.distortion` for
+THD+N or SINAD. Older firmware reads these modes as THD.
+
+`WAV:SPEC:DIST?` returns a CSV line even if the readout is off. Match `revision`
+to `WAV:SPEC?` to compare the same FFT. Unavailable values are `NAN`, except
+that `harmonic` is 0 when THD is unavailable. `thd` and `thdn` are percentages,
+`harmonic` is the highest measured harmonic and `sinad` is in dB. `noise_dbfs`
+and `noise_vrms` apply only when no tone is resolved. The latter requires a
+calibrated input and gives RMS volts at the probe tip. The last two fields are
+the upper center frequency (`band_hz`) followed by the lower one (`band_low_hz`).
+
+**Analyze → Display → FFT → FFT scale**, or `DISP:CONT FFTSCALE`, selects `0`
+Linear, `1` dBFS, `2` dBV or `3` dBu. The three logarithmic scales share the same
+trace and 80 dB span. Absolute levels use the calibration and probe ratio at
+the probe tip. 0 dBV is 1 V RMS and 0 dBu is 0.7746 V RMS. An uncalibrated
+input reads in dBFS. `WAV:SPEC?` returns ADC codes on every scale.
+
+The footer estimates the level of an isolated peak tone from the power in
+nearby bins, with a correction for the window's noise bandwidth. This reduces
+the error between bins. Closely spaced tones can contribute to the same
+reading. The rectangular window can still understate a tone between bins.
+
+The theme stores `plot.fft.scale` as `linear` or `dbfs`. For dBV and dBu,
+`scale` is `dbfs` and `scale_exact` is `dbv` or `dbu`. Older firmware keeps
+the theme and opens in dBFS.
 
 Send `DISP:CONT VIEW,5` to open the [eye diagram](EYE_DIAGRAM.md). Its controls use zero-based
 indices. For example, `DISP:CONT EYECLOCK,0` selects clock recovery and `DISP:CONT EYEWINDOW,1`
@@ -370,6 +415,7 @@ waveform screen. The defaults are Probe / MATH, Home view, Pretrigger + Level 50
 For example, `SYST:SET "scope.keys.f1_hold","coupling"` lets you hold F1 to toggle AC/DC on the selected
 channel. In HOLD the change applies on the next RUN. With MATH selected, the shortcut opens MATH settings.
 Use `SYST:SET:KEYS? "scope.keys.f1_hold"` to list available actions. All four keys accept the same names.
+`"recorder"` opens the [Recorder](RECORDER.md), as **HOLD + MODE** does.
 
 To change channel settings with a single press, enable **Settings → Keys & tips →
 Scope shortcuts → MENU cycles channel settings** (`SYST:SET "scope.keys.channel_menu_cycle",ON`).
@@ -729,7 +775,8 @@ The single-ended serial and motor-signal decoders report these CSV events.
 | SDI-12 | `sdi12_command`, `sdi12_response`, `sdi12_break`, `sdi12_fragment` | The address character in `id_hex`, the message's characters in `data_hex` (a response without its CR LF). A response that ends in a CRC has `crc16_sdi12` in `crc_model` and the result in `crc_state`. |
 
 MAVLink uses the shared UART baud rate and polarity with fixed 8N1 framing.
-CRSF uses 420 kbaud, fixed 8N1 framing and the shared UART polarity.
+CRSF uses its own baud rate (`DEC:CRSF:BAUD`, 420 kbaud by default), fixed 8N1
+framing and the shared UART polarity.
 SBUS uses 100 kbaud and 8E2. Use `DEC:SBUS:POL` to choose the signal's idle level.
 DShot detects the bit rate from the capture. Select bidirectional mode to
 decode the ESC's telemetry replies.
@@ -856,6 +903,7 @@ and keywords are case-insensitive, in their short or long form.
 | `DEC:UART:SOUR CHAN1\|CHAN2` | shared single-ended input channel | `CHAN1` | UART, RS-232, LIN, 1-Wire, WS2812, IR remote (NEC, RC-5, RC-6), RS-485, DMX512 and Modbus RTU receiver mode; MDIO (MDC channel), SWD (SWCLK channel), cJTAG (TCKC channel); MAVLink, SBUS, CRSF, DShot, DCF77, SDI-12 |
 | `DEC:SWD:TURN 1..4` | SWCLK cycles per turnaround | `1` | SWD |
 | `DEC:SWD:DATA OFF\|ON` | Extra data phase on WAIT or FAULT | `OFF` | SWD |
+| `DEC:CRSF:BAUD <n>` | 50000 to 6000000 baud, rounded to 100 baud | 420000 | CRSF |
 | `DEC:SBUS:POL NORM\|INV` | idle high, idle low | `INV` | SBUS |
 | `DEC:DSHOT:MODE NORM\|BID` | unidirectional, bidirectional | `NORM` | DShot |
 | `DEC:DCF77:POL NORM\|INV` | idle high (active-low), idle low (active-high) | `NORM` | DCF77 |

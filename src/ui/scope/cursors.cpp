@@ -15,7 +15,7 @@ CursorReadout Model::cursors() const {
         }
         if (cursor.voltage && spectrum().valid) {
             const double delta=(int(cursor.yA)-cursor.yB)/1000.0;
-            if (options_.spectrum.scale==scope::SpectrumScale::Dbfs) {
+            if (scope::logarithmic(options_.spectrum.scale)) {
                 out.deltaDecibels=80*delta; out.decibelsValid=true;
             } else {
                 out.deltaCodes=spectrum().maximum/.85*delta; out.codesValid=true;

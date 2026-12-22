@@ -3,7 +3,13 @@
 
 namespace openosc::scope {
 enum class SpectrumWindow : uint8_t { Rectangular,Hann,Hamming,Blackman };
-enum class SpectrumScale : uint8_t { Linear,Dbfs };
+// Dbv and Dbu (SpectrumLevel) plot as Dbfs and relabel it in absolute levels at the probe tip.
+enum class SpectrumScale : uint8_t { Linear,Dbfs,Dbv,Dbu };
+constexpr unsigned SpectrumScales=4;
+constexpr bool logarithmic(SpectrumScale s) { return s!=SpectrumScale::Linear; }
+// The distortion readout while SpectrumOptions::thd is on (SpectrumThd).
+enum class SpectrumDistortion : uint8_t { Thd,ThdN,Sinad };
+constexpr unsigned SpectrumDistortions=3;
 struct SpectrumOptions {
     SpectrumWindow window=SpectrumWindow::Hann;
     SpectrumScale scale=SpectrumScale::Dbfs;
@@ -12,14 +18,20 @@ struct SpectrumOptions {
     bool removeDc : 1;
     bool fullRate : 1;
     bool thd : 1;
+    uint8_t distortion : 2; // SpectrumDistortion: the readout thd shows.
     // FFT averages (GitHub #335): 1 (Off), 4, 16 or 64 frames in the shown running power mean.
     uint8_t averages=1;
-    constexpr SpectrumOptions() : removeDc(true), fullRate(false), thd(false) {}
+    constexpr SpectrumOptions() : removeDc(true), fullRate(false), thd(false), distortion(0) {}
+    SpectrumDistortion readout() const { return SpectrumDistortion(distortion); }
     static constexpr bool validAverages(unsigned n) { return n==1 || n==4 || n==16 || n==64; }
-    bool valid() const { return unsigned(window)<4 && unsigned(scale)<2 && channel<2 && validAverages(averages); }
-    // Transform and plot scale. Averaging and the THD readout are configured separately.
+    bool valid() const {
+        return unsigned(window)<4 && unsigned(scale)<SpectrumScales && channel<2 && validAverages(averages) &&
+               distortion<SpectrumDistortions;
+    }
+    // A change of logarithmic units only relabels the plot. Keep the waterfall rows and overlay trails.
     bool same(const SpectrumOptions &b) const {
-        return window==b.window && scale==b.scale && channel==b.channel && removeDc==b.removeDc && fullRate==b.fullRate;
+        return window==b.window && logarithmic(scale)==logarithmic(b.scale) &&
+               channel==b.channel && removeDc==b.removeDc && fullRate==b.fullRate;
     }
 };
 struct SpectrumResult {
@@ -27,8 +39,10 @@ struct SpectrumResult {
     double binHz=0,peakHz=0;
     float peakCodes=0,maximum=0;
     bool valid=false,hasPeak=false;
+    uint8_t clipped=0; // Frames until the last rail hit leaves the selected averaging interval.
     uint32_t first=0; // First analyzed point in the record's chronological order.
     unsigned averaged=0; // Frames in the shown power mean (1 with FFT averages Off).
+    float toneCodes=0; // Peak amplitude estimated from the main lobe, distinct from the single-bin peakCodes.
 };
 struct SpectrumStorage {
     // Exactly 2048 points: the one CMSIS-DSP real FFT length whose tables are linked.
@@ -61,6 +75,7 @@ struct SpectrumStorage {
     float weightSum=0;
     float windowBins[3][2]{}; // The window's transform at bins 0..2 (re, im): an offset's share of them.
     float lobe[2]{}; // Bins 1, 2 without the offset's share (SpectrumPeak::lobe), averaged as amplitude.
+    float bandLobe[2]{}; // Mean-removed low bins for power integration, including AC energy spread into bin 0.
 };
 class Spectrum {
 public:

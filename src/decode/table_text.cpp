@@ -1110,8 +1110,8 @@ void protocolLine(const ResultSet &set, unsigned index, const DetailSpan &span, 
         return;
     case 14:
         if (e.kind == CrsfFragment) return;
-        w.add("CRC %s  420000 8N1%s RX CH%u", (e.flags & CheckFailed) ? "bad" : (e.flags & NotChecked) ? "n/c" : "ok",
-              s.uart.inverted ? " inv" : "", set.channel + 1u);
+        w.add("CRC %s  %lu 8N1%s RX CH%u", (e.flags & CheckFailed) ? "bad" : (e.flags & NotChecked) ? "n/c" : "ok",
+              static_cast<unsigned long>(s.crsfBaud()), s.uart.inverted ? " inv" : "", set.channel + 1u);
         return;
     case 15: { // Second DShot line: a command frame's CRC verdict and detected bit rate.
         if (e.kind != DshotFrame) return;

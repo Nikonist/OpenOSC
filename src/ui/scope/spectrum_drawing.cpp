@@ -1,4 +1,5 @@
 #include "openosc/ui/scope/painter.hpp"
+#include "openosc/acquisition/spectrum_level.hpp"
 #include "openosc/data/decimal.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/format.hpp"
@@ -74,13 +75,24 @@ void Painter::spectrum() {
     Format::quantity(model_.spectrumFrequency(0),"Hz",low,sizeof low);
     Format::quantity(model_.spectrumFrequency(1000),"Hz",high,sizeof high);
     const int lw=ui::Elements::textWidth(low)+2,hw=ui::Elements::textWidth(high)+2;
-    const bool dbfs=options.scale==scope::SpectrumScale::Dbfs;
-    if (!dbfs) {
-        const auto &channel=model_.metadata().channels[options.channel];
-        const double factor=channel.calibrated ? channel.voltsPerCode*channel.probeNumerator/channel.probeDenominator : 1;
-        Format::quantity(result.maximum/.85*factor,channel.calibrated ? "Vpk" : "cnt",value,sizeof value,3);
+    const bool dbfs=scope::logarithmic(options.scale);
+    const auto &channel=model_.metadata().channels[options.channel];
+    const double factor=scope::SpectrumLevel::tipVoltsPerCode(channel);
+    if (!dbfs) Format::quantity(result.maximum/.85*(factor>0 ? factor : 1),factor>0 ? "Vpk" : "cnt",value,sizeof value,3);
+    // The dB ends: "0" and "-80" in dBFS, the same lines' levels at the probe tip in dBV or dBu.
+    char top[24]="0",bottom[24]="-80";
+    int levelTop=0,levelBottom=0;
+    const auto shown=scope::SpectrumLevel::shown(options.scale,factor);
+    if (dbfs && shown!=scope::SpectrumScale::Dbfs) {
+        const double offset=scope::SpectrumLevel::offset(shown,factor);
+        char number[16];
+        Decimal::fixed(offset,1,number,sizeof number);
+        std::snprintf(top,sizeof top,"%s%s",number,scope::SpectrumLevel::unit(shown));
+        Decimal::fixed(offset-80,1,bottom,sizeof bottom);
+        levelTop=ui::Elements::textWidth(top)+2;
+        levelBottom=ui::Elements::textWidth(bottom)+2;
     }
-    char thd[36];
+    char thd[56];
     const unsigned thdSize = width < 180 ? 11 : 12;
     const auto &plot = model_.options();
     const bool thdAtFoot = plot.mode == Mode::Spectrum ||
@@ -88,27 +100,52 @@ void Painter::spectrum() {
     int tw = 0;
     if (options.thd) {
         const auto measurement = model_.spectrumThd();
-        if (measurement.valid()) {
-            char percent[20];
-            Decimal::fixed(measurement.percent, 2, percent, sizeof percent);
-            if (measurement.highestHarmonic == 2)
-                std::snprintf(thd, sizeof thd, "THD %s%% H2", percent);
-            else
-                std::snprintf(thd, sizeof thd, "THD %s%% H2-H%u", percent, unsigned(measurement.highestHarmonic));
+        const auto readout = options.readout();
+        char number[20];
+        if (readout == scope::SpectrumDistortion::Thd) {
+            if (measurement.valid()) {
+                Decimal::fixed(measurement.percent, 2, number, sizeof number);
+                if (measurement.highestHarmonic == 2)
+                    std::snprintf(thd, sizeof thd, "THD %s%% H2", number);
+                else
+                    std::snprintf(thd, sizeof thd, "THD %s%% H2-H%u", number, unsigned(measurement.highestHarmonic));
+            } else {
+                std::snprintf(thd, sizeof thd, "THD --");
+            }
         } else {
-            std::snprintf(thd, sizeof thd, "THD --");
+            // THD+N and SINAD over the available audio bins; with no tone, the band's noise level.
+            const bool sinad = readout == scope::SpectrumDistortion::Sinad;
+            const char *name = sinad ? "SINAD" : "THD+N";
+            char lower[12] = "", upper[12] = "";
+            const auto band = scope::SpectrumBand::of(result, options.window);
+            if (band.valid()) {
+                Format::quantity(band.bottomHz, "Hz", lower, sizeof lower, 3);
+                Format::quantity(band.topHz, "Hz", upper, sizeof upper, 3);
+            }
+            const float noise = measurement.noiseCodes;
+            if (measurement.noiseValid()) {
+                if (sinad) Decimal::fixed(measurement.sinad(), 1, number, sizeof number);
+                else Decimal::fixed(measurement.noisePercent, 2, number, sizeof number);
+                std::snprintf(thd, sizeof thd, "%s %s%s %s-%s", name, number, sinad ? "dB" : "%", lower, upper);
+            } else if (noise > 0) {
+                Decimal::fixed(scope::SpectrumLevel::dbfs(noise) + scope::SpectrumLevel::offset(shown, factor), 1, number, sizeof number);
+                std::snprintf(thd, sizeof thd, "N %s%s %s-%s", number, scope::SpectrumLevel::unit(shown), lower, upper);
+            } else {
+                std::snprintf(thd, sizeof thd, "%s --", name);
+            }
         }
         tw = ui::Elements::textWidth(thd, thdSize) + 2;
     }
     // The top line: the frequency span on the sides and the FFT caption between them.
-    spectrumLabels_=SpectrumLabels::of(width,height,w,lw,hw,dbfs,dbfs ? 0 : ui::Elements::textWidth(value)+2,noteHeight_,tw,thdAtFoot);
+    spectrumLabels_=SpectrumLabels::of(width,height,w,lw,hw,dbfs,dbfs ? 0 : ui::Elements::textWidth(value)+2,noteHeight_,tw,thdAtFoot,
+                                       levelTop,levelBottom);
     const auto &l=spectrumLabels_;
     text(label,l.caption.x,l.caption.y,color,w,true,labelSize);
     text(low,l.low.x,l.low.y,palette_.readout,lw,true);
     text(high,l.high.x,l.high.y,palette_.readout,hw,true);
     // Scale ends as bare numbers, see-through; the level cursors' tags keep clear of them (cursors()).
-    text(dbfs ? "0" : value,l.top.x,l.top.y,palette_.readout,l.top.width,false);
-    if (dbfs) text("-80",l.bottom.x,l.bottom.y,palette_.readout,l.bottom.width,false);
+    text(dbfs ? top : value,l.top.x,l.top.y,palette_.readout,l.top.width,false);
+    if (dbfs) text(bottom,l.bottom.x,l.bottom.y,palette_.readout,l.bottom.width,false);
     if (tw) text(thd,l.thd.x,l.thd.y,palette_.readout,tw,true,thdSize);
     if (model_.options().mode==Mode::Spectrum && (model_.options().cursors.time || model_.options().cursors.voltage)) cursors();
 }

@@ -2,6 +2,7 @@
 // - percent reads 0 % at 3.40 V and above it just over;
 // - 3.40 V and over never makes the battery low; under it for LowWindows windows does, PC9 high or not;
 // - the display shows the 100 % (TopMv) and 4.20 V boundaries at once; a no-cell window breaks the runs.
+// - a display trim shows at once; one out of bounds is refused and the trim in use stays (GitHub #697).
 #include "openosc/power/battery.hpp"
 #include <unity.h>
 
@@ -240,6 +241,38 @@ void test_full_boundary_shown() {
     TEST_ASSERT_EQUAL_UINT16(shown, gauge.state().millivolts);
 }
 
+// A trim shows at once on the measured level, without a new window.
+void test_trim_shown_at_once() {
+    auto gauge = onBattery();
+    feed(gauge, 3900, 4);
+    const uint16_t factory = gauge.state().millivolts;
+    gauge.trim(0, 100);
+    TEST_ASSERT_EQUAL_UINT16(factory + 100, gauge.state().millivolts);
+    gauge.trim(0, 0);
+    TEST_ASSERT_EQUAL_UINT16(factory, gauge.state().millivolts);
+}
+
+// A trim out of bounds is refused whole: the one in use stays, also for the windows that follow.
+void test_trim_out_of_bounds_keeps_trim_in_use() {
+    auto gauge = onBattery();
+    feed(gauge, 3900, 4);
+    const uint16_t factory = gauge.state().millivolts;
+    gauge.trim(0, 100);
+    const uint16_t trimmed = gauge.state().millivolts;
+    TEST_ASSERT_EQUAL_UINT16(factory + 100, trimmed);
+    gauge.trim(0, BatteryGauge::TrimOffsetMv + 1);
+    TEST_ASSERT_EQUAL_UINT16(trimmed, gauge.state().millivolts);
+    gauge.trim(BatteryGauge::TrimGainPermille + 1, 0);
+    TEST_ASSERT_EQUAL_UINT16(trimmed, gauge.state().millivolts);
+    gauge.trim(-BatteryGauge::TrimGainPermille - 1, -50); // A valid offset beside an invalid gain is not taken either.
+    TEST_ASSERT_EQUAL_UINT16(trimmed, gauge.state().millivolts);
+    feed(gauge, 3900, 2);
+    TEST_ASSERT_EQUAL_UINT16(trimmed, gauge.state().millivolts);
+    // The bounds themselves are valid trims.
+    gauge.trim(0, BatteryGauge::TrimOffsetMv);
+    TEST_ASSERT_EQUAL_UINT16(factory + BatteryGauge::TrimOffsetMv, gauge.state().millivolts);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_percent_zero_at_cutoff);
@@ -259,5 +292,7 @@ int main() {
     RUN_TEST(test_charger_cancels_running_countdown);
     RUN_TEST(test_top_boundary_shown);
     RUN_TEST(test_full_boundary_shown);
+    RUN_TEST(test_trim_shown_at_once);
+    RUN_TEST(test_trim_out_of_bounds_keeps_trim_in_use);
     return UNITY_END();
 }

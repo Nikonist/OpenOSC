@@ -56,6 +56,9 @@ public:
     unsigned f2Priority() const { return f2Priority_; } // MeterPreferences::f2Priority.
     MeterProperties &f2Priority(unsigned priority) { f2Priority_ = uint8_t(priority); return *this; }
     MeterProperties &voltageWarning(bool enabled) { warning_ = enabled; return *this; } // Voltage warning's value.
+    bool qc() const { return qc_; }
+    MeterProperties &qc(bool enabled) { qc_ = enabled; return *this; } // QC check's value (MeterMenu::QcCheck).
+
     MeterProperties &currentLoop(const dmm::CurrentLoopSettings &settings) { currentLoop_ = settings; return *this; }
     bool diodeTones() const { return diodeTones_; }
     MeterProperties &diodeTones(bool enabled) { diodeTones_ = enabled; return *this; }
@@ -89,7 +92,7 @@ private:
     bool ranged() const; // The function shown has ranges (dmm::Ranges::selectable): else Range is Info, "None".
     dmm::Result result_;
     unsigned display_, face_, palette_;
-    bool statistics_, relative_, logging_,serial_,jackBusy_, bar_ = true, barUnit_ = true, session_ = false, warning_ = true, diodeTones_ = false;
+    bool statistics_, relative_, logging_,serial_,jackBusy_, bar_ = true, barUnit_ = true, session_ = false, warning_ = true, diodeTones_ = false, qc_ = false;
     bool large_ = true, remember_ = false, tonesSilent_ = false;
     uint8_t f2Priority_ = 0;
     MeterF4 f4_;

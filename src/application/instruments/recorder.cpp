@@ -20,7 +20,14 @@ constexpr Measurement Fields[] = {Measurement::PeakToPeak, Measurement::Frequenc
                                   Measurement::Rms, Measurement::Mean};
 constexpr unsigned FieldCount = sizeof Fields / sizeof *Fields;
 constexpr unsigned Meter = 2;
+constexpr uint32_t HintMs = 2500;
 constexpr const char *Sources[] = {"CH1", "CH2", "DMM"};
+// A block of the GUI heap, taken only while LVGL keeps room after it for its draw descriptors, texts
+// and objects: the screen itself, and later its page of file names.
+void *guiBlock(size_t bytes) {
+    MemorySnapshot heap;
+    return GuiHeap::read(heap) && heap.largestFree >= bytes + 512 && heap.free >= bytes + 6144 ? lv_malloc(bytes) : nullptr;
+}
 const char *meterField(dmm::Function function) {
     using F = dmm::Function;
     switch (dmm::LogContext::family(function)) {
@@ -40,22 +47,47 @@ const char *meterField(dmm::Function function) {
 // The instrument keeps acquiring behind the plot. Only this screen owns a trend, a
 // directory page and a file. Ordinary Scope and DMM screens pay no buffer cost.
 struct ApplicationController::RecorderScreen {
-    explicit RecorderScreen(Filesystem &fs) : log(fs), files(fs, profile) {}
+    // The page of file names is taken from the GUI heap when MENU first lists them and given back with
+    // the next live preview (GitHub #681): the Recorder opens in a block that much smaller.
+    struct FileList {
+        explicit FileList(Filesystem &fs) : files(fs, profile) {}
+        const FileCatalog::Profile profile = recorderFileProfile();
+        FileCatalog files;
+    };
+    explicit RecorderScreen(Filesystem &fs) : log(fs), fs(fs) {}
+    ~RecorderScreen() { closeList(); }
     TrendRecorder log;
-    const FileCatalog::Profile profile = recorderFileProfile();
-    FileCatalog files;
+    Filesystem &fs;
+    FileList *list = nullptr;
     ui::RecorderView view;
     dmm::LogContext context;
     unsigned source = 0, field = 0;
-    uint32_t sequence = 0, painted = 0, revision = 0;
+    uint32_t sequence = 0, painted = 0, revision = 0, noticeUntil = 0, shownSecond = 0, shownCount = 0;
     uint64_t frameTime = 0;
     unsigned progress = 0;
     bool warning = false;
     uint8_t warningColor = 0;
     Browser browser = Browser::Closed;
-    bool leaving = false, dirty = true, sourceHeld = false;
+    bool leaving = false, dirty = true, sourceHeld = false, timedNotice = false;
     MeasurementMode exitMode = MeasurementMode::Count;
     const char *notice = nullptr;
+    power::BatteryState battery;
+
+    bool openList() {
+        if (list) return true;
+        void *memory = guiBlock(sizeof(FileList));
+        if (memory) list = new (memory) FileList(fs);
+        return list;
+    }
+    void closeList() {
+        if (!list) return;
+        list->~FileList();
+        lv_free(list);
+        list = nullptr;
+    }
+    // A key's own notice stays long enough to read. Any other one goes with the next reading.
+    void hint(const char *text, uint32_t now) { notice = text; noticeUntil = now + HintMs; timedNotice = true; }
+    void clearNotice() { notice = nullptr; timedNotice = false; }
 
     const char *parameter() const {
         return source == Meter ? meterField(context.function) : scope::Measurements::Tags[unsigned(Fields[field])];
@@ -80,10 +112,19 @@ struct ApplicationController::RecorderScreen {
         context = {};
         sequence = 0;
         browser = Browser::Closed;
-        notice = nullptr;
+        clearNotice();
         dirty = true;
     }
+    // MENU from the live view or from a file's: the list, on its newest file the first time.
+    void browse(uint32_t now) {
+        clearNotice();
+        if (!openList()) { hint(tr(TextId::RecorderMemory), now); return; }
+        auto &files = list->files;
+        if (files.refresh() && files.count() && !files.selected()) files.move(-1);
+        browser = Browser::List;
+    }
     void stopClear() {
+        auto &files = list->files;
         files.cancelClear();
         browser = Browser::List;
         files.refresh(); // Discard rows already deleted, including after a partial failure.
@@ -91,6 +132,7 @@ struct ApplicationController::RecorderScreen {
     }
     void browseKeys(ApplicationController &app, uint32_t keys, uint32_t repeat) {
         if (!keys) return;
+        auto &files = list->files; // Listed: browse() took it.
         const bool back = keys & (Keypad::F4 | Keypad::Mode);
         if (browser == Browser::Clearing) {
             if (back) stopClear();
@@ -108,7 +150,7 @@ struct ApplicationController::RecorderScreen {
             }
             return;
         }
-        notice = nullptr;
+        clearNotice();
         if (back) preview(app);
         else if (!files.count()) return;
         else if (keys & (Keypad::Up | Keypad::Left)) files.move(-1);
@@ -130,7 +172,7 @@ struct ApplicationController::RecorderScreen {
         app.readouts_.reset(data);
         // Only new acquisitions go to disk, never a previous preview or a frozen record.
         sequence = source == Meter ? data.meter().live().sequence : data.scopeFrameSequence();
-        notice = nullptr;
+        clearNotice();
         if (!log.begin(name, unit(), data.nowUs(), silence(data))) {
             const auto status = log.status();
             log.preview(data.nowUs(), silence(data));
@@ -168,13 +210,18 @@ struct ApplicationController::RecorderScreen {
             log.sample(frameTime, v, valid ? Status::Ok : Status::NoReading);
             if (log.recording() && data.scopeSingleDone() && r.sequence == data.scopeFrameSequence()) data.runScope();
         }
-        notice = nullptr;
+        if (notice && !timedNotice) { notice = nullptr; dirty = true; } // Also when the log takes no row from it.
     }
     void paint(uint32_t now) {
+        // A frozen graph has no new revision, yet its header still counts the rows and the seconds.
+        const uint32_t second = uint32_t(log.elapsedUs() / 1000000);
+        if (log.frozen() && (second != shownSecond || log.count() != shownCount)) dirty = true;
         if (!dirty && (uint32_t(now - painted) < (log.busy() ? 250U : 100U) ||
             (revision == log.revision() && (!log.busy() || progress == log.progress())))) return;
         painted = now;
         revision = log.revision();
+        shownSecond = second;
+        shownCount = log.count();
         dirty = false;
         ui::RecorderFrame f;
         f.input = Sources[source];
@@ -184,8 +231,20 @@ struct ApplicationController::RecorderScreen {
         f.message = notice;
         f.warning = warning;
         f.warningColor = warningColor;
+        f.battery = battery;
+        // The column under the cursor: of a file's window, or of the live graph HOLD froze.
+        const auto cursor = [&] {
+            f.cursor = log.cursorColumn();
+            const auto r = log.readout();
+            f.cursorTime = r.startUs;
+            f.low = r.minimum;
+            f.high = r.maximum;
+            if (r.flags & TrendBin::Value) f.status = Status::Ok;
+            else if (r.flags & TrendBin::Overload) f.status = Status::Overload;
+        };
         if (browser != Browser::Closed) {
             static_assert(ui::RecorderFrame::Page == FileCatalog::PageSize);
+            const auto &files = list->files;
             f.browser = browser;
             f.progress = files.erased();
             f.selected = files.selected() - files.first();
@@ -202,18 +261,21 @@ struct ApplicationController::RecorderScreen {
         f.file = slash ? slash + 1 : log.path();
         if (log.state() == State::Preview && sourceHeld) {
             f.phase = Phase::SourceHeld;
-            f.message = tr(TextId::RecorderReleaseHold);
+            if (!f.message) f.message = tr(TextId::RecorderReleaseHold);
         } else if (log.live()) {
-            const auto latest = log.latest();
             f.phase = log.recording() ? Phase::Recording : Phase::Ready;
-            f.status = latest.status;
-            f.low = f.high = latest.value;
             f.graph = &log.graph();
+            f.frozen = log.frozen();
+            if (f.frozen) cursor();
+            else {
+                const auto latest = log.latest();
+                f.status = latest.status;
+                f.low = f.high = latest.value;
+            }
         } else if (log.state() == State::Viewing) {
             f.phase = Phase::Held;
             f.graph = &log.graph();
             f.zoom = log.navigator().zoomFactor();
-            f.cursor = log.cursorColumn();
             f.unit = log.unit();
             f.input = "CSV";
             f.field = log.source();
@@ -225,12 +287,7 @@ struct ApplicationController::RecorderScreen {
                 }
             }
             f.meter = f.input == Sources[Meter];
-            const auto r = log.readout();
-            f.cursorTime = r.startUs;
-            f.low = r.minimum;
-            f.high = r.maximum;
-            if (r.flags & TrendBin::Value) f.status = Status::Ok;
-            else if (r.flags & TrendBin::Overload) f.status = Status::Overload;
+            cursor();
             if (log.end() == dmm::LogEnd::StorageFull) f.message = tr(TextId::LogEndStorageFull);
             else if (log.invalid()) f.message = tr(TextId::MsgCsvLoggingFailed);
         } else if (log.busy()) {
@@ -241,6 +298,8 @@ struct ApplicationController::RecorderScreen {
             f.message = tr(log.status() == DataStatus::NoSpace ? TextId::LogEndStorageFull : TextId::MsgCsvLoggingFailed);
         }
         view.show(f);
+        // The previous frame borrowed file names until show() replaced it, even if a screenshot delayed painting.
+        if (log.state() == State::Preview) closeList();
     }
 };
 
@@ -255,11 +314,9 @@ void ApplicationController::openRecorder(uint32_t now) {
             view_.notify(Tooltip::Unavailable, tr(TextId::SettingsActionUnavailable), now);
         return;
     }
-    // The DMM's retained trend belongs to its source, including on allocation failure.
-    // LVGL also needs room for draw descriptors, text and the screen object.
-    MemorySnapshot heap;
-    void *memory = GuiHeap::read(heap) && heap.largestFree >= sizeof(RecorderScreen) + 512 &&
-                   heap.free >= sizeof(RecorderScreen) + 6144 ? lv_malloc(sizeof(RecorderScreen)) : nullptr;
+    // Rebuild hidden menu widgets on demand. Keep the DMM's trend and the full draw reserve.
+    view_.releaseHiddenMenu();
+    void *memory = guiBlock(sizeof(RecorderScreen));
     if (!memory) { view_.notify(Tooltip::Critical, tr(TextId::RecorderMemory), now); return; }
     recorder_ = new (memory) RecorderScreen(fs_);
     auto &r = *recorder_;
@@ -283,7 +340,7 @@ bool ApplicationController::recorderBusy() const {
     return recorder_ && (recorder_->log.recording() || recorder_->log.busy());
 }
 bool ApplicationController::logsClearing() const {
-    return (recorder_ && recorder_->files.clearing()) || (sessions_ && sessions_->catalog().clearing());
+    return (recorder_ && recorder_->list && recorder_->list->files.clearing()) || (sessions_ && sessions_->catalog().clearing());
 }
 bool ApplicationController::recorderLive() const {
     return recorder_ && recorder_->log.live() && recorder_->browser == Browser::Closed && !recorder_->sourceHeld;
@@ -312,6 +369,12 @@ void ApplicationController::serviceRecorder(uint32_t now) {
     const uint64_t us = data_.nowUs();
     const bool warning = data_.meterEnabled() && meterWarning_.update(prefs_.meter.voltageWarning, data_.meter().latest());
     if (r.warning != warning) { r.warning = warning; r.warningColor = prefs_.meter.voltageWarningColor; r.dirty = true; }
+    // The header's battery follows the gauge also when the graph has nothing new (a file's view, the list).
+    const auto &battery = battery_.state();
+    if (battery.percent != r.battery.percent || battery.bars != r.battery.bars || battery.low != r.battery.low ||
+        battery.external != r.battery.external || battery.full != r.battery.full || battery.valid != r.battery.valid ||
+        battery.measured != r.battery.measured) { r.battery = battery; r.dirty = true; }
+    if (r.timedNotice && int32_t(now - r.noticeUntil) >= 0) { r.clearNotice(); r.dirty = true; }
     if (r.log.state() == State::Preview && r.browser == Browser::Closed && r.sourceHeld != r.manualHold(data_))
         r.preview(*this); // A host may change HOLD while the preview is visible.
     if (recorderLive()) r.sample(*this, now, us);
@@ -320,10 +383,11 @@ void ApplicationController::serviceRecorder(uint32_t now) {
         if (data_.scopeEnabled()) data_.skipScopeDisplayFrame();
     }
     if (r.browser == Browser::Clearing) {
-        if (!r.files.clearStep()) {
-            r.notice = r.files.error();
+        auto &files = r.list->files;
+        if (!files.clearStep()) {
+            r.notice = files.error();
             r.stopClear();
-        } else if (!r.files.clearing()) r.browser = Browser::List;
+        } else if (!files.clearing()) r.browser = Browser::List;
         r.dirty = true;
     } else if (r.browser == Browser::Closed && !(r.log.state() == State::Preview && r.sourceHeld)) r.log.service(us);
     if (r.leaving && r.log.state() != State::Committing) {
@@ -347,14 +411,27 @@ void ApplicationController::recorderKeys(const KeyEvents &events, uint32_t keys,
     if (log.busy()) return;
     // CSV browsing is still available without changing a held measurement.
     if (log.state() == State::Preview && (r.sourceHeld || r.manualHold(data_)) && !(keys & Keypad::Menu)) return;
-    if (keys & (Keypad::HoldSave | Keypad::F3)) {
+    // F3 runs the session (GitHub #681): held from the preview it starts a file, so watching and leaving
+    // writes nothing. Tapped it stops the file, and from the file's view it returns to the preview.
+    if (events.longPress & Keypad::F3) {
+        if (log.state() == State::Preview) r.start(*this);
+        return;
+    }
+    if (keys & Keypad::F3) {
         if (log.recording()) { readouts_.reset(data_); log.stop(data_.nowUs()); }
-        else if (log.state() == State::Preview) r.start(*this);
+        else if (log.state() == State::Preview) r.hint(tr(TextId::RecorderHoldToRecord), now);
         else r.preview(*this);
         return;
     }
+    // HOLD stops only the picture: the live graph stands still for its cursor while the rows, the file
+    // and the elapsed time go on. From a file's view it returns to the preview, as F3.
+    if (keys & Keypad::HoldSave) {
+        if (log.live()) log.freeze(!log.frozen());
+        else r.preview(*this);
+        return;
+    }
+    const int step = events.repeat ? 8 : 1;
     if (log.state() == State::Viewing) {
-        const int step = events.repeat ? 8 : 1;
         if (keys & Keypad::F1) log.zoom(-1);
         else if (keys & Keypad::F2) log.zoom(1);
         else if (keys & Keypad::Menu) log.fit();
@@ -364,12 +441,11 @@ void ApplicationController::recorderKeys(const KeyEvents &events, uint32_t keys,
         else if (keys & Keypad::Down) log.pan(1);
         return;
     }
+    if (log.frozen() && (keys & (Keypad::Left | Keypad::Right))) { log.cursor(keys & Keypad::Left ? -step : step); return; }
     if (log.recording()) return;
     if (keys & Keypad::Menu) {
         readouts_.reset(data_);
-        if (r.files.refresh() && r.files.count() && !r.files.selected()) r.files.move(-1);
-        r.notice = nullptr;
-        r.browser = Browser::List;
+        r.browse(now);
     } else if (keys & Keypad::F1) {
         const auto channels = view_.channelView();
         unsigned next = (r.source + 1) % 3;

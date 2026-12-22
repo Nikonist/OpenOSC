@@ -11,7 +11,7 @@ constexpr uint8_t group(P page) { return uint8_t(MeterMenu::group(page)); }
 struct Layout { TextId title; const uint8_t *entries; uint8_t count; };
 // Each page's rows in their order; a page of the board's rows only shows those it has.
 constexpr uint8_t Root[] = {R::Range, R::Hold, R::Relative, R::Display, group(P::Logging), group(P::Statistics), group(P::Alerts),
-                            group(P::Temperature), R::CurrentLoop, group(P::Appearance), group(P::FunctionKeys)};
+                            group(P::Temperature), R::CurrentLoop, MeterMenu::QcCheck, group(P::Appearance), group(P::FunctionKeys)};
 constexpr uint8_t Logging[] = {R::SessionLog, MeterMenu::SavedSessions, MeterMenu::CsvFiles, R::SerialOutput};
 constexpr uint8_t Statistics[] = {R::Statistics, R::ResetStatistics};
 constexpr uint8_t Alerts[] = {R::VoltageWarning, R::DiodeTones};
@@ -70,6 +70,7 @@ TextId MeterMenu::nameId(unsigned row) const {
     if (opensGroup(row, opened)) return GroupNames[unsigned(opened)];
     if (shown == SavedSessions) return TextId::LogSavedSessions;
     if (shown == CsvFiles) return TextId::LogCsvFiles;
+    if (shown == QcCheck) return TextId::QcTitle;
     // Fields named for the group they are in: Appearance's own list, Statistics' switch.
     if (shown == R::Appearance) return TextId::MeterCustomize;
     if (shown == R::Statistics) return TextId::MeterShowStatistics;
@@ -79,6 +80,7 @@ void MeterMenu::name(unsigned row, char *output, size_t capacity) const { i18n::
 void MeterMenu::value(unsigned row, char *output, size_t capacity) const {
     if (!own(row)) { MappedList::value(row, output, capacity); return; }
     if (capacity) output[0] = 0;
+    if (entry(row) == QcCheck) { utf8::copy(output, capacity, tr(meter_.qc() ? TextId::On : TextId::Off)); return; }
     if (entry(row) != MeterMenu::group(P::Logging)) return;
     // Logging: a session's REC and how long it has run, else CSV while CSV logging writes.
     if (meter_.session()) {

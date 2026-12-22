@@ -4,6 +4,8 @@
 #include "openosc/acquisition/record_depths.hpp"
 #include "openosc/acquisition/bode.hpp"
 #include "openosc/acquisition/spectrum.hpp"
+#include "openosc/acquisition/spectrum_level.hpp"
+#include "openosc/acquisition/spectrum_thd.hpp"
 #include "openosc/ui/scope/plot_frame.hpp"
 #include "openosc/ui/scope/screen_readouts.hpp"
 #include <algorithm>
@@ -123,6 +125,28 @@ void Engine::openAnalysisBlock(const char *metadata, unsigned bytes) {
 }
 
 bool Engine::analysisDataCommand(const Command &c) {
+    if (Header::matches(c.header, "WAVeform:SPECtrum:DISTortion")) {
+        if (!c.query) { error(-109); return true; }
+        const auto d = backend_.spectrumDistortion();
+        if (!d.valid) { error(-221, true); return true; }
+        const auto field = [](bool known, double value, char *out, size_t size) {
+            if (!known || !Decimal::number(value, out, size, 6)) std::snprintf(out, size, "NAN");
+        };
+        scope::SpectrumThd thdn;
+        thdn.noisePercent = d.thdnPercent;
+        const bool noise = d.noiseCodes > 0;
+        char thd[24], plusNoise[24], sinad[24], dbfs[24], volts[24], band[24], low[24];
+        field(d.harmonic >= 2, d.thdPercent, thd, sizeof thd);
+        field(thdn.noiseValid(), d.thdnPercent, plusNoise, sizeof plusNoise);
+        field(thdn.noiseValid(), thdn.sinad(), sinad, sizeof sinad);
+        field(noise, scope::SpectrumLevel::dbfs(d.noiseCodes), dbfs, sizeof dbfs);
+        field(noise && d.voltsPerCode > 0, d.noiseCodes * d.voltsPerCode / std::sqrt(2.0), volts, sizeof volts);
+        field(d.bandHz > 0, d.bandHz, band, sizeof band);
+        field(d.bandLowHz > 0, d.bandLowHz, low, sizeof low);
+        reply("%lu,%s,%u,%s,%s,%s,%s,%s,%s", static_cast<unsigned long>(d.revision), thd, d.harmonic, plusNoise, sinad,
+              dbfs, volts, band, low);
+        return true;
+    }
     const bool spec = Header::matches(c.header, "WAVeform:SPECtrum");
     const bool bode = Header::matches(c.header, "BODE:DATA");
     const bool status = Header::matches(c.header, "BODE:STATus");

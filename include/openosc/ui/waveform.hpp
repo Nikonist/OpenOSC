@@ -31,7 +31,7 @@ public:
     void held(bool value);
     void prepareSingle() { model_.prepareSingle(); }
     void trigger(scope::Channel channel, double codes);
-    void previewPositions(const scope::FrameMetadata *next);
+    void previewPositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger = nullptr);
     bool cursorLines(const plot::CursorOptions &cursors);
     void cursorFocus(plot::CursorLine line);
     void frontChannel(unsigned channel); // Repaints, a held record included, when it changes.

@@ -20,7 +20,6 @@ bool Model::projectSpectrum(const scope::FrameView &frame, bool recalculate, boo
         statistics_.sourceReads += s.result.count*s.result.decimation;
         if (!++spectrumRevision_) spectrumRevision_ = 1; // 0: no FFT yet.
         thdRevision_ = 0;
-        updateSpectrumThd();
     }
     if (!s.result.valid) return true;
     binSpan_=double(s.result.bins-1)/options_.zoom;
@@ -34,7 +33,7 @@ bool Model::projectSpectrum(const scope::FrameView &frame, bool recalculate, boo
         const unsigned rows=WaterfallHistory::rows(viewport_.height);
         if (!history.wants(key,viewport_.width,rows) || !(row=history.append(key,viewport_.width,rows))) return true;
     } else trace.enabled=true;
-    const bool logarithmic=options_.spectrum.scale==scope::SpectrumScale::Dbfs;
+    const bool logarithmic=scope::logarithmic(options_.spectrum.scale);
 #if defined(OPENOSC_GD32H737) && defined(__arm__)
     gd32::SpectrumLog tmu(logarithmic);
 #endif
@@ -69,10 +68,15 @@ WaterfallHistory::Change Model::takeWaterfallRows() {
     if (options_.mode!=Mode::Waterfall) return {true,0,0};
     return waterfall().take();
 }
-void Model::updateSpectrumThd() {
-    if (!options_.spectrum.thd || thdRevision_ == spectrumRevision_) return;
-    spectrumThd_ = scope::SpectrumThd::estimate(spectrum_.result, spectrum_.amplitude, options_.spectrum.window);
-    thdRevision_ = spectrumRevision_;
+scope::SpectrumThd Model::measureSpectrumThd(bool withNoise) const {
+    if (!spectrumCurrent()) return {};
+    if (thdRevision_!=spectrumRevision_ || (withNoise && !thdWithNoise_)) {
+        spectrumThd_=scope::SpectrumThd::estimate(spectrum_.result,spectrum_.amplitude,options_.spectrum.window,
+                                                   spectrum_.bandLobe,withNoise);
+        thdRevision_=spectrumRevision_;
+        thdWithNoise_=withNoise;
+    }
+    return spectrumThd_;
 }
 double Model::spectrumFrequency(unsigned permille) const {
     return (firstBin_+binSpan_*std::min(permille,1000U)/1000)*spectrum().binHz;

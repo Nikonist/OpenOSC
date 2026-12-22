@@ -25,6 +25,9 @@ inline void stationSettings(wifi_config_t &wifi, const char *ssid, const char *p
     std::memcpy(wifi.sta.ssid, ssid, std::strlen(ssid));
     std::memcpy(wifi.sta.password, password, std::strlen(password));
     wifi.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
+    wifi.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
+    wifi.sta.bssid_set = false;
+    wifi.sta.channel = 0;
     wifi.sta.threshold.authmode = *password ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
     wifi.sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
 }

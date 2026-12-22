@@ -11,8 +11,9 @@ struct ScopeKeys {
     enum class Auto : uint8_t { Quick, Classic, Count };
     enum Function : uint8_t { F1, F2, F3, F4, FunctionCount };
     // Interleave stays last so the UI and remote settings can omit it on boards without the control.
+    // Recorder opens the Recorder with one key (GitHub #681). HOLD + MODE opens it whatever is assigned.
     enum class Shortcut : uint8_t {
-        Probe, Coupling, Home, ZoomPan, Midpoint, Cursors, Measurements, Acquisition, RecordMemory, Interleave, Count
+        Probe, Coupling, Home, ZoomPan, Midpoint, Cursors, Measurements, Acquisition, RecordMemory, Recorder, Interleave, Count
     };
     static constexpr std::array<Shortcut, FunctionCount> Defaults{
         Shortcut::Probe, Shortcut::Home, Shortcut::Midpoint, Shortcut::Cursors};

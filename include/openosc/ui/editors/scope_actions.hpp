@@ -14,7 +14,7 @@ public:
     // The waveform saves are the gzip ones only (GitHub #187); ScopeRecorder keeps its plain RAW and CSV formats.
     // Eye: the eye diagram (docs/EYE_DIAGRAM.md), its settings page once the view shows it.
     enum Action { Display, Measurements, Cursors, Acquisition, Decoder, ArmSingle, SaveCsvGz, SaveRawGz, Spectrum,
-                  CenterChannels, ResetPan, TriggerMidpoint, Bode, CenterTrigger, ResetZoom, SaveWaveform, PositionReset, Eye, All };
+                  CenterChannels, ResetPan, TriggerMidpoint, Bode, CenterTrigger, ResetZoom, SaveWaveform, PositionReset, Eye, Clone, All };
     static constexpr unsigned Count = All;
     explicit ScopeActions(const plot::Options &options = {}) : cursors_(options.cursors),
           spectrum_(options.showsSpectrum()) {}
@@ -23,7 +23,7 @@ public:
     PropertyKind kind(unsigned row) const override {
         switch (row) {
         case Cursors: return PropertyKind::Choice;
-        case Display: case Measurements: case Acquisition: case Decoder: case Bode: case SaveWaveform: case PositionReset: case Eye: return PropertyKind::Page;
+        case Display: case Measurements: case Acquisition: case Decoder: case Bode: case SaveWaveform: case PositionReset: case Eye: case Clone: return PropertyKind::Page;
         default: return PropertyKind::Action;
         }
     }
@@ -32,7 +32,7 @@ public:
         static constexpr T names[] = {T::AnalyzeDisplay, T::ShortcutMeasurements, T::AnalyzeCursors, T::ShortcutAcquisition,
             T::AnalyzeProtocolDecoder, T::AnalyzeRearmSingle, T::ScopeSaveCsvGz, T::ScopeSaveRawGz, T::AnalyzeSpectrum,
             T::AnalyzeCenterChannels, T::AnalyzeResetPan, T::AnalyzeTriggerMidpoint, T::AnalyzeBode, T::TriggerCenter,
-            T::ResetZoomPan, T::ScopeSaveWaveform, T::ScopePositionAndReset, T::EyeSettings};
+            T::ResetZoomPan, T::ScopeSaveWaveform, T::ScopePositionAndReset, T::EyeSettings, T::AnalyzeWaveformClone};
         static_assert(sizeof names / sizeof *names == Count);
         return row == Spectrum && spectrum_ ? T::AnalyzeSpectrumSettings : row < Count ? names[row] : T::Count;
     }
@@ -55,7 +55,7 @@ private:
     bool spectrum_ = false; // An FFT view: the Spectrum row opens its fields.
 };
 // ANALYZE as the keys show it (GitHub #201 menu map): the first screen chooses what to capture, how
-// to show it and what to measure, then its actions; below a line the analyses (FFT, eye diagram, decoder, Bode) close the list.
+// to show it and what to measure, then its actions; below a line the analyses (FFT, eye diagram, decoder, waveform clone, Bode) close the list.
 class AnalyzeMenu final : public MappedList {
 public:
     enum class Page : uint8_t { Root, Save, Position, Count };
@@ -86,13 +86,13 @@ public:
     unsigned map(unsigned row) const override { return at(page_, row); }
     bool separatorAbove(unsigned row) const override { return page_ == Page::Root && at(page_, row) == ScopeActions::Spectrum; }
 private:
-    // PWM-only generators have no sine output for the last item (Bode).
-    static unsigned size(Page page) { return page == Page::Root ? (generator::PwmOnly ? 10 : 11) : page == Page::Save ? 2 : page == Page::Position ? 5 : 0; }
+    // PWM-only generators support neither arbitrary tables nor the sine output used by Bode.
+    static unsigned size(Page page) { return page == Page::Root ? (generator::PwmOnly ? 10 : 12) : page == Page::Save ? 2 : page == Page::Position ? 5 : 0; }
     static unsigned at(Page page, unsigned row) {
         using A = ScopeActions;
         // What to capture, show and measure, then the actions; under a line, the analyses.
         static constexpr uint8_t root[] = {A::Display, A::Acquisition, A::Measurements, A::Cursors, A::ArmSingle, A::PositionReset,
-                                           A::SaveWaveform, A::Spectrum, A::Eye, A::Decoder, A::Bode};
+                                           A::SaveWaveform, A::Spectrum, A::Eye, A::Decoder, A::Clone, A::Bode};
         static constexpr uint8_t save[] = {A::SaveCsvGz, A::SaveRawGz};
         static constexpr uint8_t position[] = {A::ResetPan, A::CenterChannels, A::CenterTrigger, A::TriggerMidpoint, A::ResetZoom};
         if (row >= size(page)) return A::Count;

@@ -18,7 +18,7 @@ template <class T, size_t N> unsigned indexOf(T value, const T (&choices)[N]) {
 Kind Controls::kind(unsigned row) const {
     switch (row) {
     case PeakHold: case Glow: case Visible: case Invert: case TimeCursors: case VoltageCursors: case PairedCursors:
-    case FftDc: case FftFullRate: case FftThd: case SquareGrid: case GeneratorDetails: return Kind::Toggle;
+    case FftDc: case FftFullRate: case SquareGrid: case GeneratorDetails: return Kind::Toggle;
     case Pan: case Gain: case Position: case CursorAX: case CursorBX: case CursorAY: case CursorBY: case CounterPpm: return Kind::Number;
     case CenterTrigger: case Reference: case Clear: case ResetPan: return Kind::Action;
     default: return Kind::Choice;
@@ -99,7 +99,9 @@ void Controls::name(unsigned row, char *text, size_t capacity) const {
 unsigned Controls::choices(unsigned row) const {
     switch (row) {
     case Section: return unsigned(Group::Count);
-    case Channel: case FftScale: case TriggerLines: case CounterEstimate: case CounterTimed: case MathCoupling: return 2;
+    case Channel: case TriggerLines: case CounterEstimate: case CounterTimed: case MathCoupling: return 2;
+    case FftScale: return scope::SpectrumScales;
+    case FftThd: return 1 + scope::SpectrumDistortions; // Off, then each readout.
     case FftSource: return 1U + enabled[0] + enabled[1];
     case View: return unsigned(Mode::Eye) + 1;
     case EyeChannel: return 2;
@@ -163,7 +165,7 @@ unsigned Controls::choice(unsigned row) const {
     case FftDc: return o.spectrum.removeDc;
     case FftFullRate: return o.spectrum.fullRate;
     case FftAverages: return indexOf(o.spectrum.averages, Averages);
-    case FftThd: return o.spectrum.thd;
+    case FftThd: return o.spectrum.thd ? 1 + o.spectrum.distortion : 0;
     case CounterSource: return o.counter.source;
     case CounterAverage: return o.counter.average == 1 ? 0 : o.counter.average == 3 ? 1 : 2;
     case CounterEstimate: return o.counter.estimate;
@@ -190,7 +192,7 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
         grids[] = {T::ControlsGridFull, T::ControlsGridMajor, T::ControlsGridAxes, T::ControlsGridNone},
         reductions[] = {T::ControlsPeak, T::ControlsHdMean, T::ControlsAutoReduction},
         interpolations[] = {T::ControlsLinear, T::ControlsSinc, T::ControlsSpline},
-        scales[] = {T::ControlsLinear, T::ControlsDbfs}, estimates[] = {T::ControlsNoSignal, T::ControlsTraceFrequency},
+        scales[] = {T::ControlsLinear, T::ControlsDbfs, T::ControlsDbv, T::ControlsDbu}, estimates[] = {T::ControlsNoSignal, T::ControlsTraceFrequency},
         timings[] = {T::ControlsGate, T::ControlsTimedEdges};
     const auto pick = [&](const char *const *names, unsigned n) { std::snprintf(text, capacity, "%s", i < n ? names[i] : ""); };
     const auto take = [&](const T *names, unsigned n) { i18n::copy(text, capacity, i < n ? names[i] : T::Count); };
@@ -270,7 +272,13 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
     case MathCoupling: if (i) i18n::copy(text, capacity, T::ControlsRemoveDc); else std::snprintf(text, capacity, "DC"); break;
     case TraceInterpolation: take(interpolations, 3); break;
     case FftWindow: pick(windows, 4); break;
-    case FftScale: take(scales, 2); break;
+    case FftScale: take(scales, scope::SpectrumScales); break;
+    case FftThd: { // Off, then the readouts by their standard names.
+        static constexpr const char *readouts[] = {"THD", "THD+N", "SINAD"};
+        if (i) std::snprintf(text, capacity, "%s", i <= scope::SpectrumDistortions ? readouts[i - 1] : "");
+        else i18n::copy(text, capacity, T::Off);
+        break;
+    }
     case CounterAverage: pick(averaged, 3); break;
     case CounterDecimals: // Auto, then the digit counts.
         if (i) std::snprintf(text, capacity, "%u", i - 1 + CounterOptions::MinimumDecimals);

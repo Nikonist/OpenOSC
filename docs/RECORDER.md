@@ -7,7 +7,16 @@ Recorder starts with the current measurement source. Outside the main Scope
 and DMM screens, pressing the two keys together runs neither individual action.
 If the first key wakes a dark screen, release both keys and press them again.
 
+To open Recorder from Scope with one key, hold **MENU** and choose **Keys & tips →
+Scope shortcuts**. Set **F1 hold**, **F2 hold**, **F3 hold** or **F4 hold** to
+**Recorder**. **HOLD + MODE** keeps working with any assignment.
+
 Opening Recorder starts a live preview in RAM. Only **Run** creates a file.
+
+The top line shows the battery icon and percentage. They turn red when the
+battery is low. On external power the icon shows a plus while the battery
+charges. Recording blocks automatic power-off, so check the battery during
+long recordings.
 
 If you manually put Scope or DMM on **HOLD**, Recorder preserves the frozen
 measurement. You can still browse saved files with **MENU**. To start a new
@@ -24,11 +33,18 @@ can be rearmed directly with **Run**.
 - **F2** cycles through peak-to-peak voltage (Vpp), frequency (f), duty cycle
   (Duty), RMS voltage (RMS) and mean voltage (Avg). For DMM, the active function
   determines the reading.
-- **HOLD** or **F3** starts recording. The badge changes from **LIVE** to **REC**.
-  The new graph starts at zero elapsed time. It excludes the preview.
-- Press **HOLD** or **F3** again to finish writing and view the whole recording.
+- Hold **F3** for one second to start recording. The badge changes from **LIVE**
+  to **REC**. The new graph starts at zero elapsed time. It excludes the preview.
+  A tap in **LIVE** only shows a reminder, so watching the preview writes nothing.
+- Tap **F3** to finish writing and view the whole recording.
   Tap **MODE** or press **F4** to return to the current source. Hold **MODE**
   to open GEN. If recording is in progress, it finishes saving first. If the write fails, Recorder stays open and shows the error.
+- Tap **HOLD** to freeze the graph in **LIVE** or **REC**. A second **HOLD** badge
+  appears with a cursor on the newest reading. **Left** and **Right** move it over
+  the frozen graph. Hold an arrow to move faster. The large number and the time
+  below the grid follow the cursor.
+  Recording continues: the count and the elapsed time keep running, and every
+  reading still goes to the file. Tap **HOLD** again to return to the current data.
 
 Scope computes the selected measurement over a full acquisition up to about
 three times a second. Slow sweeps and trigger waits can reduce the rate.
@@ -46,7 +62,9 @@ labels move to the right.
 
 ## Inspect a recording
 
-In **HOLD**, the time beneath the cursor is relative to the start of the file.
+After **F3** stops a recording, or after you open a saved file, the badge shows
+**HOLD** alone and the graph covers the file. The time beneath the cursor is
+relative to the start of the file.
 The large number shows the value at the cursor. If several values fall in the
 same column, the display shows their minimum and maximum.
 

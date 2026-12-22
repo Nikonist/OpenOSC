@@ -1,4 +1,5 @@
 #include "scpi_trusted_hosts.hpp"
+#include "dns_label.hpp"
 #include "esp_log.h"
 #include "nvs.h"
 #include <cstring>
@@ -8,13 +9,10 @@ namespace openosc::companion {
 namespace {
 constexpr char Namespace[] = "osc_scpi", Key[] = "trusted_hosts";
 constexpr char Scheme[] = "http://";
-constexpr size_t HostBytes = 253, LabelBytes = 63;
+constexpr size_t HostBytes = 253;
+using dns::lower;
 
 bool blank(char c) { return c == ' ' || c == '\t' || c == '\r'; }
-bool digit(char c) { return c >= '0' && c <= '9'; }
-bool letter(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
-bool hex(char c) { return digit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'); }
-char lower(char c) { return c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c; }
 
 bool sameHost(const char *a, const char *b, size_t size) {
     for (size_t i = 0; i < size; ++i)
@@ -22,27 +20,16 @@ bool sameHost(const char *a, const char *b, size_t size) {
     return true;
 }
 
-// Browsers read a host whose last label is a number (decimal or 0x hex) as an IPv4 address.
-bool numericLabel(const char *label, size_t size) {
-    size_t i = size >= 2 && label[0] == '0' && (label[1] == 'x' || label[1] == 'X') ? 2 : 0;
-    const bool hexadecimal = i == 2;
-    for (; i < size; ++i)
-        if (!(hexadecimal ? hex(label[i]) : digit(label[i]))) return false;
-    return true;
-}
-
-// An ASCII LDH hostname: labels of 1-63 letters, digits and inner hyphens, 253 bytes in all.
+// An ASCII LDH hostname: labels of 1-63 letters, digits and inner hyphens, 253 bytes in all. Its last
+// label is no number (dns::numericLabel).
 bool validHost(const char *host, size_t size) {
     if (!size || size > HostBytes) return false;
     size_t start = 0;
     for (size_t i = 0; i <= size; ++i) {
-        if (i < size && host[i] != '.') {
-            if (!letter(host[i]) && !digit(host[i]) && host[i] != '-') return false;
-            continue;
-        }
+        if (i < size && host[i] != '.') continue;
         const size_t label = i - start;
-        if (!label || label > LabelBytes || host[start] == '-' || host[i - 1] == '-') return false;
-        if (i == size && numericLabel(host + start, label)) return false;
+        if (!dns::validLabel(host + start, label)) return false;
+        if (i == size && dns::numericLabel(host + start, label)) return false;
         start = i + 1;
     }
     return true;

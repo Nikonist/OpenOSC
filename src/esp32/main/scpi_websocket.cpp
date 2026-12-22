@@ -1,5 +1,4 @@
 #include "scpi_websocket.hpp"
-#include "local_name.hpp"
 #include <cstring>
 #include "esp_timer.h"
 #include "freertos/task.h"
@@ -14,11 +13,11 @@ constexpr uint32_t InputTimeoutMs = 2000;
 
 uint32_t milliseconds() { return esp_timer_get_time() / 1000; }
 
-bool allowedOrigin(httpd_req_t *req, uint32_t ipv4, const ScpiTrustedHosts &trustedHosts) {
+bool allowedOrigin(httpd_req_t *req, uint32_t ipv4, const ScpiTrustedHosts &trustedHosts, const ModuleHostname &hostname) {
     if (!httpd_req_get_hdr_value_len(req, "Origin")) return true;
     char origin[sizeof "http://" + 253];
     if (httpd_req_get_hdr_value_str(req, "Origin", origin, sizeof origin) != ESP_OK) return false;
-    return !std::strcmp(origin, "https://fyfar.github.io") || LocalName::matchesHttpOrigin(origin, ipv4) ||
+    return !std::strcmp(origin, "https://fyfar.github.io") || hostname.matchesHttpOrigin(origin, ipv4) ||
            trustedHosts.allows(origin);
 }
 
@@ -103,7 +102,7 @@ void ScpiWebSocket::poll(uint32_t now, uint32_t ipv4) {
 
 esp_err_t ScpiWebSocket::handshake(httpd_req_t *req) {
     auto &service = *static_cast<ScpiWebSocket *>(req->user_ctx);
-    if (!allowedOrigin(req, service.ipv4_, service.trustedHosts_))
+    if (!allowedOrigin(req, service.ipv4_, service.trustedHosts_, service.hostname_))
         return reject(req, "403 Forbidden", "SCPI WebSocket origin is not allowed.");
     if (service.client_.load() >= 0 || !service.bridge_.open(ScpiOwner, milliseconds()))
         return reject(req, "409 Conflict", "Another wireless SCPI client is connected.");

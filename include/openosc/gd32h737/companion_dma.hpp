@@ -26,7 +26,7 @@ struct CompanionDma {
         timer->SR = 0;
         timer->DIER = TIM_DIER_UDE;
     }
-    static bool setup(const uint8_t *bits, unsigned bytes, const uint8_t *rx, unsigned samples,
+    static bool setup(const uint8_t *bits, unsigned bytes, const uint32_t *rx, unsigned samples,
                       unsigned ticks, unsigned oversample) {
         if (!DmaStream::disable(DMA1_Stream5) || !DmaStream::disable(DMA1_Stream6)) return false;
         DMA1->HIFCR = TxMask | RxMask;
@@ -41,11 +41,13 @@ struct CompanionDma {
         if (rx) {
             prepare(TIM17, ticks / oversample);
             DMAMUX1_Channel6->CCR = 122;
-            DMA1_Stream6->PAR = reinterpret_cast<uint32_t>(&GPIOA->IDR) + 1;
+            // GD32H73x user manual §10.4.5 requires word reads of GPIOx_ISTAT.
+            // Reading the high byte by address returns zero even when PA13 is high.
+            DMA1_Stream6->PAR = reinterpret_cast<uint32_t>(&GPIOA->IDR);
             DMA1_Stream6->M0AR = reinterpret_cast<uint32_t>(rx);
             DMA1_Stream6->NDTR = samples;
             DMA1_Stream6->FCR = 0;
-            DMA1_Stream6->CR = config | DMA_SxCR_CIRC | DMA_SxCR_HTIE;
+            DMA1_Stream6->CR = config | DMA_SxCR_PSIZE_1 | DMA_SxCR_MSIZE_1 | DMA_SxCR_CIRC | DMA_SxCR_HTIE;
         }
         return true;
     }

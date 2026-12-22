@@ -636,6 +636,25 @@ void test_scope_hold_assignments() {
         TEST_ASSERT_EQUAL_STRING(name, guide);
         if (key == ScopeKeys::F1) TEST_ASSERT_EQUAL_STRING("AC/DC / MATH", name);
     }
+    // #681: Recorder is a destination of any of the four keys, saved by its name. A file that names it
+    // keeps the default destinations of the other keys.
+    TEST_ASSERT_TRUE(ScopeKeys::available(Shortcut::Recorder));
+    TEST_ASSERT_TRUE(rows.choose(ScopeKeys::F3, unsigned(Shortcut::Recorder)));
+    {
+        char name[96], guide[96];
+        rows.value(ScopeKeys::F3, name, sizeof name);
+        ui::KeyGuide::value(2 * ScopeKeys::F3 + 1, MeasurementMode::Oscilloscope, rows.preferences().scope.keys, guide, sizeof guide);
+        TEST_ASSERT_EQUAL_STRING("Recorder", name);
+        TEST_ASSERT_EQUAL_STRING(name, guide);
+        const auto size = PreferencesJson::encodeFile(rows.preferences(), json, sizeof json);
+        TEST_ASSERT_TRUE(size && std::strstr(json, "\"recorder\"") && PreferencesJson::parse(json, size, decoded));
+        TEST_ASSERT_EQUAL(int(Shortcut::Recorder), int(decoded.scope.keys.destination(ScopeKeys::F3)));
+        const char only[] = R"({"schema":1,"scope":{"keys":{"f1_hold":"recorder"}}})";
+        TEST_ASSERT_TRUE(PreferencesJson::parse(only, sizeof only - 1, decoded));
+        TEST_ASSERT_EQUAL(int(Shortcut::Recorder), int(decoded.scope.keys.destination(ScopeKeys::F1)));
+        for (unsigned key = ScopeKeys::F2; key < ScopeKeys::FunctionCount; ++key)
+            TEST_ASSERT_EQUAL(int(ScopeKeys::Defaults[key]), int(decoded.scope.keys.destination(key)));
+    }
     const char bad[] = R"({"schema":1,"scope":{"keys":{"f1_hold":"unknown","f2_hold":"coupling","f3_hold":true,"f4_hold":"probe"}}})";
     TEST_ASSERT_TRUE(PreferencesJson::parse(bad, sizeof bad - 1, decoded));
     TEST_ASSERT_EQUAL(int(Shortcut::Probe), int(decoded.scope.keys.destination(ScopeKeys::F1)));

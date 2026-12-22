@@ -19,14 +19,22 @@ namespace {
 constexpr uint32_t Tx = GPIO_PIN_14, Rx = GPIO_PIN_13;
 constexpr uint32_t TxReset = Tx << 16;
 constexpr uint8_t TxBit = uint8_t(Tx >> 8); // PA14 in the high byte of ODR.
-// The scratch (SRAM4, BDMA2): the reply decoder, then storage shared by TX bits and the RX ring.
+// The scratch holds the reply decoder, then storage shared by TX bits and the RX ring.
 // The ring only starts writing after the TX completion interrupt. Keep the decoder outside both
 // regions so it can be initialized before either DMA starts.
 constexpr size_t Scratch = JsonWorkspace::TextCapacity;
 constexpr size_t DecoderBytes = (sizeof(UartSamples) + 31) & ~size_t(31);
 constexpr uint32_t RingSamples = 2048, RingMask = RingSamples - 1; // Its halves: interrupts.
 constexpr size_t TransferBytes = Scratch - DecoderBytes;
-static_assert(TransferBytes >= RingSamples + Wire::Bytes * CharacterBits);
+#ifdef OPENOSC_GD32H737
+using RxSample = uint32_t;
+constexpr uint32_t RxBit = Rx;
+#else
+using RxSample = uint8_t;
+constexpr uint32_t RxBit = Rx >> 8;
+#endif
+static_assert(TransferBytes >= RingSamples * sizeof(RxSample));
+static_assert(TransferBytes >= RingSamples + Wire::Bytes * CharacterBits); // capacityAt's legacy TX bound
 // The reply's window after the last bit sent: the module's answer and a slow loop pass of it.
 constexpr unsigned ReplyWindowUs = 4800;
 #ifdef OPENOSC_GD32H737
@@ -73,7 +81,7 @@ uint32_t clkpFrequency() {
 }
 #endif
 UartSamples &decoder(char *scratch) { return *std::launder(reinterpret_cast<UartSamples *>(scratch)); }
-const uint8_t *ring(char *scratch) { return reinterpret_cast<const uint8_t *>(scratch + DecoderBytes); }
+const RxSample *ring(char *scratch) { return reinterpret_cast<const RxSample *>(scratch + DecoderBytes); }
 }
 
 bool Uart::probeOwnsClock() const { return GPIOA->IDR & Tx; }
@@ -309,7 +317,7 @@ void Uart::receive() {
     halves_ += ((flags & BDMA_ISR_HTIF2) ? 1u : 0u) + ((flags & BDMA_ISR_TCIF2) ? 1u : 0u);
 #endif
     const uint32_t sampled = halves_ * (RingSamples / 2);
-    if (decoder(scratch_).advance(ring(scratch_), RingMask, sampled, uint8_t(Rx >> 8), reply_) || sampled >= rxSamples_) {
+    if (decoder(scratch_).advance(ring(scratch_), RingMask, sampled, RxBit, reply_) || sampled >= rxSamples_) {
         stopHardware();
         result_ = Result::Done;
     }

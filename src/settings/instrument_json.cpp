@@ -53,7 +53,8 @@ constexpr const char *presets[] = {"custom", "hybrid"}; // meter.appearance_pres
 constexpr const char *autoKeys[] = {"quick", "classic"};
 constexpr const char *holdNames[] = {"f1_hold", "f2_hold", "f3_hold", "f4_hold"};
 constexpr const char *shortcuts[] = {"probe", "coupling", "home_view", "reset_zoom_pan", "trigger_midpoint",
-                                     "cursor_settings", "measurements", "acquisition", "record_memory", "interleave_ch1"};
+                                     "cursor_settings", "measurements", "acquisition", "record_memory", "recorder",
+                                     "interleave_ch1"};
 static_assert(sizeof autoKeys / sizeof *autoKeys == unsigned(ScopeKeys::Auto::Count) &&
               sizeof holdNames / sizeof *holdNames == ScopeKeys::FunctionCount &&
               sizeof shortcuts / sizeof *shortcuts == unsigned(ScopeKeys::Shortcut::Count));
@@ -284,6 +285,9 @@ bool protocolsOf(JsonObjectConst object, decoding::Settings &d) {
     const auto part = [&](const char *name) { return object[name].as<JsonObjectConst>(); };
     for (const char *name : {"uart", "i2c", "spi", "lin", "can"})
         if (object.containsKey(name) && !object[name].is<JsonObjectConst>()) return false;
+    uint32_t crsfBaud = d.crsfBaud(); // GitHub #704: kept to its step; out of range fails Settings::valid.
+    if (!number(object, "crsf_baud", crsfBaud)) return false;
+    d.crsfBaud(crsfBaud);
     auto uart = part("uart"), i2c = part("i2c"), spi = part("spi"), lin = part("lin"), can = part("can");
     return number(uart, "baud", d.uart.baud) && small(uart, "bits", d.uart.dataBits) && named(uart, "parity", d.uart.parity, parities) &&
            named(uart, "stop", d.uart.stopHalfBits, stops, 2) && flag(uart, "msb_first", d.uart.msbFirst) &&
@@ -358,6 +362,7 @@ void encodeDecoder(JsonObject scope, const decoding::Settings &d) {
     can["source"] = canSources[unsigned(d.can.source)]; can["difference_mv"] = d.can.differenceMv;
     can["data_bitrate"] = d.can.dataBitrate; can["data_sample_point"] = d.can.dataSamplePointPermille;
     if (d.sbusNormal) object["sbus_normal"] = true;
+    if (d.crsfBaudUnits != decoding::Settings().crsfBaudUnits) object["crsf_baud"] = d.crsfBaud();
     if (d.dshotBidirectional) object["dshot_bidirectional"] = true;
     if (d.dcf77Inverted) object["dcf77_inverted"] = true;
     if (d.dcf77Carrier) object["dcf77_carrier"] = true;
