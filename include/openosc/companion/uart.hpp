@@ -2,11 +2,9 @@
 #include "openosc/companion/uart_samples.hpp"
 
 namespace openosc::companion {
-// The module's UART on the SWD pins, by DMA: PA14 sends (BDMA2 writes the high byte of GPIOA ODR a
-// bit at a time, LPTIM2), PA13 is sampled four times a bit (LPTIM3) into the SRAM4 scratch. The
-// timers run from PLL3_R or CLKP (CKPER from HSI), whichever divides the speed (UartClock). A
-// transaction sends encoded frames and, when asked, samples the reply right after them: the
-// interrupt of the last bit starts the sampling, so the main loop's pace never stretches it.
+// DMA drives PA14 one bit at a time and samples PA13 four times per bit. The last
+// transmit interrupt starts reception. STM32 uses BDMA2 with LPTIM2/3 and reads
+// the high input byte. GD32 uses DMA0 with TIMER15/16 and reads the full GPIO word.
 class Uart {
 public:
     enum class Result { Idle, Busy, Done, Interrupted, Fault, PinConflict };

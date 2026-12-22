@@ -2,9 +2,8 @@
 #include "openosc/companion/protocol.hpp"
 
 namespace openosc::companion {
-// The module's 8N2 bytes (noninverted on PA13) in samples taken four times a bit, from the high byte
-// of GPIOA IDR: a ring the sampling DMA fills, read as its parts complete. A byte straddling the
-// ring's completed part is taken up again with the next part.
+// DMA samples PA13 four times per bit, using the high byte of GPIOA IDR on STM32
+// and the full input word on GD32. Resume a partial 8N2 byte in the next half of the ring.
 class UartSamples {
 public:
     static constexpr unsigned PerBit = 4;
@@ -13,16 +12,23 @@ public:
     static constexpr unsigned LastStop = FirstStop + (StopBits - 1) * PerBit;
     static constexpr unsigned CharacterSamples = CharacterBits * PerBit;
     void reset() { at_ = 1; wire_.reset(); }
-    // Samples [0, until) of the stream are in `ring` (`mask` + 1 bytes, a power of two, the stream's
-    // last mask + 1 samples). True once a frame decodes into `reply`.
-    bool advance(const uint8_t *ring, uint32_t mask, uint32_t until, uint8_t pin, Frame &reply) {
+    // The ring holds the last mask + 1 samples, a power of two. Counts are in samples.
+    template<class Sample>
+    bool advance(const Sample *ring, uint32_t mask, uint32_t until, uint32_t pin, Frame &reply) {
+        static_assert(sizeof(Sample) == 1 || sizeof(Sample) == 4);
         const auto high = [&](uint32_t i) { return (ring[i & mask] & pin) != 0; };
-        const uint32_t highWord = 0x01010101U * pin;
         while (at_ + LastStop < until) {
             if (mask >= 3 && !(at_ & 3U) && at_ + LastStop + 3 < until) {
-                uint32_t samples;
-                std::memcpy(&samples, ring + (at_ & mask), sizeof samples);
-                if ((samples & highWord) == highWord) { at_ += 4; continue; }
+                const auto *p = ring + (at_ & mask);
+                if constexpr (sizeof(Sample) == 1) {
+                    uint32_t samples;
+                    std::memcpy(&samples, p, sizeof samples);
+                    const uint32_t highWord = 0x01010101U * pin;
+                    if ((samples & highWord) == highWord) { at_ += 4; continue; }
+                } else if (p[0] & p[1] & p[2] & p[3] & pin) {
+                    at_ += 4;
+                    continue;
+                }
             }
             if (!high(at_ - 1) || high(at_) || high(at_ + Center)) { ++at_; continue; }
             if (!(high(at_ + FirstStop) && high(at_ + LastStop))) { wire_.reset(); ++at_; continue; }
