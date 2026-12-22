@@ -126,7 +126,29 @@ void TrendRecorder::startLive(uint64_t nowUs, uint64_t silenceUs) {
     latest_ = Latest{};
     liveFirst_ = liveCount_ = 0;
     liveTick_ = UINT64_MAX;
+    frozen_ = false;
     refreshLive(true);
+}
+bool TrendRecorder::freeze(bool on) {
+    if (!live() || on == frozen_) return false;
+    // The graph follows the clock in whole live columns: bring it to this moment, then stand on its
+    // newest reading.
+    if (on) {
+        refreshLive(true);
+        liveCursor_ = uint16_t(knownColumn(true));
+    }
+    frozen_ = on;
+    if (!on) refreshLive(true);
+    changed();
+    return true;
+}
+// The oldest or the newest column the graph has anything for (column 0 without any).
+unsigned TrendRecorder::knownColumn(bool newest) const {
+    for (unsigned i = 0; i < TrendGraph::Columns; ++i) {
+        const unsigned c = newest ? TrendGraph::Columns - 1 - i : i;
+        if (graph_.column(c).flags) return c;
+    }
+    return 0;
 }
 
 bool TrendRecorder::storageLow() {
@@ -466,6 +488,15 @@ bool TrendRecorder::pan(int direction) {
     return true;
 }
 bool TrendRecorder::cursor(int columns) {
+    if (frozen()) {
+        // Within what the graph knows: neither before its oldest row nor past its newest moment.
+        const int first = int(knownColumn(false)), last = int(knownColumn(true)), to = int(liveCursor_) + columns;
+        const uint16_t column = uint16_t(to < first ? first : to > last ? last : to);
+        if (column == liveCursor_) return false;
+        liveCursor_ = column;
+        changed();
+        return true;
+    }
     bool panned = false;
     if (!navigable() || !navigator_.cursor(columns, panned)) return false;
     if (panned) startWindow();
@@ -500,7 +531,7 @@ void TrendRecorder::remember(uint64_t timeUs, double value, LogStatus status) {
 // The window: the last LiveSpanUs in whole live columns (the first minute: from the start), redrawn
 // when a row arrived or the latest time entered another column.
 void TrendRecorder::refreshLive(bool force) {
-    if (!live()) return;
+    if (!live() || frozen_) return;
     const uint64_t t = nowUs_ - startUs_, tick = t / LiveColumnUs;
     if (!force && tick == liveTick_) return;
     liveTick_ = tick;
@@ -530,16 +561,17 @@ unsigned TrendRecorder::progress() const {
 }
 TrendRecorder::Readout TrendRecorder::readout() const {
     Readout r;
+    const auto column = [&](unsigned c) {
+        const TrendBin &bin = graph_.column(c);
+        return Readout{bin.flags != 0, graph_.columnStart(c), graph_.columnStart(c + 1), bin.minimum, bin.maximum, bin.samples, bin.flags};
+    };
+    if (frozen()) return column(liveCursor_);
     if (live()) {
         if (!latest_.valid) return r;
         const float v = TrendBin::narrow(latest_.value);
         r = {true, latest_.timeUs, latest_.timeUs, v, v, 1, uint8_t(TrendBin::flagOf(latest_.status) | TrendBin::Sample)};
         return r;
     }
-    if (state_ != State::Viewing) return r;
-    const unsigned c = navigator_.cursorColumn();
-    const TrendBin &bin = graph_.column(c);
-    r = {bin.flags != 0, graph_.columnStart(c), graph_.columnStart(c + 1), bin.minimum, bin.maximum, bin.samples, bin.flags};
-    return r;
+    return state_ == State::Viewing ? column(navigator_.cursorColumn()) : r;
 }
 } // namespace openosc

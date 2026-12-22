@@ -1,4 +1,5 @@
 #include "openosc/ui/components/recorder_view.hpp"
+#include "openosc/ui/components/battery_indicator.hpp"
 #include "openosc/ui/components/elements.hpp"
 #include "openosc/ui/components/function_symbols.hpp"
 #include "openosc/settings/color_value.hpp"
@@ -7,6 +8,7 @@
 #include "openosc/ui/scope/format.hpp"
 #include "openosc/ui/text_direction.hpp"
 #include "openosc/data/decimal.hpp"
+#include "openosc/input/gestures.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -25,6 +27,7 @@ constexpr int edge(unsigned bin) {
 }
 static_assert(Right - Left + 1 >= TrendGraph::Columns);
 constexpr uint32_t Recording = 0xe93946, Stopped = 0x2762ad;
+static_assert(KeyGestures::HoldMs == 1000, "The F3 card names the hold that starts a file: 1 s");
 void fill(lv_layer_t *layer, int x, int y, int w, int h, uint32_t ink) {
     lv_draw_rect_dsc_t rect;
     lv_draw_rect_dsc_init(&rect);
@@ -32,10 +35,12 @@ void fill(lv_layer_t *layer, int x, int y, int w, int h, uint32_t ink) {
     lv_area_t area{x, y, x + w - 1, y + h - 1};
     lv_draw_rect(layer, &rect, &area);
 }
+// `optional`: left out when no version of it fits, for a box that depends on what else its line holds.
 void label(lv_layer_t *layer, TextRef text, int x, int y, int width, uint32_t ink,
-           unsigned size = 12, lv_text_align_t align = LV_TEXT_ALIGN_LEFT) {
+           unsigned size = 12, lv_text_align_t align = LV_TEXT_ALIGN_LEFT, bool optional = false) {
     if (text.empty()) return;
     const auto fit = TextFit::choose(TextCandidates::of(text), TextPolicy::faces(Elements::font(size), Elements::font(12)), width, 32);
+    if (optional && !fit.fits()) return;
     TextDiagnostics::drawn("Recorder", fit.text, fit.font, width);
     lv_draw_label_dsc_t d;
     TextDirection::init(d);
@@ -88,6 +93,10 @@ void RecorderView::draw(lv_event_t *event) {
     self.graph(layer);
     self.footer(layer);
 }
+// The top line, left to right: the state (two badges while a live graph is frozen), the title, the
+// DMM's voltage warning, the count of values, the elapsed time and the battery. The title has what the
+// others leave: every language's fits beside one badge with the warning or beside two badges, and it
+// is left out where both take its room.
 void RecorderView::header(lv_layer_t *layer) const {
     const auto &f = frame_;
     const Theme &t = *theme_;
@@ -95,23 +104,32 @@ void RecorderView::header(lv_layer_t *layer) const {
     const bool busy = f.phase == Phase::Saving || f.phase == Phase::Loading;
     const auto color = traceColor(t, f);
     fill(layer, 0, 0, 320, 21, t.panel);
-    fill(layer, 3, 2, 54, 17, rec || f.phase == Phase::Failed ? Recording : Stopped);
     const char *state = f.browsing() ? "CSV" : rec ? "REC" : (held || f.phase == Phase::SourceHeld) ? "HOLD" : busy ? "..." : f.phase == Phase::Failed ? "ERR" : "LIVE";
-    label(layer, state, 3, 10, 54, 0xffffff, 12, LV_TEXT_ALIGN_CENTER);
-    label(layer, T::Recorder, 63, 10, 109, t.foreground, 14);
+    const auto badge = [&](int x, int width, const char *text, uint32_t ink) {
+        fill(layer, x, 2, width, 17, ink);
+        label(layer, text, x, 10, width, 0xffffff, 12, LV_TEXT_ALIGN_CENTER);
+        return x + width;
+    };
+    const uint32_t stateInk = rec || f.phase == Phase::Failed ? Recording : Stopped;
+    // REC stays beside HOLD while the frozen graph is read: the file goes on (GitHub #681).
+    const int badges = f.frozen && !f.browsing() ? badge(badge(3, 29, state, stateInk) + 2, 34, "HOLD", Stopped) : badge(3, 44, state, stateInk);
+    constexpr int CountX = 149, CountWidth = 47, WarningWidth = 19, TimeX = 198, TimeWidth = 64;
+    const int titleX = badges + 5, titleEnd = CountX - 3 - (f.warning ? WarningWidth + 2 : 0);
+    label(layer, T::Recorder, titleX, 10, titleEnd - titleX, t.foreground, 14, LV_TEXT_ALIGN_LEFT, true);
+    if (f.warning) FunctionSymbols::danger(layer, CountX - 2 - WarningWidth, 1, WarningWidth);
     char buffer[56];
     if (f.count) {
         std::snprintf(buffer, sizeof buffer, "%lu", static_cast<unsigned long>(f.count));
-        label(layer, buffer, f.warning ? 192 : 174, 10, f.warning ? 40 : 58, t.muted, 12, LV_TEXT_ALIGN_RIGHT);
+        label(layer, buffer, CountX, 10, CountWidth, t.muted, 12, LV_TEXT_ALIGN_RIGHT);
     }
-    if (f.warning) FunctionSymbols::danger(layer, 170, 1, 19);
+    battery(layer);
     if (f.browsing()) return;
     if (f.phase == Phase::SourceHeld) {
         label(layer, f.input, 6, 37, 48, color, 14);
         return;
     }
     SessionTrendView::time(f.elapsed, false, buffer, sizeof buffer);
-    label(layer, buffer, 233, 10, 81, t.foreground, 14, LV_TEXT_ALIGN_RIGHT);
+    label(layer, buffer, TimeX, 10, TimeWidth, t.foreground, 14, LV_TEXT_ALIGN_RIGHT);
     label(layer, f.input, 6, 37, 48, color, 14);
     label(layer, f.field, 57, 37, 75, t.foreground, 14);
     if (busy) std::snprintf(buffer, sizeof buffer, "%u%%", f.progress);
@@ -124,9 +142,27 @@ void RecorderView::header(lv_layer_t *layer) const {
             std::snprintf(buffer, sizeof buffer, "%s .. %s", a, b);
         }
     } else std::snprintf(buffer, sizeof buffer, "%s", f.status == dmm::LogStatus::Overload ? "OL" : "--");
-    const bool liveWarning = f.warning && f.meter && (f.phase == Phase::Ready || rec);
+    const bool liveWarning = f.warning && f.meter && (f.phase == Phase::Ready || rec) && !f.frozen;
     const auto ink = liveWarning ? ColorValue::named(f.warningColor).resolve(color) : color;
     label(layer, buffer, 132, 36, 182, ink, 24, LV_TEXT_ALIGN_RIGHT);
+}
+// The status bar's icon drawn on this screen's own layer, then the percentage. Red when the cell is
+// low, a plus on external power while it charges (BatteryReadout).
+void RecorderView::battery(lv_layer_t *layer) const {
+    const auto &state = frame_.battery;
+    constexpr int X = 265, Y = 5, BodyWidth = 13, BodyHeight = 10, TextX = 282, TextWidth = 33; // "100%" is 32 px.
+    const uint32_t ink = state.low ? BatteryReadout::Alert : BatteryReadout::Outline;
+    fill(layer, X, Y, BodyWidth, BodyHeight, ink);
+    fill(layer, X + 1, Y + 1, BodyWidth - 2, BodyHeight - 2, theme_->panel);
+    fill(layer, X + BodyWidth, Y + 3, 2, 4, ink);
+    const int level = int(BatteryReadout::bars(state)) * (BodyWidth - 4) / int(BatteryReadout::Bars);
+    if (level) fill(layer, X + 2, Y + 2, level, BodyHeight - 4, state.low ? BatteryReadout::Alert : BatteryReadout::Fill);
+    label(layer, BatteryReadout::symbol(state), X, Y + BodyHeight / 2, BodyWidth, ink, 12, LV_TEXT_ALIGN_CENTER);
+    char text[8];
+    if (BatteryReadout::percentKnown(state)) std::snprintf(text, sizeof text, "%u%%", state.percent);
+    else if (BatteryReadout::charging(state)) *text = 0; // The plus says it.
+    else std::snprintf(text, sizeof text, "--%%");
+    label(layer, text, TextX, 10, TextWidth, ink, 12, LV_TEXT_ALIGN_RIGHT);
 }
 void RecorderView::graph(lv_layer_t *layer) const {
     const auto &f = frame_;
@@ -174,11 +210,11 @@ void RecorderView::graph(lv_layer_t *layer) const {
         const auto y = [&](double v) {
             return (Top + Bottom) / 2 - int(std::lround((v - midpoint) * pixelsPerUnit));
         };
-        const bool held = f.phase == Phase::Held;
+        const bool cursor = f.phase == Phase::Held || f.frozen;
         const int cursorX = edge(f.cursor);
         if (values) {
             constexpr int width = 76, inset = 5;
-            const bool right = held && cursorX <= Left + inset + width;
+            const bool right = cursor && cursorX <= Left + inset + width;
             const int x = right ? Right - inset - width + 1 : Left + inset;
             const auto scale = [&](float v, int center) {
                 number(v, f.unit, text, sizeof text, 3);
@@ -213,7 +249,7 @@ void RecorderView::graph(lv_layer_t *layer) const {
             if (gap) fill(layer, x, bin.flags & TrendBin::Overload ? Top : Bottom - 1, width, 2, Recording);
             join = bin.value() && !gap;
         }
-        if (f.phase == Phase::Held) {
+        if (cursor) {
             for (int j = Top; j < Bottom; j += 6) fill(layer, cursorX, j, 1, 3, t.cursor);
             fill(layer, cursorX - 2, Top - 3, 5, 3, t.cursor);
         }
@@ -221,7 +257,7 @@ void RecorderView::graph(lv_layer_t *layer) const {
             SessionTrendView::time(i ? g->endUs() : g->startUs(), true, text, sizeof text);
             label(layer, text, i ? Right - 86 : Left, 173, 87, t.muted, 12, i ? LV_TEXT_ALIGN_RIGHT : LV_TEXT_ALIGN_LEFT);
         }
-        if (f.phase == Phase::Held) {
+        if (cursor) {
             SessionTrendView::time(f.cursorTime, true, text, sizeof text);
             label(layer, text, 119, 173, 82, t.cursor, 12, LV_TEXT_ALIGN_CENTER);
         }
@@ -242,13 +278,17 @@ void RecorderView::footer(lv_layer_t *layer) const {
         if (held && f.message) label(layer, f.message, 6, 192, 119, Recording);
         else label(layer, *f.file ? f.file : "MENU    CSV", 6, 192, 119, t.muted);
     }
-    if (held) {
-        char text[24];
-        std::snprintf(text, sizeof text, "x%u", f.zoom);
-        label(layer, text, 126, 192, 58, t.accent);
+    const bool live = !f.browsing() && (f.phase == Phase::Ready || rec);
+    if (held || live) {
+        if (held) {
+            char text[24];
+            std::snprintf(text, sizeof text, "x%u", f.zoom);
+            label(layer, text, 126, 192, 58, t.accent);
+        }
+        // The cursor's keys: the arrows on a graph that stands still, HOLD to make a live one stand still.
         label(layer, T::CardCursor, 187, 192, 87, t.muted, 12, LV_TEXT_ALIGN_RIGHT);
-        label(layer, "<  >", 279, 192, 35, t.foreground, 12, LV_TEXT_ALIGN_CENTER);
-    } else if (!f.browsing() && f.phase != Phase::SourceHeld) label(layer, f.phase == Phase::Loading ? TextRef("CSV") : busy ? TextRef(T::LogSaving) : rec ? TextRef("CSV") : TextRef(T::Ready),
+        label(layer, held || f.frozen ? "<  >" : "HOLD", 279, 192, 35, t.foreground, 12, LV_TEXT_ALIGN_CENTER);
+    } else if (!f.browsing() && f.phase != Phase::SourceHeld) label(layer, f.phase == Phase::Loading ? TextRef("CSV") : busy ? TextRef(T::LogSaving) : TextRef(T::Ready),
                  148, 192, 164, t.muted, 12, LV_TEXT_ALIGN_RIGHT);
     const auto card = [&](int i, TextRef top, TextRef bottom, bool enabled, bool primary = false) {
         const int x = 1 + 80 * i;
@@ -278,7 +318,8 @@ void RecorderView::footer(lv_layer_t *layer) const {
         const bool ready = f.phase == Phase::Ready;
         card(0, T::TriggerSource, f.input, ready);
         card(1, T::Field, f.field, ready && !f.meter);
-        card(2, rec ? T::MsgStop : T::MsgRun, "HOLD", ready || rec, ready || rec);
+        // F3 runs the session: held for KeyGestures::HoldMs it starts a file, tapped it stops one.
+        card(2, rec ? T::MsgStop : T::MsgRun, rec ? "F3" : "F3  1 s", ready || rec, ready || rec);
     }
     card(3, T::Back, f.browsing() ? "LIVE" : f.returnToMeter ? "DMM" : "Scope", true, f.phase == Phase::SourceHeld);
 }

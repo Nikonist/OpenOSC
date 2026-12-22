@@ -8,6 +8,8 @@ From GEN, tap for Scope or hold for DMM.
 
 Press **HOLD + MODE** together on the Scope or DMM screen to open
 [Recorder](RECORDER.md). It plots a measurement over time and can save it as CSV.
+In Scope, **Keys & tips → Scope shortcuts** can also assign Recorder to a held
+F1, F2, F3 or F4.
 
 Under **Settings → Display → Status bar**, set **Battery** to volts or percent.
 **Battery color** changes the digits in all three instruments. **Default** uses

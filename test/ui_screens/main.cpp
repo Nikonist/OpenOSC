@@ -1761,6 +1761,33 @@ int main(int argc, char **argv) {
             graph.begin(0, 60000000);
             graph.hold(0, 60000000, f.low, dmm::LogStatus::Ok);
             begin("recorder-dmm-warning"); recorder.show(f); shot(display);
+            // #681: HOLD freezes the graph of a recording under a cursor. The header then holds the most
+            // it ever does: two badges, the warning, a long count and elapsed time, the battery at 100%.
+            f.frozen = true;
+            f.cursor = 200;
+            f.cursorTime = 46875000;
+            f.count = 349999;
+            f.elapsed = uint64_t(123 * 3600 + 45 * 60 + 59) * 1000000;
+            f.battery.valid = f.battery.measured = true;
+            f.battery.percent = 100;
+            f.battery.bars = 5;
+            begin("recorder-frozen-warning"); recorder.show(f); shot(display);
+            if (front[49 * 320 + 6 + 200 * 308 / 256] != marker) {
+                std::puts("Recorder cursor missing on a frozen recording");
+                return 1;
+            }
+            f.warning = false;
+            f.battery.percent = 7;
+            f.battery.bars = 1;
+            f.battery.low = true;
+            begin("recorder-frozen-low-battery"); recorder.show(f); shot(display);
+            f.battery.low = false;
+            f.battery.external = true; // Charging: a plus in the icon, no percentage.
+            f.phase = ui::RecorderFrame::Phase::Ready;
+            begin("recorder-frozen-charging"); recorder.show(f); shot(display);
+            f.frozen = false;
+            f.battery = {};
+            f.phase = ui::RecorderFrame::Phase::Recording;
             using Browser = ui::RecorderFrame::Browser;
             f.phase = ui::RecorderFrame::Phase::Ready;
             f.browser = Browser::List;

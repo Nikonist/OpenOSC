@@ -7,6 +7,7 @@
     },
     "strings": {
         "recorder_release_hold": "F4, puis désactivez HOLD",
+        "recorder_hold_to_record": "Appui long sur F3 pour enregistrer",
         "recorder_memory": "Mémoire insuffisante pour l’enregistreur",
         "recorder": "Enregistreur",
         "controls_delay_label": "Décalage (D)",

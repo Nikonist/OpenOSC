@@ -7,6 +7,7 @@
     },
     "strings": {
         "recorder_release_hold": "F4 و سپس لغو HOLD",
+        "recorder_hold_to_record": "برای ثبت، F3 را نگه دارید",
         "recorder_memory": "حافظه برای ثبت داده کافی نیست",
         "recorder": "ثبت داده",
         "controls_delay_label": "تأخیر (D)",

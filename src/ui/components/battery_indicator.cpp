@@ -18,7 +18,7 @@ void BatteryIndicator::create(lv_obj_t *parent) {
     bar_=lv_bar_create(root_);
     lv_obj_remove_style_all(bar_);
     lv_obj_set_pos(bar_,0,2); lv_obj_set_size(bar_,13,10);
-    lv_bar_set_range(bar_,0,5);
+    lv_bar_set_range(bar_,0,BatteryReadout::Bars);
     lv_obj_set_style_border_width(bar_,1,0);
     lv_obj_set_style_border_color(bar_,lv_color_hex(outline_),0);
     lv_obj_set_style_pad_all(bar_,2,0);
@@ -69,11 +69,11 @@ void BatteryIndicator::update(const power::BatteryState &state) {
         (mode_<<8)|(uint32_t(mode_ ? state.millivolts/10 : 0)<<12)|(uint32_t(mode_ ? state.percent : 0)<<24);
     if (code==cached_ || !root_) return;
     cached_=code;
-    const bool charging=state.external && !state.full;
+    const bool charging=BatteryReadout::charging(state);
     const auto ink = state.low ? alert_ : outline_;
     if (mode_) {
         char text[12];
-        const bool numeric = state.measured && (!charging || (mode_ == 2 && state.percent == 100));
+        const bool numeric = mode_ == 2 ? BatteryReadout::percentKnown(state) : state.measured && !charging;
         if (charging && !numeric) utf8::copy(text,sizeof text,tr(TextId::BatteryCharging));
         else if (!state.measured) std::snprintf(text,sizeof text,mode_==1 ? "--V" : "--%%");
         else if (mode_==1) std::snprintf(text,sizeof text,"%u.%02uV",state.millivolts/1000U,(state.millivolts%1000U)/10U);
@@ -85,7 +85,7 @@ void BatteryIndicator::update(const power::BatteryState &state) {
         lv_obj_set_style_text_color(text_, lv_color_hex(color), 0);
         return;
     }
-    lv_bar_set_value(bar_,state.valid && !charging ? state.bars : 0,LV_ANIM_OFF);
+    lv_bar_set_value(bar_,BatteryReadout::bars(state),LV_ANIM_OFF);
     lv_obj_set_style_bg_color(bar_,lv_color_hex(state.low ? alert_ : fill_),LV_PART_INDICATOR);
     // One bar is narrower than a pixel at this size: a red outline is what tells "low" from empty.
     const auto outline=lv_color_hex(ink);
@@ -93,6 +93,6 @@ void BatteryIndicator::update(const power::BatteryState &state) {
     lv_obj_set_style_bg_color(cap_,outline,0);
     if (outline_ != DefaultOutline || alert_ != DefaultAlert) Elements::textColor(symbol_, ink);
     else lv_obj_remove_local_style_prop(symbol_, LV_STYLE_TEXT_COLOR, 0);
-    lv_label_set_text(symbol_,charging ? "+" : !state.valid ? "?" : "");
+    lv_label_set_text(symbol_,BatteryReadout::symbol(state));
 }
 } // namespace openosc::ui

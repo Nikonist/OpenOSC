@@ -7,6 +7,7 @@
     },
     "strings": {
         "recorder_release_hold": "Нажмите F4, затем снимите HOLD",
+        "recorder_hold_to_record": "Удерживайте F3 для записи",
         "recorder_memory": "Недостаточно памяти для регистратора",
         "recorder": "Регистратор",
         "controls_delay_label": "Смещение (D)",

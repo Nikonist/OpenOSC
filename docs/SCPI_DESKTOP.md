@@ -415,6 +415,7 @@ waveform screen. The defaults are Probe / MATH, Home view, Pretrigger + Level 50
 For example, `SYST:SET "scope.keys.f1_hold","coupling"` lets you hold F1 to toggle AC/DC on the selected
 channel. In HOLD the change applies on the next RUN. With MATH selected, the shortcut opens MATH settings.
 Use `SYST:SET:KEYS? "scope.keys.f1_hold"` to list available actions. All four keys accept the same names.
+`"recorder"` opens the [Recorder](RECORDER.md), as **HOLD + MODE** does.
 
 To change channel settings with a single press, enable **Settings → Keys & tips →
 Scope shortcuts → MENU cycles channel settings** (`SYST:SET "scope.keys.channel_menu_cycle",ON`).

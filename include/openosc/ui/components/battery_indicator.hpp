@@ -4,8 +4,19 @@
 #include "openosc/settings/color_value.hpp"
 
 namespace openosc::ui {
+// What a battery picture shows for a state: shared by the status bar's indicator and the Recorder's header.
+struct BatteryReadout {
+    static constexpr uint32_t Outline = 0x94a3b8, Fill = 0x4ade80, Alert = 0xf87171;
+    static constexpr unsigned Bars = 5;
+    static bool charging(const power::BatteryState &state) { return state.external && !state.full; }
+    // While charging the icon holds a plus in place of its level.
+    static unsigned bars(const power::BatteryState &state) { return state.valid && !charging(state) ? state.bars : 0; }
+    static const char *symbol(const power::BatteryState &state) { return charging(state) ? "+" : !state.valid ? "?" : ""; }
+    // The percentage is a number off the charger, and on it once the cell is full.
+    static bool percentKnown(const power::BatteryState &state) { return state.measured && (!charging(state) || state.percent == 100); }
+};
 class BatteryIndicator {
-    static constexpr uint32_t DefaultOutline = 0x94a3b8, DefaultFill = 0x4ade80, DefaultAlert = 0xf87171;
+    static constexpr uint32_t DefaultOutline = BatteryReadout::Outline, DefaultFill = BatteryReadout::Fill, DefaultAlert = BatteryReadout::Alert;
 public:
     void clear() { if (root_) lv_obj_delete(root_); }
     void create(lv_obj_t *parent);

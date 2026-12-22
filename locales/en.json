@@ -7,6 +7,7 @@
     },
     "strings": {
         "recorder_release_hold": "F4, then release HOLD",
+        "recorder_hold_to_record": "Hold F3 to record",
         "recorder_memory": "Not enough memory for Recorder",
         "recorder": "Recorder",
         "back": "Back",

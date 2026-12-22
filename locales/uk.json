@@ -7,6 +7,7 @@
     },
     "strings": {
         "recorder_release_hold": "Натисніть F4, потім вимкніть HOLD",
+        "recorder_hold_to_record": "Утримуйте F3 для запису",
         "recorder_memory": "Недостатньо пам’яті для реєстратора",
         "recorder": "Реєстратор",
         "controls_delay_label": "Зсув часу (D)",

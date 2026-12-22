@@ -7,6 +7,7 @@
   },
   "strings": {
         "recorder_release_hold": "F4, dann HOLD aufheben",
+        "recorder_hold_to_record": "Zum Aufzeichnen F3 gedrückt halten",
         "recorder_memory": "Zu wenig Speicher für den Rekorder",
         "recorder": "Rekorder",
         "controls_delay_label": "Zeitversatz (D)",

@@ -7,6 +7,7 @@
     },
     "strings": {
         "recorder_release_hold": "Stlačte F4 a vypnite HOLD",
+        "recorder_hold_to_record": "Držte F3 pre spustenie záznamu",
         "recorder_memory": "Nedostatok pamäte pre záznamník",
         "recorder": "Záznamník",
         "controls_delay_label": "Posun času (D)",

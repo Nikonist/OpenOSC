@@ -7,6 +7,7 @@
     },
     "strings": {
         "recorder_release_hold": "F4, poi disattiva HOLD",
+        "recorder_hold_to_record": "Tieni premuto F3 per registrare",
         "recorder_memory": "Memoria insufficiente per il registratore",
         "recorder": "Registratore",
         "controls_delay_label": "Ritardo (D)",
