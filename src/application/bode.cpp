@@ -788,7 +788,7 @@ int16_t ApplicationController::remoteBodeAction(const char *name, const MenuRequ
         if (panel_ == Panel::Bode) return 0;
         // Over a property panel as from Analyze; never over Settings, a list of files, a confirmation or a wizard.
         const bool modal = state_.settingsOpen || panel_ == Panel::Confirmation || panel_ == Panel::Images || panel_ == Panel::Captures ||
-                           panel_ == Panel::Sessions || panel_ == Panel::AwgFiles || panel_ == Panel::Zero ||
+                           panel_ == Panel::Sessions || panel_ == Panel::QcFiles || panel_ == Panel::AwgFiles || panel_ == Panel::Zero ||
                            panel_ == Panel::InterleaveMatch || panel_ == Panel::GainMatch || panel_ == Panel::Companion;
         if (busy || modal) return -221;
         openBode(now); // Or a notice why not (RUN, both channels, no interleave, the last restore whole).

@@ -29,6 +29,7 @@ void ApplicationController::serviceInstruments(uint32_t now) {
         if (data_.meterEnabled())
             meterRestore_.arm(selectSavedMeterFunction());
     }
+    serviceMeterQc(now); // Let the DMM restart logic request its saved function first.
     const auto selection = data_.dmmCommandStatus();
     if (serialWatched_ && !data_.meterSerial().enabled()) {
         if (visible && data_.meterSerial().status()!=DataStatus::Ok) view_.notify(Tooltip::Critical, tr(TextId::MsgSerialOutputFailed),now);

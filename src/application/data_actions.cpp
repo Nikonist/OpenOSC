@@ -107,6 +107,8 @@ ApplicationController::ModeChange ApplicationController::selectMode(MeasurementM
     prefs_.mode = uint32_t(state_.mode);
     changed(now);
     if (uiReady_) view_.measurement(state_);
+    // Leaving the DMM (Scope, generator) ends the QC check: its checks are saved as a log file (on the new screen's notice).
+    if (qc_.enabled && state_.mode != MeasurementMode::Multimeter) qcExit(now);
     return ModeChange::Selected;
 }
 bool ApplicationController::setParallel(bool enabled, uint32_t now) {
@@ -345,10 +347,12 @@ bool ApplicationController::applyGenerator(const generator::Settings &settings, 
     case Panel::Meter: meterPanelKeys(keys, now); break;
     case Panel::MeterAppearance: meterAppearanceKeys(keys, now); break;
     case Panel::MeterHold: meterHoldKeys(keys, now); break;
+    case Panel::MeterQc: meterQcKeys(keys, now); break;
     case Panel::MeterVoltageWarning: meterVoltageWarningKeys(keys, now); break;
     case Panel::MeterCurrentLoop: meterCurrentLoopKeys(keys, now); break;
     case Panel::MeterLog: meterLogKeys(keys, now); break;
     case Panel::Sessions: break; // onKeys hands it its keys (sessionKeys).
+    case Panel::QcFiles: break;  // onKeys hands it its keys (qcFilesKeys).
     case Panel::MeterLayout: meterLayoutKeys(keys, now); break;
     case Panel::ScopeLayout: scopeLayoutKeys(keys, now); break;
     case Panel::GeneratorLayout: generatorLayoutKeys(keys, now); break;

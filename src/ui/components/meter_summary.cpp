@@ -37,6 +37,7 @@ void MeterSummary::create(lv_obj_t *parent, lv_obj_t *metaParent, lv_obj_t *over
     }
     compact_ = false; statisticsRows_ = true; metaY_ = statsY_ = 0;
     bar_.create(root_); // Before arrange(): it places the bar too.
+    qc_.create(root_);  // Over the bar's place: QC check's verdict band.
     arrange();
     MeterLook look;
     look.palette = {0, 0xe2e8f0, 0x94a3b8, 0x38bdf8, 0x243449, 0, 0xf87171};
@@ -59,6 +60,7 @@ void MeterSummary::arrange() {
     flowMeta();
     for (unsigned c = 0; c < Columns; ++c) centre(c); // Placed again as the values change.
     if (!compact_) bar_.top(statisticsRows_ ? BarTop : BarTopAlone);
+    qc_.top(statisticsRows_ ? MeterQcBanner::Y : 0);
     lv_obj_set_style_text_align(range_, LV_TEXT_ALIGN_LEFT, 0);
     // Compact: the dial draws them all (AnalogDial::range, its marking).
     for (auto *label : {range_, reference_, relative_, secondary_}) lv_obj_set_hidden(label, compact_ || lv_obj_is_hidden(root_));
@@ -226,6 +228,7 @@ void MeterSummary::palette(const MeterLook &look) {
     bar_.palette(look.palette);
 }
 void MeterSummary::visible(bool value) {
+    if (!value && qc_.active()) qc({});
     lv_obj_set_hidden(root_, !value);
     for (auto *label : {range_, reference_, relative_, secondary_}) lv_obj_set_hidden(label, !value || compact_); // Compact: on the dial.
     lv_obj_set_hidden(dbm_, !value || compact_ || !*lv_label_get_text(dbm_));

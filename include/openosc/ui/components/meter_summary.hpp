@@ -4,6 +4,7 @@
 #include "openosc/measurement/dmm/display_prefix.hpp"
 #include "openosc/measurement/dmm/resolution.hpp"
 #include "openosc/ui/components/meter_bar.hpp"
+#include "openosc/ui/components/meter_qc_banner.hpp"
 
 namespace openosc::ui {
 // The range mode (AUTO/MANUAL), the range and the secondary reading: one group at the right of the
@@ -45,7 +46,9 @@ public:
     // Names, the three values, the range/secondary texts, the separator and the bar's base (MeterLook).
     void palette(const MeterLook &look);
     // The analog dial shows the magnitude: no bar.
-    void bar(bool shown) { bar_.visible(shown); }
+    void bar(bool shown) { barShown_ = shown; bar_.visible(shown && !qc_.active()); }
+    // The QC check's verdict band takes the bar's place (digital displays); inactive: the bar again.
+    void qc(const MeterQcBanner::View &view) { qc_.show(view); bar_.visible(barShown_ && !qc_.active()); }
     void barUnit(bool shown) { bar_.unit(shown); } // MeterBar::unit.
     // The analog layout: the reference, range mode and secondary reading on one 14 px meta row at
     // `metaY` (right of the function sign, CompactMetaX on), MIN/MAX/AVG on their row at `statsY`
@@ -104,6 +107,8 @@ private:
     lv_obj_t *root_ = nullptr, *range_ = nullptr, *secondary_ = nullptr, *dbm_ = nullptr;
     lv_obj_t *names_[Columns] = {}, *values_[Columns] = {};
     MeterBar bar_;
+    MeterQcBanner qc_;
+    bool barShown_ = true;
     lv_obj_t *reference_ = nullptr, *relative_ = nullptr;
     dmm::Resolution resolution_; // Of the last valid reading: an overload keeps the period's format.
     dmm::DisplayPrefix prefix_; // The same reading's (invalid: not a resistance or capacitance).

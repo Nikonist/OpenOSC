@@ -395,6 +395,19 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     const bool relative = context.relative && context.relative->matches(result);
     this->status(result, held, status, relative, context.hold);
     host_.meterSummary().barUnit(context.showBarUnit); // Also over a held or no reading.
+    {   // QC check: the verdict band over the bar's place (digital displays, not the trend).
+        MeterQcBanner::View qc;
+        qc.active = context.qcActive && !analog_ && context.display != 2;
+        qc.verdict = context.qcVerdict;
+        qc.label = context.qcLabel;
+        qc.limits = context.qcLimits ? context.qcLimits : "";
+        qc.counts = context.qcCounts ? context.qcCounts : "";
+        host_.meterSummary().qc(qc);
+        // On every view (digital, analog, trend): a pill after LIVE / HOLD says that the check is on and its
+        // method, in the verdict's colours (ScreenHost::qc).
+        const bool tagged = context.qcActive && context.qcTag && *context.qcTag;
+        host_.qc(tagged ? context.qcTag : "", MeterQcBanner::band(context.qcVerdict), MeterQcBanner::color(context.qcVerdict));
+    }
     feed(context.gauge ? *context.gauge : result, status, context.relative);
     const double reference = relative ? context.relative->reference().si : 0;
     const auto *statistics = context.statistics;
@@ -456,8 +469,11 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     const bool warning = context.voltageWarning;
     const auto warningColor = ColorValue::named(context.warningColor);
     const uint32_t digits = look_.color(MeterRole::Reading), unitColor = look_.color(MeterRole::Unit);
-    Elements::textColor(elements.get(ElementId::Reading), warning ? warningColor.resolve(digits) : digits);
-    Elements::textColor(elements.get(ElementId::Unit), warning ? warningColor.resolve(unitColor) : unitColor);
+    // QC check: PASS and FAIL colour the digits too (a high-voltage warning keeps its own colour).
+    const bool qcColored = context.qcActive && context.qcVerdict != dmm::QcVerdict::None;
+    const uint32_t qcColor = MeterQcBanner::color(context.qcVerdict);
+    Elements::textColor(elements.get(ElementId::Reading), warning ? warningColor.resolve(digits) : qcColored ? qcColor : digits);
+    Elements::textColor(elements.get(ElementId::Unit), warning ? warningColor.resolve(unitColor) : qcColored ? qcColor : unitColor);
     host_.functionIcon().warning(warning);
     const char *terminals = dmm::Terminals::forFunction(function);
     // The function as its sign; the row says only what the sign cannot: RMS, the jacks.

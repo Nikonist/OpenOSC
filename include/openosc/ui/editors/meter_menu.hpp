@@ -14,7 +14,7 @@ public:
     enum class Page : uint8_t { Root, Logging, Statistics, Alerts, Temperature, Appearance, FunctionKeys, Count };
     // What a shown row is: a MeterProperties::Row below Group, a group (Group plus its Page), or
     // Saved sessions (the Session log's list, opened without starting a session).
-    enum Entry : uint8_t { Group = 0x40, SavedSessions = 0x80, CsvFiles, None = 0xFF };
+    enum Entry : uint8_t { Group = 0x40, SavedSessions = 0x80, CsvFiles, QcCheck, None = 0xFF }; // QcCheck: the QC check's own list (MeterQcProperties).
     static constexpr unsigned group(Page page) { return Group + unsigned(page); }
 
     explicit MeterMenu(MeterProperties &source) : MappedList(source), meter_(source), visible_(source.f4()) {}

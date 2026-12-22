@@ -77,6 +77,9 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
     }
     if (keys & Keypad::HoldSave) meterHoldKey(now);
     if (!functionKey) return;
+    // QC check (Nikonist): an F1-F4 press only ends the check (its checks saved as a log file); the function in
+    // use stays (V DC stays V DC). The next press changes it as usual.
+    if (qc_.enabled) { qcExit(now); return; }
     // A function press in the same key batch as HOLD still belongs to the held display.
     if (wasHeld || meter.functionLockedByHold()) {
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgReleaseHoldToChangeFunction), now);
@@ -232,7 +235,7 @@ ui::MeterProperties ApplicationController::meterProperties() const {
         .session(session.recording(), session.recording() ? uint32_t(session.log().elapsedUs(data_.nowUs()) / 1000000) : 0)
         .voltageWarning(prefs_.meter.voltageWarning.enabled).currentLoop(prefs_.meter.currentLoop).diodeTones(prefs_.meter.diodeTones)
         .readingLarge(prefs_.meter.largeReading).rememberFunction(prefs_.meterRememberFunction).f2Priority(prefs_.meter.f2Priority).f4(prefs_.meter.f4)
-        .tonesSilent(diodeTonesSilent());
+        .tonesSilent(diodeTonesSilent()).qc(qc_.enabled);
 }
 // The open DMM panel after the instrument changed on its own (output stopped, logging ended, new function).
 void ApplicationController::refreshMeterPanel() {
@@ -272,6 +275,7 @@ void ApplicationController::meterPanelKeys(uint32_t keys, uint32_t now) {
             return;
         }
         const auto entry = meterMenu_.entry(row);
+        if (entry == ui::MeterMenu::QcCheck) { if (meterMenu_.page() == ui::MeterMenu::Page::Root) meterRootEntry_ = uint8_t(entry); openMeterQc(false); return; }
         if (entry == ui::MeterMenu::SavedSessions || entry == ui::MeterMenu::CsvFiles) {
             sessionsFromLogging_ = true;
             openSessions(now, entry == ui::MeterMenu::CsvFiles ? dmm::LogFileKind::Csv : dmm::LogFileKind::Session);
