@@ -23,7 +23,7 @@ void test_filters_in_the_theme_json() {
     TEST_ASSERT_EQUAL_STRING("notch50", document["ch1"]["type"]);
     TEST_ASSERT_TRUE(document["ch1"]["cutoff_hz"].isNull());
     TEST_ASSERT_EQUAL_STRING("lowpass", document["ch2"]["type"]);
-    TEST_ASSERT_EQUAL_DOUBLE(2500, document["ch2"]["cutoff_hz"].as<double>());
+    TEST_ASSERT_TRUE(document["ch2"]["cutoff_hz"].as<double>() == 2500); // native_ui: Unity without double support.
     ChannelFilters back;
     TEST_ASSERT_TRUE(PlotJson::parseFilters(document.as<JsonVariantConst>(), back));
     TEST_ASSERT_TRUE(back == f);
@@ -42,7 +42,7 @@ void test_filters_in_the_theme_json() {
     TEST_ASSERT_TRUE(deserializeJson(wrong, R"({"ch2": {"type": "highpass", "cutoff_hz": 300}})") == DeserializationError::Ok);
     TEST_ASSERT_TRUE(PlotJson::parseFilters(wrong.as<JsonVariantConst>(), back));
     TEST_ASSERT_FALSE(back.channels[0].on());
-    TEST_ASSERT_EQUAL_DOUBLE(300, back.channels[1].cutoffHz());
+    TEST_ASSERT_TRUE(back.channels[1].cutoffHz() == 300);
 }
 int main() {
     UNITY_BEGIN();
