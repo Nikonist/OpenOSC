@@ -4,7 +4,8 @@
 #include <cmath>
 
 namespace openosc::plot {
-Source::Source(const scope::FrameView &frame, const Options &options, Statistics &statistics)
+Source::ChannelState Source::channels_[2];
+Source::Source(const scope::FrameView &frame, const Options &options, Statistics &statistics, const ChannelFilters *filters)
     : frame_(frame), options_(options), statistics_(statistics) {
     valid_ = frame.valid();
     const auto &metadata = frame.metadata();
@@ -60,6 +61,18 @@ Source::Source(const scope::FrameView &frame, const Options &options, Statistics
     if (op_ == Math::Multiply || op_ == Math::Divide) scale_ = double(combination_.ratioQ24) / 16777216;
     if (op_ == Math::Multiply) { unitPerQ8_ = 32768 * u * u; unit_ = volts ? "V\xc2\xb2" : "cnt\xc2\xb2"; }
     else if (op_ == Math::Divide) { unitPerQ8_ = 1.0 / 4096; unit_ = ""; }
+    // Channel > Filter: a channel drawn (and read) with its filter on. prepareFilters decides whether it applies.
+    if (filters)
+        for (unsigned i = 0; i < 2; ++i) {
+            const auto &f = filters->channels[i];
+            wanted_[i] = f.on() && enabled_[i] && !(i && layout_ == scope::Layout::InterleavedCh1);
+            if (!wanted_[i]) continue;
+            auto &filter = channels_[i].filter;
+            filter = Filter();
+            filter.kind = f.kind();
+            filter.input = i;
+            filter.hz = f.cutoffHz();
+        }
 }
 namespace {
 constexpr double Pi = 3.14159265358979323846;
@@ -134,20 +147,17 @@ bool Source::prepareMath(uint32_t first, uint32_t last, double columnSamples, do
         unitPerQ8_ = u * fs / cs; unit_ = volts ? "V/s" : "cnt/s";
         break;
     }
-    case Math::LowPass: case Math::HighPass: { // Second-order Butterworth (bilinear transform).
-        const double fc = MathFilter::CutoffsHz[std::min<unsigned>(options_.mathCutoff(), MathFilter::CutoffCount - 1)];
-        if (fc >= 0.5 * fs) { enabled_[2] = false; issue_ = MathIssue::Cutoff; return false; }
-        const double w = 2 * Pi * fc / fs, cw = std::cos(w), alpha = std::sin(w) / (2 * 0.70710678118654752);
-        // Half angles retain precision at both ends of the cutoff range.
-        const double half = op_ == Math::LowPass ? std::sin(w / 2) : std::cos(w / 2);
-        const double a0 = 1 + alpha;
-        b0_ = half * half / a0;
-        b1_ = (op_ == Math::LowPass ? 2 : -2) * b0_;
-        b2_ = b0_; a1_ = -2 * cw / a0; a2_ = (1 - alpha) / a0;
-        warmup_ = uint32_t(std::min(262144.0, std::ceil(8 * fs / (2 * Pi * fc)))); // Eight time constants.
-        break;
+    case Math::LowPass: case Math::HighPass: case Math::Notch50: case Math::Notch60: {
+        static constexpr FilterKind kinds[] = {FilterKind::LowPass, FilterKind::HighPass, FilterKind::Notch50, FilterKind::Notch60};
+        filter_ = Filter();
+        filter_.kind = kinds[unsigned(op_) - unsigned(Math::LowPass)];
+        filter_.input = input_;
+        filter_.hz = MathFilter::CutoffsHz[std::min<unsigned>(options_.mathCutoff(), MathFilter::CutoffCount - 1)];
+        filter_.first = first_; filter_.last = last_;
+        issue_ = design(filter_, fs);
+        if (issue_ != MathIssue::None) { enabled_[2] = false; return false; }
+        return true;
     }
-    case Math::Notch50: case Math::Notch60: return prepareNotch(fs);
     case Math::Average:
         window_ = MathFilter::Points[std::min<unsigned>(options_.mathPoints(), MathFilter::PointsCount - 1)];
         break;
@@ -155,22 +165,40 @@ bool Source::prepareMath(uint32_t first, uint32_t last, double columnSamples, do
     }
     return true;
 }
-bool Source::prepareNotch(double fs) {
-    const double f0 = op_ == Math::Notch50 ? 50 : 60;
-    omega_ = 2 * Pi * f0 / fs;
-    if (last_ - first_ < fs / f0) { enabled_[2] = false; issue_ = MathIssue::Period; return false; }
+MathIssue Source::design(Filter &f, double fs) {
+    if (f.kind == FilterKind::Notch50 || f.kind == FilterKind::Notch60) return fitNotch(f, fs);
+    // Second-order Butterworth (bilinear transform).
+    const double fc = f.hz;
+    if (!(fc < 0.5 * fs)) return MathIssue::Cutoff;
+    const bool low = f.kind == FilterKind::LowPass;
+    const double w = 2 * Pi * fc / fs, cw = std::cos(w), alpha = std::sin(w) / (2 * 0.70710678118654752);
+    // Half angles retain precision at both ends of the cutoff range.
+    const double half = low ? std::sin(w / 2) : std::cos(w / 2);
+    const double a0 = 1 + alpha;
+    f.b0 = half * half / a0;
+    f.b1 = (low ? 2 : -2) * f.b0;
+    f.b2 = f.b0; f.a1 = -2 * cw / a0; f.a2 = (1 - alpha) / a0;
+    f.warmup = uint32_t(std::min(262144.0, std::ceil(8 * fs / (2 * Pi * fc)))); // Eight time constants.
+    return MathIssue::None;
+}
+MathIssue Source::fitNotch(Filter &f, double fs) {
+    const double f0 = f.kind == FilterKind::Notch50 ? 50 : 60;
+    const uint32_t first = f.first, last = f.last;
+    auto &hum = f.hum;
+    f.omega = 2 * Pi * f0 / fs;
+    if (last - first < fs / f0) return MathIssue::Period;
     // Keep the harmonics clear of Nyquist. Fit every sample so that a high-frequency input
     // cannot alias to the mains frequency on long records.
     unsigned orders = 0;
     while (orders < 3 && (orders + 1) * f0 < 0.45 * fs) ++orders;
-    if (!orders) { enabled_[2] = false; issue_ = MathIssue::Cutoff; return false; }
+    if (!orders) return MathIssue::Cutoff;
     const unsigned n = 1 + 2 * orders;
     double a[NotchTerms][NotchTerms]{}, b[NotchTerms]{};
     // At the centre of the interval the sine and cosine columns are orthogonal. Compute the
     // remaining inner products once from finite cosine sums instead of a matrix per sample.
-    double sums[NotchTerms]{double(last_ - first_)};
+    double sums[NotchTerms]{double(last - first)};
     for (unsigned k = 1; k <= 2 * orders; ++k) {
-        const double half = k * omega_ / 2;
+        const double half = k * f.omega / 2;
         sums[k] = std::sin(half * sums[0]) / std::sin(half);
     }
     a[0][0] = sums[0];
@@ -185,52 +213,105 @@ bool Source::prepareNotch(double fs) {
     // Use differences for the Goertzel recurrence. 4 sin²(w/2) retains precision even
     // when the window contains just one cycle across hundreds of thousands of samples.
     for (unsigned k = 0; k < 3; ++k) {
-        const double half = std::sin((k + 1) * omega_ / 2);
-        hum_[k] = {4 * half * half};
+        const double half = std::sin((k + 1) * f.omega / 2);
+        hum[k] = {4 * half * half};
     }
     double dc = 0;
     const auto accumulate = [&](int32_t code) {
         const double x = code;
         dc += x;
-        hum_[0].advance(x);
-        hum_[1].advance(x);
-        hum_[2].advance(x);
+        hum[0].advance(x);
+        hum[1].advance(x);
+        hum[2].advance(x);
     };
     if (layout_ == scope::Layout::InterleavedCh1) {
         // The ordinary cursor would discard the fractional interleave correction.
-        for (uint32_t i = first_; i < last_; ++i) accumulate(rawQ8(i, input_));
+        for (uint32_t i = first; i < last; ++i) accumulate(rawQ8(i, f.input));
     } else {
-        auto cursor = frame_.cursor(scope::Channel(input_), first_);
-        cursor.run(last_ - first_, [&](int16_t code) { accumulate(code * 256 - zeroQ8_[input_]); });
+        auto cursor = frame_.cursor(scope::Channel(f.input), first);
+        cursor.run(last - first, [&](int16_t code) { accumulate(code * 256 - zeroQ8_[f.input]); });
     }
     b[0] = dc;
     for (unsigned k = 0; k < orders; ++k) {
         // The final resonator state references the last sample. Rotate it to the same
         // centre as the normal matrix, keeping the sign of the sine column.
-        const auto &h = hum_[k];
+        const auto &h = hum[k];
         const double previous = h.value - h.delta;
         const double real = h.delta + 0.5 * h.factor * previous;
-        const double imag = std::sin((k + 1) * omega_) * previous;
-        const double angle = (k + 1) * notchAngle(last_ - 1);
+        const double imag = std::sin((k + 1) * f.omega) * previous;
+        const double angle = (k + 1) * f.angle(last - 1);
         const double c = std::cos(angle), s = std::sin(angle);
         b[2 * k + 1] = s * real - c * imag;
         b[2 * k + 2] = c * real + s * imag;
     }
-    if (!solve(a, b, n)) { enabled_[2] = false; issue_ = MathIssue::Period; return false; }
+    if (!solve(a, b, n)) return MathIssue::Period;
     for (unsigned k = 0; k < orders; ++k) {
-        hum_[k].sine = b[2 * k + 1];
-        hum_[k].cosine = b[2 * k + 2];
+        hum[k].sine = b[2 * k + 1];
+        hum[k].cosine = b[2 * k + 2];
     }
-    return true;
+    return MathIssue::None;
 }
-void Source::seedNotch(uint32_t index) {
+void Source::seedNotch(Filter &f, uint32_t index) {
     for (unsigned k = 0; k < 3; ++k) {
-        auto &h = hum_[k];
+        auto &h = f.hum[k];
         const auto signal = [&](double a) { return h.sine * std::sin(a) + h.cosine * std::cos(a); };
-        const double angle = (k + 1) * notchAngle(index);
+        const double angle = (k + 1) * f.angle(index);
         h.value = signal(angle);
-        h.delta = h.value - signal(angle - (k + 1) * omega_);
+        h.delta = h.value - signal(angle - (k + 1) * f.omega);
     }
+}
+// The filter's state at `start`: a biquad settled on the input a warm-up earlier (`start` moves back to it),
+// the notch's resonators on its fitted sinusoids.
+void Source::settle(Filter &f, uint32_t &start) {
+    if (f.kind == FilterKind::Notch50 || f.kind == FilterKind::Notch60) { seedNotch(f, start); return; }
+    start = start > f.warmup ? start - f.warmup : 0;
+    const double x = rawQ8(start, f.input);
+    f.x1 = f.x2 = x; f.y1 = f.y2 = f.kind == FilterKind::LowPass ? x : 0; // Settled on the first point.
+}
+double Source::stepFilter(Filter &f, uint32_t n) {
+    if (f.kind == FilterKind::Notch50 || f.kind == FilterKind::Notch60) {
+        if (!(n & 4095)) seedNotch(f, n); // Bound round-off across long runs.
+        const double y = rawQ8(n, f.input) - (f.hum[0].value + f.hum[1].value + f.hum[2].value);
+        for (auto &h : f.hum) h.advance(0);
+        return y;
+    }
+    const double x = rawQ8(n, f.input);
+    const double y = f.b0 * x + f.b1 * f.x1 + f.b2 * f.x2 - f.a1 * f.y1 - f.a2 * f.y2;
+    f.x2 = f.x1; f.x1 = x; f.y2 = f.y1; f.y1 = y;
+    return y;
+}
+void Source::prepareFilters(uint32_t first, uint32_t last) {
+    const double fs = frame_.metadata().samplesPerSecond.value();
+    for (unsigned c = 0; c < 2; ++c) {
+        filtered_[c] = false;
+        filterIssue_[c] = MathIssue::None;
+        if (!wanted_[c]) continue;
+        auto &state = channels_[c];
+        auto &f = state.filter;
+        f.first = std::min(first, count_); f.last = std::min(std::max(last, f.first + 1), count_);
+        state.started = false;
+        filterIssue_[c] = !(fs > 0) || count_ < 2 ? MathIssue::Inputs : design(f, fs);
+        filtered_[c] = filterIssue_[c] == MathIssue::None;
+    }
+}
+int32_t Source::filteredQ8(uint32_t index, unsigned c) {
+    auto &state = channels_[c & 1];
+    auto &kept = state.kept;
+    if (!(state.started && index < state.next && state.next - index <= Kept)) {
+        // Behind, or far ahead: start again a few points back (the biquad a warm-up before them).
+        if (!state.started || index < state.next || index - state.next > 65536) {
+            uint32_t start = index - std::min<uint32_t>(index, Kept - 1);
+            settle(state.filter, start);
+            state.next = start;
+            state.started = true;
+        }
+        while (state.next <= index) {
+            const double y = stepFilter(state.filter, state.next) + zeroQ8_[c & 1];
+            kept[state.next % Kept] = int32_t(std::clamp(y, -32768.0, 32767.0) + (y < 0 ? -0.5 : 0.5));
+            ++state.next;
+        }
+    }
+    return kept[index % Kept];
 }
 // The state again from Kept - 1 points before `index`, so every output kept_ holds afterwards is valid
 // (interpolation reads a few points back).
@@ -253,13 +334,7 @@ void Source::restart(uint32_t index) {
         next_ = start + 1; started_ = true;
         return;
     }
-    case Math::LowPass: case Math::HighPass: {
-        start = start > warmup_ ? start - warmup_ : 0;
-        const double x = rawQ8(start, input_);
-        x1_ = x2_ = x; y1_ = y2_ = op_ == Math::LowPass ? x : 0; // Settled on the first point.
-        break;
-    }
-    case Math::Notch50: case Math::Notch60: seedNotch(start); break;
+    case Math::LowPass: case Math::HighPass: case Math::Notch50: case Math::Notch60: settle(filter_, start); break;
     case Math::Average: {
         sum_ = 0;
         const int64_t from = int64_t(start) - window_ / 2;
@@ -275,18 +350,7 @@ int32_t Source::step(uint32_t n) {
     double y = 0;
     switch (op_) {
     case Math::Integral: { const double x = rawQ8(n, input_); sum_ += (x1_ + x) / 2; x1_ = x; y = sum_ * scale_; break; }
-    case Math::LowPass: case Math::HighPass: {
-        const double x = rawQ8(n, input_);
-        y = b0_ * x + b1_ * x1_ + b2_ * x2_ - a1_ * y1_ - a2_ * y2_;
-        x2_ = x1_; x1_ = x; y2_ = y1_; y1_ = y;
-        break;
-    }
-    case Math::Notch50: case Math::Notch60: {
-        if (!(n & 4095)) seedNotch(n); // Bound round-off across long runs.
-        y = rawQ8(n, input_) - (hum_[0].value + hum_[1].value + hum_[2].value);
-        for (auto &h : hum_) h.advance(0);
-        break;
-    }
+    case Math::LowPass: case Math::HighPass: case Math::Notch50: case Math::Notch60: y = stepFilter(filter_, n); break;
     case Math::Average: {
         y = sum_ / window_;
         const int64_t out = int64_t(n) - window_ / 2, in = out + window_;
@@ -368,6 +432,7 @@ bool Source::sample(uint32_t index, int32_t (&v)[3]) {
         if (!frame_.interleavedQ8(index, v[0])) return false;
         ++statistics_.sourceReads;
         if (enabled_[2] && advanced_) v[2] = mathAt(index); // One-input MATH of CH1 (interpolated views).
+        if (filtered_[0]) v[0] = filteredQ8(index, 0);
         return true;
     }
     uint32_t position = uint32_t(origin_ + index);
@@ -389,7 +454,8 @@ bool Source::sample(uint32_t index, int32_t (&v)[3]) {
             v[c] = int32_t(raw) * 256;
             ++statistics_.sourceReads;
         }
-    if (enabled_[2]) v[2] = advanced_ ? mathAt(index) : combine(v[0], v[1]);
+    if (enabled_[2]) v[2] = advanced_ ? mathAt(index) : combine(v[0], v[1]); // MATH: of the unfiltered inputs.
+    for (unsigned c = 0; c < 2; ++c) if (filtered_[c]) v[c] = filteredQ8(index, c);
     return true;
 }
 } // namespace openosc::plot

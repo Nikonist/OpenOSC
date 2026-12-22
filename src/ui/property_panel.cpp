@@ -2,6 +2,7 @@
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/components/property_rows.hpp"
 #include "openosc/ui/scope/format.hpp"
+#include "openosc/ui/scope/channel_filter.hpp"
 #include "openosc/ui/components/menu_row.hpp"
 #include "openosc/ui/components/text_fit.hpp"
 #include "openosc/ui/fonts.hpp"
@@ -142,6 +143,54 @@ void ApplicationView::keyboard(ui::TextRef title, const char *target, const ui::
         ui::TextFit::apply(action, ui::TextFit::choose(ui::TextCandidates::of(names[i]),
                                                        ui::TextPolicy::faces(font(12), font(11), true), widths[i] - 4, 16));
     }
+}
+void ApplicationView::cutoffKeypad(const char *title, const ui::CutoffKeypad &keys) {
+    using K = ui::CutoffKeypad;
+    menuFrame(title, true);
+    auto frame = [this](int x, int y, int w, int h, uint32_t color, int border) {
+        auto *box = lv_obj_create(menu_);
+        lv_obj_remove_style_all(box);
+        lv_obj_set_pos(box, x, y);
+        lv_obj_set_size(box, w, h);
+        lv_obj_set_style_border_width(box, border, 0);
+        lv_obj_set_style_border_color(box, lv_color_hex(color), 0);
+    };
+    // The field: the number with its cursor and unit, the range on its right.
+    constexpr int Left = 10, Width = 284, FieldTop = 28, FieldHeight = 32;
+    frame(Left, FieldTop, Width, FieldHeight, menuPalette_.frame, 1);
+    char shown[K::Capacity + 16], range[40], low[16], high[16];
+    std::snprintf(shown, sizeof shown, "%s_ %s", keys.text(), K::unitName(keys.unit()));
+    auto *field = label(menu_, shown, Left + 6, FieldTop + 1);
+    lv_obj_set_size(field, 170, 30);
+    lv_obj_set_style_text_font(field, font(24), 0);
+    lv_obj_set_style_text_color(field, lv_color_hex(keys.valid() ? menuPalette_.text : menuPalette_.secondary), 0);
+    plot::formatCutoff(K::MinimumHz, low, sizeof low);
+    plot::formatCutoff(K::MaximumHz, high, sizeof high);
+    std::snprintf(range, sizeof range, "%s .. %s", low, high);
+    auto *limits = label(menu_, range, Left + 176, FieldTop + 9);
+    lv_obj_set_size(limits, Width - 182, 16);
+    lv_obj_set_style_text_font(limits, font(12), 0);
+    lv_obj_set_style_text_align(limits, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_set_style_text_color(limits, lv_color_hex(menuPalette_.secondary), 0);
+    // The keys: three columns of digits, the units and Enter on the right.
+    constexpr int Top = 66, Pitch = 28, Height = 26, Gap = 2;
+    static constexpr int widths[K::Columns] = {62, 62, 62, 92};
+    for (unsigned row = 0; row < K::Rows; ++row)
+        for (unsigned column = 0, x = Left; column < K::Columns; x += unsigned(widths[column++] + Gap)) {
+            const auto key = K::key(row, column);
+            const bool selected = keys.row() == row && keys.column() == column;
+            const bool unit = key >= K::UnitHz && key <= K::UnitMHz;
+            const bool chosen = unit && K::Unit(key - K::UnitHz) == keys.unit();
+            const int y = Top + int(row) * Pitch;
+            frame(int(x), y, widths[column], Height, selected ? menuPalette_.accent : menuPalette_.frame, selected ? 2 : 1);
+            auto *name = label(menu_, "", int(x) + 2, y + 4);
+            lv_obj_set_size(name, widths[column] - 4, Height - 6);
+            lv_obj_set_style_text_align(name, LV_TEXT_ALIGN_CENTER, 0);
+            if (chosen || key == K::Enter) lv_obj_set_style_text_color(name, lv_color_hex(menuPalette_.accent), 0);
+            const ui::TextRef text = key == K::Enter ? ui::TextRef(TextId::KeypadEnter) : ui::TextRef(K::label(key));
+            ui::TextFit::apply(name, ui::TextFit::choose(ui::TextCandidates::of(text), ui::TextPolicy::faces(font(14), font(12), true),
+                                                         widths[column] - 4, Height - 6));
+        }
 }
 void ApplicationView::frequencyEditor(const ui::FrequencyEditor &editor) {
     menuFrame(editor.samples() ? TextId::SampleRateTitle : TextId::FrequencyTitle, true);

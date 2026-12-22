@@ -56,6 +56,7 @@ private:
     void recordEdges(const RecordGaps &gaps);     // Their dashed edges, over the grid.
     void recordGapLabels(const RecordGaps &gaps);
     void traces();
+    void filterTags(bool averaging); // Channel > Filter over the bottom left (traces.cpp).
     void glow(unsigned channel);
     void density(unsigned channel); // A graded channel's density plane, from its own palette (GitHub #85).
     bool densityShown(unsigned channel) const; // Graded with levels to draw: no trace, no glow over it.

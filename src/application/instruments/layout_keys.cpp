@@ -14,9 +14,11 @@ const Theme &ApplicationController::activeTheme() const {
 }
 void ApplicationController::buildView(const plot::Options *plot) {
     releaseKeptTrend(); // The GUI heap whole for the new view.
+    const auto filters = view_.waveform().filters(); // A rebuild keeps them, as it keeps `plot`.
     view_.build(activeTheme());
-    const auto &savedPlot = prefs_.theme == Preferences::ThemeMode::BuiltinDefaults ? Theme::builtin().plot : themes_.theme().plot;
-    view_.waveform().configure(plot ? *plot : savedPlot);
+    const auto &saved = prefs_.theme == Preferences::ThemeMode::BuiltinDefaults ? Theme::builtin() : themes_.theme();
+    view_.waveform().configure(plot ? *plot : saved.plot);
+    view_.waveform().filters(plot ? filters : saved.filters);
     applyLooks();
     dataRefresh_ = counterStale_ = true;
 }

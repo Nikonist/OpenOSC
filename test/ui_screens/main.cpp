@@ -29,6 +29,8 @@
 #include "openosc/ui/editors/meter_voltage_warning_properties.hpp"
 #include "openosc/ui/editors/property_navigator.hpp"
 #include "openosc/ui/editors/trigger_editor.hpp"
+#include "openosc/ui/editors/scope_editor.hpp"
+#include "openosc/ui/editors/cutoff_keypad.hpp"
 #include "openosc/ui/screens/meter_screen.hpp"
 #include "openosc/ui/scope/controls.hpp"
 #include "openosc/ui/scope/display_properties.hpp"
@@ -1347,6 +1349,58 @@ int main(int argc, char **argv) {
             if (mathControls.count() != 3 || mathControls.row(1) != plot::Controls::MathInput) return 1;
             mathControls.options.math = plot::Math::Multiply;
             if (mathControls.count() != 2 || mathControls.row(1) != plot::Controls::MathCoupling) return 1;
+            // Channel > Filter: CH1's own low-pass over the same record and its tag, a cutoff it cannot take,
+            // the Channel menu's Filter and Cutoff rows and the cutoff keypad.
+            const auto filterShot = [&](const char *screen, plot::FilterKind kind, double hz) {
+                fresh();
+                begin(screen);
+                view.measurement(state);
+                auto shown = view.waveform().options();
+                shown.mode = plot::Mode::Time;
+                shown.math = plot::Math::Off;
+                view.waveform().configure(shown);
+                plot::ChannelFilters filters;
+                filters.channels[0].kind(kind);
+                filters.channels[0].cutoffHz(hz);
+                view.waveform().filters(filters);
+                view.scopeContext(0, plot::Focus::Scale, false, true);
+                view.capture(scope::FrameView(m, lane, Samples), true, 0, DataStatus::Ok);
+                shot(display);
+            };
+            filterShot("scope-channel-filter", plot::FilterKind::LowPass, 5000);
+            if (!view.waveform().model().filters().channels[0].on() || view.waveform().model().filterIssue(0) != plot::MathIssue::None) return 1;
+            filterShot("scope-channel-filter-cutoff", plot::FilterKind::HighPass, 2e6);
+            if (view.waveform().model().filterIssue(0) != plot::MathIssue::Cutoff) return 1;
+            plot::Controls filterControls;
+            filterControls.filters = view.waveform().filters();
+            const ui::DisplayProperties displayList(filterControls);
+            const unsigned detailsRow = unsigned(ui::DisplayProperties::Entry::FilterDetails);
+            if (displayList.row(detailsRow) != plot::Controls::FilterDetails || displayList.option(detailsRow) != 1) return 1;
+            filterControls.adjust(plot::Controls::FilterDetails, 1, true);
+            if (filterControls.filters.details() || !filterControls.filters.sameFiltering(view.waveform().filters())) return 1;
+            begin("scope-channel-filter-no-details"); // Show filter details off: no tag.
+            view.waveform().filters(filterControls.filters);
+            shot(display);
+            panel("display-filter-details", displayList);
+            view.waveform().filters({});
+            ui::ChannelEditor channelEditor;
+            channelEditor.begin(ScopeRequest{}, view.waveform().options(), 0);
+            plot::ChannelFilters lowPass;
+            lowPass.channels[0].kind(plot::FilterKind::LowPass);
+            lowPass.channels[0].cutoffHz(12500);
+            channelEditor.filters(lowPass);
+            const ui::ChannelMenu channelMenu(channelEditor, ui::ChannelMenu::Page::Root);
+            if (channelMenu.count() != 11 || channelMenu.map(7) != ui::ChannelEditor::Filter || channelMenu.map(8) != ui::ChannelEditor::Cutoff) return 1;
+            panel("channel-filter", channelMenu);
+            channelEditor.filters({});
+            if (channelMenu.count() != 10 || channelMenu.map(8) != ui::ChannelMenu::TracePage) return 1;
+            ui::CutoffKeypad keypad;
+            keypad.begin(12500);
+            begin("channel-filter-keypad");
+            char keypadTitle[64];
+            i18n::format<TextId::ChannelFilterCutoffTitle>(keypadTitle, sizeof keypadTitle, i18n::Integer(1));
+            view.cutoffKeypad(keypadTitle, keypad);
+            shot(display);
         }
         // Waveform clone: one period of the eye's UART record made a waveform (its preview, points and rate),
         // and a part that is refused (no whole period at this span).

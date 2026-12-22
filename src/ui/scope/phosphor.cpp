@@ -178,7 +178,8 @@ unsigned Model::phosphorMask() const {
     unsigned mask = 0;
     for (unsigned c = 0; c < 2; ++c) {
         const auto &channel = options_.channels[c];
-        if (p.phosphor(c) && channel.visible && metadata_.channels[c].enabled &&
+        // A filtered channel draws its trace (Channel > Filter): Phosphor counts the record's codes.
+        if (p.phosphor(c) && channel.visible && metadata_.channels[c].enabled && !filters_.channels[c].on() &&
             (channel.fixedPhosphor() || p.hasPixels(c) || dirty_ || held_))
             mask |= 1U << c;
     }

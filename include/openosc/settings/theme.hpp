@@ -3,6 +3,7 @@
 #include <cstdint>
 #include "openosc/instrument/mode.hpp"
 #include "openosc/ui/scope/options.hpp"
+#include "openosc/ui/scope/channel_filter.hpp"
 
 namespace openosc {
 enum class ElementId : uint8_t { Status, Waveform, Measurements, Reading, Unit, Icon, Parameters, Details, Preview, Count };
@@ -24,6 +25,8 @@ struct ElementStyle {
 };
 struct Theme {
     LayoutPreset layout = LayoutPreset::Cards;
+    // In the padding before `plot`: SRAM4 holds three themes and has no byte to spare (Theme keeps its size).
+    plot::ChannelFilters filters;
     plot::Options plot;
     uint32_t background = 0x0b1120, foreground = 0xe2e8f0, accent = 0x38bdf8;
     uint32_t grid = 0x243449, channel1 = 0xfacc15, channel2 = 0x38bdf8;
@@ -35,6 +38,8 @@ struct Theme {
     static Theme defaults(LayoutPreset layout = LayoutPreset::Cards);
     static const Theme &builtin();
 };
+static_assert(offsetof(Theme, plot) == alignof(plot::Options) && alignof(plot::Options) >= 1 + sizeof(plot::ChannelFilters),
+              "Channel filters must stay in Theme's padding");
 class ThemeParser {
 public:
     static constexpr size_t MaxBytes = 10240;

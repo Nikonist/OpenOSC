@@ -5115,6 +5115,19 @@
         "plot_math_period": {
             "full": "MATH: یک دوره برق روی صفحه لازم است",
             "short": "MATH: زمان بیشتر"
+        },
+        "channel_filter": "فیلتر (فقط منحنی)",
+        "controls_filter_details": "نمایش جزئیات فیلتر",
+        "channel_filter_cutoff_title": "CH{channel} فرکانس قطع",
+        "channel_filter_range": "فرکانس قطع: 10 هرتز تا 50 مگاهرتز",
+        "keypad_enter": "تأیید",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} فیلتر: فرکانس قطع خیلی بالا",
+            "short": "CH{channel} فیلتر: قطع بالا"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} حذف: یک دوره برق روی صفحه لازم است",
+            "short": "CH{channel} حذف: زمان بیشتر"
         }
     }
 }

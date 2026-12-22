@@ -1813,6 +1813,19 @@
         "plot_math_period": {
             "full": "MATH: 화면에 전원 한 주기 필요",
             "short": "MATH: 시간/div 늘리기"
+        },
+        "channel_filter": "필터 (트레이스만)",
+        "controls_filter_details": "필터 정보 표시",
+        "channel_filter_cutoff_title": "CH{channel} 차단 주파수",
+        "channel_filter_range": "차단 주파수: 10 Hz ~ 50 MHz",
+        "keypad_enter": "입력",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} 필터: 차단 주파수가 샘플링의 절반 이상",
+            "short": "CH{channel} 필터: 차단 너무 높음"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} 노치: 화면에 전원 한 주기 필요",
+            "short": "CH{channel} 노치: 시간/div 늘리기"
         }
     }
 }

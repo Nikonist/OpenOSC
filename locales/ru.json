@@ -2082,6 +2082,19 @@
         "plot_math_period": {
             "full": "MATH: нужен период сети на экране",
             "short": "MATH: увеличьте время/дел"
+        },
+        "channel_filter": "Фильтр (только луч)",
+        "controls_filter_details": "Показывать фильтр",
+        "channel_filter_cutoff_title": "CH{channel} частота среза",
+        "channel_filter_range": "Срез: от 10 Гц до 50 МГц",
+        "keypad_enter": "Ввод",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} фильтр: срез выше fs/2",
+            "short": "CH{channel} фильтр: срез высок"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} режект.: нужен период сети на экране",
+            "short": "CH{channel} режект.: увеличьте время/дел"
         }
     }
 }

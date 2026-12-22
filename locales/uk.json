@@ -2131,6 +2131,19 @@
         "plot_math_period": {
             "full": "MATH: потрібен період мережі на екрані",
             "short": "MATH: збільште час/под"
+        },
+        "channel_filter": "Фільтр (лише промінь)",
+        "controls_filter_details": "Показувати фільтр",
+        "channel_filter_cutoff_title": "CH{channel} частота зрізу",
+        "channel_filter_range": "Зріз: від 10 Гц до 50 МГц",
+        "keypad_enter": "Ввід",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} фільтр: зріз вище fs/2",
+            "short": "CH{channel} фільтр: зріз високий"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} режект.: потрібен період мережі на екрані",
+            "short": "CH{channel} режект.: збільште час/под"
         }
     }
 }

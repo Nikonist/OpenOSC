@@ -1891,6 +1891,19 @@
         "plot_math_period": {
             "full": "MATH: serve un periodo di rete a schermo",
             "short": "MATH: aumenta tempo/div"
+        },
+        "channel_filter": "Filtro (solo traccia)",
+        "controls_filter_details": "Mostra dettagli filtro",
+        "channel_filter_cutoff_title": "CH{channel} frequenza di taglio",
+        "channel_filter_range": "Taglio: da 10 Hz a 50 MHz",
+        "keypad_enter": "Invio",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} filtro: taglio oltre metà campionamento",
+            "short": "CH{channel} filtro: taglio troppo alto"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} notch: serve un periodo di rete a schermo",
+            "short": "CH{channel} notch: aumenta tempo/div"
         }
     }
 }

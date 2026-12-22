@@ -1969,6 +1969,19 @@
         "plot_math_period": {
             "full": "MATH: potrzebny okres sieci na ekranie",
             "short": "MATH: zwiększ czas/dz"
+        },
+        "channel_filter": "Filtr (tylko przebieg)",
+        "controls_filter_details": "Pokaż szczegóły filtra",
+        "channel_filter_cutoff_title": "CH{channel} częstotliwość odcięcia",
+        "channel_filter_range": "Odcięcie: od 10 Hz do 50 MHz",
+        "keypad_enter": "Zatwierdź",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} filtr: odcięcie powyżej połowy próbkowania",
+            "short": "CH{channel} filtr: odcięcie za wysoko"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} notch: potrzebny okres sieci na ekranie",
+            "short": "CH{channel} notch: zwiększ czas/dz"
         }
     }
 }

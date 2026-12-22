@@ -10,6 +10,7 @@
 namespace openosc {
 void ApplicationController::openPanel(Panel panel, const ui::PropertyList &list, unsigned row) {
     panel_ = panel;
+    cutoffKeypadOpen_ = false;
     navigator_.reset(row);
     view_.properties(list, navigator_);
 }

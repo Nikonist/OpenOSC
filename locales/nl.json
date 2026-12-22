@@ -1930,6 +1930,19 @@
         "plot_math_period": {
             "full": "MATH: één netperiode op scherm nodig",
             "short": "MATH: verhoog tijd/div"
+        },
+        "channel_filter": "Filter (alleen spoor)",
+        "controls_filter_details": "Filterdetails tonen",
+        "channel_filter_cutoff_title": "CH{channel} kantelfrequentie",
+        "channel_filter_range": "Kantelfrequentie: 10 Hz tot 50 MHz",
+        "keypad_enter": "Invoeren",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} filter: kantel boven halve samplefrequentie",
+            "short": "CH{channel} filter: kantel te hoog"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} notch: één netperiode op scherm nodig",
+            "short": "CH{channel} notch: verhoog tijd/div"
         }
     }
 }

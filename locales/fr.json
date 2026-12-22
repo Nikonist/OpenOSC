@@ -2046,6 +2046,19 @@
         "plot_math_period": {
             "full": "MATH : une période secteur à l'écran requise",
             "short": "MATH : augmentez temps/div"
+        },
+        "channel_filter": "Filtre (trace seule)",
+        "controls_filter_details": "Afficher les détails du filtre",
+        "channel_filter_cutoff_title": "CH{channel} fréquence de coupure",
+        "channel_filter_range": "Coupure : de 10 Hz à 50 MHz",
+        "keypad_enter": "Valider",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} filtre : coupure au-delà de fe/2",
+            "short": "CH{channel} filtre : coupure trop haute"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} réjection : une période secteur à l'écran requise",
+            "short": "CH{channel} réjection : augmentez temps/div"
         }
     }
 }

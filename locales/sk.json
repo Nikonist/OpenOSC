@@ -2084,6 +2084,19 @@
         "plot_math_period": {
             "full": "MATH: treba periódu siete na obrazovke",
             "short": "MATH: zväčšite čas/dielik"
+        },
+        "channel_filter": "Filter (len priebeh)",
+        "controls_filter_details": "Zobraziť detaily filtra",
+        "channel_filter_cutoff_title": "CH{channel} medzná frekvencia",
+        "channel_filter_range": "Medzná: 10 Hz až 50 MHz",
+        "keypad_enter": "Potvrdiť",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} filter: medzná nad polovicou vzorkovania",
+            "short": "CH{channel} filter: medzná príliš vysoko"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} notch: treba periódu siete na obrazovke",
+            "short": "CH{channel} notch: zväčšite čas/dielik"
         }
     }
 }

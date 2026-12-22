@@ -1999,6 +1999,19 @@
         "plot_math_period": {
             "full": "MATH: eine Netzperiode auf dem Schirm nötig",
             "short": "MATH: Zeit/Div vergrößern"
+        },
+        "channel_filter": "Filter (nur Kurve)",
+        "controls_filter_details": "Filterdetails anzeigen",
+        "channel_filter_cutoff_title": "CH{channel} Grenzfrequenz",
+        "channel_filter_range": "Grenzfrequenz: 10 Hz bis 50 MHz",
+        "keypad_enter": "Eingabe",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} Filter: Grenzfrequenz über halber Abtastrate",
+            "short": "CH{channel} Filter: Grenzfrequenz zu hoch"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} Kerbfilter: eine Netzperiode auf dem Schirm nötig",
+            "short": "CH{channel} Kerbfilter: Zeit/Div vergrößern"
         }
     }
 }

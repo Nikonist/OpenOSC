@@ -496,7 +496,7 @@ bool ApplicationController::SettingsStore::saveTheme() {
     auto options = a_.view_.waveform().options();
     // HOLD inspection belongs to the retained record. Persist the view that RUN will restore.
     if (a_.heldViewActive_) options.restoreHeldView(a_.heldView_);
-    const bool saved = a_.themes_.savePlot(options);
+    const bool saved = a_.themes_.savePlot(options, a_.view_.waveform().filters());
     // After a restore, start using saved plot options once an edit was written.
     if (saved && a_.prefs_.theme == Preferences::ThemeMode::BuiltinDefaults)
         a_.prefs_.theme = Preferences::ThemeMode::Builtin;

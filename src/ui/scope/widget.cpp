@@ -76,6 +76,9 @@ bool WaveformWidget::configure(const plot::Options &options) {
         lv_obj_invalidate(object_);
     return true;
 }
+void WaveformWidget::filters(const plot::ChannelFilters &filters) {
+    if (model_.filters(filters) && object_) lv_obj_invalidate(object_);
+}
 void WaveformWidget::clear() {
     model_.clear();
     if (object_)

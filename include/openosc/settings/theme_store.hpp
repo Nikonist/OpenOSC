@@ -11,7 +11,7 @@ public:
     // Built-in appearance still uses the saved plot settings. Read the theme without touching files
     // or its visual resources. Repair, if needed, before the next explicit plot save.
     void loadBuiltin() { load(false, false); }
-    bool savePlot(const plot::Options& options);
+    bool savePlot(const plot::Options& options, const plot::ChannelFilters& filters);
     const Theme& theme() const { return theme_; }
     // The last failure in the language in force when it is read (nullptr: none): a message kept on
     // screen follows a language switch.

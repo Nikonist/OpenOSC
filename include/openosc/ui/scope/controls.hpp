@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/ui/scope/options.hpp"
+#include "openosc/ui/scope/channel_filter.hpp"
 #include "openosc/ui/scope/channel_view.hpp"
 #include "openosc/ui/editors/property_list.hpp"
 #include <cstddef>
@@ -56,6 +57,7 @@ public:
         FftThd,
         ResetPan,        // Zoom & pan: the horizontal shift back to the trigger reference (Analyze > Position & reset too).
         GeneratorDetails,
+        FilterDetails,   // Channel > Filter's tags on the plot (ChannelFilters::details, kept with them).
         PairedCursors,
         TriggerLines,
         DelayReadout,
@@ -91,6 +93,7 @@ public:
     static void adjustChannel(ChannelOptions &channel, unsigned row, int direction);
     static bool channelValue(const ChannelOptions &channel, unsigned row, char *output, size_t capacity);
     Options options;
+    ChannelFilters filters; // Show filter details: the view's filters, their tags shown or not.
     int32_t savedPanPpb = 0; // An edit's exact pan (DisplayProperties: the list is rebuilt per key).
     unsigned channel = 0;
     bool enabled[2] = {true, true};
