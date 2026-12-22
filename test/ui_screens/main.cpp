@@ -22,6 +22,7 @@
 #include "openosc/ui/editors/generator_editor.hpp"
 #include "openosc/ui/editors/meter_menu.hpp"
 #include "openosc/ui/editors/scope_actions.hpp"
+#include "openosc/ui/scope/display_properties.hpp"
 #include "openosc/ui/editors/meter_current_loop_properties.hpp"
 #include "openosc/ui/editors/meter_voltage_warning_properties.hpp"
 #include "openosc/ui/editors/property_navigator.hpp"
@@ -38,6 +39,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <random>
 
 using namespace openosc;
 
@@ -1234,6 +1236,64 @@ int main(int argc, char **argv) {
             eyeControls.options = view.waveform().options();
             eyeControls.open(plot::Controls::EyeClockSource);
             panel("display-eye", ui::DisplayProperties(eyeControls));
+        }
+        // Advanced MATH (docs/SCOPE_MATH.md): a noisy 1 kHz sine on CH1 cleaned by the low-pass; CH1 x CH2;
+        // units on the scale card, unavailable filters, and operation-specific rows.
+        {
+            static std::vector<uint16_t> noisy(Samples);
+            std::mt19937 rng(11);
+            std::normal_distribution<double> noise(0, 9);
+            for (unsigned i = 0; i < Samples; ++i) {
+                const double t = i / 1e6;
+                const int a = int(std::lround(std::clamp(45 * std::sin(2 * 3.14159265358979 * 1000 * t) + noise(rng), -128.0, 127.0)));
+                const int b = int(std::lround(std::clamp(30 * std::sin(2 * 3.14159265358979 * 2000 * t), -128.0, 127.0)));
+                noisy[i] = uint16_t(uint8_t(int8_t(a)) | uint16_t(uint8_t(int8_t(b))) << 8);
+            }
+            auto m = metadata;
+            m.samplesPerSecond = {1000000, 1};
+            m.layout = scope::Layout::Linear;
+            const uint16_t *lane[4] = {noisy.data()};
+            const auto mathShot = [&](const char *screen, plot::Math op, unsigned cutoff) {
+                fresh();
+                begin(screen);
+                view.measurement(state);
+                auto shown = view.waveform().options();
+                shown.mode = plot::Mode::Time;
+                shown.math = op;
+                shown.mathInput = 0;
+                shown.mathCutoff(cutoff);
+                view.waveform().configure(shown);
+                view.scopeContext(0, plot::Focus::Scale, false, true);
+                view.capture(scope::FrameView(m, lane, Samples), true, 0, DataStatus::Ok);
+                shot(display);
+            };
+            mathShot("scope-math-lowpass", plot::Math::LowPass, 7);
+            mathShot("scope-math-multiply", plot::Math::Multiply, 7);
+            mathShot("scope-math-integral", plot::Math::Integral, 7);
+            mathShot("scope-math-derivative", plot::Math::Derivative, 7);
+            mathShot("scope-math-notch-short", plot::Math::Notch50, 7);
+            view.waveform().held(true);
+            begin("scope-math-notch-gen");
+            view.scopeGenerator(fftOutput, true);
+            shot(display);
+            if (!*view.waveform().note() || view.waveform().model().mathIssue() != plot::MathIssue::Period) return 1;
+            view.waveform().held(false);
+            mathShot("scope-math-cutoff", plot::Math::HighPass, plot::MathFilter::CutoffCount - 1);
+            view.scopeContext(0, plot::Focus::Scale);
+            plot::Controls mathControls;
+            mathControls.options = view.waveform().options();
+            mathControls.options.math = plot::Math::LowPass;
+            mathControls.open(plot::Controls::MathTrace);
+            if (mathControls.count() != 4 || mathControls.row(1) != plot::Controls::MathInput ||
+                mathControls.row(2) != plot::Controls::MathCutoff || mathControls.row(3) != plot::Controls::MathCoupling) return 1;
+            panel("display-math-lowpass", ui::DisplayProperties(mathControls));
+            mathControls.options.math = plot::Math::Average;
+            if (mathControls.count() != 4 || mathControls.row(2) != plot::Controls::MathPoints) return 1;
+            panel("display-math-average", ui::DisplayProperties(mathControls));
+            mathControls.options.math = plot::Math::Integral;
+            if (mathControls.count() != 3 || mathControls.row(1) != plot::Controls::MathInput) return 1;
+            mathControls.options.math = plot::Math::Multiply;
+            if (mathControls.count() != 2 || mathControls.row(1) != plot::Controls::MathCoupling) return 1;
         }
         // The decoder over the record: its table and strip, then its panel.
         fresh();

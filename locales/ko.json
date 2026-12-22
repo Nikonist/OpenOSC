@@ -1724,6 +1724,24 @@
         "eye_fast_edges": {
             "full": "에지가 샘플링보다 빠름: 시간/div 줄이기",
             "short": "에지가 샘플링보다 빠름"
+        },
+        "controls_math_input": "입력",
+        "controls_math_cutoff": "차단 주파수",
+        "controls_math_points": "점 수",
+        "controls_math_integral": "적분",
+        "controls_math_derivative": "미분",
+        "controls_math_low_pass": "저역 통과",
+        "controls_math_high_pass": "고역 통과",
+        "controls_math_notch50": "노치 50 Hz",
+        "controls_math_notch60": "노치 60 Hz",
+        "controls_math_average": "평균",
+        "plot_math_cutoff": {
+            "full": "MATH: 차단 주파수가 샘플링의 절반 이상",
+            "short": "MATH: 차단 너무 높음"
+        },
+        "plot_math_period": {
+            "full": "MATH: 화면에 전원 한 주기 필요",
+            "short": "MATH: 시간/div 늘리기"
         }
     }
 }

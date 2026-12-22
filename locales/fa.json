@@ -5022,6 +5022,24 @@
         "eye_fast_edges": {
             "full": "لبه‌ها سریع‌تر از نمونه‌برداری: time/div کمتر",
             "short": "لبه‌ها سریع‌تر از نمونه‌برداری"
+        },
+        "controls_math_input": "ورودی",
+        "controls_math_cutoff": "فرکانس قطع",
+        "controls_math_points": "نقاط",
+        "controls_math_integral": "انتگرال",
+        "controls_math_derivative": "مشتق",
+        "controls_math_low_pass": "پایین‌گذر",
+        "controls_math_high_pass": "بالاگذر",
+        "controls_math_notch50": "حذف 50 هرتز",
+        "controls_math_notch60": "حذف 60 هرتز",
+        "controls_math_average": "میانگین",
+        "plot_math_cutoff": {
+            "full": "MATH: فرکانس قطع خیلی بالا",
+            "short": "MATH: قطع بالا"
+        },
+        "plot_math_period": {
+            "full": "MATH: یک دوره برق روی صفحه لازم است",
+            "short": "MATH: زمان بیشتر"
         }
     }
 }

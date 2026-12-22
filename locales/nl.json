@@ -1841,6 +1841,24 @@
         "eye_fast_edges": {
             "full": "Flanken sneller dan de bemonstering: kortere tijd/div",
             "short": "Flanken te snel"
+        },
+        "controls_math_input": "Ingang",
+        "controls_math_cutoff": "Kantelfrequentie",
+        "controls_math_points": "Punten",
+        "controls_math_integral": "Integraal",
+        "controls_math_derivative": "Afgeleide",
+        "controls_math_low_pass": "Laagdoorlaat",
+        "controls_math_high_pass": "Hoogdoorlaat",
+        "controls_math_notch50": "Notch 50 Hz",
+        "controls_math_notch60": "Notch 60 Hz",
+        "controls_math_average": "Gemiddelde",
+        "plot_math_cutoff": {
+            "full": "MATH: kantel boven halve samplefrequentie",
+            "short": "MATH: kantel te hoog"
+        },
+        "plot_math_period": {
+            "full": "MATH: één netperiode op scherm nodig",
+            "short": "MATH: verhoog tijd/div"
         }
     }
 }

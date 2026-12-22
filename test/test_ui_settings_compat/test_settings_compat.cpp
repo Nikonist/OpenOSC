@@ -1,6 +1,7 @@
 // Round-trip extended settings while preserving values understood by older firmware.
 #include "openosc/measurement/dmm/function.hpp"
 #include "openosc/settings/preferences_json.hpp"
+#include "openosc/settings/plot_json.hpp"
 #include "openosc/settings/setting_paths.hpp"
 #include <cstdlib>
 #include <initializer_list>
@@ -184,6 +185,35 @@ void test_two_line_decoder_round_trip() {
     }
 }
 
+void test_math_settings_round_trip() {
+    StaticJsonDocument<16384> doc;
+    for (unsigned op = 0; op < unsigned(plot::Math::Count); ++op) {
+        plot::Options saved, loaded;
+        saved.math = plot::Math(op);
+        saved.mathInput = 1;
+        saved.mathCutoff(plot::MathFilter::CutoffCount - 1);
+        saved.mathPoints(plot::MathFilter::PointsCount - 1);
+        PlotJson::encode(doc.to<JsonObject>(), saved);
+        TEST_ASSERT_FALSE(doc.overflowed());
+        TEST_ASSERT_TRUE(PlotJson::parse(doc.as<JsonObjectConst>(), loaded));
+        TEST_ASSERT_TRUE(loaded.math == saved.math);
+        TEST_ASSERT_EQUAL_UINT(saved.mathInput, loaded.mathInput);
+        TEST_ASSERT_EQUAL_UINT(saved.mathFilter, loaded.mathFilter);
+    }
+    plot::Options loaded;
+    loaded.mathInput = 1;
+    loaded.mathFilter = 0;
+    doc.to<JsonObject>()["math"] = "subtract";
+    TEST_ASSERT_TRUE(PlotJson::parse(doc.as<JsonObjectConst>(), loaded));
+    TEST_ASSERT_TRUE(loaded.math == plot::Math::Subtract);
+    TEST_ASSERT_EQUAL_UINT(0, loaded.mathInput);
+    TEST_ASSERT_EQUAL_UINT(plot::MathFilter::DefaultPacked, loaded.mathFilter);
+    for (auto key : {"input", "cutoff_hz", "points"}) {
+        doc.to<JsonObject>().createNestedObject("math_filter")[key] = 3;
+        TEST_ASSERT_FALSE(PlotJson::parse(doc.as<JsonObjectConst>(), loaded));
+    }
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_unknown_base_function_is_rejected);
@@ -193,5 +223,6 @@ int main() {
     RUN_TEST(test_long_backlight_timeout_through_setting_paths);
     RUN_TEST(test_wrong_type_still_refuses_the_file);
     RUN_TEST(test_two_line_decoder_round_trip);
+    RUN_TEST(test_math_settings_round_trip);
     return UNITY_END();
 }

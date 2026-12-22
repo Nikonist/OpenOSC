@@ -2841,6 +2841,24 @@
         "eye_fast_edges": {
             "full": "Flancos más rápidos que el muestreo: menos tiempo/div",
             "short": "Flancos más rápidos que el muestreo"
+        },
+        "controls_math_input": "Entrada",
+        "controls_math_cutoff": "Corte",
+        "controls_math_points": "Puntos",
+        "controls_math_integral": "Integral",
+        "controls_math_derivative": "Derivada",
+        "controls_math_low_pass": "Paso bajo",
+        "controls_math_high_pass": "Paso alto",
+        "controls_math_notch50": "Rechazo 50 Hz",
+        "controls_math_notch60": "Rechazo 60 Hz",
+        "controls_math_average": "Promedio",
+        "plot_math_cutoff": {
+            "full": "MATH: corte sobre la mitad del muestreo",
+            "short": "MATH: corte muy alto"
+        },
+        "plot_math_period": {
+            "full": "MATH: necesita un periodo de red en pantalla",
+            "short": "MATH: aumente tiempo/div"
         }
     }
 }

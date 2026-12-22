@@ -1910,6 +1910,24 @@
         "eye_fast_edges": {
             "full": "Flanken schneller als die Abtastung: weniger Zeit/div",
             "short": "Flanken schneller als Abtastung"
+        },
+        "controls_math_input": "Eingang",
+        "controls_math_cutoff": "Grenzfrequenz",
+        "controls_math_points": "Punkte",
+        "controls_math_integral": "Integral",
+        "controls_math_derivative": "Ableitung",
+        "controls_math_low_pass": "Tiefpass",
+        "controls_math_high_pass": "Hochpass",
+        "controls_math_notch50": "Kerbfilter 50 Hz",
+        "controls_math_notch60": "Kerbfilter 60 Hz",
+        "controls_math_average": "Mittelwert",
+        "plot_math_cutoff": {
+            "full": "MATH: Grenzfrequenz über halber Abtastrate",
+            "short": "MATH: Grenzfrequenz zu hoch"
+        },
+        "plot_math_period": {
+            "full": "MATH: eine Netzperiode auf dem Schirm nötig",
+            "short": "MATH: Zeit/Div vergrößern"
         }
     }
 }

@@ -1802,6 +1802,24 @@
         "eye_fast_edges": {
             "full": "Fronti più rapidi del campionamento: meno tempo/div",
             "short": "Fronti troppo rapidi"
+        },
+        "controls_math_input": "Ingresso",
+        "controls_math_cutoff": "Taglio",
+        "controls_math_points": "Punti",
+        "controls_math_integral": "Integrale",
+        "controls_math_derivative": "Derivata",
+        "controls_math_low_pass": "Passa-basso",
+        "controls_math_high_pass": "Passa-alto",
+        "controls_math_notch50": "Notch 50 Hz",
+        "controls_math_notch60": "Notch 60 Hz",
+        "controls_math_average": "Media",
+        "plot_math_cutoff": {
+            "full": "MATH: taglio oltre metà campionamento",
+            "short": "MATH: taglio troppo alto"
+        },
+        "plot_math_period": {
+            "full": "MATH: serve un periodo di rete a schermo",
+            "short": "MATH: aumenta tempo/div"
         }
     }
 }

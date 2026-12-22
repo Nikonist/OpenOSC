@@ -31,6 +31,10 @@ public:
         CursorBY,
         MathTrace,
         MathCoupling,
+        // MATH's one-input operations (docs/SCOPE_MATH.md): shown on its page only for the operation that uses them.
+        MathInput,
+        MathCutoff,
+        MathPoints,
         Reference,
         Clear,
         SampleReduction,

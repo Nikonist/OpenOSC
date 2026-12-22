@@ -1957,6 +1957,24 @@
         "eye_fast_edges": {
             "full": "Fronts plus rapides que l'échantillonnage : moins de temps/div",
             "short": "Fronts trop rapides"
+        },
+        "controls_math_input": "Entrée",
+        "controls_math_cutoff": "Coupure",
+        "controls_math_points": "Points",
+        "controls_math_integral": "Intégrale",
+        "controls_math_derivative": "Dérivée",
+        "controls_math_low_pass": "Passe-bas",
+        "controls_math_high_pass": "Passe-haut",
+        "controls_math_notch50": "Réjection 50 Hz",
+        "controls_math_notch60": "Réjection 60 Hz",
+        "controls_math_average": "Moyenne",
+        "plot_math_cutoff": {
+            "full": "MATH : coupure au-delà de fe/2",
+            "short": "MATH : coupure trop haute"
+        },
+        "plot_math_period": {
+            "full": "MATH : une période secteur à l'écran requise",
+            "short": "MATH : augmentez temps/div"
         }
     }
 }
