@@ -256,6 +256,31 @@ bool BlockJournal::enable() {
     return true;
 }
 
+// A host rename recorded anywhere in the ring must survive recovery. Otherwise
+// compare the entire entry in the most recent payload for this particular block.
+BlockJournal::EntryHistory BlockJournal::entryHistory(uint32_t target, unsigned offset,
+        const uint8_t* expected, const uint8_t* name, uint8_t* scratch) {
+    auto result = EntryHistory::Missing;
+    uint32_t newest = 0;
+    if (!record_.magic) return result;
+    for (uint32_t slot = 0; slot < SlotCount; ++slot) {
+        Record record;
+        const auto address = slotAddress(slot);
+        if (!nor_.read(address, &record, sizeof record)) return EntryHistory::Error;
+        if (record.magic != RecordMagic || record.target != target || record.crc != recordCrc(record)) continue;
+        if (!nor_.read(address + BlockBytes, scratch, BlockBytes)) return EntryHistory::Error;
+        if (Crc32::compute(scratch, BlockBytes) != record.dataCrc) return EntryHistory::Changed;
+        for (unsigned p = 0; p < BlockBytes; p += DirectoryEntryBytes)
+            if (!std::memcmp(scratch + p, name, 11)) return EntryHistory::Changed;
+        if (result == EntryHistory::Missing || int32_t(record.sequence - newest) > 0) {
+            newest = record.sequence;
+            result = std::memcmp(scratch + offset, expected, DirectoryEntryBytes)
+                ? EntryHistory::Changed : EntryHistory::Original;
+        }
+    }
+    return result;
+}
+
 bool BlockJournal::scan() {
     bool found = false;
     record_ = {};

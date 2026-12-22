@@ -42,6 +42,9 @@ private:
     static constexpr uint32_t CompleteOffset = 256;
     static constexpr uint32_t slotAddress(uint32_t slot) { return MarkerAddress + BlockBytes + slot * SlotBytes; }
     bool scan();
+    enum class EntryHistory { Missing, Original, Changed, Error };
+    EntryHistory entryHistory(uint32_t target, unsigned offset, const uint8_t* expected,
+                              const uint8_t* name, uint8_t* scratch);
     uint32_t rootSequence_ = 0;
     Volume volume_{};
     bool finish(const uint8_t* data);
