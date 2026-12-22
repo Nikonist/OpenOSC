@@ -5,6 +5,7 @@
 #include "hostname.hpp"
 #include "ota/web_page.hpp"
 #include "scpi_trusted_hosts.hpp"
+#include "roaming_settings.hpp"
 #include "signal_page.hpp"
 #include "swd/swd_check.hpp"
 #include <cstdio>
@@ -162,6 +163,27 @@ inline esp_err_t hostnameSaved(httpd_req_t *req, const char *host) {
     return end(req);
 }
 
+inline esp_err_t roamingRow(httpd_req_t *req, const RoamingSettings &settings) {
+    const auto input = [req](const char *label, const char *name, int value, RoamingSettings::Range range) {
+        char field[160];
+        const int size = std::snprintf(field, sizeof field,
+            "<label>%s <input type=\"number\" name=\"%s\" value=\"%d\" min=\"%d\" max=\"%d\" required></label>",
+            label, name, value, range.min, range.max);
+        return size > 0 && size < int(sizeof field) && httpd_resp_sendstr_chunk(req, field) == ESP_OK;
+    };
+    if (httpd_resp_sendstr_chunk(req, R"html(
+<form class="row" method="post" action="/roaming">
+<div><h3>Wi-Fi roaming</h3><p class="hint">In Station mode, switch to a stronger access point on the same network when the signal stays weak. Connections may briefly drop.</p></div>
+<div class="fields"><label>Automatic roaming <select name="enabled">)html") != ESP_OK ||
+        option(req, 1, settings.enabled, "On") != ESP_OK || option(req, 0, !settings.enabled, "Off") != ESP_OK ||
+        httpd_resp_sendstr_chunk(req, "</select></label>") != ESP_OK ||
+        !input("Signal below (dBm)", "threshold", settings.threshold, RoamingSettings::Threshold) ||
+        !input("Weak signal duration (s)", "delay", settings.delay, RoamingSettings::Delay) ||
+        !input("Minimum gain (dB)", "gain", settings.gain, RoamingSettings::Gain) ||
+        !input("Scan interval (s)", "interval", settings.interval, RoamingSettings::Interval)) return ESP_FAIL;
+    return httpd_resp_sendstr_chunk(req, "</div><button>Save</button></form>");
+}
+
 inline esp_err_t developmentMode(httpd_req_t *req, bool enabled) {
     if (httpd_resp_sendstr_chunk(req, DevelopmentStart) != ESP_OK ||
         option(req, 0, !enabled, "Off") != ESP_OK ||
@@ -214,7 +236,8 @@ inline esp_err_t swdFailure(httpd_req_t *req, SwdCheck check) {
     return httpd_resp_sendstr_chunk(req, "</code></p>");
 }
 
-inline esp_err_t settings(httpd_req_t *req, const char *host, uint8_t power, const SignalSnapshot::Reading &signal, bool development,
+inline esp_err_t settings(httpd_req_t *req, const char *host, uint8_t power, const RoamingSettings &roaming,
+                          const SignalSnapshot::Reading &signal, bool development,
                           bool developmentEnabled, bool swdReady, SwdCheck check, bool relayEnabled, bool relayConnected,
                           const char *scpiHosts) {
     wifi_mode_t mode = WIFI_MODE_NULL;
@@ -229,7 +252,8 @@ inline esp_err_t settings(httpd_req_t *req, const char *host, uint8_t power, con
     for (const auto &level : WifiPowerLevels) {
         if (option(req, level.quarters, level.quarters == power, level.dbm, " dBm") != ESP_OK) return ESP_FAIL;
     }
-    if (httpd_resp_sendstr_chunk(req, PowerEnd) != ESP_OK || httpd_resp_sendstr_chunk(req, SignalRow) != ESP_OK ||
+    if (httpd_resp_sendstr_chunk(req, PowerEnd) != ESP_OK || roamingRow(req, roaming) != ESP_OK ||
+        httpd_resp_sendstr_chunk(req, SignalRow) != ESP_OK ||
         httpd_resp_sendstr_chunk(req, SettingsRest) != ESP_OK ||
         trustedScpiHosts(req, scpiHosts) != ESP_OK ||
         relayAccess(req, relayEnabled, relayConnected) != ESP_OK ||

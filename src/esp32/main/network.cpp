@@ -22,6 +22,7 @@ namespace {
 constexpr uint32_t ValidEpoch = 1704067200; // 2024-01-01 UTC.
 constexpr uint16_t ScpiPort = 5025, SwdPort = 4441;
 constexpr uint32_t StationRetryMs = 2000, StationRetryMaxMs = 16000;
+constexpr char RoamingKey[] = "roaming";
 void release(int &fd) { if (fd >= 0) { close(fd); fd = -1; } }
 int bound(int type, uint16_t port) {
     int fd = socket(AF_INET, type, 0);
@@ -79,6 +80,8 @@ bool Network::initialize() {
     developmentEnabled_.store(savedDevelopment(nvs_));
     loadApPassword(nvs_, apPassword_);
     wifiPower_ = savedWifiPower(nvs_);
+    uint32_t policy;
+    if (nvs_get_u32(nvs_, RoamingKey, &policy) == ESP_OK) roamingPolicy_ = RoamingSettings::fromWord(policy).word();
     uint8_t user = 0;
     if (nvs_get_u8(nvs_, "idle", &user) == ESP_OK && idleValid(user)) idle_ = user;
     if (nvs_get_u8(nvs_, "tcp", &user) == ESP_OK) tcp_ = user == 1;
@@ -124,10 +127,15 @@ void Network::wifiOff() {
     release(dns_);
     dnsOffered_ = false;
     if (sntp_) { esp_netif_sntp_deinit(); sntp_ = false; }
+    if (roaming_.scanning() || scanning_) {
+        esp_wifi_scan_stop();
+        esp_wifi_clear_ap_list();
+    }
     if (up_) esp_wifi_stop();
+    roaming_ = {};
     up_ = scanning_ = false;
     joiningUntil_ = 0;
-    scanDone_ = false;
+    scanResult_ = ScanResult::Pending;
     stationDisconnected_ = false;
 }
 void Network::shutdown() { wifiOff(); }
@@ -170,19 +178,28 @@ bool Network::join(const char *ssid, const char *password, uint32_t now) {
 }
 
 bool Network::scan() {
-    if (scanning_ || joiningUntil_) return false;
+    if (scanning_ || joiningUntil_ || roaming_.switching()) return false;
+    if (roaming_.scanning()) {
+        // Queue a full scan once the filtered scan has released the driver's list.
+        count_ = 0;
+        scanning_ = true;
+        return true;
+    }
     if (!start(mode_ == Mode::AccessPoint ? WIFI_MODE_APSTA : WIFI_MODE_STA)) return false;
     wifi_scan_config_t scan{};
     scan.scan_type = WIFI_SCAN_TYPE_ACTIVE;
-    scanDone_ = false; count_ = 0;
+    scanResult_ = ScanResult::Pending; count_ = 0;
     scanning_ = esp_wifi_scan_start(&scan, false) == ESP_OK;
     if (!scanning_ && mode_ == Mode::Off) wifiOff();
     return scanning_;
 }
-void Network::event(void *context, esp_event_base_t, int32_t id, void *) {
+void Network::event(void *context, esp_event_base_t, int32_t id, void *data) {
     auto &network = *static_cast<Network *>(context);
     switch (id) {
-    case WIFI_EVENT_SCAN_DONE: network.scanDone_ = true; break;
+    case WIFI_EVENT_SCAN_DONE:
+        network.scanResult_ = data && !static_cast<wifi_event_sta_scan_done_t *>(data)->status
+            ? ScanResult::Success : ScanResult::Failure;
+        break;
     case WIFI_EVENT_STA_START:
     case WIFI_EVENT_STA_CONNECTED: network.stationDisconnected_ = false; break;
     case WIFI_EVENT_STA_DISCONNECTED: network.stationDisconnected_ = true; break;
@@ -258,6 +275,14 @@ bool Network::setIdle(uint8_t value) {
     idle_ = value;
     return true;
 }
+bool Network::saveRoamingSettings(const RoamingSettings &settings) {
+    if (!settings.valid()) return false;
+    const auto policy = settings.word();
+    if (policy == roamingPolicy_.load()) return true;
+    if (nvs_set_u32(nvs_, RoamingKey, policy) != ESP_OK || nvs_commit(nvs_) != ESP_OK) return false;
+    roamingPolicy_ = policy;
+    return true;
+}
 bool Network::setWifiPower(uint8_t value) {
     if (!wifiPowerValid(value)) return false;
     const uint8_t previous = wifiPower();
@@ -309,10 +334,12 @@ bool Network::setDevelopment(bool enabled, uint32_t now) {
     developmentEnabled_.store(enabled);
     return true;
 }
-void Network::poll(uint32_t now) {
-    if (scanning_ && scanDone_.exchange(false)) {
+void Network::poll(uint32_t now, int8_t stationRssi) {
+    const auto result = scanResult_.exchange(ScanResult::Pending);
+    if (scanning_ && !roaming_.scanning() && result != ScanResult::Pending) {
         uint16_t count = Networks;
-        count_ = esp_wifi_scan_get_ap_records(&count, networks_) == ESP_OK ? count : 0;
+        count_ = result == ScanResult::Success && esp_wifi_scan_get_ap_records(&count, networks_) == ESP_OK ? count : 0;
+        if (!count_) esp_wifi_clear_ap_list();
         scanning_ = false;
         if (mode_ == Mode::Off) wifiOff();
         else if (mode_ == Mode::AccessPoint) esp_wifi_set_mode(WIFI_MODE_AP);
@@ -320,13 +347,24 @@ void Network::poll(uint32_t now) {
     const uint32_t ip = ipv4();
     if (joiningUntil_ && (ip || int32_t(now - joiningUntil_) >= 0)) joiningUntil_ = 0;
     if (ip) stationRetryMs_ = StationRetryMs;
+    if (mode_ == Mode::Station) {
+        const bool background = roaming_.scanning();
+        const bool eligible = ip && !debug_ && !scanning_ && !joiningUntil_ && !stationDisconnected_.load();
+        roaming_.poll(now, roamingPolicy_.load(), eligible ? stationRssi : SignalUnavailable, ssid_, result);
+        if (background && !roaming_.scanning() && scanning_) {
+            scanning_ = false;
+            scan();
+        }
+        if (roaming_.retryDue(now, ip)) stationDisconnected_ = true;
+    }
     // Rejoin in the main loop so a disconnect posted by a deliberate stop cannot restart Wi-Fi.
     // A scan can delay the retry. A failed connection posts another disconnect event.
-    if (mode_ == Mode::Station && !ip && !scanning_ && uint32_t(now - stationAttemptAt_) >= stationRetryMs_ &&
+    if (mode_ == Mode::Station && !ip && !scanning_ && !roaming_.scanning() &&
+        (roaming_.switching() || uint32_t(now - stationAttemptAt_) >= stationRetryMs_) &&
         stationDisconnected_.exchange(false)) {
         stationAttemptAt_ = now;
-        stationRetryMs_ = std::min(stationRetryMs_ * 2, StationRetryMaxMs);
-        if (esp_wifi_connect() != ESP_OK) stationDisconnected_ = true;
+        if (!roaming_.switching()) stationRetryMs_ = std::min(stationRetryMs_ * 2, StationRetryMaxMs);
+        if (!roaming_.reconnect(ssid_, password_)) stationDisconnected_ = true;
     }
     if (!sntp_ && mode_ == Mode::Station && ip) {
         const esp_sntp_config_t config = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");

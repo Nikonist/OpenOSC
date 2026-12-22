@@ -7,6 +7,7 @@
 #include "ota/upload.hpp"
 #include "ota/web_network.hpp"
 #include "portal_page.hpp"
+#include "roaming_form.hpp"
 #include "target.hpp"
 #include "freertos/task.h"
 #include "lwip/sockets.h"
@@ -131,6 +132,16 @@ esp_err_t Portal::serve(httpd_req_t *req) {
     if (!std::strcmp(req->uri, "/remote")) return remoteSettings(req);
     if (!std::strcmp(req->uri, "/scpi-hosts")) return scpiHostSettings(req);
     if (!std::strcmp(req->uri, "/hostname")) return hostnameSettings(req);
+    if (!std::strcmp(req->uri, "/roaming")) {
+        if (!localAdmin(req)) return localAdminOnly(req, "configure Wi-Fi roaming");
+        char form[128];
+        RoamingSettings settings;
+        if (!readForm(req, form, sizeof form) || !web::roamingForm(form, settings))
+            return web::fail(req, "400 Bad Request", "Invalid roaming settings.");
+        if (!network_.saveRoamingSettings(settings))
+            return web::fail(req, "500 Internal Server Error", "Could not save roaming settings.");
+        return web::accepted(req, "Roaming settings saved.", "network");
+    }
     if (!std::strcmp(req->uri, "/swd")) {
         if (req->content_len) return web::fail(req, "400 Bad Request", "Unexpected request body");
         if (!network_.developmentEnabled()) {
@@ -206,7 +217,8 @@ esp_err_t Portal::settingsPage(httpd_req_t *req) {
     trustedScpiHosts_.text(hosts);
     Hostname::Text host;
     hostname_.text(host);
-    return web::settings(req, host, network_.wifiPower(), signal_.load(), network_.developmentAllowed(), network_.developmentEnabled(),
+    return web::settings(req, host, network_.wifiPower(), network_.roamingSettings(), signal_.load(),
+                         network_.developmentAllowed(), network_.developmentEnabled(),
                          swdReady_.load(), swdCheck_.load(), remote_.enabled(), remote_.connected(), hosts);
 }
 
@@ -307,7 +319,7 @@ void Portal::poll(bool up, bool swdReady) {
     if (server_) return;
     static constexpr const char *Paths[] = {
         "/", "/mode", "/join", "/services", "/remote", "/scpi-hosts", "/hostname", "/development", "/swd", "/time",
-        "/tx-power", "/ap-password", "/language", "/files", "/update", "/update/recovery", "/update/status", "/signal",
+        "/tx-power", "/roaming", "/ap-password", "/language", "/files", "/update", "/update/recovery", "/update/status", "/signal",
 #if OPENOSC_PANEL_BUNDLE
         "/panel", "/panel/", "/panel/download",
 #endif

@@ -6,6 +6,7 @@
 #include "esp_event.h"
 #include "esp_netif.h"
 #include "local_name.hpp"
+#include "station_roaming.hpp"
 #include "esp_wifi.h"
 #include "freertos/queue.h"
 #include "nvs.h"
@@ -25,7 +26,7 @@ public:
         : bridge_(bridge), hostname_(hostname), webScpi_(bridge, trustedScpiHosts, hostname) {}
     bool initialize();
     void shutdown();
-    void poll(uint32_t now);
+    void poll(uint32_t now, int8_t stationRssi = SignalUnavailable);
     bool canSubmit() const { return uxQueueSpacesAvailable(commands_) != 0; }
     void submit(const PortalRequest &request) { xQueueSend(commands_, &request, 0); }
     bool receive(PortalRequest &request) { return xQueueReceive(commands_, &request, 0) == pdTRUE; }
@@ -43,6 +44,8 @@ public:
     const char *name() const { return name_; }
     const char *apPassword() const { return apPassword_; }
     uint8_t wifiPower() const { return wifiPower_.load(); }
+    RoamingSettings roamingSettings() const { return RoamingSettings::fromWord(roamingPolicy_.load()); }
+    bool saveRoamingSettings(const RoamingSettings &settings);
     const char *ssid() const { return ssid_; }
     uint32_t passkey() const { return passkey_; }
     bool tcp() const { return tcp_; }
@@ -90,7 +93,10 @@ private:
     Mode mode_ = Mode::Off;
     bool up_ = false, sntp_ = false, tcp_ = false, bluetooth_ = false, scanning_ = false, dnsOffered_ = false, debug_ = false;
     bool scpiLowLatency_ = false;
-    std::atomic<bool> scanDone_{false}, apClients_{false}, stationDisconnected_{false};
+    std::atomic<bool> apClients_{false}, stationDisconnected_{false};
+    std::atomic<ScanResult> scanResult_{ScanResult::Pending};
+    std::atomic<uint32_t> roamingPolicy_{RoamingSettings{}.word()};
+    StationRoaming roaming_;
     std::atomic<bool> developmentAllowed_{false}, developmentEnabled_{false};
     std::atomic<uint8_t> wifiPower_{DefaultWifiPower};
     uint8_t idle_ = DefaultIdleMinutes;

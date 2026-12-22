@@ -240,11 +240,11 @@ public:
                 } else apply(change, now);
                 sleepTimer.activity(now);
             }
-            network_.poll(now);
+            const auto signal = sampleSignal(now);
+            network_.poll(now, portal_.updating() || files_.active() ? SignalUnavailable : signal.levels.wifi);
             const auto ip = network_.ipv4();
             remote_.poll(linked && remote_.enabled() && network_.mode() == Mode::Station &&
                          ip && !portal_.updating() && Network::utc());
-            sampleSignal(now);
             portal_.poll(ip != 0, swdReady());
             bluetooth_.poll(now);
         }
