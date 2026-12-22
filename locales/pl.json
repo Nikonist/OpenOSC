@@ -170,7 +170,6 @@
         "settings_advisory_warnings": "Ostrzeżenia informacyjne",
         "settings_critical_alerts": "Alerty krytyczne",
         "settings_reload_theme_json": "Przeładuj motyw JSON",
-        "settings_use_built_in_theme": "Użyj wbudowanego motywu",
         "settings_reload_settings_json": "Przeładuj ustawienia JSON",
         "settings_recovery_usb_files": "Recovery / pliki USB",
         "settings_usb_controller": "Kontroler USB",
@@ -303,8 +302,6 @@
         "adc_codes": "kody: {value}",
         "usb_off_at": "{mode}, wył. przy {mhz}",
         "usb_off_on_hsi": "{mode}, wył. na HSI",
-        "theme_built_in": "Motyw: wbudowany",
-        "theme_custom": "Motyw: własny JSON",
         "header_performance": "Dane USB tylko przy 200 MHz, bez restartu",
         "header_power": "USB / aktywne wyjście blokuje auto wył.",
         "header_calibration": "Zero: zewrzyj wejścia. Wzmocn.: wzorzec DC",
@@ -840,7 +837,6 @@
         "analyze_display": "Wyświetlanie",
         "analyze_cursors": "Kursory",
         "analyze_layout": "Układ",
-        "analyze_colors": "Kolory",
         "analyze_decoder": "Dekoder",
         "analyze_rearm_single": "Uzbrój ponownie Single",
         "analyze_spectrum": "Widmo FFT",
@@ -1969,6 +1965,18 @@
         "plot_math_period": {
             "full": "MATH: potrzebny okres sieci na ekranie",
             "short": "MATH: zwiększ czas/dz"
-        }
+        },
+        "theme_built_in_row": "Wbudowany",
+        "theme_active": "Aktywny",
+        "msg_not_a_theme": "To nie motyw",
+        "theme_save_colors": "Zapisz kolory jako motyw",
+        "msg_theme_saved_as": "Zapisano jako {name}",
+        "msg_cannot_save_theme": "Nie można zapisać motywu",
+        "theme_keep": "Zachowaj",
+        "msg_theme_applied": "Motyw zastosowany",
+        "themes_loading": "Wczytywanie motywów",
+        "theme_delete_title": "Usuń motyw",
+        "msg_theme_deleted": "Motyw usunięty",
+        "msg_cannot_delete_theme": "Nie można usunąć motywu"
     }
 }

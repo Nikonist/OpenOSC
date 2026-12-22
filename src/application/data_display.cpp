@@ -1,4 +1,6 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/ui/editors/theme_list.hpp"
+#include <climits>
 #include "openosc/i18n/text.hpp"
 #include "openosc/decode/table_text.hpp"
 #include "openosc/ui/scope/column_cache.hpp"
@@ -111,6 +113,14 @@ void ApplicationController::refreshSoftKeys() {
 #if defined(__arm__)
     } else if (panel_ == Panel::Companion && companionSoftKeys(keys)) {
 #endif
+    } else if (panel_ == Panel::Themes) { // F1 deletes the theme framed; F3 puts back the one in force, F4 keeps the one shown.
+        keys = Keys::list(false);
+        if (!themesLoading_) {
+            const ui::ThemeList list(themeCatalog(), UINT_MAX);
+            if (list.theme(navigator_.row())) keys.keys[0] = {TextId::MsgDelete, "", true}; // Empty on Built-in, Reload.
+            keys.keys[2] = {TextId::Cancel, "", true};
+            keys.keys[3] = {TextId::ThemeKeep, "", true};
+        }
     } else if (panel_ != Panel::None) keys = Keys::list(editing);
     else { // Decoder: Protocol, View, Jump (HOLD only), then Off or Detail back.
         static constexpr TextId views[] = {TextId::DecodeViewWave, TextId::DecodeViewSplit, TextId::MsgTable};

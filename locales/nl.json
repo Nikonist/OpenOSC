@@ -152,7 +152,6 @@
         "settings_advisory_warnings": "Waarschuwingen",
         "settings_critical_alerts": "Kritieke meldingen",
         "settings_reload_theme_json": "Thema-JSON herladen",
-        "settings_use_built_in_theme": "Ingebouwd thema gebruiken",
         "settings_reload_settings_json": "Instellingen-JSON herladen",
         "settings_recovery_usb_files": "Recovery / USB-bestanden",
         "settings_usb_controller": "USB-controller",
@@ -300,8 +299,6 @@
         "adc_codes": "{value} codes",
         "usb_off_at": "{mode}, uit bij {mhz}",
         "usb_off_on_hsi": "{mode}, uit op HSI",
-        "theme_built_in": "Thema: ingebouwd",
-        "theme_custom": "Thema: eigen JSON",
         "header_performance": "USB-data alleen bij 200 MHz, geen herstart",
         "header_power": "USB / actieve uitgang voorkomt automatisch uitschakelen",
         "header_calibration": "Nul: ingangen aarden. Versterking: DC-referentie",
@@ -831,7 +828,6 @@
         "analyze_display": "Scherm",
         "analyze_cursors": "Cursors",
         "analyze_layout": "Indeling",
-        "analyze_colors": "Kleuren",
         "analyze_decoder": "Decoder",
         "analyze_rearm_single": "Single opnieuw activeren",
         "analyze_spectrum": "FFT-spectrum",
@@ -1930,6 +1926,18 @@
         "plot_math_period": {
             "full": "MATH: één netperiode op scherm nodig",
             "short": "MATH: verhoog tijd/div"
-        }
+        },
+        "theme_built_in_row": "Ingebouwd",
+        "theme_active": "Actief",
+        "msg_not_a_theme": "Geen thema",
+        "theme_save_colors": "Kleuren opslaan als thema",
+        "msg_theme_saved_as": "Opgeslagen als {name}",
+        "msg_cannot_save_theme": "Thema niet opgeslagen",
+        "theme_keep": "Houden",
+        "msg_theme_applied": "Thema toegepast",
+        "themes_loading": "Thema's laden",
+        "theme_delete_title": "Thema verwijderen",
+        "msg_theme_deleted": "Thema verwijderd",
+        "msg_cannot_delete_theme": "Thema niet verwijderd"
     }
 }

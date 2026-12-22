@@ -181,7 +181,6 @@
         "settings_advisory_warnings": "Informačné varovania",
         "settings_critical_alerts": "Kritické upozornenia",
         "settings_reload_theme_json": "Načítať JSON tému",
-        "settings_use_built_in_theme": "Použiť vstavanú tému",
         "settings_reload_settings_json": "Načítať JSON nastavenia",
         "settings_recovery_usb_files": "Recovery / USB súbory",
         "settings_usb_controller": "USB radič",
@@ -324,8 +323,6 @@
             "full": "{mode}, vypnuté pri {mhz}"
         },
         "usb_off_on_hsi": "{mode}, vypnuté pri HSI",
-        "theme_built_in": "Motív: Vstavaný",
-        "theme_custom": "Motív: Vlastný JSON",
         "header_performance": "USB dáta len pri 200 MHz, bez reštartu",
         "header_power": "USB / aktívny výstup blokuje aut. vypnutie",
         "header_calibration": "Nula: uzemniť vstupy. Zisk: DC referencia",
@@ -878,7 +875,6 @@
         "analyze_display": "Zobrazenie",
         "analyze_cursors": "Kurzorové značky",
         "analyze_layout": "Rozloženie obrazovky",
-        "analyze_colors": "Farby",
         "analyze_decoder": "Dekodér",
         "analyze_rearm_single": "Znovu pripraviť Single",
         "analyze_spectrum": "FFT spektrum",
@@ -2084,6 +2080,18 @@
         "plot_math_period": {
             "full": "MATH: treba periódu siete na obrazovke",
             "short": "MATH: zväčšite čas/dielik"
-        }
+        },
+        "theme_built_in_row": "Vstavaná",
+        "theme_active": "Aktívna",
+        "msg_not_a_theme": "Nie je téma",
+        "theme_save_colors": "Uložiť farby ako tému",
+        "msg_theme_saved_as": "Uložené ako {name}",
+        "msg_cannot_save_theme": "Tému nemožno uložiť",
+        "theme_keep": "Ponechať",
+        "msg_theme_applied": "Téma použitá",
+        "themes_loading": "Načítavanie tém",
+        "theme_delete_title": "Odstrániť tému",
+        "msg_theme_deleted": "Téma odstránená",
+        "msg_cannot_delete_theme": "Tému nemožno odstrániť"
     }
 }

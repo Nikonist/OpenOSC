@@ -143,7 +143,6 @@
         "settings_advisory_warnings": "一般警告",
         "settings_critical_alerts": "严重警报",
         "settings_reload_theme_json": "重新载入主题 JSON",
-        "settings_use_built_in_theme": "使用内置主题",
         "settings_reload_settings_json": "重新载入设置 JSON",
         "settings_recovery_usb_files": "Recovery / USB 文件",
         "settings_usb_controller": "USB 控制器",
@@ -268,8 +267,6 @@
         "adc_codes": "{value} 码",
         "usb_off_at": "{mode}，{mhz} 时关闭",
         "usb_off_on_hsi": "{mode}，HSI 时关闭",
-        "theme_built_in": "主题：内置",
-        "theme_custom": "主题：自定义 JSON",
         "header_performance": "USB 数据仅在 200 MHz，无需重启",
         "header_power": "USB 或输出开启时不自动关机",
         "header_calibration": "零点：输入接地。增益：直流基准",
@@ -795,7 +792,6 @@
         "analyze_display": "显示",
         "analyze_cursors": "光标",
         "analyze_layout": "布局",
-        "analyze_colors": "颜色",
         "analyze_decoder": "解码器",
         "analyze_rearm_single": "重新单次触发",
         "analyze_spectrum": "FFT 频谱",
@@ -1868,6 +1864,18 @@
         "plot_math_period": {
             "full": "MATH：屏幕上需一个市电周期",
             "short": "MATH：请增大时基"
-        }
+        },
+        "theme_built_in_row": "内置",
+        "theme_active": "使用中",
+        "msg_not_a_theme": "不是主题",
+        "theme_save_colors": "将颜色存为新主题",
+        "msg_theme_saved_as": "已保存为 {name}",
+        "msg_cannot_save_theme": "无法保存主题",
+        "theme_keep": "保留",
+        "msg_theme_applied": "主题已应用",
+        "themes_loading": "正在加载主题",
+        "theme_delete_title": "删除主题",
+        "msg_theme_deleted": "主题已删除",
+        "msg_cannot_delete_theme": "无法删除主题"
     }
 }

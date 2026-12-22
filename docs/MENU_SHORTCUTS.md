@@ -85,7 +85,7 @@ switches the output on or off.
 
 | Task | Path from Settings |
 | --- | --- |
-| Change layouts, colors or theme | Display → Appearance |
+| Change layouts, colors or theme ([Themes](THEMES.md)) | Display → Appearance |
 | Configure Scope key assignments | Keys & tips → Scope shortcuts |
 | Check the module's connection | Wireless Module → IPv4 address |
 | Set the performance profile | Device → Performance |

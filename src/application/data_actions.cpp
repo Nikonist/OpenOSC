@@ -357,6 +357,7 @@ bool ApplicationController::applyGenerator(const generator::Settings &settings, 
     case Panel::ScopeLayout: scopeLayoutKeys(keys, now); break;
     case Panel::GeneratorLayout: generatorLayoutKeys(keys, now); break;
     case Panel::ScopeColors: scopeColorsKeys(keys, now); break;
+    case Panel::Themes: themeKeys(keys, now); break;
     case Panel::Channel:
     case Panel::Acquisition: scopeEditorKeys(keys, now); break;
     case Panel::Measurements: measurementKeys(keys, now); break;

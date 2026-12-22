@@ -28,12 +28,6 @@ void ApplicationController::rebuildView() {
     buildView(&plot);
     if (!state_.settingsOpen && panel_ == Panel::None) view_.measurement(state_);
 }
-void ApplicationController::useBuiltinTheme(uint32_t now) {
-    if (prefs_.useBuiltinTheme()) return;
-    prefs_.theme = Preferences::ThemeMode::Builtin;
-    changed(now);
-    rebuildView();
-}
 // One LAYOUT list's keys: a committed position is saved and restyles the screen (applyLooks); the
 // other rows already show the shifted order. True on Back (the caller opens the parent panel).
 template<class Block> bool ApplicationController::layoutKeys(uint32_t keys, ui::ArrangementProperties<Block> &editor,
@@ -87,6 +81,11 @@ void ApplicationController::scopeColorsKeys(uint32_t keys, uint32_t now) {
     if (outcome == Outcome::Back) { backPanel(); return; } // Display on its row, or Settings.
     if (outcome == Outcome::Activate) { // A reset may drop the R/G/B rows: the action keeps its selection at its new index.
         const auto action = colorsEditor_.at(navigator_.row());
+        if (action == ui::ScopeAppearanceProperties::SaveTheme) { // The display theme's colours, not these overrides.
+            saveThemeColors(now);
+            view_.properties(colorsEditor_, navigator_);
+            return;
+        }
         colorsEditor_.reset(action);
         navigator_.reset(colorsEditor_.index(action));
     }

@@ -194,7 +194,6 @@
             "short": "Критичні"
         },
         "settings_reload_theme_json": "Перечитати JSON теми",
-        "settings_use_built_in_theme": "Вбудована тема",
         "settings_reload_settings_json": {
             "full": "Перечитати JSON налаштувань",
             "short": "Перечитати налашт."
@@ -400,8 +399,6 @@
         "adc_codes": "{value} од.",
         "usb_off_at": "{mode}, вимк. при {mhz}",
         "usb_off_on_hsi": "{mode}, вимк. на HSI",
-        "theme_built_in": "Тема: вбудована",
-        "theme_custom": "Тема: свій JSON",
         "header_performance": {
             "full": "Дані USB лише при 200 MHz, без перезапуску",
             "short": "USB лише при 200 MHz"
@@ -973,7 +970,6 @@
         },
         "analyze_cursors": "Курсори",
         "analyze_layout": "Компонування",
-        "analyze_colors": "Кольори",
         "analyze_decoder": "Декодер",
         "analyze_rearm_single": "Повторити одноразовий",
         "analyze_spectrum": "Спектр FFT",
@@ -2131,6 +2127,18 @@
         "plot_math_period": {
             "full": "MATH: потрібен період мережі на екрані",
             "short": "MATH: збільште час/под"
-        }
+        },
+        "theme_built_in_row": "Вбудована",
+        "theme_active": "Активна",
+        "msg_not_a_theme": "Не тема",
+        "theme_save_colors": "Зберегти кольори як тему",
+        "msg_theme_saved_as": "Збережено: {name}",
+        "msg_cannot_save_theme": "Тему не збережено",
+        "theme_keep": "Лишити",
+        "msg_theme_applied": "Тему застосовано",
+        "themes_loading": "Завантаження тем",
+        "theme_delete_title": "Видалити тему",
+        "msg_theme_deleted": "Тему видалено",
+        "msg_cannot_delete_theme": "Тему не видалено"
     }
 }

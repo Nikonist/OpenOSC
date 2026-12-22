@@ -95,21 +95,7 @@ void ApplicationController::settingsAction(ui::SettingsAction action, uint32_t n
         confirmOperation(ui::Confirmation(tr(TextId::MsgReloadSettingsTitle), tr(TextId::MsgReload), tr(TextId::MsgReloadSettingsReplaces)),
                          &ApplicationController::reloadPreferences);
         break;
-    case ui::SettingsAction::ReloadTheme:
-        if (themes_.reload()) {
-            const bool discarded = saves_.themePending();
-            saves_.dropTheme();
-            prefs_.theme = Preferences::ThemeMode::Custom;
-            changed(now);
-            buildView();
-            const char *notice = ThemeNotice::text(themes_);
-            view_.notify(notice ? Tooltip::Critical : discarded ? Tooltip::Advisory : Tooltip::Done, // A notice: a repaired theme.
-                         notice ? notice : discarded ? tr(TextId::MsgThemeLoadedPlotChangesDiscarded) : tr(TextId::MsgThemeLoaded), now);
-        } else view_.notify(Tooltip::Critical, themes_.error(), now);
-        break;
-    case ui::SettingsAction::BuiltinTheme:
-        useBuiltinTheme(now);
-        break;
+    case ui::SettingsAction::Themes: openThemes(now); break;
     case ui::SettingsAction::Storage:
         fs_.refreshFree();
         settingsInfo_ = {nor_.geometry().jedecId, nor_.geometry().capacity, fs_.freeBytes(),

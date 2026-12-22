@@ -245,10 +245,6 @@
             "full": "Recargar JSON del tema",
             "short": "Recargar tema JSON"
         },
-        "settings_use_built_in_theme": {
-            "full": "Usar tema integrado",
-            "short": "Tema integrado"
-        },
         "settings_reload_settings_json": {
             "full": "Recargar JSON de ajustes",
             "short": "Recargar ajustes"
@@ -503,8 +499,6 @@
         "adc_codes": "{value} códigos",
         "usb_off_at": "{mode}, inactivo a {mhz}",
         "usb_off_on_hsi": "{mode}, inactivo en HSI",
-        "theme_built_in": "Tema: integrado",
-        "theme_custom": "Tema: JSON propio",
         "header_performance": {
             "full": "Datos USB solo a 200 MHz, sin reinicio",
             "short": "USB solo a 200 MHz"
@@ -1196,7 +1190,6 @@
         "analyze_display": "Pantalla",
         "analyze_cursors": "Cursores",
         "analyze_layout": "Disposición",
-        "analyze_colors": "Colores",
         "analyze_decoder": "Decodificador",
         "analyze_rearm_single": {
             "full": "Rearmar único",
@@ -2930,6 +2923,18 @@
         "plot_math_period": {
             "full": "MATH: necesita un periodo de red en pantalla",
             "short": "MATH: aumente tiempo/div"
-        }
+        },
+        "theme_built_in_row": "Integrado",
+        "theme_active": "Activo",
+        "msg_not_a_theme": "No es un tema",
+        "theme_save_colors": "Guardar colores como tema nuevo",
+        "msg_theme_saved_as": "Guardado como {name}",
+        "msg_cannot_save_theme": "No se puede guardar el tema",
+        "theme_keep": "Usar",
+        "msg_theme_applied": "Tema aplicado",
+        "themes_loading": "Cargando temas",
+        "theme_delete_title": "Eliminar tema",
+        "msg_theme_deleted": "Tema eliminado",
+        "msg_cannot_delete_theme": "No se puede eliminar el tema"
     }
 }

@@ -82,9 +82,6 @@
         "analyze_center_channels": {
             "full": "مرکز کردن کانال‌ها"
         },
-        "analyze_colors": {
-            "full": "رنگ‌ها"
-        },
         "analyze_cursors": {
             "full": "نشانگرها"
         },
@@ -4292,9 +4289,6 @@
         "settings_usb_remote": {
             "full": "کنترل از راه دور USB"
         },
-        "settings_use_built_in_theme": {
-            "full": "استفاده از پوسته‌ی داخلی"
-        },
         "settings_use_factory_gain": {
             "full": "استفاده از گین کارخانه"
         },
@@ -4423,12 +4417,6 @@
         },
         "temperature": {
             "full": "دما"
-        },
-        "theme_built_in": {
-            "full": "پوسته: داخلی"
-        },
-        "theme_custom": {
-            "full": "پوسته: JSON سفارشی"
         },
         "time_per_division": {
             "full": "زمان / خانه"
@@ -5115,6 +5103,18 @@
         "plot_math_period": {
             "full": "MATH: یک دوره برق روی صفحه لازم است",
             "short": "MATH: زمان بیشتر"
-        }
+        },
+        "theme_built_in_row": "داخلی",
+        "theme_active": "فعال",
+        "msg_not_a_theme": "تم نیست",
+        "theme_save_colors": "ذخیره رنگ‌ها به عنوان تم جدید",
+        "msg_theme_saved_as": "ذخیره شد: {name}",
+        "msg_cannot_save_theme": "ذخیره تم ممکن نیست",
+        "theme_keep": "نگه‌داری",
+        "msg_theme_applied": "تم اعمال شد",
+        "themes_loading": "بارگیری تم‌ها",
+        "theme_delete_title": "حذف تم",
+        "msg_theme_deleted": "تم حذف شد",
+        "msg_cannot_delete_theme": "حذف تم ممکن نیست"
     }
 }

@@ -58,6 +58,7 @@
 #include "openosc/application/pending_saves.hpp"
 #include "openosc/application/boot_guard.hpp"
 #include "openosc/ui/editors/confirmation.hpp"
+#include "openosc/settings/theme_catalog.hpp"
 #include "openosc/ui/editors/property_navigator.hpp"
 #include "openosc/ui/scope/display_properties.hpp"
 #include "openosc/platform/battery_monitor.hpp"
@@ -558,7 +559,29 @@ private:
     const Theme &activeTheme() const;
     void buildView(const plot::Options *plot = nullptr);
     void rebuildView(); // Changes of look or language keep the live plot settings.
-    void useBuiltinTheme(uint32_t now);
+    // Settings > Display > Appearance > Theme (theme_keys.cpp): the themes of /openosc/UI (ThemeCatalog), the
+    // framed one shown live; F4 keeps what is shown (theme.json, or Built-in), F3 puts back what was in force.
+    struct ThemeSession { ThemeColors colors; Preferences::ThemeMode mode = Preferences::ThemeMode::Custom; } themeSession_;
+    void openThemes(uint32_t now);
+    void themeKeys(uint32_t keys, uint32_t now);
+    void showThemes();
+    void previewTheme(unsigned row, uint32_t now);
+    void keepTheme(uint32_t now);
+    void cancelThemes();
+    void saveThemeColors(uint32_t now); // DMM appearance > Customize > Save colors as new theme.
+    void reloadThemeFile(uint32_t now);
+    unsigned activeThemeRow() const;
+    // Opening reads the themes one per main loop pass under a gauge (serviceThemes), then lists them.
+    bool themesLoading_ = false;
+    void serviceThemes(uint32_t now);
+    void showThemesLoading();
+    void listThemes(uint32_t now);
+    // F1: the framed theme deleted from /openosc/UI after its confirmation.
+    unsigned themeDeleteRow_ = 0;
+    char themeDeleteName_[ThemeCatalog::NameBytes]{};
+    bool confirmationThemes_ = false;
+    void askDeleteTheme();
+    void deleteTheme(uint32_t now);
     void refreshMeterPanel();
     void analyzeKeys(uint32_t keys, uint32_t now);
     // The protocol decoder (docs/SCOPE_PROTOCOL_DECODERS_PLAN.md; decoder_keys.cpp). Its job and
@@ -634,7 +657,7 @@ private:
     bool restoreAuto();
     void serviceInstruments(uint32_t now);
     void queuePlotSave(uint32_t now);
-    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterQc, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, QcFiles, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion, Recorder, Clone };
+    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterQc, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, QcFiles, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion, Recorder, Clone, Themes };
     Panel panel_ = Panel::None;
     // Menus over SCPI (GitHub #333, remote/menus.cpp): a host reads a menu's row by its token and sets it
     // through the panel's own list and apply path (MenuRows), and runs Analyze's and the Bode panel's

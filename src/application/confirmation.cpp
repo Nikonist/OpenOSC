@@ -10,6 +10,7 @@ void ApplicationController::confirmOperation(const ui::Confirmation &question,Co
     confirmationCaptures_=panel_==Panel::Captures; // Its catalog stays allocated until the answer.
     confirmationSessions_=panel_==Panel::Sessions; // Its browser stays allocated until the answer.
     confirmationQcFiles_=panel_==Panel::QcFiles; // Its list stays allocated until the answer.
+    confirmationThemes_=panel_==Panel::Themes; // The theme list, as it was (the theme shown stays).
     confirmationZero_=panel_==Panel::Zero;
     confirmationSettings_=state_.settingsOpen;
     cancelAuto(HAL_GetTick()); confirmation_=question; confirmationHandler_=handler;
@@ -33,6 +34,7 @@ void ApplicationController::leaveConfirmation(uint32_t now) {
     else if (confirmationCaptures_ && captures_) { confirmationCaptures_=false; panel_=Panel::Captures; showCaptures(); }
     else if (confirmationSessions_ && sessions_) { confirmationSessions_=false; panel_=Panel::Sessions; showSessions(); }
     else if (confirmationQcFiles_ && qcFiles_) { confirmationQcFiles_=false; panel_=Panel::QcFiles; showQcFiles(); }
+    else if (confirmationThemes_) { confirmationThemes_=false; panel_=Panel::Themes; navigator_.reset(themeDeleteRow_); showThemes(); }
     else if (confirmationZero_ && data_.zeroBusy()) { panel_=Panel::Zero; zeroProgress_=UINT32_MAX; serviceZeroUi(now); }
     else if (confirmationSettings_) { panel_=Panel::None; state_.settingsOpen=true; navigator_.reset(settingsMenu_.selected()); showSettings(); }
     else closePanel();

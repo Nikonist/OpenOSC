@@ -185,7 +185,6 @@
             "short": "Критические"
         },
         "settings_reload_theme_json": "Перечитать JSON темы",
-        "settings_use_built_in_theme": "Встроенная тема",
         "settings_reload_settings_json": {
             "full": "Перечитать JSON настроек",
             "short": "Перечитать настройки"
@@ -370,8 +369,6 @@
         "adc_codes": "{value} ед. АЦП",
         "usb_off_at": "{mode}, выкл. при {mhz}",
         "usb_off_on_hsi": "{mode}, выкл. на HSI",
-        "theme_built_in": "Тема: встроенная",
-        "theme_custom": "Тема: свой JSON",
         "header_performance": {
             "full": "Данные USB только при 200 MHz, без перезапуска",
             "short": "USB только при 200 MHz"
@@ -937,7 +934,6 @@
         },
         "analyze_cursors": "Курсоры",
         "analyze_layout": "Компоновка",
-        "analyze_colors": "Цвета",
         "analyze_decoder": "Декодер",
         "analyze_rearm_single": "Взвести однократный",
         "analyze_spectrum": "Спектр FFT",
@@ -2082,6 +2078,18 @@
         "plot_math_period": {
             "full": "MATH: нужен период сети на экране",
             "short": "MATH: увеличьте время/дел"
-        }
+        },
+        "theme_built_in_row": "Встроенная",
+        "theme_active": "Активна",
+        "msg_not_a_theme": "Не тема",
+        "theme_save_colors": "Сохранить цвета как тему",
+        "msg_theme_saved_as": "Сохранено: {name}",
+        "msg_cannot_save_theme": "Тема не сохранена",
+        "theme_keep": "Оставить",
+        "msg_theme_applied": "Тема применена",
+        "themes_loading": "Загрузка тем",
+        "theme_delete_title": "Удалить тему",
+        "msg_theme_deleted": "Тема удалена",
+        "msg_cannot_delete_theme": "Тема не удалена"
     }
 }

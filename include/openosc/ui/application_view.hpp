@@ -120,6 +120,8 @@ public:
     void frequencyEditor(const ui::FrequencyEditor &editor);
     // A line typed on the on-screen keyboard (a Wi-Fi password), for `target` (the network).
     void keyboard(ui::TextRef title, const char *target, const ui::TextKeyboard &keyboard);
+    // Settings > Display > Appearance > Theme while the themes are read: "Loading themes  12/34" over a gauge.
+    void themesLoading(const char *title, unsigned done, unsigned total);
     void settings(const ui::SettingsMenu &menu, const ui::SettingsProperties &rows, const ui::PropertyNavigator &navigator,
                   const char *persistence);
     void information(const ui::SettingsMenu &menu, const DeviceInfo &info);

@@ -177,7 +177,6 @@
         "settings_advisory_warnings": "Avertissements",
         "settings_critical_alerts": "Alertes critiques",
         "settings_reload_theme_json": "Recharger thème JSON",
-        "settings_use_built_in_theme": "Utiliser thème intégré",
         "settings_reload_settings_json": "Recharger réglages JSON",
         "settings_recovery_usb_files": "Récupération / fichiers USB",
         "settings_usb_controller": "Contrôleur USB",
@@ -313,8 +312,6 @@
             "full": "{mode}, inactif à {mhz}"
         },
         "usb_off_on_hsi": "{mode}, inactif sur HSI",
-        "theme_built_in": "Thème : intégré",
-        "theme_custom": "Thème : JSON perso",
         "header_performance": "Données USB à 200 MHz seul, sans redémarrage",
         "header_power": "USB / sortie active empêchent l'arrêt auto",
         "header_calibration": "Zéro : entrées à la masse. Gain : réf. DC",
@@ -860,7 +857,6 @@
         "analyze_display": "Affichage",
         "analyze_cursors": "Curseurs",
         "analyze_layout": "Disposition",
-        "analyze_colors": "Couleurs",
         "analyze_decoder": "Décodeur",
         "analyze_rearm_single": "Réarmer en mode unique",
         "analyze_spectrum": "Spectre FFT",
@@ -2046,6 +2042,18 @@
         "plot_math_period": {
             "full": "MATH : une période secteur à l'écran requise",
             "short": "MATH : augmentez temps/div"
-        }
+        },
+        "theme_built_in_row": "Intégré",
+        "theme_active": "Actif",
+        "msg_not_a_theme": "Pas un thème",
+        "theme_save_colors": "Enregistrer les couleurs en thème",
+        "msg_theme_saved_as": "Enregistré : {name}",
+        "msg_cannot_save_theme": "Thème non enregistré",
+        "theme_keep": "Garder",
+        "msg_theme_applied": "Thème appliqué",
+        "themes_loading": "Chargement des thèmes",
+        "theme_delete_title": "Supprimer le thème",
+        "msg_theme_deleted": "Thème supprimé",
+        "msg_cannot_delete_theme": "Thème non supprimé"
     }
 }

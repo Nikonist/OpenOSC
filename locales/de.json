@@ -144,7 +144,6 @@
     "settings_advisory_warnings": "Warnhinweise",
     "settings_critical_alerts": "Kritische Meldungen",
     "settings_reload_theme_json": "Design-JSON neu laden",
-    "settings_use_built_in_theme": "Integriertes Design verwenden",
     "settings_reload_settings_json": "Einstellungs-JSON neu laden",
     "settings_recovery_usb_files": "Recovery- / USB-Dateien",
     "settings_usb_controller": "USB-Controller",
@@ -850,8 +849,6 @@
       "full": "{mode}, aus bei {mhz}"
     },
     "usb_off_on_hsi": "{mode}, aus bei HSI",
-    "theme_built_in": "Design: integriert",
-    "theme_custom": "Design: eigenes JSON",
     "header_performance": "USB-Daten nur bei 200 MHz, kein Neustart",
     "header_power": "USB oder aktiver Ausgang sperrt Auto-Aus",
     "header_calibration": "Nullpunkt: Eingänge an Masse. Gain: DC-Referenz",
@@ -1350,7 +1347,6 @@
     "analyze_display": "Anzeige",
     "analyze_cursors": "Cursor",
     "analyze_layout": "Anordnung",
-    "analyze_colors": "Farben",
     "analyze_decoder": "Decoder",
     "analyze_rearm_single": "Einzel erneut scharfschalten",
     "analyze_spectrum": "FFT-Spektrum",
@@ -1999,6 +1995,18 @@
         "plot_math_period": {
             "full": "MATH: eine Netzperiode auf dem Schirm nötig",
             "short": "MATH: Zeit/Div vergrößern"
-        }
+        },
+        "theme_built_in_row": "Integriert",
+        "theme_active": "Aktiv",
+        "msg_not_a_theme": "Kein Design",
+        "theme_save_colors": "Farben als neues Design speichern",
+        "msg_theme_saved_as": "Gespeichert als {name}",
+        "msg_cannot_save_theme": "Design nicht speicherbar",
+        "theme_keep": "Behalten",
+        "msg_theme_applied": "Design übernommen",
+        "themes_loading": "Designs werden geladen",
+        "theme_delete_title": "Design löschen",
+        "msg_theme_deleted": "Design gelöscht",
+        "msg_cannot_delete_theme": "Design nicht löschbar"
     }
 }

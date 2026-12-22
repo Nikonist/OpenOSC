@@ -184,6 +184,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         serviceAuto(now);
         serviceInstruments(now);
         serviceZeroUi(now);
+        serviceThemes(now);
         serviceInterleaveOffsetUi(now);
         serviceGainMatchUi(now);
 #if OPENOSC_BOARD == 703
