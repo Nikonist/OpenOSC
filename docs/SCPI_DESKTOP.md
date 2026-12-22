@@ -164,14 +164,19 @@ theme when enabled. The readout follows the FFT window and averaging settings.
 With the Rectangular window, THD requires the fundamental to fall on an FFT bin.
 
 **Analyze → Display → FFT → FFT scale**, or `DISP:CONT FFTSCALE`, selects `0`
-Linear, `1` dBFS, `2` dBV or `3` dBu. It is stored as `plot.fft.scale` in the
-theme (`linear` or `dbfs`); dBV and dBu are stored as `dbfs` with `scale_exact`
-(`dbv`, `dbu`), so older firmware keeps the theme and opens in dBFS. dBV and dBu draw the same trace as dBFS
-over the same 80 dB span and relabel it in RMS volts at the probe tip, from the
-channel's `voltsPerCode` and probe ratio; 0 dBu is 0.7746 V RMS. The footer then
-shows the peak tone's level, summed over the window's main lobe so it does not
-drop between bins. An input without calibration reads in dBFS. `WAV:SPEC?` is
-unchanged: it returns ADC codes with any scale.
+Linear, `1` dBFS, `2` dBV or `3` dBu. The three logarithmic scales share the same
+trace and 80 dB span. Absolute levels use the calibration and probe ratio at
+the probe tip. 0 dBV is 1 V RMS and 0 dBu is 0.7746 V RMS. An uncalibrated
+input reads in dBFS. `WAV:SPEC?` returns ADC codes on every scale.
+
+The footer estimates the level of an isolated peak tone from the power in
+nearby bins, with a correction for the window's noise bandwidth. This reduces
+the error between bins. Closely spaced tones can contribute to the same
+reading. The rectangular window can still understate a tone between bins.
+
+The theme stores `plot.fft.scale` as `linear` or `dbfs`. For dBV and dBu,
+`scale` is `dbfs` and `scale_exact` is `dbv` or `dbu`. Older firmware keeps
+the theme and opens in dBFS.
 
 Send `DISP:CONT VIEW,5` to open the [eye diagram](EYE_DIAGRAM.md). Its controls use zero-based
 indices. For example, `DISP:CONT EYECLOCK,0` selects clock recovery and `DISP:CONT EYEWINDOW,1`

@@ -77,12 +77,12 @@ void Painter::spectrum() {
     const int lw=ui::Elements::textWidth(low)+2,hw=ui::Elements::textWidth(high)+2;
     const bool dbfs=scope::logarithmic(options.scale);
     const auto &channel=model_.metadata().channels[options.channel];
-    const double factor=channel.calibrated ? channel.voltsPerCode*channel.probeNumerator/channel.probeDenominator : 1;
-    if (!dbfs) Format::quantity(result.maximum/.85*factor,channel.calibrated ? "Vpk" : "cnt",value,sizeof value,3);
+    const double factor=scope::SpectrumLevel::tipVoltsPerCode(channel);
+    if (!dbfs) Format::quantity(result.maximum/.85*(factor>0 ? factor : 1),factor>0 ? "Vpk" : "cnt",value,sizeof value,3);
     // The dB ends: "0" and "-80" in dBFS, the same lines' levels at the probe tip in dBV or dBu.
     char top[24]="0",bottom[24]="-80";
     int levelTop=0,levelBottom=0;
-    const auto shown=scope::SpectrumLevel::shown(options.scale,channel.calibrated ? factor : 0);
+    const auto shown=scope::SpectrumLevel::shown(options.scale,factor);
     if (dbfs && shown!=scope::SpectrumScale::Dbfs) {
         const double offset=scope::SpectrumLevel::offset(shown,factor);
         char number[16];

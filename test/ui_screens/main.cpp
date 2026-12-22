@@ -1156,7 +1156,15 @@ int main(int argc, char **argv) {
             options.spectrum.scale = scale;
             view.waveform().configure(options);
             view.capture(frame, true, 0, DataStatus::Ok);
+            while (view.scopeFooter().pages().page() != 0) view.scopeFooterPage();
             begin(scale == scope::SpectrumScale::Dbv ? "scope-fft-dbv" : "scope-fft-dbu");
+            char footer[128];
+            view.scopeFooter().describe(footer, sizeof footer);
+            const char *level = scale == scope::SpectrumScale::Dbv ? "-11.0dBV" : "-8.7dBu";
+            if (!std::strstr(footer, level)) {
+                std::printf("%s %s FAILED: expected %s in %s\n", language.c_str(), screen.c_str(), level, footer);
+                return 1;
+            }
             shot(display);
         }
         options.spectrum.scale = scope::SpectrumScale::Dbfs;

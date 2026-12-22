@@ -20,9 +20,10 @@ struct SpectrumOptions {
     constexpr SpectrumOptions() : removeDc(true), fullRate(false), thd(false) {}
     static constexpr bool validAverages(unsigned n) { return n==1 || n==4 || n==16 || n==64; }
     bool valid() const { return unsigned(window)<4 && unsigned(scale)<SpectrumScales && channel<2 && validAverages(averages); }
-    // Transform and plot scale. Averaging and the THD readout are configured separately.
+    // A change of logarithmic units only relabels the plot. Keep the waterfall rows and overlay trails.
     bool same(const SpectrumOptions &b) const {
-        return window==b.window && scale==b.scale && channel==b.channel && removeDc==b.removeDc && fullRate==b.fullRate;
+        return window==b.window && logarithmic(scale)==logarithmic(b.scale) &&
+               channel==b.channel && removeDc==b.removeDc && fullRate==b.fullRate;
     }
 };
 struct SpectrumResult {
@@ -32,6 +33,7 @@ struct SpectrumResult {
     bool valid=false,hasPeak=false;
     uint32_t first=0; // First analyzed point in the record's chronological order.
     unsigned averaged=0; // Frames in the shown power mean (1 with FFT averages Off).
+    float toneCodes=0; // Peak amplitude estimated from the main lobe, distinct from the single-bin peakCodes.
 };
 struct SpectrumStorage {
     // Exactly 2048 points: the one CMSIS-DSP real FFT length whose tables are linked.

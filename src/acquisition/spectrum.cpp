@@ -1,4 +1,5 @@
 #include "openosc/acquisition/spectrum.hpp"
+#include "openosc/acquisition/spectrum_level.hpp"
 #include "openosc/acquisition/spectrum_peak.hpp"
 #include <algorithm>
 #include <cmath>
@@ -220,6 +221,7 @@ bool Spectrum::calculate(SpectrumStorage &s,const FrameView &frame,const Spectru
     const unsigned lobeEnd=SpectrumPeak::First[unsigned(options.window)];
     r.peakBin=SpectrumPeak::find(s.amplitude,r.bins,unsigned(options.window),count,step,s.lobe,s.real); // real: the spent input.
     r.peakCodes=r.peakBin ? s.amplitude[r.peakBin] : 0;
+    r.toneCodes=SpectrumLevel::toneCodes(s.amplitude,r.bins,r.peakBin,options.window,s.lobe);
     r.hasPeak=r.peakBin!=0;
     double bin=r.peakBin;
     if (r.hasPeak && r.peakBin+1<r.bins) {

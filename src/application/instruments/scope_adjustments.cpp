@@ -158,7 +158,7 @@ void ApplicationController::dismissDisabledAdjustment() {
     const auto &input = frame.channels[channel];
     if (spectrum && scope::logarithmic(options.spectrum.scale)) {
         // dBV and dBu: the dBFS line's level at the probe tip (SpectrumLevel), dBFS without calibration.
-        const double voltsPerCode = input.calibrated ? input.voltsPerCode * input.probeNumerator / input.probeDenominator : 0;
+        const double voltsPerCode = scope::SpectrumLevel::tipVoltsPerCode(input);
         const auto scale = scope::SpectrumLevel::shown(options.spectrum.scale, voltsPerCode);
         scopeAdjustment(title, -80.0 * position / 1000 + scope::SpectrumLevel::offset(scale, voltsPerCode),
                         scope::SpectrumLevel::unit(scale), now);

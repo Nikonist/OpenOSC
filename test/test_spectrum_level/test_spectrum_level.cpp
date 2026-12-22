@@ -110,6 +110,30 @@ void test_edges() {
     float dc[8]={1000,3,4,0,0,0,0,0};
     TEST_ASSERT_DOUBLE_WITHIN(1e-4,std::sqrt(25/1.5),SpectrumLevel::toneCodes(dc,8,1,SpectrumWindow::Hann));
 }
+void test_dc_leakage_is_excluded_from_the_tone_level() {
+    // A Hann-windowed tone at bin 2, with a large DC contribution to the first bin.
+    const float raw[]={80,75,10,5,0};
+    const float corrected[]={5,10};
+    TEST_ASSERT_FLOAT_WITHIN(.001,10,SpectrumLevel::toneCodes(raw,5,2,SpectrumWindow::Hann,corrected));
+}
+void test_log_units_share_the_plot_and_probe_factor() {
+    using namespace openosc::scope;
+    ChannelMetadata input;
+    input.voltsPerCode=.02;
+    input.probeNumerator=10;
+    TEST_ASSERT_EQUAL_DOUBLE(0,SpectrumLevel::tipVoltsPerCode(input));
+    input.calibrated=true;
+    TEST_ASSERT_DOUBLE_WITHIN(1e-9,.2,SpectrumLevel::tipVoltsPerCode(input));
+    input.probeDenominator=0;
+    TEST_ASSERT_EQUAL_DOUBLE(0,SpectrumLevel::tipVoltsPerCode(input));
+    SpectrumOptions dbfs,other;
+    for (auto scale : {SpectrumScale::Dbv,SpectrumScale::Dbu}) {
+        other.scale=scale;
+        TEST_ASSERT_TRUE(dbfs.same(other));
+    }
+    other.scale=SpectrumScale::Linear;
+    TEST_ASSERT_FALSE(dbfs.same(other));
+}
 
 int main() {
     UNITY_BEGIN();
@@ -118,5 +142,7 @@ int main() {
     RUN_TEST(test_tone_level_without_scalloping_loss);
     RUN_TEST(test_full_scale_tone);
     RUN_TEST(test_edges);
+    RUN_TEST(test_dc_leakage_is_excluded_from_the_tone_level);
+    RUN_TEST(test_log_units_share_the_plot_and_probe_factor);
     return UNITY_END();
 }

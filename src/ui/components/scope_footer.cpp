@@ -244,9 +244,9 @@ void ScopeFooter::spectrumPage() {
     panels_[0].add(0, text, color);
     if (level) {
         const auto &channel = model_->metadata().channels[options.channel];
-        const double voltsPerCode = channel.calibrated ? channel.voltsPerCode * channel.probeNumerator / channel.probeDenominator : 0;
+        const double voltsPerCode = scope::SpectrumLevel::tipVoltsPerCode(channel);
         const auto shown = scope::SpectrumLevel::shown(options.scale, voltsPerCode);
-        const float codes = scope::SpectrumLevel::toneCodes(model_->spectrumMagnitudes(), spectrum.bins, spectrum.peakBin, options.window);
+        const float codes = spectrum.toneCodes;
         char number[16];
         if (spectrum.hasPeak && codes > 0 &&
             Decimal::fixed(scope::SpectrumLevel::dbfs(codes) + scope::SpectrumLevel::offset(shown, voltsPerCode), 1, number, sizeof number))

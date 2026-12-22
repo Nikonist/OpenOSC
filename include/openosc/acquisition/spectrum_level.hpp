@@ -19,6 +19,11 @@ struct SpectrumLevel {
 
     // A scale that names volts (dBV, dBu).
     static constexpr bool absolute(SpectrumScale s) { return s==SpectrumScale::Dbv || s==SpectrumScale::Dbu; }
+    static double tipVoltsPerCode(const ChannelMetadata &input) {
+        if (!input.calibrated || !input.probeDenominator) return 0;
+        const double factor=input.voltsPerCode*input.probeNumerator/input.probeDenominator;
+        return factor>0 && std::isfinite(factor) ? factor : 0;
+    }
     // The scale the labels can use: dBFS for dBV or dBu without a calibrated channel (voltsPerCode 0).
     static constexpr SpectrumScale shown(SpectrumScale s,double voltsPerCode) {
         return absolute(s) && !(voltsPerCode>0) ? SpectrumScale::Dbfs : s;
@@ -36,12 +41,18 @@ struct SpectrumLevel {
     // A tone's peak amplitude in codes from the power in the bins round peakBin, so that a tone between
     // two bins reads as one on a bin (no scalloping loss). magnitudes: Spectrum's corrected bins, where
     // a tone on a bin reads its peak amplitude. 0 without a peak. Bin 0 (DC) is left out.
-    static float toneCodes(const float *magnitudes,unsigned bins,unsigned peakBin,SpectrumWindow window) {
+    static float toneCodes(const float *magnitudes,unsigned bins,unsigned peakBin,SpectrumWindow window,
+                           const float *dcCorrected=nullptr) {
         const unsigned w=unsigned(window);
         if (!magnitudes || !peakBin || peakBin>=bins || w>=4) return 0;
         const unsigned first=peakBin>Span[w] ? peakBin-Span[w] : 1, last=std::min(bins-1,peakBin+Span[w]);
         double power=0;
-        for (unsigned k=first;k<=last;++k) power+=double(magnitudes[k])*magnitudes[k];
+        for (unsigned k=first;k<=last;++k) {
+            // A DC offset leaks into bins 1 and 2 through the window. Use the same corrected bins
+            // as the peak detector, leaving the displayed magnitudes and WAV:SPEC? untouched.
+            const double amplitude=dcCorrected && k<=2 ? dcCorrected[k-1] : magnitudes[k];
+            power+=amplitude*amplitude;
+        }
         return float(std::sqrt(power/NoiseBandwidth[w]));
     }
     static double dbfs(double codes) { return 20*std::log10(std::max(codes,1e-6)/FullScaleCodes); }
