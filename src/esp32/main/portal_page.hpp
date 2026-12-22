@@ -2,6 +2,7 @@
 #include "openosc/companion/wifi_power.hpp"
 #include "esp_wifi.h"
 #include "file_page.hpp"
+#include "hostname.hpp"
 #include "ota/web_page.hpp"
 #include "scpi_trusted_hosts.hpp"
 #include "signal_page.hpp"
@@ -48,6 +49,17 @@ inline constexpr char PowerStart[] = R"html(
 <div><h3>Access point</h3><p class="hint">Reconnect with the new password after saving.</p></div>
 <div class="fields"><label>Access point password <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="63" required></label></div>
 <button>Save password</button>
+</form>
+)html";
+// What Hostname::normalize takes, as the form's hint for a refused pattern and as the refusal's text.
+inline constexpr char HostnameRule[] =
+    "Enter 1 to 32 letters, digits or hyphens. The name cannot start or end with a hyphen or be a number.";
+inline constexpr char HostnameStart[] = R"html(
+<form class="row" method="post" action="/hostname">
+<div><h3>Hostname</h3><p class="hint">The admin page opens at this name followed by .local. A router lists the module under it.</p></div>
+<div class="fields"><label>Module hostname )html";
+inline constexpr char PowerRow[] = R"html(</label></div>
+<button>Save hostname</button>
 </form>
 <form class="row" method="post" action="/tx-power">
 <h3>Transmit power</h3>
@@ -124,6 +136,32 @@ inline esp_err_t option(httpd_req_t *req, unsigned value, bool selected, const c
     return httpd_resp_sendstr_chunk(req, text);
 }
 
+// The saved name is one DNS label (Hostname::normalize), which needs no HTML escaping.
+inline esp_err_t hostnameField(httpd_req_t *req, const char *host) {
+    char field[sizeof HostnameRule + Hostname::Bytes + 224];
+    const int size = std::snprintf(field, sizeof field,
+        "<input name=\"name\" value=\"%s\" maxlength=\"%zu\" pattern=\"[A-Za-z0-9]([A-Za-z0-9\\-]*[A-Za-z0-9])?\" title=\"%s\" "
+        "autocomplete=\"off\" autocapitalize=\"off\" spellcheck=\"false\" required>",
+        host, Hostname::Bytes, HostnameRule);
+    if (size < 0 || size >= int(sizeof field)) return ESP_FAIL;
+    return httpd_resp_sendstr_chunk(req, field);
+}
+
+// The answer to a saved name: the address the admin page has from now on, which the old page cannot link to by itself.
+inline esp_err_t hostnameSaved(httpd_req_t *req, const char *host) {
+    char content[640];
+    const int size = std::snprintf(content, sizeof content,
+        "<main><div class=\"panel note\" role=\"status\"><h3>Hostname saved</h3>"
+        "<p class=\"hint\">The admin page now opens at the address below. In Station mode the module joins the network again under the new name.</p>"
+        "<a class=\"button\" translate=\"no\" href=\"http://%s.local/#network\">http://%s.local/</a>"
+        "<a class=\"button quiet\" href=\"/#network\">Back to settings</a></div></main>",
+        host, host);
+    if (size < 0 || size >= int(sizeof content)) return ESP_FAIL;
+    httpd_resp_set_status(req, "202 Accepted");
+    if (begin(req) != ESP_OK || httpd_resp_sendstr_chunk(req, content) != ESP_OK) return ESP_FAIL;
+    return end(req);
+}
+
 inline esp_err_t developmentMode(httpd_req_t *req, bool enabled) {
     if (httpd_resp_sendstr_chunk(req, DevelopmentStart) != ESP_OK ||
         option(req, 0, !enabled, "Off") != ESP_OK ||
@@ -176,7 +214,7 @@ inline esp_err_t swdFailure(httpd_req_t *req, SwdCheck check) {
     return httpd_resp_sendstr_chunk(req, "</code></p>");
 }
 
-inline esp_err_t settings(httpd_req_t *req, uint8_t power, const SignalSnapshot::Reading &signal, bool development,
+inline esp_err_t settings(httpd_req_t *req, const char *host, uint8_t power, const SignalSnapshot::Reading &signal, bool development,
                           bool developmentEnabled, bool swdReady, SwdCheck check, bool relayEnabled, bool relayConnected,
                           const char *scpiHosts) {
     wifi_mode_t mode = WIFI_MODE_NULL;
@@ -185,7 +223,9 @@ inline esp_err_t settings(httpd_req_t *req, uint8_t power, const SignalSnapshot:
         option(req, 2, mode == WIFI_MODE_AP || mode == WIFI_MODE_APSTA, "Access point") != ESP_OK ||
         option(req, 1, mode == WIFI_MODE_STA, "Station") != ESP_OK ||
         option(req, 0, mode == WIFI_MODE_NULL, "Off") != ESP_OK ||
-        httpd_resp_sendstr_chunk(req, PowerStart) != ESP_OK) return ESP_FAIL;
+        httpd_resp_sendstr_chunk(req, PowerStart) != ESP_OK ||
+        httpd_resp_sendstr_chunk(req, HostnameStart) != ESP_OK || hostnameField(req, host) != ESP_OK ||
+        httpd_resp_sendstr_chunk(req, PowerRow) != ESP_OK) return ESP_FAIL;
     for (const auto &level : WifiPowerLevels) {
         if (option(req, level.quarters, level.quarters == power, level.dbm, " dBm") != ESP_OK) return ESP_FAIL;
     }

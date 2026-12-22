@@ -47,9 +47,8 @@ void configureClientSocket(int fd) {
     setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &probes, sizeof probes);
     setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &enabled, sizeof enabled);
 }
-#if CONFIG_LWIP_IPV6
 constexpr char Tag[] = "network";
-
+#if CONFIG_LWIP_IPV6
 // A disconnect clears the address. Recreate it on each association so mDNS gets IP_EVENT_GOT_IP6.
 void createStationLinkLocal(void *station, esp_event_base_t, int32_t, void *) {
     const esp_err_t result = esp_netif_tcpip_exec([](void *context) -> esp_err_t {
@@ -142,7 +141,7 @@ bool Network::mode(Mode value, uint32_t now) {
     if (access) accessPointSettings(config, name_, apPassword_);
     else stationSettings(config, ssid_, password_);
     const auto radioMode = access ? WIFI_MODE_AP : WIFI_MODE_STA;
-    localName_.start();
+    announceHostname();
     if (esp_wifi_set_mode(radioMode) != ESP_OK ||
         esp_wifi_set_config(access ? WIFI_IF_AP : WIFI_IF_STA, &config) != ESP_OK ||
         !start(radioMode) ||
@@ -278,6 +277,18 @@ bool Network::setApPassword(const char *value, uint32_t now) {
     if (nvs_set_str(nvs_, ApPasswordKey, value) != ESP_OK || nvs_commit(nvs_) != ESP_OK) return false;
     std::strcpy(apPassword_, value);
     return mode_ != Mode::AccessPoint || mode(Mode::AccessPoint, now);
+}
+void Network::announceHostname() {
+    Hostname::Text host;
+    hostname_.text(host);
+    const esp_err_t named = esp_netif_set_hostname(sta_, host);
+    if (named != ESP_OK) ESP_LOGW(Tag, "Cannot set the DHCP client name %s: %s", host, esp_err_to_name(named));
+    localName_.advertise(host);
+}
+bool Network::renamed(uint32_t now) {
+    if (mode_ == Mode::Station) return mode(Mode::Station, now);
+    if (mode_ == Mode::AccessPoint) announceHostname();
+    return true;
 }
 bool Network::saveDevelopment(bool enabled) {
     return nvs_set_u8(nvs_, DevelopmentKey, enabled) == ESP_OK && nvs_commit(nvs_) == ESP_OK;

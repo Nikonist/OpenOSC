@@ -28,6 +28,12 @@ void loadApPassword(nvs_handle_t nvs, char (&password)[PasswordBytes + 1]) {
     }
     std::strcpy(password, DefaultApPassword);
 }
+void loadHostname(nvs_handle_t nvs, Hostname::Text &name) {
+    Hostname::Text saved{};
+    size_t size = sizeof saved;
+    if (nvs && nvs_get_str(nvs, HostnameKey, saved, &size) == ESP_OK && Hostname::normalize(saved, name)) return;
+    std::strcpy(name, Hostname::Default);
+}
 bool savedStation(nvs_handle_t nvs, char (&ssid)[SsidBytes + 1], char (&password)[PasswordBytes + 1]) {
     size_t size = sizeof ssid;
     if (nvs_get_str(nvs, "ssid", ssid, &size) != ESP_OK || !*ssid) return false;
