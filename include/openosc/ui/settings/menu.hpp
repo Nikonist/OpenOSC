@@ -40,7 +40,7 @@ enum class SettingsAction : uint8_t {
     // Keys & tips > Key guide: each key tapped, then held, in KeyGuide's row order (read only).
     GuideF1, GuideF1Hold, GuideF2, GuideF2Hold, GuideF3, GuideF3Hold, GuideF4, GuideF4Hold, GuideMode, GuideModeHold,
     GuideMenu, GuideMenuHold, GuideHold, GuideHoldHold, GuideRel, GuideRelHold, GuideAuto, GuideAutoHold, GuideHoldMode,
-    ClearCsvLogs, ClearSessions, ChannelMenuCycle,
+    ClearCsvLogs, ClearSessions, ClearQcLogs, ChannelMenuCycle,
     BatteryColor // Settings > Display > Battery color (GitHub #502): Default or a named colour.
 };
 struct SettingsEntry {

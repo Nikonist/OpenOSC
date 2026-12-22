@@ -5115,6 +5115,8 @@
         "plot_math_period": {
             "full": "MATH: یک دوره برق روی صفحه لازم است",
             "short": "MATH: زمان بیشتر"
-        }
+        },
+        "settings_clear_qc_logs": "گزارش‌های QC",
+        "msg_no_qc_logs": "گزارش QC وجود ندارد"
     }
 }

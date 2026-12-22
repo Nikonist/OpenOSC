@@ -124,6 +124,7 @@ void ApplicationController::settingsAction(ui::SettingsAction action, uint32_t n
     case ui::SettingsAction::Images: openImages(now); break;
     case ui::SettingsAction::ClearCsvLogs: confirmClearLogs(dmm::LogFileKind::Csv, now); break;
     case ui::SettingsAction::ClearSessions: confirmClearLogs(dmm::LogFileKind::Session, now); break;
+    case ui::SettingsAction::ClearQcLogs: confirmClearQcLogs(now); break;
     case ui::SettingsAction::ClearImages:
         if (shots_.busy()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishScreenshotFirst),now); break; }
         if (!clearNotice(images_, false, now)) break; // Nothing to delete, or the folder unread (said).

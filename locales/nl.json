@@ -1930,6 +1930,8 @@
         "plot_math_period": {
             "full": "MATH: één netperiode op scherm nodig",
             "short": "MATH: verhoog tijd/div"
-        }
+        },
+        "settings_clear_qc_logs": "QC-logboeken",
+        "msg_no_qc_logs": "Geen QC-logboeken"
     }
 }

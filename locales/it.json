@@ -1891,6 +1891,8 @@
         "plot_math_period": {
             "full": "MATH: serve un periodo di rete a schermo",
             "short": "MATH: aumenta tempo/div"
-        }
+        },
+        "settings_clear_qc_logs": "Log QC",
+        "msg_no_qc_logs": "Nessun log QC"
     }
 }

@@ -2046,6 +2046,8 @@
         "plot_math_period": {
             "full": "MATH : une période secteur à l'écran requise",
             "short": "MATH : augmentez temps/div"
-        }
+        },
+        "settings_clear_qc_logs": "Journaux QC",
+        "msg_no_qc_logs": "Aucun journal QC"
     }
 }

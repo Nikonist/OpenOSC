@@ -113,6 +113,7 @@ constexpr SettingsEntry clearFiles[] = {
     {TextId::SettingsClearWaveforms, Action::ClearCaptures},
     {TextId::LogCsvFiles, Action::ClearCsvLogs},
     {TextId::LogSavedSessions, Action::ClearSessions},
+    {TextId::SettingsClearQcLogs, Action::ClearQcLogs}, // QC check's saved logs (QC#####.CSV).
     {TextId::Back, Action::Back},
 };
 constexpr SettingsEntry device[] = {

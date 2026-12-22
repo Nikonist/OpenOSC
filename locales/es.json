@@ -2930,6 +2930,8 @@
         "plot_math_period": {
             "full": "MATH: necesita un periodo de red en pantalla",
             "short": "MATH: aumente tiempo/div"
-        }
+        },
+        "settings_clear_qc_logs": "Registros QC",
+        "msg_no_qc_logs": "No hay registros QC"
     }
 }

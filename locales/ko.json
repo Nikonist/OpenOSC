@@ -1813,6 +1813,8 @@
         "plot_math_period": {
             "full": "MATH: 화면에 전원 한 주기 필요",
             "short": "MATH: 시간/div 늘리기"
-        }
+        },
+        "settings_clear_qc_logs": "QC 로그",
+        "msg_no_qc_logs": "QC 로그 없음"
     }
 }

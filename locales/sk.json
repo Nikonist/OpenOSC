@@ -2084,6 +2084,8 @@
         "plot_math_period": {
             "full": "MATH: treba periódu siete na obrazovke",
             "short": "MATH: zväčšite čas/dielik"
-        }
+        },
+        "settings_clear_qc_logs": "Záznamy QC",
+        "msg_no_qc_logs": "Žiadne záznamy QC"
     }
 }

@@ -27,7 +27,7 @@ To finish the series, hold the same key again or tap any of F1–F4. The first t
 
 ## Review and export results
 
-Open **Measurement → QC check → Log files** to see the newest 200 saved logs. Press MENU to open a file. In the viewer, use Up and Down to move one row, F1 and F2 to change pages, F3 to jump to the first or last row and F4 to go back. In the file list, F3 deletes the selected log and F2 deletes all QC logs, including older ones outside the list. Both actions require confirmation.
+Open **Measurement → QC check → Log files** to see the newest 200 saved logs. Press MENU to open a file. In the viewer, use Up and Down to move one row, F1 and F2 to change pages, F3 to jump to the first or last row and F4 to go back. In the file list, F3 deletes the selected log and F2 deletes all QC logs, including older ones outside the list. Both actions require confirmation. **Settings → Files & USB → Clear files → QC logs** also deletes all saved QC logs, after a confirmation that gives their number; the working log of a check in progress is kept.
 
 OpenOSC appends each settled reading to `/openosc/LOGS/QCWORK.TMP`. It renames the file to `QCnnnnn.CSV` when the series ends or the file reaches the viewer's row limit. After an interruption, it tries to finalize the working file when writable storage returns. If storage is unavailable, the screen can still show a verdict, but counting and logging pause. Wait for storage to return before testing the next part.
 

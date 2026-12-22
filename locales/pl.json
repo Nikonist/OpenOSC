@@ -1969,6 +1969,8 @@
         "plot_math_period": {
             "full": "MATH: potrzebny okres sieci na ekranie",
             "short": "MATH: zwiększ czas/dz"
-        }
+        },
+        "settings_clear_qc_logs": "Logi QC",
+        "msg_no_qc_logs": "Brak logów QC"
     }
 }

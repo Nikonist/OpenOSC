@@ -1868,6 +1868,8 @@
         "plot_math_period": {
             "full": "MATH：屏幕上需一个市电周期",
             "short": "MATH：请增大时基"
-        }
+        },
+        "settings_clear_qc_logs": "QC 日志",
+        "msg_no_qc_logs": "没有 QC 日志"
     }
 }

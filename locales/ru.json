@@ -2082,6 +2082,8 @@
         "plot_math_period": {
             "full": "MATH: нужен период сети на экране",
             "short": "MATH: увеличьте время/дел"
-        }
+        },
+        "settings_clear_qc_logs": "Журналы QC",
+        "msg_no_qc_logs": "Нет журналов QC"
     }
 }

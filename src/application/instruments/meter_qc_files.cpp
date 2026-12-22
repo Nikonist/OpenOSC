@@ -84,6 +84,46 @@ void ApplicationController::clearQcFiles(uint32_t now) {
     }
     showQcFiles();
 }
+// From Settings: the browser only for the count and the deletion, freed at once (the LVGL heap is
+// Settings' own meanwhile); the confirmation goes back to Clear files.
+namespace {
+QcFileBrowser *qcBrowser(bool fahrenheit) {
+    void *memory = lv_malloc(sizeof(QcFileBrowser));
+    return memory ? new (memory) QcFileBrowser(fahrenheit) : nullptr;
+}
+void release(QcFileBrowser *browser) {
+    if (!browser) return;
+    browser->~QcFileBrowser();
+    lv_free(browser);
+}
+} // namespace
+void ApplicationController::confirmClearQcLogs(uint32_t now) {
+    auto *files = qcBrowser(prefs_.meter.temperature.fahrenheit);
+    if (!files) { view_.notify(Tooltip::Critical, tr(TextId::MsgNotEnoughMemoryForTheSessionList), now); return; }
+    const bool listed = files->refresh();
+    const unsigned count = files->count();
+    const char *error = files->error();
+    release(files);
+    if (!listed) { view_.notify(Tooltip::Critical, error ? error : tr(TextId::MsgCannotReadTheLogsDirectory), now); return; }
+    if (!count) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgNoQcLogs), now); return; }
+    // The count of the newest QcFileBrowser::MaxFiles: all of them are deleted.
+    i18n::format<TextId::LogDeleteNotice>(confirmationText_, sizeof confirmationText_, i18n::Integer(long(count)), "QC#####.CSV");
+    confirmOperation(ui::Confirmation(tr(TextId::SettingsClearQcLogs), tr(TextId::LogDeleteAll), confirmationText_),
+                     &ApplicationController::clearQcLogs);
+}
+void ApplicationController::clearQcLogs(uint32_t now) {
+    auto *files = fs_.mounted() && !fs_.readOnly() ? qcBrowser(prefs_.meter.temperature.fahrenheit) : nullptr;
+    bool failed = !files;
+    unsigned erased = 0;
+    if (files) {
+        erased = files->eraseAll();
+        failed = files->count() || files->error();
+        release(files);
+    }
+    if (failed) view_.notify(Tooltip::Critical, tr(TextId::LogDeleteFailed), now);
+    else if (erased) view_.notify(Tooltip::Done, tr(TextId::MsgQcFilesCleared), now);
+    leaveConfirmation(now); // Clear files, on QC logs.
+}
 ui::SoftKeys ApplicationController::qcFilesSoftKeys() const {
     ui::SoftKeys keys;
     keys.keys[3] = {TextId::Back, "", true};

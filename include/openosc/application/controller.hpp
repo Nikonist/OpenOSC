@@ -787,6 +787,10 @@ private:
     void qcFilesKeys(const KeyEvents &events, uint32_t keys, uint32_t now);
     void deleteQcFile(uint32_t now);
     void clearQcFiles(uint32_t now);
+    // Settings > Files & USB > Clear files > QC logs: every saved QC log, after its confirmation (the
+    // working log of a QC check in progress is not one of them).
+    void confirmClearQcLogs(uint32_t now);
+    void clearQcLogs(uint32_t now);
     ui::SoftKeys qcFilesSoftKeys() const;
     ui::MeterVoltageWarningProperties warningEditor_;
     ui::MeterCurrentLoopProperties currentLoopEditor_;

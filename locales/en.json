@@ -2480,6 +2480,14 @@
             "full": "MATH: needs one mains period on screen",
             "short": "MATH: lengthen the time/div",
             "note": "On the plot: the notch needs one mains period on screen"
+        },
+        "settings_clear_qc_logs": {
+            "full": "QC logs",
+            "note": "Settings > Files & USB > Clear files: delete every saved QC check log (QC#####.CSV)"
+        },
+        "msg_no_qc_logs": {
+            "full": "No QC logs",
+            "note": "Notice: there is no saved QC check log to delete"
         }
     }
 }
