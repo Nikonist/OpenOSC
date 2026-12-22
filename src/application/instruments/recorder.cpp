@@ -112,14 +112,13 @@ struct ApplicationController::RecorderScreen {
         context = {};
         sequence = 0;
         browser = Browser::Closed;
-        closeList();
         clearNotice();
         dirty = true;
     }
     // MENU from the live view or from a file's: the list, on its newest file the first time.
-    void browse() {
+    void browse(uint32_t now) {
         clearNotice();
-        if (!openList()) { notice = tr(TextId::RecorderMemory); return; }
+        if (!openList()) { hint(tr(TextId::RecorderMemory), now); return; }
         auto &files = list->files;
         if (files.refresh() && files.count() && !files.selected()) files.move(-1);
         browser = Browser::List;
@@ -262,7 +261,7 @@ struct ApplicationController::RecorderScreen {
         f.file = slash ? slash + 1 : log.path();
         if (log.state() == State::Preview && sourceHeld) {
             f.phase = Phase::SourceHeld;
-            f.message = tr(TextId::RecorderReleaseHold);
+            if (!f.message) f.message = tr(TextId::RecorderReleaseHold);
         } else if (log.live()) {
             f.phase = log.recording() ? Phase::Recording : Phase::Ready;
             f.graph = &log.graph();
@@ -299,6 +298,8 @@ struct ApplicationController::RecorderScreen {
             f.message = tr(log.status() == DataStatus::NoSpace ? TextId::LogEndStorageFull : TextId::MsgCsvLoggingFailed);
         }
         view.show(f);
+        // The previous frame borrowed file names until show() replaced it, even if a screenshot delayed painting.
+        if (log.state() == State::Preview) closeList();
     }
 };
 
@@ -313,7 +314,8 @@ void ApplicationController::openRecorder(uint32_t now) {
             view_.notify(Tooltip::Unavailable, tr(TextId::SettingsActionUnavailable), now);
         return;
     }
-    // The DMM's retained trend belongs to its source, including on allocation failure.
+    // Rebuild hidden menu widgets on demand. Keep the DMM's trend and the full draw reserve.
+    view_.releaseHiddenMenu();
     void *memory = guiBlock(sizeof(RecorderScreen));
     if (!memory) { view_.notify(Tooltip::Critical, tr(TextId::RecorderMemory), now); return; }
     recorder_ = new (memory) RecorderScreen(fs_);
@@ -443,7 +445,7 @@ void ApplicationController::recorderKeys(const KeyEvents &events, uint32_t keys,
     if (log.recording()) return;
     if (keys & Keypad::Menu) {
         readouts_.reset(data_);
-        r.browse();
+        r.browse(now);
     } else if (keys & Keypad::F1) {
         const auto channels = view_.channelView();
         unsigned next = (r.source + 1) % 3;

@@ -134,6 +134,7 @@ public:
     void captures(const ui::ImageList &list); // Settings > Files & USB > Waveforms (GitHub #186).
     void sessionTrend(const char *name, ui::SessionTrendView &view, const ui::SessionTrendData &data, bool rebuild = false);
     void sessionsClosed();
+    void releaseHiddenMenu();
     const ui::SessionTrendView *sessionTrendView() const { return sessionTrendLive_ ? sessionTrend_ : nullptr; } // Tests.
     // Notice: which notice is on show, for the screenshot's own (dismissed before the next capture).
     enum class Notice : uint8_t { None, General, ScreenshotSaved, AwgLoading };
@@ -172,6 +173,7 @@ private:
         return ui::Elements::label(parent, text, x, y);
     }
     static const lv_font_t *font(unsigned size) { return ui::Elements::font(size); }
+    void clearMenuContent();
     void menuFrame(ui::TextRef title, bool instrument = false, bool retained = false, bool showUptime = false);
     void restoreMenuOrder();
     void raiseStatusIndicator(lv_obj_t *indicator);
