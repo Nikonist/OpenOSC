@@ -593,6 +593,8 @@
     "controls_sinc": "Sinc",
     "controls_spline": "Spline",
     "controls_dbfs": "dBFS",
+    "controls_dbv": "dBV",
+    "controls_dbu": "dBu",
     "controls_no_signal": "Kein Signal",
     "controls_trace_frequency": "Kurvenfrequenz (~)",
     "controls_gate": "Torzeit",

@@ -1,4 +1,5 @@
 #include "openosc/ui/components/scope_footer.hpp"
+#include "openosc/acquisition/spectrum_level.hpp"
 #include "openosc/data/decimal.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/counter_estimate.hpp"
@@ -227,15 +228,32 @@ void ScopeFooter::scalesPage() {
     }
 }
 // The plot's own header names the channel, window and length: the footer adds the peak (in the
-// spectrum channel's panel) and the frequency span of a division (in a plain one).
+// spectrum channel's panel) and the frequency span of a division (in a plain one). On a dB scale
+// the peak's level follows its frequency in the second cell, as a tone's RMS in dBV or dBu
+// (SpectrumLevel) or its peak in dBFS.
 void ScopeFooter::spectrumPage() {
     if (!model_) return;
     const auto &spectrum = model_->spectrum();
     const uint32_t color = view_.slot(model_->options().spectrum.channel) ? theme_->channel2 : theme_->channel1;
     char text[48];
     look(0, &color);
-    ReadoutText::fit("Pk", spectrum.hasPeak, spectrum.peakHz, "Hz", Layout::TextWidth, text, sizeof text);
+    const auto &options = model_->options().spectrum;
+    const bool level = scope::logarithmic(options.scale);
+    ReadoutText::fit("Pk", spectrum.hasPeak, spectrum.peakHz, "Hz", level ? Layout::CellWidth - Layout::CellGap : Layout::TextWidth,
+                     text, sizeof text);
     panels_[0].add(0, text, color);
+    if (level) {
+        const auto &channel = model_->metadata().channels[options.channel];
+        const double voltsPerCode = channel.calibrated ? channel.voltsPerCode * channel.probeNumerator / channel.probeDenominator : 0;
+        const auto shown = scope::SpectrumLevel::shown(options.scale, voltsPerCode);
+        const float codes = scope::SpectrumLevel::toneCodes(model_->spectrumMagnitudes(), spectrum.bins, spectrum.peakBin, options.window);
+        char number[16];
+        if (spectrum.hasPeak && codes > 0 &&
+            Decimal::fixed(scope::SpectrumLevel::dbfs(codes) + scope::SpectrumLevel::offset(shown, voltsPerCode), 1, number, sizeof number))
+            std::snprintf(text, sizeof text, "%s%s", number, scope::SpectrumLevel::unit(shown));
+        else std::snprintf(text, sizeof text, "-- %s", scope::SpectrumLevel::unit(shown));
+        panels_[0].add(Layout::CellWidth, text, color);
+    }
     ReadoutText::fit("", true, (model_->spectrumFrequency(1000) - model_->spectrumFrequency(0)) / 10, "Hz", Layout::TextWidth, text, sizeof text, "/div");
     panels_[1].add(0, text, neutral());
 }

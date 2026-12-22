@@ -1438,6 +1438,8 @@
         "controls_sinc": "Sinc",
         "controls_spline": "Splajn",
         "controls_dbfs": "dBFS",
+        "controls_dbv": "dBV",
+        "controls_dbu": "dBu",
         "controls_no_signal": "Brak sygnału",
         "controls_trace_frequency": "Częst. śladu (~)",
         "controls_gate": "Bramka",

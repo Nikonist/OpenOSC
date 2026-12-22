@@ -15,7 +15,7 @@ coupling and window, and the transform length. A tick marks each horizontal divi
 is on. The footer shows the peak frequency and the frequency span of one division.
 
 With the dBFS scale, colors run from black at −80 dBFS through blue, cyan, green, yellow and red
-to white at 0 dBFS. With the linear scale, the same colors run from zero to the ADC's full-scale
+to white at 0 dBFS. The dBV and dBu scales use the same colors over the same span. With the linear scale, the same colors run from zero to the ADC's full-scale
 amplitude, so a color means the same amplitude in every row.
 
 Each row comes from one record, so the time between rows follows the acquisition. It depends on the

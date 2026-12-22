@@ -3,7 +3,10 @@
 
 namespace openosc::scope {
 enum class SpectrumWindow : uint8_t { Rectangular,Hann,Hamming,Blackman };
-enum class SpectrumScale : uint8_t { Linear,Dbfs };
+// Dbv and Dbu (SpectrumLevel) plot as Dbfs and relabel it in absolute levels at the probe tip.
+enum class SpectrumScale : uint8_t { Linear,Dbfs,Dbv,Dbu };
+constexpr unsigned SpectrumScales=4;
+constexpr bool logarithmic(SpectrumScale s) { return s!=SpectrumScale::Linear; }
 struct SpectrumOptions {
     SpectrumWindow window=SpectrumWindow::Hann;
     SpectrumScale scale=SpectrumScale::Dbfs;
@@ -16,7 +19,7 @@ struct SpectrumOptions {
     uint8_t averages=1;
     constexpr SpectrumOptions() : removeDc(true), fullRate(false), thd(false) {}
     static constexpr bool validAverages(unsigned n) { return n==1 || n==4 || n==16 || n==64; }
-    bool valid() const { return unsigned(window)<4 && unsigned(scale)<2 && channel<2 && validAverages(averages); }
+    bool valid() const { return unsigned(window)<4 && unsigned(scale)<SpectrumScales && channel<2 && validAverages(averages); }
     // Transform and plot scale. Averaging and the THD readout are configured separately.
     bool same(const SpectrumOptions &b) const {
         return window==b.window && scale==b.scale && channel==b.channel && removeDc==b.removeDc && fullRate==b.fullRate;

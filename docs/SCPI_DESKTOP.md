@@ -163,6 +163,16 @@ estimate. The option defaults to Off and is stored as `plot.fft.thd` in the
 theme when enabled. The readout follows the FFT window and averaging settings.
 With the Rectangular window, THD requires the fundamental to fall on an FFT bin.
 
+**Analyze → Display → FFT → FFT scale**, or `DISP:CONT FFTSCALE`, selects `0`
+Linear, `1` dBFS, `2` dBV or `3` dBu. It is stored as `plot.fft.scale` in the
+theme (`linear` or `dbfs`); dBV and dBu are stored as `dbfs` with `scale_exact`
+(`dbv`, `dbu`), so older firmware keeps the theme and opens in dBFS. dBV and dBu draw the same trace as dBFS
+over the same 80 dB span and relabel it in RMS volts at the probe tip, from the
+channel's `voltsPerCode` and probe ratio; 0 dBu is 0.7746 V RMS. The footer then
+shows the peak tone's level, summed over the window's main lobe so it does not
+drop between bins. An input without calibration reads in dBFS. `WAV:SPEC?` is
+unchanged: it returns ADC codes with any scale.
+
 Send `DISP:CONT VIEW,5` to open the [eye diagram](EYE_DIAGRAM.md). Its controls use zero-based
 indices. For example, `DISP:CONT EYECLOCK,0` selects clock recovery and `DISP:CONT EYEWINDOW,1`
 shows two unit intervals. Read a selection with `DISP:CONT? EYECLOCK`. The diagram uses the

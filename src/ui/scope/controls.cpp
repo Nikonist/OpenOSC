@@ -105,7 +105,7 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
         break;
     }
     case FftWindow: options.spectrum.window=scope::SpectrumWindow((unsigned(options.spectrum.window)+4+direction)%4); break;
-    case FftScale: options.spectrum.scale=scope::SpectrumScale((unsigned(options.spectrum.scale)+1)%2); break;
+    case FftScale: options.spectrum.scale=scope::SpectrumScale((unsigned(options.spectrum.scale)+1)%scope::SpectrumScales); break;
     case FftDc: options.spectrum.removeDc=!options.spectrum.removeDc; break;
     case FftFullRate: options.spectrum.fullRate=!options.spectrum.fullRate; break;
     case FftAverages: cycle(options.spectrum.averages, direction, averages); break;

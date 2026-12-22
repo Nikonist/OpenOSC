@@ -1,5 +1,6 @@
 #include "openosc/settings/plot_json.hpp"
 #include "openosc/settings/color_value.hpp"
+#include "openosc/acquisition/spectrum_level.hpp"
 
 namespace openosc {
 void PlotJson::encode(JsonObject root, const plot::Options &o) {
@@ -49,7 +50,12 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
     constexpr const char *windows[]={"rectangular","hann","hamming","blackman"};
     spectrum["channel"]=o.spectrum.channel;
     spectrum["window"]=windows[unsigned(o.spectrum.window)];
-    spectrum["scale"]=o.spectrum.scale==scope::SpectrumScale::Dbfs ? "dbfs" : "linear";
+    // dBV and dBu are written as dBFS, which older firmware reads, and exactly under scale_exact,
+    // which it ignores: it keeps the theme and opens in dBFS (as the DMM's function_exact).
+    constexpr const char *scales[]={"linear","dbfs","dbv","dbu"};
+    const bool absolute=scope::SpectrumLevel::absolute(o.spectrum.scale);
+    spectrum["scale"]=scales[unsigned(absolute ? scope::SpectrumScale::Dbfs : o.spectrum.scale)];
+    if (absolute) spectrum["scale_exact"]=scales[unsigned(o.spectrum.scale)];
     spectrum["remove_dc"]=o.spectrum.removeDc;
     if (o.spectrum.fullRate) spectrum["full_rate"]=true;
     if (o.spectrum.averages>1) spectrum["averages"]=o.spectrum.averages; // GitHub #335: written only when on.

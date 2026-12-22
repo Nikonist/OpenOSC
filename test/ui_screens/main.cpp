@@ -1148,6 +1148,21 @@ int main(int argc, char **argv) {
             }
             fftOutput.enabled = true;
         }
+        // dBV and dBu (SpectrumLevel): the scale ends in volts at the tip and the footer's peak level.
+        for (const auto scale : {scope::SpectrumScale::Dbv, scope::SpectrumScale::Dbu}) {
+            options.mode = plot::Mode::Spectrum;
+            options.squareGrid = false;
+            options.cursors.voltage = true;
+            options.spectrum.scale = scale;
+            view.waveform().configure(options);
+            view.capture(frame, true, 0, DataStatus::Ok);
+            begin(scale == scope::SpectrumScale::Dbv ? "scope-fft-dbv" : "scope-fft-dbu");
+            shot(display);
+        }
+        options.spectrum.scale = scope::SpectrumScale::Dbfs;
+        options.mode = plot::Mode::SpectrumOverlay;
+        options.squareGrid = true;
+        options.cursors.voltage = false;
         // Always on retains D 0 alongside GEN, even on the narrower split plot.
         begin("scope-ytfft-gen-decoder");
         view.decoder(true, decoding::View::Split);

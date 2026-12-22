@@ -1622,6 +1622,8 @@
         "controls_sinc": "Sinc",
         "controls_spline": "Сплайн",
         "controls_dbfs": "dBFS",
+        "controls_dbv": "dBV",
+        "controls_dbu": "dBu",
         "controls_no_signal": "Немає сигналу",
         "controls_trace_frequency": "f за сигналом (~)",
         "controls_gate": "Строб",

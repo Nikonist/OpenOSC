@@ -1344,6 +1344,8 @@
     "controls_sinc": "Sinc",
     "controls_spline": "스플라인",
     "controls_dbfs": "dBFS",
+    "controls_dbv": "dBV",
+    "controls_dbu": "dBu",
     "controls_no_signal": "신호 없음",
     "controls_trace_frequency": "트레이스 f (~)",
     "controls_gate": "게이트",

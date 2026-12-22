@@ -2179,6 +2179,8 @@
         "controls_sinc": "Sinc",
         "controls_spline": "Spline",
         "controls_dbfs": "dBFS",
+        "controls_dbv": "dBV",
+        "controls_dbu": "dBu",
         "controls_no_signal": "Sin señal",
         "controls_trace_frequency": "f de traza (~)",
         "controls_gate": "Puerta",

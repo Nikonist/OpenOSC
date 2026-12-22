@@ -14,14 +14,16 @@ struct LabelBox {
 // The FFT view's labels (Painter::spectrum()): the caption with 0 Hz left and the span's end right
 // in the top line, or in two lines when they do not fit; the scale's top end (0 dBFS or the linear
 // Vpk/cnt value) under them and its bottom end (-80 dBFS) at the right edge. The widths are the
-// texts' boxes (textWidth + 2); topWidth is the linear end's (unused for dBFS).
+// texts' boxes (textWidth + 2); topWidth is the linear end's (unused for dBFS). levelTop and
+// levelBottom, when set, are the dB ends' boxes in dBV or dBu (SpectrumLevel), wider than "0" and "-80".
 struct SpectrumLabels {
     bool row = true; // Caption, 0 Hz and the span's end share the top line.
     int noteRows = 0; // The part of the status note that extends into the plot.
     int height = 0;
     LabelBox caption, low, high, top, bottom, thd;
     static constexpr SpectrumLabels of(int width, int height, int captionWidth, int lowWidth, int highWidth, bool dbfs,
-                                       int topWidth, int noteRows = 0, int thdWidth = 0, bool thdAtFoot = true) {
+                                       int topWidth, int noteRows = 0, int thdWidth = 0, bool thdAtFoot = true,
+                                       int levelTop = 0, int levelBottom = 0) {
         SpectrumLabels l;
         l.row = lowWidth + captionWidth + highWidth + 16 <= width;
         l.noteRows = noteRows;
@@ -32,8 +34,9 @@ struct SpectrumLabels {
         l.caption.y += noteRows;
         l.low = {4, noteRows + (l.row ? 2 : 17), lowWidth};
         l.high = {width - highWidth - 2, l.low.y, highWidth};
-        l.top = dbfs ? LabelBox{width - 12, scaleY, 12} : LabelBox{width - topWidth - 2, scaleY, topWidth};
-        if (dbfs) l.bottom = {width - 24, std::max(height - 28, scaleY + LabelBox::Height), 24};
+        const int dbTop = levelTop > 0 ? levelTop : 12, dbBottom = levelBottom > 0 ? levelBottom : 24;
+        l.top = dbfs ? LabelBox{width - dbTop, scaleY, dbTop} : LabelBox{width - topWidth - 2, scaleY, topWidth};
+        if (dbfs) l.bottom = {width - dbBottom, std::max(height - 28, scaleY + LabelBox::Height), dbBottom};
         if (thdWidth > 0) {
             // The foot is clear in FFT and below the cursor values. An overlay without cursors may
             // show the time-domain scales there, so the THD sits with the spectrum scale instead.

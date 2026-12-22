@@ -1,4 +1,5 @@
 #include "openosc/ui/scope/painter.hpp"
+#include "openosc/acquisition/spectrum_level.hpp"
 #include "openosc/data/decimal.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/format.hpp"
@@ -74,11 +75,22 @@ void Painter::spectrum() {
     Format::quantity(model_.spectrumFrequency(0),"Hz",low,sizeof low);
     Format::quantity(model_.spectrumFrequency(1000),"Hz",high,sizeof high);
     const int lw=ui::Elements::textWidth(low)+2,hw=ui::Elements::textWidth(high)+2;
-    const bool dbfs=options.scale==scope::SpectrumScale::Dbfs;
-    if (!dbfs) {
-        const auto &channel=model_.metadata().channels[options.channel];
-        const double factor=channel.calibrated ? channel.voltsPerCode*channel.probeNumerator/channel.probeDenominator : 1;
-        Format::quantity(result.maximum/.85*factor,channel.calibrated ? "Vpk" : "cnt",value,sizeof value,3);
+    const bool dbfs=scope::logarithmic(options.scale);
+    const auto &channel=model_.metadata().channels[options.channel];
+    const double factor=channel.calibrated ? channel.voltsPerCode*channel.probeNumerator/channel.probeDenominator : 1;
+    if (!dbfs) Format::quantity(result.maximum/.85*factor,channel.calibrated ? "Vpk" : "cnt",value,sizeof value,3);
+    // The dB ends: "0" and "-80" in dBFS, the same lines' levels at the probe tip in dBV or dBu.
+    char top[24]="0",bottom[24]="-80";
+    int levelTop=0,levelBottom=0;
+    const auto shown=scope::SpectrumLevel::shown(options.scale,channel.calibrated ? factor : 0);
+    if (dbfs && shown!=scope::SpectrumScale::Dbfs) {
+        const double offset=scope::SpectrumLevel::offset(shown,factor);
+        char number[16];
+        Decimal::fixed(offset,1,number,sizeof number);
+        std::snprintf(top,sizeof top,"%s%s",number,scope::SpectrumLevel::unit(shown));
+        Decimal::fixed(offset-80,1,bottom,sizeof bottom);
+        levelTop=ui::Elements::textWidth(top)+2;
+        levelBottom=ui::Elements::textWidth(bottom)+2;
     }
     char thd[36];
     const unsigned thdSize = width < 180 ? 11 : 12;
@@ -101,14 +113,15 @@ void Painter::spectrum() {
         tw = ui::Elements::textWidth(thd, thdSize) + 2;
     }
     // The top line: the frequency span on the sides and the FFT caption between them.
-    spectrumLabels_=SpectrumLabels::of(width,height,w,lw,hw,dbfs,dbfs ? 0 : ui::Elements::textWidth(value)+2,noteHeight_,tw,thdAtFoot);
+    spectrumLabels_=SpectrumLabels::of(width,height,w,lw,hw,dbfs,dbfs ? 0 : ui::Elements::textWidth(value)+2,noteHeight_,tw,thdAtFoot,
+                                       levelTop,levelBottom);
     const auto &l=spectrumLabels_;
     text(label,l.caption.x,l.caption.y,color,w,true,labelSize);
     text(low,l.low.x,l.low.y,palette_.readout,lw,true);
     text(high,l.high.x,l.high.y,palette_.readout,hw,true);
     // Scale ends as bare numbers, see-through; the level cursors' tags keep clear of them (cursors()).
-    text(dbfs ? "0" : value,l.top.x,l.top.y,palette_.readout,l.top.width,false);
-    if (dbfs) text("-80",l.bottom.x,l.bottom.y,palette_.readout,l.bottom.width,false);
+    text(dbfs ? top : value,l.top.x,l.top.y,palette_.readout,l.top.width,false);
+    if (dbfs) text(bottom,l.bottom.x,l.bottom.y,palette_.readout,l.bottom.width,false);
     if (tw) text(thd,l.thd.x,l.thd.y,palette_.readout,tw,true,thdSize);
     if (model_.options().mode==Mode::Spectrum && (model_.options().cursors.time || model_.options().cursors.voltage)) cursors();
 }

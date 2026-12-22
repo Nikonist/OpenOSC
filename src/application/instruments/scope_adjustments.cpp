@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/acquisition/spectrum_level.hpp"
 #include "openosc/acquisition/trigger_level.hpp"
 #include "openosc/data/decimal.hpp"
 #include "openosc/ui/scope/display_scale.hpp"
@@ -22,9 +23,9 @@ void ApplicationController::dismissDisabledAdjustment() {
                                             const char *suffix, unsigned channel) {
     char number[32];
     char text[40];
-    if (!std::strcmp(unit, "dBFS")) {
+    if (!std::strcmp(unit, "dBFS") || !std::strcmp(unit, "dBV") || !std::strcmp(unit, "dBu")) {
         if (!Decimal::fixed(value, 2, number, sizeof number)) return false;
-        std::snprintf(text, sizeof text, "%s dBFS", number);
+        std::snprintf(text, sizeof text, "%s %s", number, unit);
     } else {
         if (!plot::Format::adjustment(value, unit, number, sizeof number)) return false;
         std::snprintf(text, sizeof text, "%s%s", number, suffix);
@@ -155,8 +156,12 @@ void ApplicationController::dismissDisabledAdjustment() {
     const unsigned position = line == plot::CursorLine::LevelA ? cursor.yA : cursor.yB;
     const unsigned channel = spectrum ? options.spectrum.channel : cursor.channel;
     const auto &input = frame.channels[channel];
-    if (spectrum && options.spectrum.scale == scope::SpectrumScale::Dbfs) {
-        scopeAdjustment(title, -80.0 * position / 1000, "dBFS", now);
+    if (spectrum && scope::logarithmic(options.spectrum.scale)) {
+        // dBV and dBu: the dBFS line's level at the probe tip (SpectrumLevel), dBFS without calibration.
+        const double voltsPerCode = input.calibrated ? input.voltsPerCode * input.probeNumerator / input.probeDenominator : 0;
+        const auto scale = scope::SpectrumLevel::shown(options.spectrum.scale, voltsPerCode);
+        scopeAdjustment(title, -80.0 * position / 1000 + scope::SpectrumLevel::offset(scale, voltsPerCode),
+                        scope::SpectrumLevel::unit(scale), now);
         return;
     }
     if (!spectrum && (area.height < 2 || !input.enabled || !model.axis(channel).factor)) return;

@@ -907,6 +907,12 @@
         "controls_dbfs": {
             "full": "dBFS"
         },
+        "controls_dbv": {
+            "full": "dBV"
+        },
+        "controls_dbu": {
+            "full": "dBu"
+        },
         "controls_digital_gain": {
             "full": "بهره دیجیتال CH{channel}"
         },

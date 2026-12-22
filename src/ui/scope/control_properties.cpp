@@ -99,7 +99,8 @@ void Controls::name(unsigned row, char *text, size_t capacity) const {
 unsigned Controls::choices(unsigned row) const {
     switch (row) {
     case Section: return unsigned(Group::Count);
-    case Channel: case FftScale: case TriggerLines: case CounterEstimate: case CounterTimed: case MathCoupling: return 2;
+    case Channel: case TriggerLines: case CounterEstimate: case CounterTimed: case MathCoupling: return 2;
+    case FftScale: return scope::SpectrumScales;
     case FftSource: return 1U + enabled[0] + enabled[1];
     case View: return unsigned(Mode::Eye) + 1;
     case EyeChannel: return 2;
@@ -190,7 +191,7 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
         grids[] = {T::ControlsGridFull, T::ControlsGridMajor, T::ControlsGridAxes, T::ControlsGridNone},
         reductions[] = {T::ControlsPeak, T::ControlsHdMean, T::ControlsAutoReduction},
         interpolations[] = {T::ControlsLinear, T::ControlsSinc, T::ControlsSpline},
-        scales[] = {T::ControlsLinear, T::ControlsDbfs}, estimates[] = {T::ControlsNoSignal, T::ControlsTraceFrequency},
+        scales[] = {T::ControlsLinear, T::ControlsDbfs, T::ControlsDbv, T::ControlsDbu}, estimates[] = {T::ControlsNoSignal, T::ControlsTraceFrequency},
         timings[] = {T::ControlsGate, T::ControlsTimedEdges};
     const auto pick = [&](const char *const *names, unsigned n) { std::snprintf(text, capacity, "%s", i < n ? names[i] : ""); };
     const auto take = [&](const T *names, unsigned n) { i18n::copy(text, capacity, i < n ? names[i] : T::Count); };
@@ -270,7 +271,7 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
     case MathCoupling: if (i) i18n::copy(text, capacity, T::ControlsRemoveDc); else std::snprintf(text, capacity, "DC"); break;
     case TraceInterpolation: take(interpolations, 3); break;
     case FftWindow: pick(windows, 4); break;
-    case FftScale: take(scales, 2); break;
+    case FftScale: take(scales, scope::SpectrumScales); break;
     case CounterAverage: pick(averaged, 3); break;
     case CounterDecimals: // Auto, then the digit counts.
         if (i) std::snprintf(text, capacity, "%u", i - 1 + CounterOptions::MinimumDecimals);

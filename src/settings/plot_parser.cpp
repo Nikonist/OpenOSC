@@ -1,5 +1,6 @@
 #include "openosc/settings/plot_json.hpp"
 #include "openosc/settings/color_value.hpp"
+#include "openosc/acquisition/spectrum_level.hpp"
 #include <cstring>
 #include <limits>
 
@@ -109,11 +110,19 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
     if (object.containsKey("fft")) {
         if (!object["fft"].is<JsonObjectConst>()) return false;
         const auto input=object["fft"].as<JsonObjectConst>();
-        constexpr const char *windows[]={"rectangular","hann","hamming","blackman"}, *scales[]={"linear","dbfs"};
+        constexpr const char *windows[]={"rectangular","hann","hamming","blackman"}, *scales[]={"linear","dbfs"},
+                              *exact[]={"linear","dbfs","dbv","dbu"};
         bool removeDc=o.spectrum.removeDc, fullRate=false, thd=false;
         if (!integer(input,"channel",o.spectrum.channel) || !choice(input,"window",o.spectrum.window,windows) ||
             !choice(input,"scale",o.spectrum.scale,scales) || !flag(input,"remove_dc",removeDc) ||
             !flag(input,"full_rate",fullRate) || !integer(input,"averages",o.spectrum.averages) || !flag(input,"thd",thd)) return false;
+        // scale_exact refines dBFS only: an older editor may have changed the scale and left it behind.
+        // A value this build does not know keeps dBFS.
+        if (o.spectrum.scale==scope::SpectrumScale::Dbfs && input.containsKey("scale_exact")) {
+            if (!input["scale_exact"].is<const char *>()) return false;
+            auto refined=o.spectrum.scale;
+            if (choice(input,"scale_exact",refined,exact) && scope::SpectrumLevel::absolute(refined)) o.spectrum.scale=refined;
+        }
         o.spectrum.removeDc=removeDc;
         o.spectrum.fullRate=fullRate;
         o.spectrum.thd=thd;

@@ -1381,6 +1381,8 @@
         "controls_sinc": "Sinc",
         "controls_spline": "Spline",
         "controls_dbfs": "dBFS",
+        "controls_dbv": "dBV",
+        "controls_dbu": "dBu",
         "controls_no_signal": "Nessun segnale",
         "controls_trace_frequency": "f traccia (~)",
         "controls_gate": "Gate",

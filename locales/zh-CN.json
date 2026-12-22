@@ -1375,6 +1375,8 @@
         "controls_sinc": "Sinc",
         "controls_spline": "样条",
         "controls_dbfs": "dBFS",
+        "controls_dbv": "dBV",
+        "controls_dbu": "dBu",
         "controls_no_signal": "无信号",
         "controls_trace_frequency": "波形 f（~）",
         "controls_gate": "闸门",

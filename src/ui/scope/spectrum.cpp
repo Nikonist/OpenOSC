@@ -34,7 +34,7 @@ bool Model::projectSpectrum(const scope::FrameView &frame, bool recalculate, boo
         const unsigned rows=WaterfallHistory::rows(viewport_.height);
         if (!history.wants(key,viewport_.width,rows) || !(row=history.append(key,viewport_.width,rows))) return true;
     } else trace.enabled=true;
-    const bool logarithmic=options_.spectrum.scale==scope::SpectrumScale::Dbfs;
+    const bool logarithmic=scope::logarithmic(options_.spectrum.scale);
 #if defined(OPENOSC_GD32H737) && defined(__arm__)
     gd32::SpectrumLog tmu(logarithmic);
 #endif
