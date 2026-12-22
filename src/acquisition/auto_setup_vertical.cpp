@@ -148,9 +148,12 @@ bool AutoSetup::vertical(const FrameView &frame,SignalSummary (&summaries)[2],ui
         const unsigned target=centre ? centredRange : zeroRange;
         const bool keep=target>range && (!centre || range>=reach) && extent<=settleLimit*VoltageRanges::millivolts(range);
         const unsigned next=keep ? unsigned(range) : target;
-        const int line=centre ? std::clamp<int>(int(std::lround(CentrePosition+LinesPerDivision*middle/VoltageRanges::millivolts(next))),0,160)
+        // At the noise floor the midpoint of the extrema wanders. Return to
+        // zero once so repeated position changes cannot starve the timing trials.
+        const bool follow=centre && (next!=range || !atNoiseFloor(s,channel));
+        const int line=follow ? std::clamp<int>(int(std::lround(CentrePosition+LinesPerDivision*middle/VoltageRanges::millivolts(next))),0,160)
                               : CentrePosition;
-        if (next!=range || std::abs(line-position)>(centre ? PositionTolerance : 0)) { range=next; position=line; change=true; }
+        if (next!=range || std::abs(line-position)>(follow ? PositionTolerance : 0)) { range=next; position=line; change=true; }
     }
     if (!change && clipped && !usable) state_=State::Clipped;
     return change;

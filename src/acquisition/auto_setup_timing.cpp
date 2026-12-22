@@ -73,6 +73,9 @@ bool AutoSetup::timing(const SignalBand &band,const Periodicity &raw,double samp
         trial_.timebaseNs=next; verified_=false;
         return changed(now);
     }
+    // Give aliased and slow signals their usual timing trials before rejecting
+    // the ADC floor. A periodic signal remains usable even at low amplitude.
+    if (raw.noiseFloor) { state_=State::NoSignal; return false; }
     // The level was set on an earlier record, possibly at another timebase: checked once on this
     // one, and moved (one more trial) if the middle of its band is elsewhere.
     const int16_t level=levelOf(band);

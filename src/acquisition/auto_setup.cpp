@@ -1,7 +1,17 @@
 #include "openosc/acquisition/auto_setup.hpp"
 #include <algorithm>
+#include <cmath>
 
 namespace openosc::scope {
+// A few excursions can span many codes on the most sensitive range. Use the
+// whole record's AC power, retaining a DC level relative to the calibrated zero.
+bool AutoSetup::atNoiseFloor(const SignalSummary &s, const ChannelMetadata &channel) {
+    constexpr double FloorCodes = 4;
+    return channel.millivoltsPerDivision == VoltageRanges::millivolts(0) &&
+           (channel.coupling == Coupling::Ac || std::abs(s.mean - channel.zeroCode) < FloorCodes) &&
+           s.rms * s.rms - s.mean * s.mean < FloorCodes * FloorCodes;
+}
+
 void AutoSetup::begin(const ScopeRequest &request,unsigned channel,uint32_t now,uint8_t verticalDivisions,bool keepOffset) {
     original_=trial_=request;
     verticalDivisions_ = std::max<uint8_t>(2, verticalDivisions);
@@ -66,18 +76,22 @@ bool AutoSetup::observe(const FrameView &frame,uint32_t now,const CounterSnapsho
     SignalBand bands[2];
     SignalBands::measure(frame,bands);
     Periodicity periodic[2];
-    for (unsigned c=0;c<2;++c) if ((usable&(1U<<c)) && bands[c].valid) periodic[c]=periodicity(frame,Channel(c),bands[c]);
-    // The source stays the trigger's channel while it is usable and has a signal. The other one is
-    // taken only for a flat source beside a channel with a span, or for edges without a period (noise,
-    // an ADC floor with transients) beside a periodic channel. A source with fewer edges than a period
-    // needs is a signal slower than this record, not noise: timing() widens the window for it, as a
-    // faster channel beside it must not take the trigger over.
+    for (unsigned c=0;c<2;++c) if ((usable&(1U<<c)) && bands[c].valid) {
+        periodic[c]=periodicity(frame,Channel(c),bands[c]);
+        periodic[c].noiseFloor = !periodic[c].coherent && atNoiseFloor(summaries[c], metadata.channels[c]);
+    }
+    // Prefer the trigger channel. Switch away from a flat trace or ADC noise floor
+    // when the other channel has a signal, and prefer a periodic trace over noise.
+    // Fewer than two edges can indicate a slow signal. Let timing() widen its window.
     const unsigned previousChannel=channel_;
     if (!(usable&(1U<<channel_))) channel_=usable&1 ? 0 : 1;
     const unsigned other=channel_^1;
     const auto noise=[&](unsigned c) { return !periodic[c].coherent && periodic[c].edges>=SlowEdges; };
+    const auto floor=[&](unsigned c) { return periodic[c].noiseFloor && periodic[c].edges>=2; };
     if ((usable&(1U<<other)) &&
+        !floor(other) &&
         ((periodic[other].coherent && noise(channel_)) ||
+         floor(channel_) ||
          (summaries[channel_].maximum-summaries[channel_].minimum<4 && summaries[other].maximum-summaries[other].minimum>=4)))
         channel_=other;
     trial_.trigger.channel=Channel(channel_);
