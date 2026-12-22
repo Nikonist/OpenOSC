@@ -78,7 +78,15 @@ int main() {
     usbtrace::start();
 #endif
     ThemeStore themes(fs);
+#ifdef OPENOSC_GD32H737
     ScreenshotWriter screenshots(fs);
+#else
+    // Use some of the reclaimed frame space for the PNG writer and its 4 KiB
+    // output buffer. This leaves more DTCM stack for nested LVGL draw waits.
+    alignas(ScreenshotWriter) static uint8_t writerStorage[sizeof(ScreenshotWriter)]
+        __attribute__((section(".screenshot_writer")));
+    auto &screenshots = *new (writerStorage) ScreenshotWriter(fs);
+#endif
     // The service lives for the complete firmware lifetime. It holds no DMA memory (the NOR, UART
     // and capture buffers are separate), so it lives in DTCM and AXI keeps room for the arena.
     alignas(DataAccess) static uint8_t dataStorage[sizeof(DataAccess)];

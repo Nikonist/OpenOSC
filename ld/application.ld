@@ -3,7 +3,7 @@ ENTRY(Reset_Handler)
    GD32H737 with its factory option bytes (ITCM_SZ_SHRRAM 0111, DTCM_SZ_SHRRAM 1000): ITCM 64 KiB, DTCM
    128 KiB and 832 KiB of AXI SRAM from 0x24000000 (512 KiB AXI SRAM, then the 320 KiB of the shared RAM
    left to AXI from 0x24080000); SRAM0 and SRAM1 (16 KiB each) at 0x30000000, where the STM32H7B0 has AHB
-   SRAM1-2; no SRAM4. Region AHB is record bank 0 on both. Region SRAM4 (generator tables and settings
+   SRAM1-2; no SRAM4. Region AHB holds Roll and, on STM32, record bank 0. Region SRAM4 (generator tables and settings
    workspace: CPU and DMA, no TCM) is the last 32 KiB of AXI SRAM on the GD32H737. */
 MEMORY {
     FLASH (rx) : ORIGIN = 0x08040400, LENGTH = __openosc_flash_end - 0x08040400
@@ -61,16 +61,13 @@ SECTIONS {
         _sgd32_text_service = .; *(.gd32_text.service) . = ALIGN(8); _egd32_text_service = .;
     } > AXI AT> FLASH
     _sigd32_text_service = LOADADDR(.gd32_text_service);
-    /* GD32 shared AXI SRAM (TARG7): keep the whole preview and all record slots there. */
-    .image_preview (LENGTH(AHB) == 32K ? 0x24080000 : ALIGN(64)) (NOLOAD) : {
-        . = ALIGN(32); KEEP(*(.image_preview)) . = ALIGN(32);
-    } > AXI
-    /* Aligned by their 32-byte arrays: 8-byte DMA bursts then never cross a 1 KiB boundary. */
+    /* GD32: four 64 KiB banks at the start of shared AXI SRAM (TARG7).
+       STM32: three 128 KiB AXI banks after the scope and LVGL heap. */
+    .capture_arena (LENGTH(AHB) == 32K ? 0x24080000 : ALIGN(32)) (NOLOAD) : { KEEP(*(.capture_arena)) } > AXI
     .capture_trial (NOLOAD) : { KEEP(*(.capture_trial)) } > AXI
-    /* Record banks 1-3 (bank 0 is .acquisition in AHB): one block, the last record memory in AXI. */
-    .capture_arena (NOLOAD) : { KEEP(*(.capture_arena)) } > AXI
     /* MDMA linked-list nodes of a split record (HistoryCopy): the MDMA cannot fetch them from DTCM. */
     .capture_nodes (NOLOAD) : { . = ALIGN(8); KEEP(*(.capture_nodes)) } > AXI
+    .screenshot_writer (NOLOAD) : { *(.screenshot_writer) . = ALIGN(8); } > AXI
     .acquisition (NOLOAD) : { . = ALIGN(32); KEEP(*(.acquisition)) } > AHB
     .generator (NOLOAD) : { . = ALIGN(32); KEEP(*(.generator)) } > SRAM4
     .settings_workspace (NOLOAD) : { . = ALIGN(32); KEEP(*(.settings_workspace)) . = ALIGN(32); } > SRAM4
@@ -111,12 +108,13 @@ SECTIONS {
     ASSERT(_ebss + 49152 < _estack, "Application leaves less than 48 KiB stack")
     ASSERT(ADDR(.runtime_vectors) == ORIGIN(RAM) && SIZEOF(.runtime_vectors) == 1024, "Runtime vectors must open DTCM")
     ASSERT(ADDR(.framebuffer) == 0x24000000, "Panel framebuffer address changed")
+    ASSERT(SIZEOF(.framebuffer) == 2 * 320 * 240 * 2, "The display and screenshots share two RGB565 frames")
     ASSERT(SIZEOF(.dma_data) >= 1024, "Initialized USB DMA buffers were not linked")
     ASSERT(ADDR(.dma_data) + SIZEOF(.dma_data) <= 0x24080000, "USB DMA buffers exceed their qualified AXI region")
     ASSERT(SIZEOF(.lvgl_heap) == 61440, "LVGL DMA2D workspace must reside in AXI SRAM")
     ASSERT(LENGTH(AHB) == 32K ? (ADDR(.lvgl_heap) + SIZEOF(.lvgl_heap) <= 0x24060000 &&
            ADDR(.gd32_cpu_axi) == 0x24060000 && SIZEOF(.gd32_cpu_axi) > 0 && SIZEOF(.gd32_cpu_axi) <= 128K &&
-           ADDR(.image_preview) == 0x24080000) : SIZEOF(.gd32_cpu_axi) == 0,
+           ADDR(.capture_arena) == 0x24080000) : SIZEOF(.gd32_cpu_axi) == 0,
            "CPU and DMA workspaces must fit their MPU regions")
     ASSERT(LENGTH(AHB) == 32K ?
            (ADDR(.lvgl_heap) + SIZEOF(.lvgl_heap) <= 0x2405b000 && SIZEOF(.gd32_text_main) <= 20K &&
@@ -126,10 +124,8 @@ SECTIONS {
     ASSERT((SIZEOF(.gd32_text_main) == 0 || LOADADDR(.gd32_text_main) % 8 == 0) &&
            (SIZEOF(.gd32_text_service) == 0 || LOADADDR(.gd32_text_service) % 8 == 0),
            "GD32 hot code load images must be aligned for 64-bit startup copies")
-    /* Record banks (AcquisitionArena::BankBytes): 128 KiB each on the STM32H7B0, 32 KiB on the GD32H737.
-       DEFINED() is left to MEMORY: here it would depend on where --defsym stands on the command line. */
-    ASSERT(SIZEOF(.acquisition) == LENGTH(AHB), "Record bank 0 must fill the AHB SRAM (SRAM0-1 on the GD32H737)")
-    ASSERT(SIZEOF(.capture_arena) == 3 * LENGTH(AHB), "Record banks 1-3 must be one block of AXI SRAM")
+    ASSERT(SIZEOF(.acquisition) == LENGTH(AHB), "Roll must fill the AHB SRAM")
+    ASSERT(SIZEOF(.capture_arena) == (LENGTH(AHB) == 32K ? 256K : 384K), "Unexpected AXI record size")
     ASSERT(ORIGIN(SRAM4) == 0x38000000 || (ORIGIN(SRAM4) == ORIGIN(AXI) + LENGTH(AXI) && ORIGIN(SRAM4) + LENGTH(SRAM4) == 0x240D0000),
            "GD32H737: the generator and settings area must be the last 32 KiB of its 832 KiB AXI SRAM")
     ASSERT(SIZEOF(.decode_workspace) <= 40960, "Decoder workspace exceeds its 40 KiB plan")

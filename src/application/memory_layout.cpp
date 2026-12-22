@@ -34,7 +34,7 @@ constexpr Region Itcm{__openosc_itcm_origin, __openosc_itcm_end, __openosc_itcm_
 #ifdef OPENOSC_GD32H737
 // The GD32H737 with its factory option bytes (GD32H73x_75x user manual, table 1-4): 64 KiB ITCM, 128 KiB
 // DTCM and 832 KiB AXI SRAM (its 512 KiB, then the shared RAM's 320 KiB), whose last 32 KiB hold region
-// SRAM4; SRAM0-1 (32 KiB) hold record bank 0.
+// SRAM4. SRAM0-1 (32 KiB) hold the Roll ring.
 const Bank banks[] = {
     {"DTCM", 0x20000000, 128U << 10, Dtcm, true, {}},
     {"AXI", 0x24000000, 832U << 10, Axi, false, Sram4},

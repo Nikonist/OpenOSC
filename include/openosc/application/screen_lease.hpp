@@ -2,7 +2,7 @@
 #include <cstdint>
 
 namespace openosc {
-// DISP:DATA?'s claim on the preview buffer (screenshot::previewMemory), shared with the screenshot
+// DISP:DATA?'s claim on the display's back buffer, shared with the screenshot
 // writer and the image viewer. A stream holds a ticket: busy() while it reads, and for IdleMs after
 // its last read (a host gone without a session reset). After that another owner may take the buffer
 // (revoke): the old ticket is then refused, so a late reader gets -230 padding, never another image.

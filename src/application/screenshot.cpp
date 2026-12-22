@@ -18,9 +18,7 @@ void ApplicationController::startScreenshot(uint32_t now) {
 #endif
     screenLease_.revoke(); // An idle stream's buffer is taken: its late reads are refused.
     view_.dismissNotice(ApplicationView::Notice::ScreenshotSaved);
-    lv_refr_now(nullptr);
-    display_.settle(); // The frame just drawn is on screen: front() is it.
-    auto *snapshot=screenshot::snapshotFrame(display_.frame());
+    const auto *snapshot=display_.snapshot();
     if (!shots_.start(snapshot,data_.scopeArena())) {
 #ifdef OPENOSC_GD32H737
         data_.pauseForScreenshot(false);

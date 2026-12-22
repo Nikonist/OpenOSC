@@ -276,6 +276,13 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
 // One refresh; its waits on DMA2D reduce the next frame ahead (prepareColumns). The look at that
 // frame ends with the refresh: no lease stays held between loops (clock changes, SCPI).
 OPENOSC_GD32_HOT_CODE("main") void ApplicationController::render() {
+    // A stream can finish in USB service during an LVGL draw. Change buffers
+    // only here, between refreshes, including on cancellation or an idle host.
+    if (display_.borrowedBuffer() && !shots_.busy() && !imageReader_.busy() && !imageShowing_ &&
+        !screenLease_.busy(Board::milliseconds())) {
+        screenLease_.revoke();
+        display_.returnBackBuffer();
+    }
     rendering_ = true;
 #if defined(OPENOSC_GD32H737) && !defined(OPENOSC_GD32H737_FPS_TRIALS)
     const auto &request = data_.scopeRequest();

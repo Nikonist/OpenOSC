@@ -29,7 +29,7 @@ void ApplicationController::loadImage(uint32_t now) {
     if (!images_.path(path,sizeof path)) return;
     if (screenLease_.busy(now)) { showImages(); view_.notify(Tooltip::Unavailable, tr(TextId::MsgImageUsbScreenTransferInProgress),now); return; }
     screenLease_.revoke();
-    if (!imageReader_.start(path,screenshot::previewMemory(),data_.scopeArena(),imageFullSize_)) {
+    if (!imageReader_.start(path,display_.borrowBackBuffer(),data_.scopeArena(),imageFullSize_)) {
         showImages(); view_.notify(Tooltip::Critical, imageReader_.error(),now); return;
     }
     imageProgress_=0;
@@ -100,7 +100,7 @@ void ApplicationController::serviceImages(uint32_t now) {
     if (imageReader_.ready()) {
         imageShowing_=true;
         char keys[64]; imageSoftKeys().line(keys,sizeof keys);
-        view_.imagePreview(images_.name(),screenshot::previewMemory(),imageFullSize_,keys);
+        view_.imagePreview(images_.name(),display_.borrowedBuffer(),imageFullSize_,keys);
     } else { showImages(); view_.notify(Tooltip::Critical, imageReader_.error(),now); }
 }
 } // namespace openosc

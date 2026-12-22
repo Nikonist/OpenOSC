@@ -63,6 +63,12 @@ bool CaptureDma::quiesce(bool stopAdc) {
     stopEvents();
     // Every stream is stopped even when another would not: stop as much as possible, then report it.
     bool stopped = true;
+#ifdef OPENOSC_GD32H737
+    if (!staging_.drain()) {
+        captureFault(1U << 20);
+        stopped = false;
+    }
+#endif
     // A split ring's copies stop first: no MDMA block runs past the lanes' end.
     if (!history_.stop()) {
         captureFault(1U << 20);
@@ -224,21 +230,27 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
         if (freshDma) lease_.release();
         mailbox_.cancel(); active_=nullptr; status_=DataStatus::HardwareError; return false;
     }
-    const bool bytes=buffer.format==SampleFormat::Bytes, doubleBuffered=buffer.segments()>1;
+#ifdef OPENOSC_GD32H737
+    staging_.configure(buffer_, gated_ && !timing.prescaler && timing.period == 2);
+#endif
+    const bool bytes=buffer_.format==SampleFormat::Bytes, doubleBuffered=buffer_.segments()>1;
     for (unsigned i = 0; i < 4; ++i) {
         auto *stream = streams[i];
         mux[i]->CCR = FirstRequest + i;
         // One channel reads its own ADC byte: GPIOD bits 0-7 are CH1, 8-15 CH2.
         stream->PAR = uint32_t(reinterpret_cast<uintptr_t>(&GPIOD->IDR)) + (bytes && buffer.byteChannel == Channel::Ch2 ? 1U : 0U);
-        stream->M0AR = uint32_t(reinterpret_cast<uintptr_t>(buffer.lanes[i]));
-        // A lane longer than NDTR alternates between two segment registers (DBM).
-        if (doubleBuffered) stream->M1AR = uint32_t(reinterpret_cast<uintptr_t>(buffer.lanes[i])) + buffer.segmentBytes();
-        stream->NDTR = buffer.segmentTransfers;
+        auto *target = buffer_.lanes[i];
+#ifdef OPENOSC_GD32H737
+        if (staging_.staged(i)) target = staging_.lane(i);
+#endif
+        const auto base = uint32_t(reinterpret_cast<uintptr_t>(target));
+        stream->M0AR = base;
+        if (doubleBuffered) stream->M1AR = base + buffer_.segmentBytes();
+        stream->NDTR = buffer_.segmentTransfers;
         // Finite/triggered records freeze and drain before readers see RAM.
         // Roll reads the live NDTR prefix and therefore needs direct mode.
 #ifdef OPENOSC_GD32H737
-        // Pack into single 32-bit writes. Halfword writes overrun at the
-        // full dual-channel rate and INCR4 to AXI can stall the GD32.
+        // Keep the capture FIFOs draining in packed single-word writes.
         const uint32_t memoryWidth = rolling ? DMA_SxCR_MSIZE_0 : DMA_SxCR_MSIZE_1;
         constexpr uint32_t memoryBurst = 0;
 #else
@@ -267,7 +279,7 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
     const uint32_t duration = uint32_t(1000.0 * metadata.samples / pointRate.value());
     deadline_ = Board::milliseconds() + duration + 1000;
     uint64_t segmentTicks=0; // TC marks the end of each segment of every lane.
-    TriggerDelayPlan::sampleTicks(buffer.segmentTransfers*4,timing.sampleRate,SystemCoreClock,segmentTicks);
+    TriggerDelayPlan::sampleTicks(buffer_.segmentTransfers*4,timing.sampleRate,SystemCoreClock,segmentTicks);
     cycleGuard_.begin(segmentTicks,DWT->CYCCNT);
     __DMB();
     // One step for the DMA IRQs: an error at enable must find the capture started with its armed
@@ -325,6 +337,15 @@ bool CaptureDma::advanceSegment(unsigned lane,uint64_t completed) {
     auto *stream=streams[lane];
     const bool secondCurrent=stream->CR & DMA_SxCR_CT;
     if (secondCurrent!=bool(completed&1)) return false; // A completion was missed: the ring is ambiguous.
+#ifdef OPENOSC_GD32H737
+    if (staging_.staged(lane)) {
+        // The AHB pair alternates in hardware. Copy a half only once both
+        // controllers have left it and there is time before its next use.
+        if (cycles_[lane ^ 1] != completed) return true;
+        const uint32_t first = streams[0]->NDTR, second = streams[1]->NDTR;
+        return staging_.copy(buffer_, completed - 1, std::min(first, second));
+    }
+#endif
     const uint32_t address=uint32_t(buffer_.segmentAddress(lane,completed+1));
     if (secondCurrent) stream->M0AR=address; else stream->M1AR=address;
     return true;

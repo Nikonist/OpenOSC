@@ -49,27 +49,25 @@ struct CaptureBuffer {
     }
     bool valid() const;
 };
-// The DMA-reachable record memory and who owns which part of it. Bank 0 is AHB SRAM, banks 1-3
-// one AXI SRAM block: four banks, exactly the largest record budget, so a record is never copied.
-// STM32H7B0: 4 x 128 KiB (bank 0 is AHB SRAM1-2), budgets up to 512K. GD32H737: 4 x 32 KiB (bank 0 is
-// SRAM0-1, its only RAM on AHB), budgets up to 128K: its 1056 KiB of RAM have no room for a larger
-// arena beside the framebuffers, the plot, the GUI heap and the image preview.
+// Four DMA banks hold the largest record without copying it. STM32H7B0 uses 128 KiB
+// in AHB and three 128 KiB banks in AXI. GD32H737 uses four 64 KiB banks in shared
+// AXI and shares its 32 KiB AHB SRAM between Roll and fast word capture.
 // A budget of half the arena or less gets two slots (each bank split in halves): a new capture
 // never writes the frame on show or in HOLD. The largest budget has one slot covering everything.
-// Two channels at the full rate take the compact geometry up to one bank (one slot, all of bank 0) and
+// On STM32 two channels at the full rate take the compact geometry up to one bank (one slot, all of bank 0) and
 // the split one above it (one slot, the whole arena: the lanes ring through bank 0, the MDMA keeps the
 // older words in banks 1-3), which keeps the points of the budget the record asks for. A
 // one-slot capture takes the memory of the frame on show only once that frame has been seen and nobody
 // reads it.
-// Roll takes the whole arena: its DMA ring in bank 0, the history in bank 1, snapshots in bank 2.
+// Roll takes the whole arena: its DMA ring in AHB, the history in bank 1, snapshots in bank 2.
 // AutoSetup trials and zero calibration capture into a separate trial area, which is how a HOLD
 // record survives an AutoSetup and comes back unchanged when it is cancelled or fails.
 class AcquisitionArena {
 public:
 #ifdef OPENOSC_GD32H737
-    static constexpr uint32_t BankBytes = 32768;
+    static constexpr uint32_t BankBytes = 65536, AhbBytes = 32768, FirstAxiBank = 0;
 #else
-    static constexpr uint32_t BankBytes = 131072;
+    static constexpr uint32_t BankBytes = 131072, AhbBytes = BankBytes, FirstAxiBank = 1;
 #endif
     static constexpr uint32_t Banks = 4, Bytes = BankBytes * Banks;
     // Banks 1-3 from bank(1): one AXI SRAM block, a workspace while no record or Roll needs it.
@@ -78,8 +76,8 @@ public:
     static constexpr uint32_t MaximumSegment = 32768; // Transfers; a power of two below the 16-bit NDTR limit.
     static constexpr uint32_t MaximumLaneTransfers = BankBytes; // One channel in the full-arena slot.
     static constexpr uint32_t FullSpeedHeadroom = 4096; // Points; see SamplePlan.
-    // Words: the Roll DMA ring is bank 0 (a quarter per lane), its history and snapshot a bank each.
-    static constexpr uint32_t RollRingPoints = BankBytes / 2, RollWindow = BankBytes / 2;
+    // Roll uses one quarter of AHB per DMA lane on both MCUs.
+    static constexpr uint32_t RollRingPoints = AhbBytes / 2, RollWindow = RollRingPoints;
     enum Region : uint8_t { SlotA = 1, SlotB = 2, RollCapture = 4, RollSnapshot = 8, Trial = 16 };
     static constexpr uint8_t Slots = SlotA | SlotB, Roll = RollCapture | RollSnapshot;
     // Standard: the four lanes in banks 0-3. Balanced (two channels only): two lanes in AHB and two
@@ -91,12 +89,12 @@ public:
     // (two channels only, one slot, budgets up to one bank): every lane rings through a quarter of
     // bank 0 and nothing else, so no capture DMA write goes to AXI SRAM; its ring of BankBytes / 2
     // points per channel (65536 on the STM32H7B0) holds half of it with room to spare, or all of it
-    // less the full-speed headroom. The GD32H737's smallest budget is two banks: no compact record.
+    // less the full-speed headroom. GD32H737 uses Standard for every finite record.
     enum class Geometry : uint8_t { Standard, Balanced, Split, Compact };
     static constexpr uint32_t SplitCopyTransfers = 128; // HistorySchedule block: 256 bytes of a lane.
     static unsigned slots(uint32_t budget, Geometry geometry = Geometry::Standard);
     // On STM32 two channels above half the full rate take Compact up to one bank and Split
-    // above it. GD32 uses single 32-bit writes into Standard slots.
+    // above it. GD32 packs the ADC data into 32-bit writes to Standard slots.
     // On the ZT703S at 280 MHz the 512K split ring kept 258592 points per channel at 140 MS/s for 300 s
     // with a clean stop (HIL 2026-11-11, candidate17 local1).
     static Geometry geometry(uint32_t budget, bool ch1, bool ch2, bool fast);
@@ -133,6 +131,9 @@ public:
     uint8_t busy() const { return busy_; }
     static uint16_t *bank(unsigned index);
     static uint16_t *trialMemory();
+#ifdef OPENOSC_GD32H737
+    static uint16_t *stagingMemory(); // Shares the Roll DMA ring. Slots exclude Roll.
+#endif
 
 private:
     uint8_t busy_ = 0; // Claimed and released by the foreground only.

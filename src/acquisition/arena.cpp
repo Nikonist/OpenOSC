@@ -5,25 +5,25 @@
 
 namespace openosc::scope {
 namespace {
-alignas(32) uint16_t ahb[AcquisitionArena::BankBytes / 2] __attribute__((section(".acquisition")));
-alignas(32) uint16_t axi[AcquisitionArena::Banks - 1][AcquisitionArena::BankBytes / 2] __attribute__((section(".capture_arena")));
+alignas(32) uint16_t ahb[AcquisitionArena::AhbBytes / 2] __attribute__((section(".acquisition")));
+alignas(32) uint16_t axi[AcquisitionArena::Banks - AcquisitionArena::FirstAxiBank][AcquisitionArena::BankBytes / 2]
+    __attribute__((section(".capture_arena")));
 alignas(32) uint16_t trialArea[AcquisitionArena::TrialBytes / 2] __attribute__((section(".capture_trial")));
 static_assert(AcquisitionArena::Bytes == RecordBudget::Maximum, "The arena holds the largest budget once");
 static_assert(AcquisitionArena::RollWindow * 2 <= AcquisitionArena::BankBytes, "A Roll history or snapshot fits one bank");
-static_assert(AcquisitionArena::RollRingPoints * 2 == AcquisitionArena::BankBytes, "The Roll DMA ring is bank 0");
 
 void lanes(CaptureBuffer &out, uint16_t *(*base)(unsigned), uint32_t offsetWords) {
     for (unsigned i = 0; i < 4; ++i) out.lanes[i] = base(i) + offsetWords;
 }
-// Lane i rings through quarter i of bank 0 (AHB SRAM1 holds lanes 0-1 and SRAM2 lanes 2-3 on the
+// Lane i rings through quarter i of AHB (AHB SRAM1 holds lanes 0-1 and SRAM2 lanes 2-3 on the
 // STM32H7B0, SRAM0 and SRAM1 on the GD32H737) in one segment: the capture ring of the compact and
 // split geometries and of Roll.
-constexpr uint32_t QuarterWords = AcquisitionArena::BankBytes / 2 / 4;
+constexpr uint32_t QuarterWords = AcquisitionArena::AhbBytes / 2 / 4;
 void ahbQuarters(CaptureBuffer &out) {
     for (unsigned i = 0; i < 4; ++i) out.lanes[i] = ahb + i * QuarterWords;
     out.laneTransfers = out.segmentTransfers = QuarterWords;
 }
-static_assert(AcquisitionArena::RollRingPoints == 4 * QuarterWords, "Roll rings through the quarters of bank 0");
+static_assert(AcquisitionArena::RollRingPoints == 4 * QuarterWords, "Roll rings through the quarters of AHB");
 } // namespace
 bool CaptureBuffer::valid() const {
     const uint32_t burst = words() ? 4 : 8; // INCR4 of halfwords, packed for bytes.
@@ -37,7 +37,14 @@ bool CaptureBuffer::valid() const {
     return true;
 }
 uint32_t CaptureBuffer::capacityTransfers() const { return split() ? HistorySchedule::capacity(*this) : transferRing(); }
-uint16_t *AcquisitionArena::bank(unsigned index) { return !index ? ahb : index < Banks ? axi[index - 1] : nullptr; }
+uint16_t *AcquisitionArena::bank(unsigned index) {
+    if (index >= Banks) return nullptr;
+    if (FirstAxiBank && !index) return ahb;
+    return axi[index - FirstAxiBank];
+}
+#ifdef OPENOSC_GD32H737
+uint16_t *AcquisitionArena::stagingMemory() { return ahb; }
+#endif
 uint16_t *AcquisitionArena::trialMemory() { return trialArea; }
 uint16_t *AcquisitionArena::rollHistory() { return bank(1); }
 uint16_t *AcquisitionArena::rollSnapshot() { return bank(2); }
@@ -51,8 +58,7 @@ unsigned AcquisitionArena::slots(uint32_t budget, Geometry geometry) {
 }
 AcquisitionArena::Geometry AcquisitionArena::geometry(uint32_t budget, bool ch1, bool ch2, bool fast) {
 #ifdef OPENOSC_GD32H737
-    // Packed single-word writes sustain the full rate with the standard
-    // layout. At 64K it also leaves a slot for capturing the next record.
+    // The AXI banks leave two slots at 64K and 128K.
     return Geometry::Standard;
 #else
     // Two fast channels up to one bank take Compact, above it Split: both write only AHB SRAM with the
@@ -71,7 +77,7 @@ bool AcquisitionArena::record(uint32_t budget, bool ch1, bool ch2, unsigned slot
     // One channel's bytes are always standard; interleaved words take the geometry asked for.
     const Geometry used = channels == 2 || interleaved ? geometry : Geometry::Standard;
 #ifdef OPENOSC_GD32H737
-    if (interleaved && used != interleavedGeometry(budget)) return false;
+    if (used != Geometry::Standard) return false;
 #else
     // Interleaving exists only for the full word rate, which needs every lane in AHB (fullRate).
     if (interleaved && used != Geometry::Compact && used != Geometry::Split) return false;
@@ -132,7 +138,7 @@ bool AcquisitionArena::fullRate(const CaptureBuffer &buffer) {
     if (buffer.format == SampleFormat::Bytes) return true;
     // The planning threshold (see the declaration for what it does not guarantee): a lane in AHB
     // SRAM on each controller (lanes 0 and 2 are DMA1, 1 and 3 DMA2).
-    const uintptr_t begin = reinterpret_cast<uintptr_t>(ahb), end = begin + BankBytes;
+    const uintptr_t begin = reinterpret_cast<uintptr_t>(ahb), end = begin + sizeof ahb;
     const auto inAhb = [&](unsigned lane) {
         const uintptr_t first = reinterpret_cast<uintptr_t>(buffer.lanes[lane]);
         return first >= begin && first + buffer.wordsPerLane() * 2 <= end;

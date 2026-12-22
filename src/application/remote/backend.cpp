@@ -441,15 +441,13 @@ uint32_t InstrumentBackend::screenCapture() {
     if (!a.uiReady_ || a.shots_.busy() || a.imageShowing_ || a.imageReader_.busy()) return 0; // Owned.
     const uint32_t ticket = a.screenLease_.take(now);
     if (!ticket) return 0; // Another stream's.
-    lv_refr_now(nullptr);
-    a.display_.settle(); // The frame just drawn is on screen, as for a screenshot.
-    screenshot::snapshotFrame(a.display_.frame());
+    a.display_.snapshot();
     return ticket;
 }
 void InstrumentBackend::screenEnd(uint32_t ticket) { application_.screenLease_.end(ticket); }
 size_t InstrumentBackend::screenRead(uint32_t ticket, uint32_t offset, uint8_t *out, size_t size) {
     if (!application_.screenLease_.read(ticket, Board::milliseconds())) return 0; // Gone: the engine pads (-230).
-    return BmpImage(screenshot::previewMemory()).read(offset, out, size);
+    return BmpImage(application_.display_.borrowedBuffer()).read(offset, out, size);
 }
 bool InstrumentBackend::factoryCalibration(FactoryCalibration &f) const {
     const auto &record = application_.data_.scopeCalibration().factory();

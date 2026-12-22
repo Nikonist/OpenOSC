@@ -43,8 +43,8 @@ bool FrameCopy::transfer(void *destination, const void *source, uint32_t bytes, 
             return false;
         }
     }
-    // GD32 capture does not use the split-history MDMA channels. Stop the
-    // only writer before the synchronous CPU fallback touches its target.
+    // Stop the writer before the CPU fallback touches its target. An
+    // interrupted capture copy loses CTCIF and its record is rejected.
     gd32_enable(0x18, 1U << 3);
     gd32_release(0x18, 1U << 3);
     __DSB();

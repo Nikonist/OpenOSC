@@ -9,6 +9,9 @@
 #include "openosc/acquisition/history_copy.hpp"
 #include "openosc/acquisition/progress.hpp"
 #include "openosc/platform/resources.hpp"
+#ifdef OPENOSC_GD32H737
+#include "openosc/gd32h737/capture_staging.hpp"
+#endif
 
 namespace openosc::scope {
 struct CaptureTiming {
@@ -127,6 +130,9 @@ private:
     uint64_t edgelessTimestamp_=0;
     TriggerSettings trigger_;
     CaptureBuffer buffer_;
+#ifdef OPENOSC_GD32H737
+    gd32::CaptureStaging staging_;
+#endif
     CircularProgress::Window stopped_;
     HistoryCopy history_;
     SplitHistory split_; // Where a frozen split ring keeps each lane's words (publishTriggered).

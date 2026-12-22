@@ -18,7 +18,12 @@ public:
     void render();
     void enabled(bool enabled);
     void settle();
-    const uint16_t* frame() const { return front_; }
+    // The foreground can lend the back buffer to the image viewer or a screen
+    // reader. LVGL draws directly into the visible frame until it is returned.
+    uint16_t *borrowBackBuffer();
+    const uint16_t *snapshot();
+    const uint16_t *borrowedBuffer() const { return borrowed_; }
+    void returnBackBuffer();
     uint32_t flushes() const { return flushes_; }
     // Frames LVGL finished drawing and handed to the panel; the newest one's flip may still wait
     // for the vertical blanking (flushes() counts the flips done).
@@ -43,7 +48,7 @@ private:
     void adopt(const void *shown);
     void resume();
     lv_display_t* display_ = nullptr;
-    const uint16_t* front_ = nullptr;
+    uint16_t *front_ = nullptr, *borrowed_ = nullptr;
     uint32_t flushes_ = 0, presented_ = 0;
     uint32_t bootShownAt_ = 0;
     bool bootShowing_ = false;

@@ -147,7 +147,7 @@ bool LvglDisplay::complete(uint32_t now) {
 }
 // The flip is done: `shown` is the front; LVGL gets the other buffer.
 void LvglDisplay::adopt(const void *shown) {
-    front_ = static_cast<const uint16_t*>(shown);
+    front_ = static_cast<uint16_t *>(const_cast<void *>(shown));
     ++flushes_;
     lv_display_flush_ready(display_);
 }
@@ -191,6 +191,13 @@ void LvglDisplay::flush(lv_display_t* display, const lv_area_t*, uint8_t* pixels
     if (!lv_display_flush_is_last(display)) { lv_display_flush_ready(display); return; } // Direct mode: drawn in place.
     __DSB();
     ++self.presented_;
+    if (self.borrowed_) {
+        // The panel is already scanning the only draw buffer. Leave the
+        // borrowed pixels untouched, even through a display sleep/wake cycle.
+        ++self.flushes_;
+        lv_display_flush_ready(display);
+        return;
+    }
     self.flip_.present(pixels, Board::milliseconds()); // flush_ready when the flip is done (complete).
 }
 // LVGL must have the flip done before it draws into the other buffer (lv_refr_now).
