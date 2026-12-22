@@ -106,6 +106,7 @@ void DataAccess::poll(uint32_t now) {
         dmm_.service(uart_, meter_.latest(), now);
     }
     if (dmmClosing_) serviceDmmClose(now); // Shutdown: the owed 21 before the UART stops.
+    if (exitToVoltage_.active()) serviceExitToVoltage(now); // The DMM left in the Ohm group (GitHub #691).
     if (recordPending_ && !stopping_) {
         scope::FrameLease lease;
         if (timeUs_ >= recordDeadlineUs_) { recordStatus_ = DataStatus::Timeout; recordPending_ = false; }

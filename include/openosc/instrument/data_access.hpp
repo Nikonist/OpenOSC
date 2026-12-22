@@ -25,6 +25,7 @@
 #include "openosc/measurement/dmm/function.hpp"
 #include "openosc/measurement/dmm/link_watchdog.hpp"
 #include "openosc/measurement/dmm/meter_commands.hpp"
+#include "openosc/measurement/dmm/exit_voltage.hpp"
 #include "openosc/measurement/dmm/ranges.hpp"
 #include "openosc/calibration/zero_operation.hpp"
 #include "openosc/calibration/zero_file.hpp"
@@ -467,6 +468,12 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     // DmmCloseMs; past that, or a UART fault, the commands are abandoned and the UART stops all the same.
     void serviceDmmClose(uint32_t now);
     void stopDmmUart();
+    // Leaving the DMM from the Ohm group (GitHub #691): the V key and its packet before the supply goes,
+    // bounded by dmm::ExitToVoltage::DeadlineMs. finish cuts the supply now (also when nothing is owed:
+    // then it does nothing); select, setParallel and shutdown call it first, a clock change waits for it.
+    void serviceExitToVoltage(uint32_t now);
+    void finishExitToVoltage(uint32_t now);
+    dmm::ExitToVoltage exitToVoltage_;
     void serviceDmmWatchdog(uint32_t now);
     void restartDmmUart();
     static_assert(dmm::LinkWatchdog::OffMs <= dmm::FunctionSelector::PowerOnWaitMs, "A selection's deadline covers the power-on wait");

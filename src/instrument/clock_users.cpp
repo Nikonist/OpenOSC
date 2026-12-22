@@ -7,7 +7,7 @@ ClockSuspend DataAccess::suspendClockUsers() {
     inspected_.release(); // DataAccess's own trigger inspection lease, renewed each poll.
     // Every refusal comes before anything stops: a busy instrument keeps running untouched.
     const uint32_t ownLeases = heldFrame_.valid() ? 1U : 0U; // HOLD keeps its record through the change.
-    if (!initialized_ || stopping_ || zeroBusy() || recorder_.busy() || recordPending_ || dmmBusy() ||
+    if (!initialized_ || stopping_ || zeroBusy() || recorder_.busy() || recordPending_ || dmmBusy() || exitToVoltage_.active() ||
         uart_.txStatus() == DataStatus::Busy || store_.busy() || retainedRegion_ || store_.readers() != ownLeases ||
         generator_.clockBusy() || // A ZT706S module frame on the wire finishes first (~0.53 s).
         StorageAdmission::active()) // A NOR transfer, or SPI streams not yet proven stopped (PLL and SPI4 must not change under them).
