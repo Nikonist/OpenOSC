@@ -178,7 +178,8 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
                             m.samplesPerSecond.denominator == metadata_.samplesPerSecond.denominator;
     viewport_ = next;
     metadata_ = m;
-    triggerX_ = int16_t(keepMarker ? viewport_.keptX(triggerPosition(), triggerX_) : viewport_.positionX(triggerPosition()));
+    projectedTriggerX_ = int16_t(keepMarker ? viewport_.keptX(triggerPosition(), projectedTriggerX_) : viewport_.positionX(triggerPosition()));
+    triggerX_ = projectedTriggerX_;
     statistics_.sourceReads = statistics_.columns = 0;
     projectedDivisions_ = PlotFrame::verticalDivisions(square);
     for (unsigned c = 0; c < 2; ++c)
@@ -263,9 +264,17 @@ void Model::trigger(scope::Channel channel, double codes) {
         triggerLevel_ = codes;
     }
 }
-bool Model::previewPositions(const scope::FrameMetadata *next) {
+bool Model::previewPositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger) {
     const bool time = options_.mode == Mode::Time || options_.mode == Mode::SpectrumOverlay;
-    bool changed = false;
+    // Repeated edits can rearm capture faster than a record completes. Move only the
+    // marker and guide until a matching record supplies their actual position.
+    int x = projectedTriggerX_;
+    if (valid_ && !dirty_ && time && next && trigger && !held_ && !metadata_.rolling && metadata_.pretriggerKnown) {
+        const uint32_t point = (metadata_.samples - 1) * trigger->position / 1000;
+        if (point != metadata_.pretrigger) x = viewport_.pretriggerX(metadata_, options_, point);
+    }
+    bool changed = x != triggerX_;
+    triggerX_ = int16_t(x);
     for (unsigned c = 0; c < 2; ++c) {
         int16_t offset = 0;
         if (valid_ && time && next) {

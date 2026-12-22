@@ -59,9 +59,9 @@ public:
     bool project(const scope::FrameView &frame, unsigned width, unsigned height, uint32_t now,
                  const ColumnCache *cache = nullptr);
     void trigger(scope::Channel channel, double codes); // In this record's codes; may lie off screen.
-    // Move cached time traces using the next analog position and current digital position (#266, #320, #322).
-    // A null next record clears the preview.
-    bool previewPositions(const scope::FrameMetadata *next);
+    // Preview pending channel positions and pretrigger edits on the cached trace.
+    // A null next record restores the captured positions.
+    bool previewPositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger = nullptr);
     int positionOffset(unsigned channel) const { return positionOffsets_[channel]; }
     bool cursorLines(const CursorOptions &cursors); // Only the overlay changes: nothing is re-projected.
     // Transient focus only affects guide visibility, never the captured frame or its projection.
@@ -116,7 +116,7 @@ public:
     // points, an edge Noise reject refused, a forced record) its configured pretrigger point (#65).
     bool triggerPlaced() const { return metadata_.triggered || metadata_.pretriggerKnown; }
     // The trigger's place: the crossing the window is placed by (Viewport::phaseQ16), else its index;
-    // untriggered, the record's pretrigger point. Its column as of the last projection (issue #526).
+    // untriggered, the record's pretrigger point. A live edit can preview the next position (#687).
     int triggerX() const { return triggerX_; }
     int triggerY() const {
         return axes_[unsigned(triggerChannel_)].pixel(int32_t(triggerLevel_ * 256)) + positionOffset(unsigned(triggerChannel_));
@@ -196,6 +196,7 @@ private:
     double triggerLevel_ = 0;
     CursorLine cursorFocus_ = CursorLine::None;
     bool triggerFocus_ = false;
+    int16_t projectedTriggerX_ = 0; // Keep the real marker for HOLD and column hysteresis (#526).
     unsigned frontChannel_ = 0; // As the controller's first selection.
     bool valid_ = false, dirty_ = true, reference_ = false, held_ = false;
     uint32_t heldAt_ = 0;
