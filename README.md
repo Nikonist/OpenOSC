@@ -43,7 +43,7 @@ Boards modified with a GD32H737VMT6 use separate [experimental build targets](pl
 | [Oscilloscope](https://github.com/bve/OpenOSC/wiki/Oscilloscope) | Capture two channels with up to 512K points. Use [MATH](docs/SCOPE_MATH.md) to combine or filter signals. Explore Phosphor, FFT and waterfall views or run a [Bode sweep](https://github.com/bve/OpenOSC/wiki/Bode-Analyzer). |
 | [Protocol decoders](https://github.com/bve/OpenOSC/wiki/Protocol-Decoders) | Inspect buses including UART, CAN FD, I²C, I3C, SMBus, SWD and cJTAG. Export events to CSV. |
 | [Multimeter](https://github.com/bve/OpenOSC/wiki/Multimeter) | Measure temperature, charge and 4–20 mA loops. Record readings and review sessions on the device. |
-| [Signal generator](https://github.com/bve/OpenOSC/wiki/Signal-Generator) | Generate standard waveforms or play a custom sample table. |
+| [Signal generator](https://github.com/bve/OpenOSC/wiki/Signal-Generator) | Generate standard waveforms, play a custom sample table or [clone a signal from Scope](docs/WAVEFORM_CLONE.md). |
 | [Remote control](https://github.com/bve/OpenOSC/wiki/USB-and-Remote-Mode) | Use [SCPI](https://github.com/bve/OpenOSC/wiki/SCPI-Reference) and [client apps](https://github.com/bve/OpenOSC/wiki/Third-Party-Applications) over USB or an optional [ESP32-C3 or ESP32-S3](https://github.com/bve/OpenOSC/wiki/Mod-ESP32-C3-Wireless-Module). |
 
 [Where settings moved](https://github.com/bve/OpenOSC/wiki/Menu-Map#moved-settings) · [Compare stable and pre-release features](https://github.com/bve/OpenOSC/wiki/Releases-and-Versioning)

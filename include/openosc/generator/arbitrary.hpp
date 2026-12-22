@@ -42,6 +42,12 @@ public:
     unsigned bank() const { return loaded_; }
     uint16_t points() const { return loaded() ? points_ : 0; }
     ArbitrarySource source() const { return loaded() ? source_ : ArbitrarySource::None; }
+    // Saving an exact copy of the loaded table changes its provenance without restarting the output.
+    bool saved(uint32_t revision) {
+        if (!loaded() || !revision || revision != revision_) return false;
+        source_ = ArbitrarySource::File;
+        return true;
+    }
     uint32_t revision() const { return revision_; }
     const uint16_t *samples() const { return loaded() ? tables_[loaded_] : nullptr; }
     // The bank a built table goes in, `active` the one in use and `playing` the one the DAC streams

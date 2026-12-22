@@ -22,6 +22,7 @@
 #include "openosc/ui/editors/generator_editor.hpp"
 #include "openosc/ui/editors/meter_menu.hpp"
 #include "openosc/ui/editors/scope_actions.hpp"
+#include "openosc/ui/editors/waveform_clone_properties.hpp"
 #include "openosc/ui/scope/display_properties.hpp"
 #include "openosc/ui/editors/meter_current_loop_properties.hpp"
 #include "openosc/ui/editors/meter_voltage_warning_properties.hpp"
@@ -1317,6 +1318,28 @@ int main(int argc, char **argv) {
             if (mathControls.count() != 3 || mathControls.row(1) != plot::Controls::MathInput) return 1;
             mathControls.options.math = plot::Math::Multiply;
             if (mathControls.count() != 2 || mathControls.row(1) != plot::Controls::MathCoupling) return 1;
+        }
+        // Waveform clone: one period of the eye's UART record made a waveform (its preview, points and rate),
+        // and a part that is refused (no whole period at this span).
+        {
+            fresh();
+            view.measurement(state);
+            static ui::CloneDraft clone; // 2 KiB of codes: off the stack.
+            clone = ui::CloneDraft{};
+            clone.request.first = 0; clone.request.last = 4000;
+            clone.request.maximumPoints = generator::ArbitraryLimits::MaximumPoints;
+            clone.request.minimumPoints = generator::ArbitraryLimits::MinimumPoints;
+            clone.request.maximumRate = generator::ArbitraryLimits::maximumSamplesPerSecond();
+            clone.result = scope::WaveformClone::make(scope::FrameView(metadata, banks, Samples), clone.request, clone.codes);
+            clone.preview.shape = generator::Shape::Arbitrary;
+            clone.preview.arbitrarySamplesPerSecond = clone.result.rate;
+            ++clone.revision;
+            clone.cursors = true;
+            panel("waveform-clone", ui::WaveformCloneProperties(&clone));
+            clone.request.last = 20;
+            clone.result = scope::WaveformClone::make(scope::FrameView(metadata, banks, Samples), clone.request, clone.codes);
+            ++clone.revision;
+            panel("waveform-clone-no-period", ui::WaveformCloneProperties(&clone));
         }
         // The decoder over the record: its table and strip, then its panel.
         fresh();

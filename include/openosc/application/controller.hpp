@@ -28,6 +28,7 @@
 #include "openosc/ui/editors/meter_menu.hpp"
 #include "openosc/ui/editors/meter_appearance_properties.hpp"
 #include "openosc/ui/editors/meter_hold_properties.hpp"
+#include "openosc/ui/editors/waveform_clone_properties.hpp"
 #include "openosc/ui/editors/meter_log_properties.hpp"
 #include "openosc/ui/editors/meter_current_loop_properties.hpp"
 #include "openosc/ui/editors/meter_voltage_warning_properties.hpp"
@@ -520,6 +521,16 @@ private:
     ui::SoftKeys awgSoftKeys() const;
     class AwgBrowser;
     AwgBrowser *awgFiles_ = nullptr;
+    // Analyze > Waveform clone (clone_keys.cpp, docs/WAVEFORM_CLONE.md): its draft on the LVGL heap while open.
+    struct CloneWorkspace;
+    CloneWorkspace *clone_ = nullptr;
+    void openClone(uint32_t now);
+    void closeClone();
+    void serviceClone();
+    void computeClone(bool newest = false);
+    void cloneKeys(uint32_t keys, uint32_t now);
+    void sendClone(uint32_t now);
+    void saveClone(uint32_t now);
     [[gnu::noinline]] bool restoreAwgFile();
     [[gnu::noinline]] void finishAwgFile(uint32_t rate, uint32_t now);
     uint32_t logShownAt_ = 0;
@@ -619,7 +630,7 @@ private:
     bool restoreAuto();
     void serviceInstruments(uint32_t now);
     void queuePlotSave(uint32_t now);
-    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion, Recorder };
+    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion, Recorder, Clone };
     Panel panel_ = Panel::None;
     // Menus over SCPI (GitHub #333, remote/menus.cpp): a host reads a menu's row by its token and sets it
     // through the panel's own list and apply path (MenuRows), and runs Analyze's and the Bode panel's

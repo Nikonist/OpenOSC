@@ -944,6 +944,43 @@
         "analyze_center_channels": "Каналы по центру",
         "analyze_reset_pan": "Сбросить сдвиг",
         "analyze_trigger_midpoint": "Запуск на 50%",
+        "analyze_waveform_clone": "Клон сигнала",
+        "clone_source": "Источник",
+        "clone_part": "Участок",
+        "clone_one_period": "Один период",
+        "clone_screen": "Весь экран",
+        "clone_cursors": "Между курсорами",
+        "clone_level": "Уровень",
+        "clone_invert": "Инверсия",
+        "clone_result": {
+            "full": "{points} точек, {frequency}",
+            "short": "{points} т. {frequency}"
+        },
+        "clone_send": "Отправить в генератор",
+        "clone_save": "Сохранить как файл AWG",
+        "clone_no_record": "Нет записи: сначала захватите сигнал",
+        "clone_no_period": {
+            "full": "Нет целого периода: увеличьте время/дел",
+            "short": "Нет целого периода"
+        },
+        "clone_flat": "Ровный сигнал: нечего клонировать",
+        "clone_too_fast": {
+            "full": "Слишком быстро: увеличьте время/дел",
+            "short": "Слишком быстро"
+        },
+        "clone_too_slow": {
+            "full": "Слишком медленно: уменьшите время/дел",
+            "short": "Слишком медленно"
+        },
+        "clone_channel_off": "CH{channel} выключен",
+        "clone_time_view": "Выберите Y-T или Y-T + FFT",
+        "clone_roll": "Не в режиме Roll: используйте Y-T",
+        "clone_need_cursors": "Сначала включите курсоры времени (Анализ > Курсоры)",
+        "clone_sent": "Отправлено в генератор: {points} точек, {frequency}",
+        "clone_sent_off": "Отправлено: {points} точек, {frequency}. Выход выключен: включите в GEN",
+        "clone_saved": "{name} сохранён в /openosc/AWG",
+        "clone_save_failed": "Не удалось сохранить: диск недоступен для записи",
+        "clone_refresh": "Взять новую запись",
         "analyze_bode": "Боде (ЧХ)",
         "cursor_time": "Время",
         "cursor_level": "Уровень",

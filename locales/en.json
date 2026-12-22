@@ -936,6 +936,119 @@
         "analyze_center_channels": "Center channels",
         "analyze_reset_pan": "Reset pan",
         "analyze_trigger_midpoint": "Trigger 50%",
+        "analyze_waveform_clone": {
+            "full": "Waveform clone",
+            "note": "Analyze row and panel: a part of the record sent to the generator as its Arbitrary waveform"
+        },
+        "clone_source": {
+            "full": "Source",
+            "note": "Row: the channel cloned"
+        },
+        "clone_part": {
+            "full": "Part",
+            "note": "Row: which part of the record is cloned"
+        },
+        "clone_one_period": {
+            "full": "One period",
+            "note": "Part: one period of the signal found on screen"
+        },
+        "clone_screen": {
+            "full": "Whole screen",
+            "note": "Part: everything on screen"
+        },
+        "clone_cursors": {
+            "full": "Between cursors",
+            "note": "Part: between the time cursors A and B"
+        },
+        "clone_level": {
+            "full": "Level",
+            "note": "Row: how much of the generator range the waveform fills"
+        },
+        "clone_invert": {
+            "full": "Invert",
+            "note": "Row: the waveform upside down"
+        },
+        "clone_result": {
+            "full": "{points} points at {frequency}",
+            "short": "{points} pts {frequency}",
+            "args": [
+                "points",
+                "frequency"
+            ],
+            "note": "Info row: the waveform made: its points and how often it repeats"
+        },
+        "clone_send": {
+            "full": "Send to generator",
+            "note": "Action row: load the waveform into the generator"
+        },
+        "clone_save": {
+            "full": "Save as AWG file",
+            "note": "Action row: save the waveform as a CSV file in /openosc/AWG"
+        },
+        "clone_no_record": {
+            "full": "No record: capture a signal first",
+            "note": "No record to clone"
+        },
+        "clone_no_period": {
+            "full": "No whole period: lengthen the time/div",
+            "short": "No whole period on screen",
+            "note": "No two rising crossings on screen"
+        },
+        "clone_flat": {
+            "full": "Flat signal: nothing to clone",
+            "note": "The part has no swing"
+        },
+        "clone_too_fast": {
+            "full": "Too fast for the generator: lengthen the time/div",
+            "short": "Too fast for the generator",
+            "note": "The part is too short in time for the generator rate"
+        },
+        "clone_too_slow": {
+            "full": "Too slow for the generator: shorten the time/div",
+            "short": "Too slow for the generator",
+            "note": "The part is too long in time for the slowest generator rate"
+        },
+        "clone_channel_off": {
+            "full": "CH{channel} is off",
+            "note": "The source channel is off"
+        },
+        "clone_time_view": "Switch to Y-T or Y-T + FFT",
+        "clone_roll": {
+            "full": "Not in Roll: use Y-T",
+            "note": "Roll has no record to cut from"
+        },
+        "clone_need_cursors": {
+            "full": "Turn the time cursors on first (Analyze > Cursors)",
+            "note": "Refusal: Between cursors needs the time cursors"
+        },
+        "clone_sent": {
+            "full": "Sent to the generator: {points} points at {frequency}",
+            "args": [
+                "points",
+                "frequency"
+            ],
+            "note": "Tooltip: the waveform is the generator Arbitrary one now"
+        },
+        "clone_sent_off": {
+            "full": "Sent: {points} points at {frequency}. Output is off: turn it on in GEN",
+            "args": [
+                "points",
+                "frequency"
+            ],
+            "note": "Tooltip: sent while the generator output is off"
+        },
+        "clone_saved": {
+            "full": "Saved {name} in /openosc/AWG",
+            "note": "Tooltip: the waveform file written"
+        },
+        "clone_save_failed": {
+            "full": "Could not save: the disk is not writable",
+            "note": "Tooltip: the waveform file could not be written"
+        },
+        "clone_refresh": {
+            "full": "Take the newest record",
+            "note": "Action row: the waveform made again from the record on show now"
+        },
         "analyze_bode": "Bode (FRA)",
         "cursor_time": "Time",
         "cursor_level": "Level",

@@ -838,6 +838,43 @@
         "analyze_center_channels": "Kanalen centreren",
         "analyze_reset_pan": "Pan resetten",
         "analyze_trigger_midpoint": "Trigger 50%",
+        "analyze_waveform_clone": "Golfvorm klonen",
+        "clone_source": "Bron",
+        "clone_part": "Deel",
+        "clone_one_period": "Eén periode",
+        "clone_screen": "Heel scherm",
+        "clone_cursors": "Tussen cursors",
+        "clone_level": "Niveau",
+        "clone_invert": "Omkeren",
+        "clone_result": {
+            "full": "{points} punten op {frequency}",
+            "short": "{points} pt {frequency}"
+        },
+        "clone_send": "Naar generator sturen",
+        "clone_save": "Opslaan als AWG-bestand",
+        "clone_no_record": "Geen opname: neem eerst een signaal op",
+        "clone_no_period": {
+            "full": "Geen hele periode: verhoog tijd/div",
+            "short": "Geen hele periode"
+        },
+        "clone_flat": "Vlak signaal: niets te klonen",
+        "clone_too_fast": {
+            "full": "Te snel voor de generator: verhoog tijd/div",
+            "short": "Te snel"
+        },
+        "clone_too_slow": {
+            "full": "Te traag voor de generator: verlaag tijd/div",
+            "short": "Te traag"
+        },
+        "clone_channel_off": "CH{channel} staat uit",
+        "clone_time_view": "Schakel naar Y-T of Y-T + FFT",
+        "clone_roll": "Niet in Roll: gebruik Y-T",
+        "clone_need_cursors": "Zet eerst de tijdcursors aan (Analyse > Cursors)",
+        "clone_sent": "Naar de generator gestuurd: {points} punten op {frequency}",
+        "clone_sent_off": "Gestuurd: {points} punten op {frequency}. Uitgang uit: zet aan in GEN",
+        "clone_saved": "{name} opgeslagen in /openosc/AWG",
+        "clone_save_failed": "Opslaan mislukt: schijf niet beschrijfbaar",
+        "clone_refresh": "Nieuwste opname nemen",
         "analyze_bode": "Bode (FRA)",
         "cursor_time": "Tijd",
         "cursor_level": "Niveau",

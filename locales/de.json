@@ -1357,6 +1357,43 @@
     "analyze_center_channels": "Kanäle zentrieren",
     "analyze_reset_pan": "Verschiebung zurücksetzen",
     "analyze_trigger_midpoint": "Trigger 50 %",
+    "analyze_waveform_clone": "Wellenform klonen",
+    "clone_source": "Quelle",
+    "clone_part": "Bereich",
+    "clone_one_period": "Eine Periode",
+    "clone_screen": "Ganzer Bildschirm",
+    "clone_cursors": "Zwischen Cursorn",
+    "clone_level": "Pegel",
+    "clone_invert": "Invertieren",
+    "clone_result": {
+      "full": "{points} Punkte bei {frequency}",
+      "short": "{points} Pkt {frequency}"
+    },
+    "clone_send": "An Generator senden",
+    "clone_save": "Als AWG-Datei speichern",
+    "clone_no_record": "Keine Aufnahme: zuerst ein Signal erfassen",
+    "clone_no_period": {
+      "full": "Keine ganze Periode: Zeit/Div vergrößern",
+      "short": "Keine ganze Periode"
+    },
+    "clone_flat": "Flaches Signal: nichts zu klonen",
+    "clone_too_fast": {
+      "full": "Zu schnell für den Generator: Zeit/Div vergrößern",
+      "short": "Zu schnell für Generator"
+    },
+    "clone_too_slow": {
+      "full": "Zu langsam für den Generator: Zeit/Div verkleinern",
+      "short": "Zu langsam"
+    },
+    "clone_channel_off": "CH{channel} ist aus",
+    "clone_time_view": "Zu Y-T oder Y-T + FFT wechseln",
+    "clone_roll": "Nicht im Roll-Modus: Y-T verwenden",
+    "clone_need_cursors": "Zuerst die Zeitcursor einschalten (Analyse > Cursor)",
+    "clone_sent": "An den Generator gesendet: {points} Punkte bei {frequency}",
+    "clone_sent_off": "Gesendet: {points} Punkte bei {frequency}. Ausgang aus: in GEN einschalten",
+    "clone_saved": "{name} in /openosc/AWG gespeichert",
+    "clone_save_failed": "Speichern fehlgeschlagen: Datenträger nicht beschreibbar",
+    "clone_refresh": "Neueste Aufnahme nehmen",
     "analyze_bode": "Bode (FRA)",
     "cursor_time": "Zeit",
     "cursor_level": "Pegel",

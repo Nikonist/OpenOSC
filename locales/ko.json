@@ -783,6 +783,43 @@
     "analyze_center_channels": "채널 가운데로",
     "analyze_reset_pan": "이동 초기화",
     "analyze_trigger_midpoint": "트리거 50%",
+    "analyze_waveform_clone": "파형 복제",
+    "clone_source": "소스",
+    "clone_part": "구간",
+    "clone_one_period": "한 주기",
+    "clone_screen": "화면 전체",
+    "clone_cursors": "커서 사이",
+    "clone_level": "레벨",
+    "clone_invert": "반전",
+    "clone_result": {
+      "full": "{points}개 점, {frequency}",
+      "short": "{points}점 {frequency}"
+    },
+    "clone_send": "발생기로 보내기",
+    "clone_save": "AWG 파일로 저장",
+    "clone_no_record": "레코드 없음: 먼저 신호를 캡처하세요",
+    "clone_no_period": {
+      "full": "화면에 완전한 주기 없음: 시간/div를 늘리세요",
+      "short": "완전한 주기 없음"
+    },
+    "clone_flat": "평탄한 신호: 복제할 것 없음",
+    "clone_too_fast": {
+      "full": "발생기에 너무 빠름: 시간/div를 늘리세요",
+      "short": "너무 빠름"
+    },
+    "clone_too_slow": {
+      "full": "발생기에 너무 느림: 시간/div를 줄이세요",
+      "short": "너무 느림"
+    },
+    "clone_channel_off": "CH{channel} 꺼짐",
+    "clone_time_view": "Y-T 또는 Y-T + FFT로 전환하세요",
+    "clone_roll": "Roll에서는 불가: Y-T 사용",
+    "clone_need_cursors": "먼저 시간 커서를 켜세요 (분석 > 커서)",
+    "clone_sent": "발생기로 보냄: {points}개 점, {frequency}",
+    "clone_sent_off": "보냄: {points}개 점, {frequency}. 출력 꺼짐: GEN에서 켜세요",
+    "clone_saved": "{name}을(를) /openosc/AWG에 저장함",
+    "clone_save_failed": "저장 실패: 디스크에 쓸 수 없음",
+    "clone_refresh": "최신 레코드 가져오기",
     "analyze_bode": "보드 선도 (FRA)",
     "cursor_time": "시간",
     "cursor_level": "레벨",
