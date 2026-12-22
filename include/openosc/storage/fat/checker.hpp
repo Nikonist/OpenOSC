@@ -50,6 +50,8 @@ public:
     bool restoreMirror(uint32_t expectedFingerprint);
     // Read the checked allocation map while the volume is exclusively owned.
     const Geometry& geometry() const { return volume_.geometry(); }
+    // After a successful check the allocation pass leaves the exact set of unlinked clusters.
+    bool orphaned(uint32_t cluster) const { return geometry().validCluster(cluster) && marked(cluster); }
     bool next(uint32_t cluster, uint32_t& next) { return volume_.entry(cluster, next); }
     const Report& report() const { return report_; }
     const char* error() const { return error_ ? error_ : volume_.error(); }

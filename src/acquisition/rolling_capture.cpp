@@ -1,3 +1,4 @@
+#include "openosc/gd32h737/hot_code.h"
 #include "openosc/acquisition/capture.hpp"
 #include "openosc/acquisition/rolling_progress.hpp"
 #include "openosc/acquisition/dma_lane_progress.hpp"
@@ -26,7 +27,8 @@ uint64_t CaptureDma::rollingAvailable() const {
     laneCounts(lanes);
     return RollingProgress::available(lanes) * buffer_.pointsPerTransfer();
 }
-void CaptureDma::laneCounts(uint64_t (&lanes)[4],uint32_t *remaining) const {
+// The trigger interrupt also takes its DMA snapshot here.
+OPENOSC_GD32_HOT_CODE("service") void CaptureDma::laneCounts(uint64_t (&lanes)[4],uint32_t *remaining) const {
     for (unsigned lane=0;lane<4;++lane) {
         DMA_TypeDef *dma=controller(lane);
         const uint32_t flag=0x20U<<(lane<2 ? 6 : 0);

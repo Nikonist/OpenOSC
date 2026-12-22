@@ -214,7 +214,10 @@ def generate(m, everything):
              "--symbols", settings["default_symbols"], "--lv-font-name", f"openosc_{face}", "-o", reference.relative_to(ROOT)])
         run([*conv, "--size", instance["size"], *options, *font, "-r", settings["default_range"], "--symbols", symbols(chars),
              "--lv-font-name", f"openosc_{face}", "--lv-fallback", f"openosc_{localized['fallback'][face]}", "-o", out.relative_to(ROOT)])
-        pin(out, *metrics(reference))
+        # Fixed meter readout boxes use the original mono line heights even when
+        # additional unit symbols extend above the ASCII glyphs.
+        height, baseline = metrics(reference)
+        pin(out, instance.get("line_height", height), baseline)
         visible(out)
         print(f"{face}: ASCII + {len(chars)} glyphs, fallback {localized['fallback'][face]}, line {metrics(out)}")
     if everything: # The other faces exactly as the manifest defines them (digits and their symbols).

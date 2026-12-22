@@ -1779,6 +1779,24 @@
         "eye_fast_edges": {
             "full": "边沿快于采样：减小 时间/格",
             "short": "边沿快于采样"
+        },
+        "controls_math_input": "输入",
+        "controls_math_cutoff": "截止频率",
+        "controls_math_points": "点数",
+        "controls_math_integral": "积分",
+        "controls_math_derivative": "微分",
+        "controls_math_low_pass": "低通",
+        "controls_math_high_pass": "高通",
+        "controls_math_notch50": "陷波 50 Hz",
+        "controls_math_notch60": "陷波 60 Hz",
+        "controls_math_average": "平均",
+        "plot_math_cutoff": {
+            "full": "MATH：截止频率高于采样率一半",
+            "short": "MATH：截止过高"
+        },
+        "plot_math_period": {
+            "full": "MATH：屏幕上需一个市电周期",
+            "short": "MATH：请增大时基"
         }
     }
 }

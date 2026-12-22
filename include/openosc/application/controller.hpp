@@ -298,6 +298,7 @@ private:
     bool applyFound(const ScopeRequest &request, uint32_t now); // AUTO's result: its level is set (LevelIntent::Set).
     bool changePlotMode(plot::Options &options, plot::Mode before, uint32_t now);
     bool channelShown(unsigned channel);
+    bool mathInputsShown(); // MATH's inputs on screen (both, or the one-input operations' own).
     // Moves the scale/position selection off a channel that is not shown; true when it moved.
     bool followShownChannel();
     void panelKeys(uint32_t keys, uint32_t now, bool fine, uint32_t repeated);

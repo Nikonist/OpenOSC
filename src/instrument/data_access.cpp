@@ -78,16 +78,22 @@ bool DataAccess::select(MeasurementMode view) {
         status_ = DataStatus::HardwareError;
         return false;
     }
-    if (!uart_.stop()) {
+    finishExitToVoltage(Board::milliseconds());
+    const auto previous = measurement_;
+    // Leaving the DMM in the Ohm group (GitHub #691): it stays powered, its UART open, beside the
+    // scope until the V key has shown (serviceExitToVoltage); otherwise its supply goes now.
+    const bool exitToVoltage = active_ && previous == MeasurementMode::Multimeter && needsExitToVoltage();
+    if (!exitToVoltage && !uart_.stop()) {
         status_ = DataStatus::HardwareError;
         return false;
     }
     counters_.stop();
-    const auto previous = measurement_;
-    if (previous == MeasurementMode::Multimeter && view != previous) watchdog_.left(Board::milliseconds());
+    if (previous == MeasurementMode::Multimeter && view != previous && !exitToVoltage) watchdog_.left(Board::milliseconds());
     const bool restore = active_;
     active_ = false;
+    if (exitToVoltage) frontend_.scopeMeterPower(true); // The Scope word keeps the meter's supply bit.
     if (activate(view)) {
+        if (exitToVoltage) beginExitToVoltage();
         // The mode changed: leaving or entering the DMM starts a new ampere-hour count (GitHub #132). A
         // refused switch keeps it; a clock change or a resume (activate alone) only ends its run (expire).
         if (view != previous) meter_.resetCharge();
@@ -162,6 +168,8 @@ bool DataAccess::setParallel(bool enabled, MeasurementMode view) {
     if (enabled == parallel_) return true;
     if (!active_ || stopping_ || clockSuspended_ || zeroBusy()) return false;
     if (enabled) {
+        if (exitToVoltage_.active() && uart_.txStatus() == DataStatus::Busy) return false;
+        finishExitToVoltage(Board::milliseconds());
         parallel_ = true;
         if (measurement_ == MeasurementMode::Oscilloscope) {
             if (startMeter()) {
@@ -192,11 +200,16 @@ bool DataAccess::setParallel(bool enabled, MeasurementMode view) {
         applyMeterPower(!watchdog_.off()); // Preserve the supply on the transition to the DMM word.
         return true;
     }
-    if (!dmm_.close(Board::milliseconds()) || uart_.txStatus() == DataStatus::Busy ||
-        !serial_.stop() || !uart_.stop()) return false;
-    watchdog_.left(Board::milliseconds());
+    if (!dmm_.close(Board::milliseconds()) || uart_.txStatus() == DataStatus::Busy || !serial_.stop()) return false;
+    if (needsExitToVoltage()) {
+        beginExitToVoltage();
+    } else {
+        if (!uart_.stop()) return false;
+        frontend_.scopeMeterPower(false);
+        watchdog_.left(Board::milliseconds());
+    }
+    dmm_.abandon();
     watchdog_.deactivate();
-    frontend_.scopeMeterPower(false);
     meter_.cancelHold();
     meter_.hold(false);
     meter_.expire(timeUs_ + 1);
@@ -384,7 +397,7 @@ void DataAccess::beginShutdown() {
     stopping_ = true;
     // A stroke owing its 21 (within the factory's window) sends it before the UART stops; a pair on
     // its way is waited for (serviceDmmClose, bounded); later nothing is owed.
-    dmmClosing_ = !dmm_.close(Board::milliseconds());
+    dmmClosing_ = !dmm_.close(Board::milliseconds()) || exitToVoltage_.active();
     dmmCloseDeadline_ = Board::milliseconds() + DmmCloseMs;
     generator_.reference(false);
     generator_.disable();
@@ -409,16 +422,58 @@ dmm::ThermocoupleType DataAccess::thermocoupleType() const {
     return meter_.thermocouple() ? meter_.temperatureSettings().type : dmm::ThermocoupleType::Count;
 }
 void DataAccess::serviceDmmClose(uint32_t now) {
-    dmm_.service(uart_, meter_.latest(), now);
-    if (!dmm_.owes() || int32_t(now - dmmCloseDeadline_) >= 0) stopDmmUart();
+    if (!exitToVoltage_.active()) dmm_.service(uart_, meter_.latest(), now);
+    const bool pending = exitToVoltage_.active() ? uart_.txStatus() == DataStatus::Busy : dmm_.owes();
+    if (!pending || int32_t(now - dmmCloseDeadline_) >= 0) stopDmmUart();
+}
+bool DataAccess::needsExitToVoltage() const {
+    return !watchdog_.off() && dmm::ExitToVoltage::needed(meter_.latest(), dmmActivatedAtUs_);
+}
+
+void DataAccess::beginExitToVoltage() {
+    // Both callers have an idle UART. Send immediately so a quick return cannot skip the key.
+    const auto now = Board::milliseconds();
+    framer_.reset();
+    uart_.discardReceived(); // A queued packet cannot acknowledge this key.
+    exitToVoltage_.begin(now);
+    if (!uart_.send(dmm::CommandGroup::Voltage, now)) finishExitToVoltage(now);
+}
+
+void DataAccess::serviceExitToVoltage(uint32_t now) {
+    if (exitToVoltage_.expired(now) || uart_.status() != DataStatus::Ok || uart_.txStatus() == DataStatus::Timeout) {
+        finishExitToVoltage(now);
+        return;
+    }
+    if (uart_.txStatus() != DataStatus::Ok) return;
+    uint8_t byte, packet[dmm::Packet::Bytes];
+    for (unsigned n = 0; n < 256 && uart_.read(byte); ++n) {
+        if (!framer_.push(byte, packet)) continue;
+        dmm::Result result; // Not the DMM screen's reading: that screen is gone.
+        if (dmm::Decoder::decode(packet, sizeof packet, result) && exitToVoltage_.settled(result)) {
+            finishExitToVoltage(now);
+            return;
+        }
+    }
+}
+// The DMM's supply goes now (as select() cuts it for any other function), its off time counted from here.
+void DataAccess::finishExitToVoltage(uint32_t now) {
+    if (!exitToVoltage_.active()) return;
+    exitToVoltage_.end();
+    uart_.stop();
+    framer_.reset();
+    frontend_.scopeMeterPower(false);
+    watchdog_.left(now);
 }
 void DataAccess::stopDmmUart() {
     dmm_.abandon(); dmmClosing_ = false;
-    uart_.stop();
+    if (exitToVoltage_.active()) finishExitToVoltage(Board::milliseconds());
+    else uart_.stop();
 }
 bool DataAccess::resume() {
     if (!stopping_) return true;
-    if (dmmClosing_) stopDmmUart(); // activate() starts the UART again.
+    // A cancelled shutdown can leave the V pair in flight. Scope can finish it in poll().
+    if (exitToVoltage_.active()) dmmClosing_ = false;
+    else if (dmmClosing_) stopDmmUart(); // activate() starts the UART again.
     stopping_ = false;
     return activate(measurement_);
 }

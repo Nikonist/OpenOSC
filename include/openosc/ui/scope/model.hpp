@@ -79,7 +79,10 @@ public:
         return {MathView::TraceIndex, frontChannel_ ^ 1, frontChannel_};
     }
     double mathPerDivision() const { return mathPerDivision_; }
+    double mathScaleAtGain(unsigned percent) const;
     unsigned mathScaleStep() const { return mathScaleStep_; }
+    const char *mathUnit() const { return mathUnit_; }
+    MathIssue mathIssue() const { return mathIssue_; }
     bool captureReference(unsigned channel);
     void clearReference() { reference_ = false; }
     void clearHistory();
@@ -150,6 +153,7 @@ private:
         if (!metadata_.triggered && metadata_.pretriggerKnown) return int64_t(metadata_.pretrigger) * 65536;
         return int64_t(metadata_.triggerIndex) * 65536 - viewport_.phaseQ16;
     }
+    void prepareMath(Source &source, const scope::FrameMetadata &metadata);
     bool projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache,
                      Phosphor *light = nullptr);
     bool projectPhosphor(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache);
@@ -177,6 +181,8 @@ private:
     int16_t positionOffsets_[2]{};
     int16_t referenceOffset_ = 0;
     uint8_t mathScaleStep_ = 0;
+    MathIssue mathIssue_ = MathIssue::None;
+    const char *mathUnit_ = "V";
     uint8_t projectedDivisions_ = PlotFrame::DefaultVerticalDivisions;
     bool spectrumDirty_ = true;
     bool spectrumRestart_ = true; // The FFT mean starts again with the next transform (GitHub #335).
@@ -184,7 +190,7 @@ private:
     uint32_t thdRevision_ = 0;
     scope::SpectrumThd spectrumThd_;
     double firstBin_=0,binSpan_=0;
-    double mathPerDivision_ = 0;
+    double mathPerDivision_ = 0, mathAtUnity_ = 0;
     scope::Channel triggerChannel_ = scope::Channel::Ch1;
     int16_t triggerX_ = 0; // In the padding before triggerLevel_: Model keeps its size (the stack budget).
     double triggerLevel_ = 0;

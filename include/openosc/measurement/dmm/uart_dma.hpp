@@ -11,6 +11,7 @@ public:
     bool start();
     bool stop();
     bool read(uint8_t &byte);
+    void discardReceived() { read_.store(written_.load(std::memory_order_acquire), std::memory_order_release); }
     bool send(CommandGroup group, uint32_t nowMs) override;
     void service(uint32_t nowMs);
     DataStatus status() const { return status_; }

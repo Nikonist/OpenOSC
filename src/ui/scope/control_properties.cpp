@@ -54,6 +54,9 @@ TextId Controls::nameId(unsigned row) const {
     case CursorAY: return T::ControlsCursorALevel;
     case CursorBY: return T::ControlsCursorBLevel;
     case MathCoupling: return T::ControlsMathCoupling;
+    case MathInput: return T::ControlsMathInput;
+    case MathCutoff: return T::ControlsMathCutoff;
+    case MathPoints: return T::ControlsMathPoints;
     case Clear: return T::ControlsClear;
     case SampleReduction: return T::ControlsSamples;
     case TraceInterpolation: return T::ControlsInterpolation;
@@ -109,7 +112,11 @@ unsigned Controls::choices(unsigned row) const {
     case EyeHistory: return EyeOptions::Histories;
     case DelayReadout: return unsigned(DelayLabel::Count);
     case GridStyle: case Average: case FftWindow: case FftAverages: return 4;
-    case TraceStyle: case MathTrace: case TraceInterpolation: case SampleReduction: case CounterSource: case CounterAverage: return 3;
+    case MathTrace: return unsigned(Math::Count);
+    case MathInput: return 2;
+    case MathCutoff: return MathFilter::CutoffCount;
+    case MathPoints: return MathFilter::PointsCount;
+    case TraceStyle: case TraceInterpolation: case SampleReduction: case CounterSource: case CounterAverage: return 3;
     case CounterDecimals: return 1 + CounterOptions::MaximumDecimals - CounterOptions::MinimumDecimals + 1; // Auto, 2..6.
     case Persistence: return sizeof Persistences / sizeof *Persistences;
     case GridBrightness: return Brightness::choices(Brightness::LowestGrid);
@@ -134,6 +141,9 @@ unsigned Controls::choice(unsigned row) const {
     case Average: return indexOf(o.averaging, Averages);
     case Zoom: return o.zoomOut > 1 ? choices(row) : indexOf(o.zoom, Zooms); // Below 1x: none of the list.
     case MathTrace: return unsigned(o.math);
+    case MathInput: return o.mathInput & 1U;
+    case MathCutoff: return o.mathCutoff();
+    case MathPoints: return o.mathPoints();
     case MathCoupling: return o.mathView.removeDc;
     case SampleReduction: return unsigned(o.reduction);
     case TraceInterpolation: return unsigned(o.interpolation);
@@ -238,10 +248,24 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
     case GridStyle: take(grids, 4); break;
     case TriggerLines: take(triggerLines, 2); break;
     case DelayReadout: take(delayLabels, choices(row)); break;
-    case MathTrace: // CH1 op CH2 by input, each named by its on-screen number.
-        if (i == 1 || i == 2) std::snprintf(text, capacity, "CH%u%cCH%u", view.number(0), i == 1 ? '+' : '-', view.number(1));
+    case MathTrace: { // CH1 op CH2 by input, each named by its on-screen number; the one-input operations by name.
+        static constexpr const char *signs[] = {"", "+", "-", "\xc3\x97", "\xc3\xb7"}; // + - × ÷
+        static constexpr T single[] = {T::ControlsMathIntegral, T::ControlsMathDerivative, T::ControlsMathLowPass, T::ControlsMathHighPass,
+                                       T::ControlsMathNotch50, T::ControlsMathNotch60, T::ControlsMathAverage};
+        if (i >= 1 && i <= 4) std::snprintf(text, capacity, "CH%u%sCH%u", view.number(0), signs[i], view.number(1));
+        else if (i >= unsigned(Math::Integral) && i < unsigned(Math::Count)) i18n::copy(text, capacity, single[i - unsigned(Math::Integral)]);
         else i18n::copy(text, capacity, i ? T::Count : T::Off);
         break;
+    }
+    case MathInput: std::snprintf(text, capacity, "CH%u", view.number(i & 1U)); break;
+    case MathCutoff: {
+        const uint32_t hz = i < MathFilter::CutoffCount ? MathFilter::CutoffsHz[i] : 0;
+        if (hz >= 1000000) std::snprintf(text, capacity, "%lu MHz", static_cast<unsigned long>(hz / 1000000));
+        else if (hz >= 1000) std::snprintf(text, capacity, "%lu kHz", static_cast<unsigned long>(hz / 1000));
+        else std::snprintf(text, capacity, "%lu Hz", static_cast<unsigned long>(hz));
+        break;
+    }
+    case MathPoints: std::snprintf(text, capacity, "%u", i < MathFilter::PointsCount ? unsigned(MathFilter::Points[i]) : 0U); break;
     case SampleReduction: take(reductions, 3); break;
     case MathCoupling: if (i) i18n::copy(text, capacity, T::ControlsRemoveDc); else std::snprintf(text, capacity, "DC"); break;
     case TraceInterpolation: take(interpolations, 3); break;

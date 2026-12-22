@@ -1,3 +1,4 @@
+#include "openosc/gd32h737/hot_code.h"
 #include "openosc/acquisition/capture.hpp"
 #include "openosc/acquisition/capture_faults.hpp"
 #include "openosc/acquisition/trigger_record.hpp"
@@ -13,7 +14,7 @@
 #include <cmath>
 
 namespace openosc::scope {
-uint64_t CaptureDma::triggerCursor() const {
+OPENOSC_GD32_HOT_CODE("service") uint64_t CaptureDma::triggerCursor() const {
     uint64_t lanes[4]; laneCounts(lanes);
     return CircularProgress::prefix(lanes);
 }
@@ -22,7 +23,7 @@ void CaptureDma::triggerArmed() {
     CriticalSection guard;
     armCursor_=triggerCursor();
 }
-void CaptureDma::triggerEvent(bool external) {
+OPENOSC_GD32_HOT_CODE("service") void CaptureDma::triggerEvent(bool external) {
     CriticalSection guard;
     eventCursor_=triggerCursor();
     comparatorEvent_=external;

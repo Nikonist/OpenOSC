@@ -1,3 +1,4 @@
+#include "openosc/gd32h737/hot_code.h"
 #include "openosc/acquisition/trigger_gate.hpp"
 #include "openosc/acquisition/record_depths.hpp"
 #include "openosc/platform/board.hpp"
@@ -110,13 +111,16 @@ void TriggerGate::stop() {
     active_=nullptr; sink_=nullptr; phase_=Phase::Idle; deadlineValid_=false; forcePending_=false;
     // The lease stays: the EXTI line is still owed (releaseLines(), once no capture DMA runs).
 }
-void TriggerGate::delay(uint64_t ticks) {
+// On GD32, run the comparator and timer handlers from AXI SRAM to avoid flash
+// fetch delays between the edge and the DMA snapshot. Start the timer before
+// computing the watchdog deadline, which the main loop checks after the ISR.
+OPENOSC_GD32_HOT_CODE("service") void TriggerGate::delay(uint64_t ticks) {
     delay_.begin(ticks);
+    nextSpan();
     const uint64_t milliseconds=ticks/clock_*1000+(ticks%clock_)*1000/clock_;
     deadline_=Board::milliseconds()+uint32_t(milliseconds+2000); deadlineValid_=true;
-    nextSpan();
 }
-bool TriggerGate::nextSpan() {
+OPENOSC_GD32_HOT_CODE("service") bool TriggerGate::nextSpan() {
     TriggerDelayPlan::Span span;
     if (!delay_.next(span)) return false;
     DeadlineTimer->CR1=0; DeadlineTimer->DIER=0;
@@ -125,7 +129,7 @@ bool TriggerGate::nextSpan() {
     DeadlineTimer->DIER=TIM_DIER_UIE; DeadlineTimer->CR1=TIM_CR1_OPM|TIM_CR1_CEN;
     return true;
 }
-void TriggerGate::elapsed() {
+OPENOSC_GD32_HOT_CODE("service") void TriggerGate::elapsed() {
     if (!(DeadlineTimer->SR&TIM_SR_UIF)) return;
     DeadlineTimer->SR=~TIM_SR_UIF;
     if (nextSpan()) return;
@@ -145,18 +149,21 @@ void TriggerGate::elapsed() {
     } else if (phase_==Phase::Armed) event(false);
     else if (phase_==Phase::Post) { phase_=Phase::Complete; if (sink_) sink_->freezeRecord(); }
 }
-void TriggerGate::event(bool external) {
+OPENOSC_GD32_HOT_CODE("service") void TriggerGate::event(bool external) {
     if (phase_!=Phase::Armed || !sink_) return;
+    // The cursor first, then the post-trigger delay: each step before them would move the record.
+    // Every caller runs at the deadline timer's priority or with interrupts masked, so its
+    // pending Auto timeout cannot run in between; nextSpan() stops that timer and clears its flag.
+    sink_->triggerEvent(external);
+    phase_=Phase::Post; delay(postTicks_);
     // No more edges: the vector off at the NVIC (no SRD access). The line and its pending bit stay
     // until releaseLines(); a disabled vector never runs for them.
     Interrupts::detach(line_==(1U<<15) ? EXTI15_10_IRQn : EXTI0_IRQn);
-    DeadlineTimer->CR1=0; DeadlineTimer->DIER=0; DeadlineTimer->SR=0;
-    phase_=Phase::Post; sink_->triggerEvent(external); delay(postTicks_);
 }
 // The vector runs only while armed and only for its own line: EXTI0 serves line 0 alone, and of
 // EXTI15_10's lines 10-15 only the comparator's line 15 is ever unmasked (no other EXTI user). So
 // the pending register is not read here (an SRD access while the capture runs).
-void TriggerGate::edge(uint32_t line) {
+OPENOSC_GD32_HOT_CODE("service") void TriggerGate::edge(uint32_t line) {
     if (line==line_) event(true);
 }
 TriggerGate::Force TriggerGate::force() {
@@ -169,7 +176,7 @@ TriggerGate::Force TriggerGate::force() {
     }
 }
 bool TriggerGate::timedOut(uint32_t now) const { return deadlineValid_ && int32_t(now-deadline_)>=0; }
-void TriggerGate::exti0() { if (active_) active_->edge(1); }
-void TriggerGate::exti15() { if (active_) active_->edge(1U<<15); }
-void TriggerGate::timer() { if (active_) active_->elapsed(); }
+OPENOSC_GD32_HOT_CODE("service") void TriggerGate::exti0() { if (active_) active_->edge(1); }
+OPENOSC_GD32_HOT_CODE("service") void TriggerGate::exti15() { if (active_) active_->edge(1U<<15); }
+OPENOSC_GD32_HOT_CODE("service") void TriggerGate::timer() { if (active_) active_->elapsed(); }
 } // namespace openosc::scope

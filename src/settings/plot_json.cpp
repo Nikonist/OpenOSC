@@ -5,18 +5,24 @@ namespace openosc {
 void PlotJson::encode(JsonObject root, const plot::Options &o) {
     static constexpr const char *modes[] = {"yt", "xy", "fft", "yt_fft", "waterfall", "eye"}, *styles[] = {"vectors", "points", "envelope"};
     static_assert(sizeof modes / sizeof *modes == unsigned(plot::Mode::Eye) + 1, "Every view has its name");
-    static constexpr const char *grids[] = {"full", "major", "axes", "none"},
-                                *math[] = {"off", "add", "subtract"};
+    static constexpr const char *grids[] = {"full", "major", "axes", "none"};
     root["mode"] = modes[unsigned(o.mode)];
     root["style"] = styles[unsigned(o.style)];
     root["grid"] = grids[unsigned(o.grid)];
-    root["math"] = math[unsigned(o.math)];
+    root["math"] = MathNames[unsigned(o.math)];
     if (!(o.mathView == plot::MathView{})) {
         auto mathView = root.createNestedObject("math_view");
         mathView["position_permille"] = o.mathView.positionPermille;
         mathView["gain_percent"] = o.mathView.gainPercent;
         mathView["remove_dc"] = o.mathView.removeDc;
         if (o.mathView.scaleStep) mathView["scale_step"] = o.mathView.scaleStep;
+    }
+    // The one-input operations' settings (docs/SCOPE_MATH.md): written only when not their defaults.
+    if (o.mathInput || o.mathFilter != plot::MathFilter::DefaultPacked) {
+        auto advanced = root.createNestedObject("math_filter");
+        advanced["input"] = o.mathInput;
+        advanced["cutoff_hz"] = plot::MathFilter::CutoffsHz[o.mathCutoff()];
+        advanced["points"] = plot::MathFilter::Points[o.mathPoints()];
     }
     static constexpr const char *reductions[]={"peak","mean","auto"};
     root["reduction"]=reductions[unsigned(o.reduction)];

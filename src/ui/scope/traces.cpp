@@ -1,8 +1,10 @@
 #include "openosc/ui/scope/painter.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/render_idle.hpp"
+#include "openosc/ui/components/elements.hpp"
 #include "trace_geometry.hpp"
 #include "src/draw/lv_draw_private.h"
+#include <algorithm>
 
 namespace openosc::plot {
 namespace {
@@ -106,8 +108,16 @@ void Painter::traces() {
         if (densityShown(c)) density(c);
         else trace(s.traces[c], color, channel.opacity, channel.width, o.style, offset);
     }
-    if (o.showsMath() && !s.traces[MathView::TraceIndex].enabled)
-        text(tr(TextId::PlotMathUnavailable), 8, 3 + counterHeight_, palette_.math, 120);
+    if (o.showsMath() && !s.traces[MathView::TraceIndex].enabled) { // Why, for the advanced operations.
+        const auto issue = model_.mathIssue();
+        const TextId id = issue == MathIssue::Cutoff ? TextId::PlotMathCutoff :
+                          issue == MathIssue::Period ? TextId::PlotMathPeriod : TextId::PlotMathUnavailable;
+        const int top = std::max(counterHeight_, noteHeight_);
+        const int width = model_.viewport().width - 16 - (model_.hasReference() && !top ? 28 : 0);
+        const char *hint = tr(id);
+        if (ui::Elements::textWidth(hint, 12) > width) hint = tr(id, i18n::Variant::Short);
+        text(hint, 8, 3 + top, palette_.math, width);
+    }
     if (model_.hasReference())
         text("REF", model_.viewport().width - 28, 3, palette_.reference, 28);
     if (o.averaging > 1)

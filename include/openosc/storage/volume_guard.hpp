@@ -38,7 +38,10 @@ public:
 private:
     bool check();
     bool select();
+    bool stockGeometry() const;
+    static bool rootDirectory(const uint8_t* data, uint32_t cluster);
     bool prepareRoot();
+    bool repairName();
     bool restoreFile();
     bool apply(uint32_t sector);
     bool checkpoint();

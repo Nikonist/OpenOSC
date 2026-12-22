@@ -1995,6 +1995,24 @@
         "eye_fast_edges": {
             "full": "Hrany rýchlejšie ako vzorkovanie: kratší čas/dielik",
             "short": "Hrany príliš rýchle"
+        },
+        "controls_math_input": "Vstup",
+        "controls_math_cutoff": "Medzná frekv.",
+        "controls_math_points": "Body",
+        "controls_math_integral": "Integrál",
+        "controls_math_derivative": "Derivácia",
+        "controls_math_low_pass": "Dolná priepusť",
+        "controls_math_high_pass": "Horná priepusť",
+        "controls_math_notch50": "Notch 50 Hz",
+        "controls_math_notch60": "Notch 60 Hz",
+        "controls_math_average": "Priemer",
+        "plot_math_cutoff": {
+            "full": "MATH: medzná nad polovicou vzorkovania",
+            "short": "MATH: medzná príliš vysoko"
+        },
+        "plot_math_period": {
+            "full": "MATH: treba periódu siete na obrazovke",
+            "short": "MATH: zväčšite čas/dielik"
         }
     }
 }

@@ -17,9 +17,10 @@ public:
     const ScopeRequest &original() const { return original_; }
 private:
     static constexpr uint64_t SurveyTimebaseNs = 1000000;
+    static bool atNoiseFloor(const SignalSummary &summary, const ChannelMetadata &channel);
     bool vertical(const FrameView &frame,SignalSummary (&summary)[2],uint8_t &usable);
     // Edges of a channel within its band, and the period most of them agree on (if any).
-    struct Periodicity { uint32_t edges=0; double hertz=0; bool coherent=false; };
+    struct Periodicity { uint32_t edges=0; double hertz=0; bool coherent=false, noiseFloor=false; };
     // Edges without a period from this many on are noise or an aperiodic signal; fewer, a signal
     // slower than the record (EdgeScanner logs a period from every edge after the first). With 2 or
     // more, timing() first waits for FCNT if enabled (aliasing also shows edges without a period).

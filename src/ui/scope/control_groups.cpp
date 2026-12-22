@@ -8,7 +8,7 @@ constexpr uint8_t rows[][9] = {
     {Controls::TraceStyle, Controls::SampleReduction, Controls::TraceInterpolation, Controls::Average, Controls::PeakHold,
      Controls::Glow},
     {Controls::GridStyle, Controls::SquareGrid, Controls::GridBrightness, Controls::TriggerLines},
-    {Controls::MathTrace, Controls::MathCoupling},
+    {Controls::MathTrace, Controls::MathCoupling, Controls::MathInput, Controls::MathCutoff, Controls::MathPoints},
     {Controls::Zoom, Controls::Pan, Controls::CenterTrigger, Controls::ResetPan, Controls::DelayReadout},
     {Controls::FftSource, Controls::FftWindow, Controls::FftScale, Controls::FftDc, Controls::FftFullRate,
      Controls::FftAverages, Controls::FftThd},
@@ -20,7 +20,7 @@ constexpr uint8_t rows[][9] = {
     {Controls::EyeChannel, Controls::EyeClockSource, Controls::EyeBitRate, Controls::EyeThreshold, Controls::EyeWindow,
      Controls::EyeMask, Controls::EyeFrame, Controls::EyeHistory, Controls::Clear}
 };
-constexpr unsigned counts[] = {6, 6, 4, 2, 5, 7, 8, 4, 6, 9};
+constexpr unsigned counts[] = {6, 6, 4, 5, 5, 7, 8, 4, 6, 9}; // MATH: its rows by operation (mathRows).
 constexpr TextId names[] = {TextId::ControlsView, TextId::ControlsTrace, TextId::ControlsGrid, TextId::Count, TextId::ScopeZoomAndPan,
                             TextId::AnalyzeSpectrumSettings, TextId::ShortcutCursorSettings, TextId::ControlsHistory, TextId::ControlsCounter,
                             TextId::EyeSettings};
@@ -29,8 +29,27 @@ static_assert(sizeof counts / sizeof *counts == unsigned(Controls::Group::Count)
 TextId Controls::groupId(unsigned g) { return g < unsigned(Group::Count) ? names[g] : TextId::Count; }
 const char *Controls::groupName(unsigned g) { return g == unsigned(Group::Math) ? "MATH" : tr(groupId(g)); }
 const char *Controls::section() const { return groupName(unsigned(group)); }
-unsigned Controls::count() const { return counts[unsigned(group)]; }
-unsigned Controls::row(unsigned index) const { return index < count() ? rows[unsigned(group)][index] : unsigned(Section); }
+// MATH's page: the operation, its input for the one-input operations, the filters' cutoff or the average's
+// points, then the coupling; the rows another operation would use are not shown.
+namespace {
+unsigned mathRows(const Options &o, uint8_t (&out)[5]) {
+    unsigned n = 0;
+    out[n++] = Controls::MathTrace;
+    if (mathOfOne(o.math)) out[n++] = Controls::MathInput;
+    if (o.math == Math::LowPass || o.math == Math::HighPass) out[n++] = Controls::MathCutoff;
+    if (o.math == Math::Average) out[n++] = Controls::MathPoints;
+    out[n++] = Controls::MathCoupling;
+    return n;
+}
+} // namespace
+unsigned Controls::count() const {
+    if (group == Group::Math) { uint8_t r[5]; return mathRows(options, r); }
+    return counts[unsigned(group)];
+}
+unsigned Controls::row(unsigned index) const {
+    if (group == Group::Math) { uint8_t r[5]; const unsigned n = mathRows(options, r); return index < n ? r[index] : unsigned(Section); }
+    return index < count() ? rows[unsigned(group)][index] : unsigned(Section);
+}
 unsigned Controls::index(unsigned selected) const {
     for (unsigned i=0; i<count(); ++i) if (row(i)==selected) return i;
     return 0;

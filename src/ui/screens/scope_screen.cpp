@@ -101,7 +101,7 @@ void ScopeScreen::cards() {
     const auto &view = host_.channelView(); // Each card names and tints its input by its on-screen slot.
     char scale[24], time[24], value[64], title[64], details[160];
     const bool mathReady = framed && model.storage().traces[plot::MathView::TraceIndex].enabled;
-    const auto scaleValue = mathSelected_ ? plot::ChannelScale{mathReady ? model.mathPerDivision() : 0, shown.channels[0].calibrated ? "V" : "cnt"}
+    const auto scaleValue = mathSelected_ ? plot::ChannelScale{mathReady ? model.mathPerDivision() : 0, model.mathUnit()}
         : plot::DisplayScale::channel(selected, framed ? model.options().channels[channel_] : plot::ChannelOptions{});
     if (!mathSelected_ || mathReady) plot::Format::quantity(scaleValue.perDivision, scaleValue.unit, scale, sizeof scale, 3);
     else std::snprintf(scale, sizeof scale, "--");
@@ -155,10 +155,18 @@ void ScopeScreen::cards() {
         plot::Format::quantity(secondsPerDivision, "s", time, sizeof time, 2, coarse);
         std::snprintf(value, sizeof value, "%s %s", scale, time);
     }
+    // Long units such as V/s can leave no room for time/div. Split the
+    // readout across the two MATH cards without dropping either scale.
+    const bool splitMath = mathSelected_ && Elements::textWidth(value, 11) > ScreenLayout::ButtonWidth - 8;
+    if (splitMath) {
+        plot::Format::quantity(scaleValue.perDivision, scaleValue.unit, value, sizeof value, 3);
+        plot::Format::quantity(secondsPerDivision, "s", time, sizeof time, 3);
+    }
     bar.item(0, title, value, *next, true);
     // F2 Position: the channel it moves, with its coupling and probe.
     const char *compactProbe = std::strcmp(probe, "x10000") == 0 ? "X10K" : probe;
-    if (mathSelected_) std::snprintf(value, sizeof value, "MATH %s", mathCoupling);
+    if (splitMath) std::snprintf(value, sizeof value, "%s %s", mathCoupling, time);
+    else if (mathSelected_) std::snprintf(value, sizeof value, "MATH %s", mathCoupling);
     else std::snprintf(value, sizeof value, "CH%u %s %s", view.number(channel_), plot::DisplayScale::coupling(selected), compactProbe);
     bar.item(1, TextId::CardPosition, value);
     static constexpr const char *modes[] = {"AUTO", "NORM", "SNGL"}; // Trigger mode annunciators.

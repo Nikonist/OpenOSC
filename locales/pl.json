@@ -1880,6 +1880,24 @@
         "eye_fast_edges": {
             "full": "Zbocza szybsze niż próbkowanie: krótszy czas/dz",
             "short": "Zbocza za szybkie"
+        },
+        "controls_math_input": "Wejście",
+        "controls_math_cutoff": "Odcięcie",
+        "controls_math_points": "Punkty",
+        "controls_math_integral": "Całka",
+        "controls_math_derivative": "Pochodna",
+        "controls_math_low_pass": "Dolnoprzepustowy",
+        "controls_math_high_pass": "Górnoprzepustowy",
+        "controls_math_notch50": "Notch 50 Hz",
+        "controls_math_notch60": "Notch 60 Hz",
+        "controls_math_average": "Średnia",
+        "plot_math_cutoff": {
+            "full": "MATH: odcięcie powyżej połowy próbkowania",
+            "short": "MATH: odcięcie za wysoko"
+        },
+        "plot_math_period": {
+            "full": "MATH: potrzebny okres sieci na ekranie",
+            "short": "MATH: zwiększ czas/dz"
         }
     }
 }

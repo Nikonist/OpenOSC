@@ -150,7 +150,10 @@ void WaveformWidget::note(const char *text, uint32_t color) {
     if (!note_) return;
     const bool wasVisible = !lv_obj_is_hidden(note_);
     if (overlayLabel(note_, text, color, palette_.background)) sizeNote();
-    if (wasVisible != bool(*text) && (options().showsSpectrum() || options().mode == plot::Mode::Eye || options().cursors.time)) lv_obj_invalidate(object_);
+    // Repaint a held MATH hint when the generator or zoom note takes or releases its row.
+    if (wasVisible != bool(*text) && (options().showsMath() || options().showsSpectrum() ||
+                                     options().mode == plot::Mode::Eye || options().cursors.time))
+        lv_obj_invalidate(object_);
 }
 int WaveformWidget::noteRoom() const {
     const auto area = plotArea();

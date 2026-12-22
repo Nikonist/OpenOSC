@@ -183,9 +183,14 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
     case CursorBY:
         step(cursor.yB, direction, fine ? 1 : 25, 0, 1000);
         break;
-    case MathTrace:
-        options.math = Math((unsigned(options.math) + 3 + direction) % 3);
+    case MathTrace: {
+        constexpr unsigned n = unsigned(Math::Count);
+        options.math = Math((unsigned(options.math) + n + (direction % int(n))) % n);
         break;
+    }
+    case MathInput: options.mathInput ^= 1U; break;
+    case MathCutoff: options.mathCutoff((options.mathCutoff() + MathFilter::CutoffCount + direction) % MathFilter::CutoffCount); break;
+    case MathPoints: options.mathPoints((options.mathPoints() + MathFilter::PointsCount + direction) % MathFilter::PointsCount); break;
     case MathCoupling:
         options.mathView.removeDc = !options.mathView.removeDc;
         break;

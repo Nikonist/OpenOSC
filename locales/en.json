@@ -2283,6 +2283,56 @@
             "full": "Edges faster than the sampling: shorten the time/div",
             "short": "Edges faster than the sampling",
             "note": "Jitter and edge times are limited by the sample period"
+        },
+        "controls_math_input": {
+            "full": "Input",
+            "note": "MATH row: the channel the one-input operations use"
+        },
+        "controls_math_cutoff": {
+            "full": "Cutoff",
+            "note": "MATH row: the low-pass or high-pass filter cutoff frequency"
+        },
+        "controls_math_points": {
+            "full": "Points",
+            "note": "MATH row: how many points the average takes"
+        },
+        "controls_math_integral": {
+            "full": "Integral",
+            "note": "MATH operation: the integral of the input from the screen left edge"
+        },
+        "controls_math_derivative": {
+            "full": "Derivative",
+            "note": "MATH operation: the derivative of the input"
+        },
+        "controls_math_low_pass": {
+            "full": "Low-pass",
+            "note": "MATH operation: a low-pass filter on the input"
+        },
+        "controls_math_high_pass": {
+            "full": "High-pass",
+            "note": "MATH operation: a high-pass filter on the input"
+        },
+        "controls_math_notch50": {
+            "full": "Notch 50 Hz",
+            "note": "MATH operation: 50 Hz mains hum removed"
+        },
+        "controls_math_notch60": {
+            "full": "Notch 60 Hz",
+            "note": "MATH operation: 60 Hz mains hum removed"
+        },
+        "controls_math_average": {
+            "full": "Average",
+            "note": "MATH operation: the average over N points"
+        },
+        "plot_math_cutoff": {
+            "full": "MATH: cutoff above half the sample rate",
+            "short": "MATH: cutoff too high",
+            "note": "On the plot: the filter cutoff is at or above half the sample rate"
+        },
+        "plot_math_period": {
+            "full": "MATH: needs one mains period on screen",
+            "short": "MATH: lengthen the time/div",
+            "note": "On the plot: the notch needs one mains period on screen"
         }
     }
 }

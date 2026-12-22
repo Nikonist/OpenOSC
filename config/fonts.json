@@ -61,6 +61,7 @@
       "instances": [
         {
           "name": "mono_12",
+          "line_height": 13,
           "size": 12,
           "wght": 400,
           "wdth": 100,
@@ -75,6 +76,7 @@
         },
         {
           "name": "mono_24",
+          "line_height": 24,
           "size": 24,
           "wght": 400,
           "wdth": 100,
@@ -234,7 +236,7 @@
     "bpp": 4,
     "compression": false,
     "kerning": false,
-    "default_symbols": "°±µμΩΔ×÷−",
+    "default_symbols": "°±µμΩΔ×÷−²·",
     "default_range": "0x20-0x7e"
   },
   "localized": {

@@ -40,21 +40,27 @@ void stepTimebase(ScopeRequest &request, uint32_t keys) {
 }
 bool stepMathScale(plot::MathView &view, const plot::Model &model, int direction) {
     if (!direction || !model.hasFrame() || !model.storage().traces[plot::MathView::TraceIndex].enabled) return false;
-    if (model.metadata().channels[0].calibrated) {
+    const auto &o = model.options();
+    if (model.metadata().channels[o.mathReference()].calibrated && plot::mathInVolts(o.math)) {
         const int current = view.scaleStep ? view.scaleStep : int(model.mathScaleStep());
         const int next = std::clamp(current + direction, 1, int(plot::MathScale::Count));
         if (next == current) return false;
         view.scaleStep = uint8_t(next);
         return true;
     }
-    // An uncalibrated record still displays raw counts and adjusts their digital gain.
-    static constexpr uint16_t Gains[] = {1, 2, 3, 6, 12, 25, 50, 100, 200, 400, 800, 1600, 3200, 6400};
-    const auto before = view.gainPercent;
-    if (direction > 0 && before > Gains[0])
-        view.gainPercent = *std::prev(std::lower_bound(std::begin(Gains), std::end(Gains), before));
-    if (direction < 0 && before < Gains[std::size(Gains) - 1])
-        view.gainPercent = *std::upper_bound(std::begin(Gains), std::end(Gains), before);
-    return view.gainPercent != before;
+    // Two adjacent gain settings can round to the same 1-2-5 division.
+    // Skip that duplicate so each key press visibly changes the scale.
+    static constexpr uint16_t gains[] = {1, 2, 3, 6, 12, 25, 50, 100, 200, 400, 800, 1600, 3200, 6400};
+    auto gain = view.gainPercent;
+    do {
+        if (direction > 0 && gain > gains[0])
+            gain = *std::prev(std::lower_bound(std::begin(gains), std::end(gains), gain));
+        else if (direction < 0 && gain < gains[std::size(gains) - 1])
+            gain = *std::upper_bound(std::begin(gains), std::end(gains), gain);
+        else return false;
+    } while (!plot::mathInVolts(o.math) && model.mathScaleAtGain(gain) == model.mathPerDivision());
+    view.gainPercent = gain;
+    return true;
 }
 }
 void ApplicationController::setScopeFocus(plot::Focus focus) {
@@ -69,11 +75,16 @@ void ApplicationController::cycleScopeTrace(plot::Focus focus) {
     const auto &channelView = view_.channelView();
     if (mathSelected_) {
         mathSelected_ = false;
-        selectedChannel_ = channelView.input(0);
-    } else if (view_.waveform().options().showsMath() && channelShown(0) && channelShown(1) &&
-               channelView.slot(selectedChannel_) == 1) {
+        selectedChannel_ = channelView.input(channelShown(channelView.input(0)) ? 0 : 1);
+    } else if (view_.waveform().options().showsMath() && mathInputsShown() &&
+               (channelView.slot(selectedChannel_) == 1 || !channelShown(selectedChannel_ ^ 1))) {
         mathSelected_ = true;
     } else if (channelShown(selectedChannel_ ^ 1)) selectedChannel_ ^= 1;
+}
+// MATH's inputs on screen: both for CH1 with CH2, the chosen one for the one-input operations.
+bool ApplicationController::mathInputsShown() {
+    const auto &o = view_.waveform().options();
+    return plot::mathOfBoth(o.math) ? channelShown(0) && channelShown(1) : channelShown(o.mathReference());
 }
 void ApplicationController::openMath() { openDisplaySection(plot::Controls::Group::Math, plot::Controls::MathCoupling); }
 // The active line has to be one that is drawn: follow every change of the cursor mode or view.

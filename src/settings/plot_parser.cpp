@@ -67,11 +67,10 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
     for (auto &c : o.channels) c.densityDuration = 0; // Older plots use Auto.
     static constexpr const char *modes[] = {"yt", "xy", "fft", "yt_fft", "waterfall", "eye"}, *styles[] = {"vectors", "points", "envelope"};
     static_assert(sizeof modes / sizeof *modes == unsigned(plot::Mode::Eye) + 1, "Every view has its name");
-    static constexpr const char *grids[] = {"full", "major", "axes", "none"},
-                                *math[] = {"off", "add", "subtract"};
+    static constexpr const char *grids[] = {"full", "major", "axes", "none"};
     static constexpr const char *reductions[]={"peak","mean","auto"}, *interpolations[]={"linear","sinc","spline"};
     if (!choice(object, "mode", o.mode, modes) || !choice(object, "style", o.style, styles) ||
-        !choice(object, "grid", o.grid, grids) || !choice(object, "math", o.math, math) ||
+        !choice(object, "grid", o.grid, grids) || !choice(object, "math", o.math, MathNames) ||
         !choice(object,"reduction",o.reduction,reductions) || !choice(object,"interpolation",o.interpolation,interpolations) ||
         !integer(object, "zoom", o.zoom) || !integer(object, "zoom_out", o.zoomOut) || !pan(object, o.panPpb) ||
         !choice(object, "delay_label", o.delayLabel, DelayLabels) || !legacyTriggerPosition(object) ||
@@ -92,6 +91,20 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
             !integer(input, "gain_percent", o.mathView.gainPercent) || !flag(input, "remove_dc", o.mathView.removeDc) ||
             !integer(input, "scale_step", o.mathView.scaleStep))
             return false;
+    }
+    o.mathInput = 0; o.mathFilter = plot::MathFilter::DefaultPacked; // Absent before advanced MATH.
+    if (object.containsKey("math_filter")) {
+        if (!object["math_filter"].is<JsonObjectConst>()) return false;
+        const auto input = object["math_filter"].as<JsonObjectConst>();
+        uint32_t cutoff = plot::MathFilter::CutoffsHz[plot::MathFilter::DefaultCutoff];
+        uint16_t points = plot::MathFilter::Points[plot::MathFilter::DefaultPoints];
+        if (!integer(input, "input", o.mathInput) || o.mathInput > 1 || !integer(input, "cutoff_hz", cutoff) || !integer(input, "points", points))
+            return false;
+        unsigned c = 0, p = 0;
+        while (c < plot::MathFilter::CutoffCount && plot::MathFilter::CutoffsHz[c] != cutoff) ++c;
+        while (p < plot::MathFilter::PointsCount && plot::MathFilter::Points[p] != points) ++p;
+        if (c == plot::MathFilter::CutoffCount || p == plot::MathFilter::PointsCount) return false;
+        o.mathCutoff(c); o.mathPoints(p);
     }
     if (object.containsKey("fft")) {
         if (!object["fft"].is<JsonObjectConst>()) return false;

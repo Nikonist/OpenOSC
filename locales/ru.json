@@ -1993,6 +1993,24 @@
         "eye_fast_edges": {
             "full": "Фронты быстрее дискретизации: меньше времени/дел",
             "short": "Фронты быстрее дискретизации"
+        },
+        "controls_math_input": "Вход",
+        "controls_math_cutoff": "Срез",
+        "controls_math_points": "Точки",
+        "controls_math_integral": "Интеграл",
+        "controls_math_derivative": "Производная",
+        "controls_math_low_pass": "ФНЧ",
+        "controls_math_high_pass": "ФВЧ",
+        "controls_math_notch50": "Режект. 50 Гц",
+        "controls_math_notch60": "Режект. 60 Гц",
+        "controls_math_average": "Среднее",
+        "plot_math_cutoff": {
+            "full": "MATH: срез выше fs/2",
+            "short": "MATH: срез высок"
+        },
+        "plot_math_period": {
+            "full": "MATH: нужен период сети на экране",
+            "short": "MATH: увеличьте время/дел"
         }
     }
 }

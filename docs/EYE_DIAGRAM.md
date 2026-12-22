@@ -14,11 +14,11 @@ floor and no bit-error-rate extrapolation. See [Limits](#limits).
   When the protocol decoder is set up, the eye takes its clock from it: UART or RS-232 gives the UART
   clock and frame. It selects the nearest listed rate within 3% of the decoder's rate, or Auto. SPI gives the data input and
   the clock edge its mode samples on (modes 0 and 3 rising, modes 1 and 2 falling).
-* **Display > View > Eye** switches the view with the settings it had. **Display > Eye diagram** opens
-  its page.
-* In the eye, **F4** shows "Eye" and the Analyze row opens its page again.
+* **Display > View > Eye** returns to the eye with its current settings.
+* In the eye view, press **F4** and select **Eye diagram** to edit the settings without reapplying
+  the decoder settings.
 
-## Settings (Display > Eye diagram)
+## Settings (Analyze > Eye diagram)
 
 | Row | Choices | What it does |
 |---|---|---|

@@ -2042,6 +2042,24 @@
         "eye_fast_edges": {
             "full": "Фронти швидші за дискретизацію: коротший час/под",
             "short": "Фронти швидші за дискретизацію"
+        },
+        "controls_math_input": "Вхід",
+        "controls_math_cutoff": "Зріз",
+        "controls_math_points": "Точки",
+        "controls_math_integral": "Інтеграл",
+        "controls_math_derivative": "Похідна",
+        "controls_math_low_pass": "ФНЧ",
+        "controls_math_high_pass": "ФВЧ",
+        "controls_math_notch50": "Режект. 50 Гц",
+        "controls_math_notch60": "Режект. 60 Гц",
+        "controls_math_average": "Середнє",
+        "plot_math_cutoff": {
+            "full": "MATH: зріз вище fs/2",
+            "short": "MATH: зріз високий"
+        },
+        "plot_math_period": {
+            "full": "MATH: потрібен період мережі на екрані",
+            "short": "MATH: збільште час/под"
         }
     }
 }

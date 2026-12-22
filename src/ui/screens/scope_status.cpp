@@ -19,7 +19,9 @@ void ScopeScreen::status(DataStatus health, bool held) {
         // Only a new frame stamps it: a redraw for another reason (trigger mode, WAIT, AUTO SETUP)
         // must not keep an old triggered frame's TRIG'D alive.
         const uint32_t now = lv_tick_get();
-        if (m.triggered && newFrame) { trigd_ = true; trigdAt_ = now; }
+        // A trial can trigger on the input noise even when Auto Setup returns No signal.
+        if (automatic_) trigd_ = false;
+        else if (m.triggered && newFrame) { trigd_ = true; trigdAt_ = now; }
         else if (trigd_ && now - trigdAt_ >= TrigdHoldMs) trigd_ = false;
         if (trigd_) text = calibrated ? "TRIG'D" : "TRIG'D RAW";
         else { text = calibrated ? "AUTO" : "AUTO RAW"; tone = StatusTone::Warning; }
