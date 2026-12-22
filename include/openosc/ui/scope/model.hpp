@@ -134,14 +134,12 @@ public:
     }
     // Counts valid FFT calculations (0: none yet); kept across reset() and clear().
     uint32_t spectrumRevision() const { return spectrumRevision_; }
+    // The readout and SCPI share one calculation per FFT. Plain THD skips band integration.
     scope::SpectrumThd spectrumThd() const {
-        return options_.spectrum.thd && spectrumCurrent() ? spectrumThd_ : scope::SpectrumThd{};
+        return options_.spectrum.thd ? measureSpectrumThd(options_.spectrum.readout()!=scope::SpectrumDistortion::Thd)
+                                     : scope::SpectrumThd{};
     }
-    // The shown FFT's THD, THD+N and noise level, calculated now whatever the readout shows (SCPI);
-    // spectrumThd() keeps the readout's. noise: the RMS over the audio band (SpectrumBand::noiseCodes).
-    // Both are empty without a current FFT.
-    scope::SpectrumThd measureSpectrumThd() const;
-    float spectrumNoise() const;
+    scope::SpectrumThd measureSpectrumThd(bool withNoise=true) const;
     double spectrumFrequency(unsigned permille) const;
     // The FFT waterfall's rows (GitHub #571) in the persistence bitmap, which that view borrows.
     // Model keeps no state of its own for them (its size is the stack budget's).
@@ -173,7 +171,6 @@ private:
     bool projectEye(const scope::FrameView &frame, bool fresh, uint32_t now);
     // continuing: a new frame in the shown spectrum's context, which joins its mean (FFT averages).
     bool projectSpectrum(const scope::FrameView &frame, bool recalculate, bool continuing);
-    void updateSpectrumThd();
     void accumulate(uint32_t now);
     Storage &storage_;
     scope::SpectrumStorage &spectrum_;
@@ -192,8 +189,9 @@ private:
     bool spectrumDirty_ = true;
     bool spectrumRestart_ = true; // The FFT mean starts again with the next transform (GitHub #335).
     uint32_t spectrumRevision_ = 0;
-    uint32_t thdRevision_ = 0;
-    scope::SpectrumThd spectrumThd_;
+    mutable uint32_t thdRevision_ = 0;
+    mutable bool thdWithNoise_ = false;
+    mutable scope::SpectrumThd spectrumThd_;
     double firstBin_=0,binSpan_=0;
     double mathPerDivision_ = 0, mathAtUnity_ = 0;
     scope::Channel triggerChannel_ = scope::Channel::Ch1;

@@ -1170,14 +1170,30 @@ int main(int argc, char **argv) {
             shot(display);
         }
         // THD+N and SINAD over the audio band, in the readout's place, on the dBV scale.
+        // Give the sine an explicit second harmonic so the audio band contains
+        // a measurable residual even when the fundamental is centered on a bin.
+        auto audio = metadata;
+        audio.samplesPerSecond = {102400, 1};
+        ++audio.sequence;
+        static uint16_t audioSamples[Samples];
+        for (unsigned i = 0; i < Samples; ++i) {
+            const double phase = i * 2 * 3.141592653589793 / 64;
+            audioSamples[i] = uint8_t(std::lround(80 * std::sin(phase) + 2 * std::sin(2 * phase)));
+        }
+        const uint16_t *audioBanks[] = {audioSamples, nullptr, nullptr, nullptr};
+        const scope::FrameView audioFrame(audio, audioBanks, Samples);
         options.spectrum.scale = scope::SpectrumScale::Dbv;
         options.spectrum.thd = true;
         for (const auto readout : {scope::SpectrumDistortion::ThdN, scope::SpectrumDistortion::Sinad}) {
             options.spectrum.distortion = uint8_t(readout);
             view.waveform().configure(options);
-            view.capture(frame, true, 0, DataStatus::Ok);
+            view.capture(audioFrame, true, 0, DataStatus::Ok);
             begin(readout == scope::SpectrumDistortion::ThdN ? "scope-fft-thdn" : "scope-fft-sinad");
             shot(display);
+            if (!view.waveform().model().spectrumThd().noiseValid()) {
+                std::printf("%s %s FAILED: expected a measured tone\n", language.c_str(), screen.c_str());
+                return 1;
+            }
         }
         options.spectrum.thd = false;
         options.spectrum.distortion = 0;

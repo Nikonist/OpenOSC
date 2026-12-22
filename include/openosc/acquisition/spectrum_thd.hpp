@@ -1,14 +1,13 @@
 #pragma once
 #include "openosc/acquisition/spectrum.hpp"
+#include <cmath>
 
 namespace openosc::scope {
-// The audio band of THD+N and the noise level: 20 Hz to 20 kHz, cut to the FFT's band. Bins from the
-// first past DC's lobe (SpectrumPeak::First) and from 20 Hz, to the last before the band's edge bin
-// (SpectrumPeak::find) and to 20 kHz. topHz: 20 kHz when the band reaches it, else its last bin's.
+// Centers of the available FFT bins inside 20 Hz to 20 kHz, excluding DC and the FFT edge.
 struct SpectrumBand {
     static constexpr double LowHz=20, HighHz=20000;
     unsigned first=0,last=0;
-    double topHz=0;
+    double bottomHz=0,topHz=0;
     bool valid() const { return first && last>=first; }
     static SpectrumBand of(const SpectrumResult &,SpectrumWindow);
     // The band's RMS, as the amplitude of a tone of that RMS, so that SpectrumLevel::dbfs and offset
@@ -27,17 +26,18 @@ struct SpectrumThd {
     static constexpr uint8_t MaximumHarmonic=5;
     float percent=0;
     uint8_t highestHarmonic=0; // The last of the contiguous harmonics measured; 0 without a reading.
+    float noiseCodes=0; // Band level without a resolved peak.
     float noisePercent=0; // THD+N over SpectrumBand; 0 without a reading.
     bool valid() const { return highestHarmonic>=2; }
     bool noiseValid() const { return noisePercent>0; }
-    float sinad() const; // dB, from noisePercent.
+    float sinad() const { return noiseValid() ? -20.f*std::log10(noisePercent*.01f) : 0; }
     // magnitudes: the result's bins (SpectrumStorage::amplitude); window: the one they were taken with;
-    // dcCorrected: bins 1, 2 without the offset's leak (SpectrumStorage::lobe), or null.
+    // dcCorrected: bins 1, 2 without the offset's leak (SpectrumStorage::bandLobe), or null.
     // No reading when the peak is too close to DC, H2 is past the shown band, the fundamental is weak,
     // not one clean tone, at the ADC's full scale, or may itself be a harmonic of a weaker tone; and with
     // the Rectangular window, unless the fundamental is on a bin. THD+N also needs the fundamental in
     // SpectrumBand and a window whose far sidelobes fall away: not Hamming.
     static SpectrumThd estimate(const SpectrumResult &,const float *magnitudes,SpectrumWindow,
-                                const float *dcCorrected=nullptr);
+                                const float *dcCorrected=nullptr,bool withNoise=true);
 };
 } // namespace openosc::scope

@@ -592,8 +592,9 @@ scpi::SpectrumDistortionReading InstrumentBackend::spectrumDistortion() const {
     d.thdPercent = thd.valid() ? thd.percent : 0;
     d.harmonic = thd.valid() ? thd.highestHarmonic : 0;
     d.thdnPercent = thd.noisePercent;
-    d.noiseCodes = result.hasPeak ? 0 : model.spectrumNoise();
-    d.bandHz = band.valid() ? band.topHz : 0;
+    d.noiseCodes = thd.noiseCodes;
+    d.bandHz = band.topHz;
+    d.bandLowHz = band.bottomHz;
     d.voltsPerCode = reading.voltsPerCode;
     return d;
 }

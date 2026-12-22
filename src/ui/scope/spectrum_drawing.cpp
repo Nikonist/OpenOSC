@@ -92,7 +92,7 @@ void Painter::spectrum() {
         levelTop=ui::Elements::textWidth(top)+2;
         levelBottom=ui::Elements::textWidth(bottom)+2;
     }
-    char thd[48];
+    char thd[56];
     const unsigned thdSize = width < 180 ? 11 : 12;
     const auto &plot = model_.options();
     const bool thdAtFoot = plot.mode == Mode::Spectrum ||
@@ -113,20 +113,23 @@ void Painter::spectrum() {
                 std::snprintf(thd, sizeof thd, "THD --");
             }
         } else {
-            // THD+N and SINAD over the audio band, named by its top; with no tone, the band's noise level.
+            // THD+N and SINAD over the available audio bins; with no tone, the band's noise level.
             const bool sinad = readout == scope::SpectrumDistortion::Sinad;
             const char *name = sinad ? "SINAD" : "THD+N";
-            char top[16] = "";
+            char lower[12] = "", upper[12] = "";
             const auto band = scope::SpectrumBand::of(result, options.window);
-            if (band.valid()) Format::quantity(band.topHz, "Hz", top, sizeof top, 3);
-            const float noise = result.hasPeak ? 0 : model_.spectrumNoise();
+            if (band.valid()) {
+                Format::quantity(band.bottomHz, "Hz", lower, sizeof lower, 3);
+                Format::quantity(band.topHz, "Hz", upper, sizeof upper, 3);
+            }
+            const float noise = measurement.noiseCodes;
             if (measurement.noiseValid()) {
                 if (sinad) Decimal::fixed(measurement.sinad(), 1, number, sizeof number);
                 else Decimal::fixed(measurement.noisePercent, 2, number, sizeof number);
-                std::snprintf(thd, sizeof thd, "%s %s%s <%s", name, number, sinad ? "dB" : "%", top);
+                std::snprintf(thd, sizeof thd, "%s %s%s %s-%s", name, number, sinad ? "dB" : "%", lower, upper);
             } else if (noise > 0) {
                 Decimal::fixed(scope::SpectrumLevel::dbfs(noise) + scope::SpectrumLevel::offset(shown, factor), 1, number, sizeof number);
-                std::snprintf(thd, sizeof thd, "N %s%s <%s", number, scope::SpectrumLevel::unit(shown), top);
+                std::snprintf(thd, sizeof thd, "N %s%s %s-%s", number, scope::SpectrumLevel::unit(shown), lower, upper);
             } else {
                 std::snprintf(thd, sizeof thd, "%s --", name);
             }

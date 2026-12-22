@@ -136,7 +136,7 @@ started without a working display, and writes return `-221`.
 | Command | Result |
 | --- | --- |
 | `WAV:SPEC?` | The spectrum shown by the scope's FFT, FFT overlay or [waterfall](SCOPE_WATERFALL.md) view. The payload begins with `revision,CHANn,bins,binHz,peakHz,voltsPerCode,window,averaged` and LF, followed by `bins` float32 magnitudes in ADC codes, starting at DC. |
-| `WAV:SPEC:DIST?` | `revision,thd,harmonic,thdn,sinad,noise_dbfs,noise_vrms,band_hz` for the same spectrum. See the distortion readout below. |
+| `WAV:SPEC:DIST?` | `revision,thd,harmonic,thdn,sinad,noise_dbfs,noise_vrms,band_hz,band_low_hz` for the same spectrum. See the distortion readout below. |
 | `BODE:STAT?` | `state,points,measured,sweep`. States are `IDLE`, `RUN`, `DONE`, `STOPPED`, and `FAILED`. The sweep ID starts at zero and changes when a sweep starts, including sweeps started at the instrument. |
 | `BODE:DATA?` | The same status fields and LF, followed by `measured` rows. Each row contains frequency in Hz, gain in dB, and phase in degrees as float32, then the point flags as uint32. |
 
@@ -156,34 +156,42 @@ FFT → FFT averages**, or use `DISP:CONT FFTAVERAGE`. The selected count is sto
 as `plot.fft.averages` in the theme when averaging is on. Changes to the FFT input
 or view restart the mean. Repainting a held frame leaves the count unchanged.
 
-**Analyze → Display → FFT → THD**, or `DISP:CONT FFTTHD`, selects the distortion
-readout of a resolved tone in **FFT** and **Y-T+FFT**: `0` Off, `1` THD, `2` THD+N
-or `3` SINAD. THD gives the percentage and the measured range, from H2 through
-at most H5. THD+N gives everything except the fundamental (harmonics, noise and
-spurs) as a percentage of it, and SINAD gives the same ratio in dB. Both cover
-20 Hz to 20 kHz, or to the top of a narrower FFT band, which the readout names,
-for example `THD+N 0.97% <20kHz`. When no tone is resolved, THD+N and SINAD
-show the RMS noise of the same band instead, for example `N -72.3dBV <20kHz`.
-That level is in dBV or dBu on those scales and in dBFS otherwise.
-A readout shows `--` when the displayed spectrum cannot support a reliable
-estimate. The option defaults to Off. It is stored as `plot.fft.thd` in the
-theme when enabled, and THD+N and SINAD add `plot.fft.distortion`. Firmware
-without them shows THD. The readout follows the FFT window and averaging
-settings. With the Rectangular window, the fundamental must fall on an FFT bin.
-THD+N and SINAD need the Hann, Blackman or Rectangular window, and a fundamental
-inside the band. Hamming's sidelobes would add the fundamental's leakage to the
-noise. The 8-bit ADC's own distortion limits SINAD to about 50 dB for a tone
-that fills the screen and about 6 dB less for each halving of its amplitude.
-Its harmonics stay at a fixed size in codes, so a timebase with more decimation
-barely helps. Fill the screen with the tone, but keep it from clipping:
-a vertical offset moves the trace toward one edge, and even slight clipping raises
-THD+N tenfold. A tone that reaches full scale shows `--`.
+Select **Analyze → Display → FFT → THD** or use `DISP:CONT FFTTHD` to change
+the readout in **FFT** and **Y-T+FFT**.
 
-`WAV:SPEC:DIST?` returns these values whatever the readout shows. `thd`,
-`thdn` and `sinad` are `NAN` without a reading, and `harmonic` is the highest
-harmonic THD measured, or 0. `noise_dbfs` and `noise_vrms` give the band's RMS
-noise only when no tone is resolved. `noise_vrms` is at the probe tip and is
-`NAN` for an input without calibration. `band_hz` is the top of the band.
+| Value | Readout | Meaning |
+| --- | --- | --- |
+| 0 | Off | Hide the readout (default). |
+| 1 | THD | RMS of the measured harmonics relative to the fundamental, in percent. The label shows which harmonics were measured, from H2 up to H5. |
+| 2 | THD+N | RMS of harmonics, spurs and noise in the available audio band relative to the fundamental, in percent. |
+| 3 | SINAD | The same measurement in dB, calculated as `−20 log10(THD+N / 100)` with THD+N in percent. |
+
+THD+N and SINAD use FFT bins with centers between 20 Hz and 20 kHz, excluding
+DC and the last FFT bin. The readout shows the first and last included centers,
+rounded for display, for example `THD+N 0.97% 49.2Hz-20kHz`. The timebase and
+decimation determine the spacing. With 2048 samples, a single FFT cannot resolve
+20 Hz and cover the entire audio band at the same time. The window spreads energy
+between bins, so a 50 or 60 Hz hum near the lower edge can read differently
+with different windows and phases. Compare readings at the same settings.
+The 8-bit input and the analog front end also contribute noise and distortion.
+
+For a single steady sine, use Hann or Blackman and keep the signal clear of both
+ADC rails. Rectangular requires a tone centered on a bin. Hamming supports THD
+only for a resolved tone. THD+N and SINAD also require the fundamental inside
+the measured band. A clipped capture or an unsuitable tone gives `--`. With no
+resolved tone, these modes show the band's RMS level as `N` in dBV or dBu on those
+scales and in dBFS otherwise. This includes any unresolved signals.
+
+The theme saves `plot.fft.thd` when enabled and adds `plot.fft.distortion` for
+THD+N or SINAD. Older firmware reads these modes as THD.
+
+`WAV:SPEC:DIST?` returns a CSV line even if the readout is off. Match `revision`
+to `WAV:SPEC?` to compare the same FFT. Unavailable values are `NAN`, except
+that `harmonic` is 0 when THD is unavailable. `thd` and `thdn` are percentages,
+`harmonic` is the highest measured harmonic and `sinad` is in dB. `noise_dbfs`
+and `noise_vrms` apply only when no tone is resolved. The latter requires a
+calibrated input and gives RMS volts at the probe tip. The last two fields are
+the upper center frequency (`band_hz`) followed by the lower one (`band_low_hz`).
 
 **Analyze → Display → FFT → FFT scale**, or `DISP:CONT FFTSCALE`, selects `0`
 Linear, `1` dBFS, `2` dBV or `3` dBu. The three logarithmic scales share the same

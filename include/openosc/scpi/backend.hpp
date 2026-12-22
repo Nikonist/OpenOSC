@@ -30,7 +30,8 @@ struct SpectrumDistortionReading {
     float thdPercent = 0, thdnPercent = 0; // 0 without a reading.
     unsigned harmonic = 0; // THD's highest harmonic; 0 without a reading.
     float noiseCodes = 0; // The band's RMS as a tone's amplitude, with no tone resolved; else 0.
-    double bandHz = 0, voltsPerCode = 0; // The band's top; at the probe tip, 0 uncalibrated.
+    double bandHz = 0, bandLowHz = 0; // Last and first included bin centers, in Hz.
+    double voltsPerCode = 0; // At the probe tip, 0 uncalibrated.
 };
 struct BodeReading {
     const scope::BodePoint *results = nullptr;

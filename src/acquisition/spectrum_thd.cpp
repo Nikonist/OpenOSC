@@ -1,6 +1,9 @@
 #include "openosc/acquisition/spectrum_thd.hpp"
 #include "openosc/acquisition/spectrum_peak.hpp"
 #include "openosc/acquisition/spectrum_level.hpp"
+#if defined(__arm__) || defined(ARM_TABLE_TWIDDLECOEF_RFFT_F32_2048)
+#include "dsp/statistics_functions.h"
+#endif
 #include <algorithm>
 #include <cmath>
 
@@ -73,9 +76,21 @@ struct Tone {
     double signal=0,floor=0; // The tone's and the floor's energy in the span.
     double residual=0; // The span's departure from one tone over the floor, of its energy.
 };
-// A bin's power; bins 1, 2 without the offset's leak when they are known (SpectrumLevel::toneCodes).
-double binPower(const float *magnitudes,const float *dcCorrected,unsigned k) {
-    return square(dcCorrected && k>=1 && k<=2 ? dcCorrected[k-1] : magnitudes[k]);
+// Sum a half-open interval without ever adding the fundamental and subtracting it again.
+// Accumulate the two mean-corrected bins separately from the contiguous DSP input.
+double bandPower(const float *magnitudes,const float *dcCorrected,int first,int end) {
+    double power=0;
+    if (dcCorrected) for (;first<end && first<=2;++first) power+=square(dcCorrected[first-1]);
+    if (first>=end) return power;
+#if defined(__arm__) || defined(ARM_TABLE_TWIDDLECOEF_RFFT_F32_2048)
+    float sum;
+    arm_power_f32(magnitudes+first,unsigned(end-first),&sum);
+    power+=sum;
+#else
+    // Standalone host tests do not link the firmware's CMSIS-DSP subset.
+    for (;first<end;++first) power+=square(magnitudes[first]);
+#endif
+    return power;
 }
 class Bins {
 public:
@@ -129,10 +144,15 @@ private:
 };
 }
 SpectrumThd SpectrumThd::estimate(const SpectrumResult &r,const float *magnitudes,SpectrumWindow window,
-                                  const float *dcCorrected) {
+                                  const float *dcCorrected,bool withNoise) {
     SpectrumThd thd;
     const unsigned w=unsigned(window);
-    if (!r.valid || !r.hasPeak || !magnitudes || w>3 || r.count<2 || r.peakBin<1 || r.peakBin+1>=r.bins) return thd;
+    if (!r.valid || r.clipped || !magnitudes || w>3 || r.count<2) return thd;
+    if (!r.hasPeak) {
+        if (withNoise) thd.noiseCodes=SpectrumBand::of(r,window).noiseCodes(magnitudes,window,dcCorrected);
+        return thd;
+    }
+    if (r.peakBin<1 || r.peakBin+1>=r.bins) return thd;
     const Bins bins(magnitudes,r.bins,w,r.count);
     const double centre=bins.centre(r.peakBin);
     Tone fundamental;
@@ -161,45 +181,55 @@ SpectrumThd SpectrumThd::estimate(const SpectrumResult &r,const float *magnitude
     thd.highestHarmonic=highest;
     // THD+N. Hamming's sidelobes fall only 6 dB an octave from -43 dB: across the band the fundamental's
     // leakage, and that of its negative-frequency image, which Leak leaves out, would outweigh an 8-bit floor.
+    if (!withNoise || window==SpectrumWindow::Hamming) return thd;
     const auto band=SpectrumBand::of(r,window);
-    if (window==SpectrumWindow::Hamming || !band.valid() || centre<band.first || centre>band.last) return thd;
+    if (!band.valid() || centre<band.first || centre>band.last) return thd;
     const int skipLow=int(std::ceil(centre-Lobe[w]-Ring)),skipHigh=int(std::floor(centre+Lobe[w]+Ring));
-    const auto residual=[&](int k) { return binPower(magnitudes,dcCorrected,unsigned(k))-leak.power*square(leak.shape(k-leak.base)); };
-    // The skipped bins hold the mean of Ring bins on each side: the fundamental's floor ring is too close
-    // to its lobe, whose skirt a centre a little off leaves there.
-    const int first=int(band.first),last=int(band.last);
-    double rest=0,beside=0;
-    unsigned skipped=0,besideCount=0;
-    for (int k=first;k<=last;++k) {
-        if (k>=skipLow && k<=skipHigh) { ++skipped; continue; }
-        const double p=residual(k);
-        rest+=p;
-        if (k>=skipLow-Ring && k<=skipHigh+Ring) { beside+=p; ++besideCount; }
-    }
-    if (besideCount) rest+=beside*skipped/besideCount;
+    const int first=int(band.first),end=int(band.last)+1;
+    const int left=std::max(first,skipLow),right=std::min(end,skipHigh+1);
+    const int low=std::max(first,left-Ring),high=std::min(end,right+Ring);
+    // Only the leakage model is bounded. All measured bins contribute. Beyond 64 bins
+    // the Hann and Blackman tails together per window are below -100 dBc for this FFT.
+    // A rectangular window has long sidelobes unless the tone is exactly on a bin.
+    const auto leakage=[&](int from,int to) {
+        if (window!=SpectrumWindow::Rectangular) {
+            from=std::max(from,base-64);
+            to=std::min(to,base+65);
+        } else if (centre==base) return 0.;
+        double share=0;
+        for (int k=from;k<to;++k) share+=square(leak.shape(k-base));
+        return leak.power*share;
+    };
+    const auto residual=[&](int from,int to) {
+        return bandPower(magnitudes,dcCorrected,from,to)-leakage(from,to);
+    };
+    // Replace the excluded lobe and floor rings with the adjacent mean.
+    const int besideCount=(left-low)+(high-right);
+    if (!besideCount) return thd;
+    const double beside=residual(low,left)+residual(right,high);
+    const double rest=residual(first,low)+residual(high,end)+beside*(1.+double(right-left)/besideCount);
     // Bins hold amplitude squared times the window's noise bandwidth of broadband power.
     const double noise=rest/SpectrumLevel::NoiseBandwidth[w];
     if (!(noise>0)) return thd;
     thd.noisePercent=float(100*std::sqrt(noise/fundamental.power));
     return thd;
 }
-float SpectrumThd::sinad() const { return noiseValid() ? float(-20*std::log10(noisePercent/100.)) : 0; }
 SpectrumBand SpectrumBand::of(const SpectrumResult &r,SpectrumWindow window) {
     SpectrumBand band;
     const unsigned w=unsigned(window);
-    if (!r.valid || w>3 || r.bins<SpectrumPeak::First[w]+2 || !(r.binHz>0)) return band;
+    if (!r.valid || w>3 || r.bins<3 || !(r.binHz>0)) return band;
     const double low=std::ceil(LowHz/r.binHz),high=std::floor(HighHz/r.binHz);
     const unsigned edge=r.bins-2; // Not the band's last bin (SpectrumPeak::find).
-    band.first=std::max(SpectrumPeak::First[w],unsigned(std::min(low,double(r.bins))));
+    band.first=unsigned(std::min(low,double(r.bins)));
     band.last=high<edge ? unsigned(high) : edge;
-    band.topHz=high<=edge ? HighHz : band.last*r.binHz;
+    band.bottomHz=band.first*r.binHz;
+    band.topHz=band.last*r.binHz;
     if (!band.valid()) band={};
     return band;
 }
 float SpectrumBand::noiseCodes(const float *magnitudes,SpectrumWindow window,const float *dcCorrected) const {
     if (!magnitudes || !valid() || unsigned(window)>3) return 0;
-    double power=0;
-    for (unsigned k=first;k<=last;++k) power+=binPower(magnitudes,dcCorrected,k);
+    const double power=bandPower(magnitudes,dcCorrected,int(first),int(last)+1);
     return float(std::sqrt(power/SpectrumLevel::NoiseBandwidth[unsigned(window)]));
 }
 } // namespace openosc::scope

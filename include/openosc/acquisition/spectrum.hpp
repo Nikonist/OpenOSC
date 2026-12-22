@@ -39,6 +39,7 @@ struct SpectrumResult {
     double binHz=0,peakHz=0;
     float peakCodes=0,maximum=0;
     bool valid=false,hasPeak=false;
+    uint8_t clipped=0; // Frames until the last rail hit leaves the selected averaging interval.
     uint32_t first=0; // First analyzed point in the record's chronological order.
     unsigned averaged=0; // Frames in the shown power mean (1 with FFT averages Off).
     float toneCodes=0; // Peak amplitude estimated from the main lobe, distinct from the single-bin peakCodes.
@@ -74,6 +75,7 @@ struct SpectrumStorage {
     float weightSum=0;
     float windowBins[3][2]{}; // The window's transform at bins 0..2 (re, im): an offset's share of them.
     float lobe[2]{}; // Bins 1, 2 without the offset's share (SpectrumPeak::lobe), averaged as amplitude.
+    float bandLobe[2]{}; // Mean-removed low bins for power integration, including AC energy spread into bin 0.
 };
 class Spectrum {
 public:
