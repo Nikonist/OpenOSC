@@ -9,6 +9,7 @@
 #include <cassert>
 #include "openosc/ui/components/recorder_view.hpp"
 #include "openosc/ui/editors/meter_qc_properties.hpp"
+#include "openosc/ui/format/qc_statistics_view.hpp"
 #include "openosc/decode/protocols/types.hpp"
 #include "openosc/decode/result.hpp"
 #include "openosc/decode/table_history.hpp"
@@ -1497,6 +1498,93 @@ int main(int argc, char **argv) {
             begin("dmm-qc-pass");
             view.multimeter(part, false, DataStatus::Ok, qc);
             shot(display);
+            {   // Statistics > Cpk on DMM: Cpk after the counts, in the band's width past the verdict.
+                char cpk[80];
+                std::snprintf(cpk, sizeof cpk, "%s 1234  %s 56  Cpk 1.42", tr(TextId::QcPass), tr(TextId::QcFail));
+                ui::MeterContext withCpk = qc;
+                withCpk.qcCounts = cpk;
+                begin("dmm-qc-cpk");
+                view.multimeter(part, false, DataStatus::Ok, withCpk);
+                shot(display);
+            }
+            {   // QC check > Statistics: 1 kOhm +-5 % parts, off-centre, a few beyond the limits; then too few parts, none.
+                static dmm::QcStatistics parts; // Off the stack.
+                parts.reset(950, 1050);
+                for (int i = 0; i < 120; ++i) {
+                    const double v = 1012 + 9 * std::sin(i * 1.7) + 4 * std::cos(i * 0.3) + (i % 40 == 0 ? 45 : 0);
+                    parts.add(v, v >= 950 && v <= 1050);
+                }
+                const auto summary = parts.summary(50);
+                if (summary.count != 50 || !summary.capable) return 1;
+                char source[48];
+                i18n::format<TextId::QcLastParts>(source, sizeof source, i18n::Integer(50));
+                begin("qc-statistics");
+                view.qcStatistics(ui::QcStatisticsView::make(summary, dmm::Function::Resistance, false, tr(TextId::QcStatistics), source, true));
+                ui::SoftKeys statsKeys; // As ApplicationController::qcStatisticsSoftKeys(): F1 the parts, F2 Cpk on DMM, F4 Back.
+                statsKeys.keys[0] = {TextId::QcParts, "50", true};
+                char cp[12], cpk[12];
+                std::snprintf(cp, sizeof cp, "%s", ui::QcStatisticsView::make(summary, dmm::Function::Resistance, false, "", "", true).cp);
+                std::snprintf(cpk, sizeof cpk, "%s", ui::QcStatisticsView::make(summary, dmm::Function::Resistance, false, "", "", true).cpk);
+                const auto grade = [](dmm::QcStatistics::Capability c) { // As qcStatisticsSoftKeys().
+                    using C = dmm::QcStatistics::Capability;
+                    return c == C::Capable ? 0x15803du : c == C::Marginal ? 0xa16207u : c == C::Poor ? 0xb91c1cu : ui::SoftKey::NoFill;
+                };
+                statsKeys.keys[1] = {"Cp", cp, false, ui::SoftSign::None, grade(summary.cpCapability())};
+                statsKeys.keys[2] = {"Cpk", cpk, false, ui::SoftSign::None, grade(summary.capability())};
+                statsKeys.keys[3] = {TextId::Back, "", true};
+                view.softKeys(&statsKeys);
+                shot(display);
+                view.softKeys(nullptr);
+                dmm::QcStatistics few;
+                few.reset(4.5e-9, 4.9e-9);
+                for (double v : {4.62e-9, 4.71e-9, 4.68e-9, 4.95e-9}) few.add(v, v <= 4.9e-9);
+                begin("qc-statistics-few");
+                view.qcStatistics(ui::QcStatisticsView::make(few.summary(), dmm::Function::Capacitance, false, "Statistics: QC00012.CSV",
+                                                              tr(TextId::QcAllParts), false));
+                ui::SoftKeys logKeys; // A saved log's page: F1 the parts, F4 Back (the arrows: the next log).
+                logKeys.keys[0] = {TextId::QcParts, TextId::MsgAll, true};
+                logKeys.keys[1] = {"Cp", "0.46", false, ui::SoftSign::None, 0xb91c1c};
+                logKeys.keys[2] = {"Cpk", "0.37", false, ui::SoftSign::None, 0xb91c1c};
+                logKeys.keys[3] = {TextId::Back, "", true};
+                view.softKeys(&logKeys);
+                shot(display);
+                view.softKeys(nullptr);
+                begin("qc-statistics-none");
+                view.qcStatistics(ui::QcStatisticsView::make(dmm::QcStatistics::Summary{}, dmm::Function::Resistance, false,
+                                                              tr(TextId::QcStatistics), tr(TextId::QcAllParts), true));
+                shot(display);
+                {   // A 5 V supply +-2 %: readings, not parts; a spread wider than the tolerance (the longest verdicts scroll).
+                    dmm::QcStatistics supply;
+                    supply.reset(4.9, 5.1);
+                    for (int i = 0; i < 40; ++i) { const double v = 5.03 + 0.06 * std::sin(i * 2.3); supply.add(v, v >= 4.9 && v <= 5.1); }
+                    const auto volts = supply.summary();
+                    if (volts.verdict() != dmm::QcStatistics::Verdict::Wide) return 1;
+                    char all[48];
+                    std::snprintf(all, sizeof all, "%s", tr(TextId::QcAllReadings));
+                    const auto page = ui::QcStatisticsView::make(volts, dmm::Function::VoltageDc, false, tr(TextId::QcStatistics), all, true);
+                    if (!page.comment || std::strcmp(page.comment, tr(TextId::QcVerdictWideReadings))) return 1;
+                    begin("qc-statistics-readings");
+                    view.qcStatistics(page);
+                    ui::SoftKeys voltKeys;
+                    voltKeys.keys[0] = {TextId::QcReadings, TextId::MsgAll, true};
+                    voltKeys.keys[1] = {"Cp", page.cp, false, ui::SoftSign::None, 0xb91c1c};
+                    voltKeys.keys[2] = {"Cpk", page.cpk, false, ui::SoftSign::None, 0xb91c1c};
+                    voltKeys.keys[3] = {TextId::Back, "", true};
+                    view.softKeys(&voltKeys);
+                    shot(display);
+                    view.softKeys(nullptr);
+                }
+                dmm::QcSettings on;
+                on.enabled = true; on.function = dmm::Function::Resistance; on.nominal = 1000; on.nominalSet = true;
+                const ui::MeterQcProperties menu(on);
+                if (menu.count() != 10 || menu.row(5) != ui::MeterQcProperties::Row::CpkOnScreen || menu.row(7) != ui::MeterQcProperties::Row::Statistics) return 1;
+                dmm::QcSettings off = on;
+                off.enabled = false; // Cpk on DMM is there with the check off too; Results and Statistics are not.
+                const ui::MeterQcProperties offMenu(off);
+                if (offMenu.count() != 8 || offMenu.row(5) != ui::MeterQcProperties::Row::CpkOnScreen || offMenu.row(6) != ui::MeterQcProperties::Row::Reset) return 1;
+                panel("qc-menu-statistics", menu);
+                panel("qc-menu-off", offMenu);
+            }
             begin("dmm-qc-fail");
             qc.qcVerdict = dmm::QcVerdict::Fail;
             view.multimeter(part, false, DataStatus::Ok, qc);

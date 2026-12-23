@@ -143,6 +143,67 @@ void ApplicationView::keyboard(ui::TextRef title, const char *target, const ui::
                                                        ui::TextPolicy::faces(font(12), font(11), true), widths[i] - 4, 16));
     }
 }
+void ApplicationView::qcStatistics(const ui::QcStatisticsView &view) {
+    using S = dmm::QcStatistics;
+    menuFrame(view.title, true);
+    constexpr int Left = 10, Width = 284;
+    const auto box = [this](int x, int y, int w, int h, uint32_t color) {
+        auto *b = lv_obj_create(menu_);
+        lv_obj_remove_style_all(b);
+        lv_obj_set_pos(b, x, y);
+        lv_obj_set_size(b, std::max(w, 1), std::max(h, 1));
+        lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(b, lv_color_hex(color), 0);
+    };
+    static constexpr uint32_t Capable = 0x22c55e, Marginal = 0xf59e0b, Poor = 0xef4444;
+    for (unsigned i = 0; i < 4; ++i) {
+        const char *text = i < 3 ? view.lines[i] : view.comment;
+        if (!text || !text[0]) continue;
+        auto *line = label(menu_, text, Left, 26 + int(i) * 16);
+        lv_obj_set_size(line, Width, 16);
+        lv_obj_set_style_text_font(line, font(12), 0);
+        if (i == 3 && ui::TextFit::width(text, font(12)) > Width) { // The verdict: the 11 px face, then scrolling.
+            lv_obj_set_style_text_font(line, font(11), 0);
+            if (ui::TextFit::width(text, font(11)) > Width) lv_label_set_long_mode(line, LV_LABEL_LONG_MODE_SCROLL_CIRCULAR);
+        }
+        uint32_t color = menuPalette_.text;
+        if (i == 3) color = view.capability == S::Capability::Capable ? Capable : view.capability == S::Capability::Marginal ? Marginal
+                          : view.capability == S::Capability::Poor ? Poor : menuPalette_.secondary;
+        lv_obj_set_style_text_color(line, lv_color_hex(color), 0);
+    }
+    // The histogram: a column per bin, the limits (bins InsideFirst .. InsideLast) between two lines.
+    constexpr int Top = 94, Height = 66;
+    auto *frame = lv_obj_create(menu_);
+    lv_obj_remove_style_all(frame);
+    lv_obj_set_pos(frame, Left, Top);
+    lv_obj_set_size(frame, Width, Height);
+    lv_obj_set_style_border_width(frame, 1, 0);
+    lv_obj_set_style_border_color(frame, lv_color_hex(menuPalette_.frame), 0);
+    uint32_t most = 0;
+    for (const auto n : view.bins) most = std::max(most, n);
+    const auto x = [](unsigned bin) { return Left + 2 + int(bin) * (Width - 4) / int(S::Bins); };
+    for (unsigned i = 0; i < S::Bins && most; ++i) {
+        if (!view.bins[i]) continue;
+        const int h = std::max(1, int(uint64_t(view.bins[i]) * (Height - 6) / most));
+        const bool inside = i >= S::InsideFirst && i <= S::InsideLast;
+        box(x(i) + 1, Top + Height - 2 - h, x(i + 1) - x(i) - 2, h, inside ? menuPalette_.accent : Poor);
+    }
+    box(x(S::InsideFirst), Top + 2, 1, Height - 4, menuPalette_.secondary);
+    box(x(S::InsideLast + 1), Top + 2, 1, Height - 4, menuPalette_.secondary);
+    if (view.nominal) for (int y = Top + 2; y < Top + Height - 2; y += 6) box(x(S::Bins / 2), y, 1, 3, menuPalette_.secondary);
+    const auto mark = [&](const char *text, int at) {
+        auto *m = label(menu_, text, at, Top + 2);
+        lv_obj_set_style_text_font(m, font(12), 0);
+        lv_obj_set_style_text_color(m, lv_color_hex(Poor), 0);
+    };
+    if (view.below) mark("<", Left + 3);
+    if (view.above) mark(">", Left + Width - 10);
+    const bool wide = ui::TextFit::width(view.footer, font(12)) > int(Width);
+    auto *footer = label(menu_, wide ? view.footerShort : view.footer, Left, Top + Height + 3);
+    lv_obj_set_size(footer, Width, 16);
+    lv_obj_set_style_text_font(footer, font(12), 0);
+    lv_obj_set_style_text_color(footer, lv_color_hex(menuPalette_.secondary), 0);
+}
 void ApplicationView::frequencyEditor(const ui::FrequencyEditor &editor) {
     menuFrame(editor.samples() ? TextId::SampleRateTitle : TextId::FrequencyTitle, true);
     host_.parameters().select(1);

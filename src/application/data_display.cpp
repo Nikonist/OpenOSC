@@ -100,6 +100,7 @@ void ApplicationController::refreshSoftKeys() {
     else if (panel_ == Panel::Captures) keys = captureSoftKeys();
     else if (panel_ == Panel::Sessions) keys = sessionSoftKeys();
     else if (panel_ == Panel::QcFiles) keys = qcFilesSoftKeys();
+    else if (panel_ == Panel::QcStatistics) keys = qcStatisticsSoftKeys();
     else if (panel_ == Panel::AwgFiles) keys = awgSoftKeys();
     else if (panel_ == Panel::Generator || panel_ == Panel::Frequency) {
         using Generator = ui::GeneratorKeys::Panel;

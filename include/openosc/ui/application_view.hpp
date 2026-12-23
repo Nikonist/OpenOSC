@@ -12,6 +12,7 @@
 #include "openosc/ui/screens/scope_screen.hpp"
 #include "openosc/ui/editors/frequency_editor.hpp"
 #include "openosc/ui/editors/text_keyboard.hpp"
+#include "openosc/ui/format/qc_statistics_view.hpp"
 #include "openosc/ui/editors/property_list.hpp"
 #include "openosc/ui/settings/view.hpp"
 #include "openosc/ui/components/choice_popup.hpp"
@@ -120,6 +121,9 @@ public:
     void frequencyEditor(const ui::FrequencyEditor &editor);
     // A line typed on the on-screen keyboard (a Wi-Fi password), for `target` (the network).
     void keyboard(ui::TextRef title, const char *target, const ui::TextKeyboard &keyboard);
+    // QC check > Statistics (ui::QcStatisticsView): four lines, the histogram (the limits marked, the
+    // bins outside them in red) and the footer.
+    void qcStatistics(const ui::QcStatisticsView &view);
     void settings(const ui::SettingsMenu &menu, const ui::SettingsProperties &rows, const ui::PropertyNavigator &navigator,
                   const char *persistence);
     void information(const ui::SettingsMenu &menu, const DeviceInfo &info);

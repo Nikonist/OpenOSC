@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/storage/filesystem.hpp"
+#include "openosc/measurement/dmm/qc_statistics.hpp"
 #include "openosc/ui/images/browser.hpp"
 #include <cstdint>
 
@@ -32,6 +33,12 @@ public:
     const char *name() const { return opened_; }
     const char *error() const { return error_; }
     static bool parseName(const char *name, uint32_t &number);
+    // The selected file's checks in `statistics` (those since its last change of limits, as the DMM's own
+    // statistics restart then), with their function and method. False: the file cannot be read.
+    bool statistics(dmm::QcStatistics &statistics, dmm::Function &function, bool &tolerance);
+    // One CSV record (a check or the SETUP line): its function, verdict or setup, value and limits.
+    struct Record { dmm::Function function = dmm::Function::Unknown; bool setup = false, pass = false, tolerance = false; double value = 0, low = 0, high = 0; };
+    static bool record(char *line, Record &out);
 
 private:
     bool path(uint32_t number, char *output, size_t capacity) const;
