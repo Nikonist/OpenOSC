@@ -1517,6 +1517,20 @@ int main(int argc, char **argv) {
             qc.qcLimits = "950.0 \xCE\xA9 .. 1.050 k\xCE\xA9";
             view.multimeter(part, false, DataStatus::Ok, qc);
             shot(display);
+            {   // The bar off (DMM appearance): the band keeps the bar's place, over the buttons' row never.
+                ui::MeterContext noBar = qc;
+                noBar.showStatistics = true;
+                noBar.showBar = false;
+                noBar.qcVerdict = dmm::QcVerdict::Fail;
+                noBar.qcLabel = tr(TextId::LevelHigh);
+                begin("dmm-qc-nobar");
+                view.multimeter(part, false, DataStatus::Ok, noBar);
+                shot(display);
+                noBar.showStatistics = false;
+                begin("dmm-qc-nobar-nostats");
+                view.multimeter(part, false, DataStatus::Ok, noBar);
+                shot(display);
+            }
             {   // The trend view: no band, the pill after LIVE.
                 ui::MeterContext trend = qc;
                 trend.display = 2;

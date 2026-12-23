@@ -146,7 +146,8 @@ void MeterScreen::layout(bool analog) {
         // With MIN/MAX/AVG and the bar (or the trend) the blocks keep their fixed rows. Otherwise the
         // measurements block holds only what is shown and the free rows are equal gaps: above the
         // sign row, between the digits and the measurements, below them (two when nothing is shown).
-        const bool full = statistics_ && (bar_ || trend_);
+        const bool band = bar_ || qcBand_; // The bar's place: the bar, or QC check's band over it.
+        const bool full = statistics_ && (band || trend_);
         int top = -1, digits = 0; // The reading's top inside its block (-1: centred) and its digit size.
         int centred = 0; // Nothing below the reading: centre() uses only these rows of its block (0: all).
         if (browsing_) {
@@ -155,10 +156,10 @@ void MeterScreen::layout(bool analog) {
             const int heights[] = {L::Body - height - L::ButtonsHeight, height, L::ButtonsHeight};
             L::stack(digital_, heights, digitalSpans_);
             digits = L::Digits - MeterTrend::ExtraHeight;
-        } else if (full) ScreenLayout::digital(digital_, statistics_, bar_, digitalSpans_);
+        } else if (full) ScreenLayout::digital(digital_, statistics_, band, digitalSpans_);
         else {
             using L = ScreenLayout;
-            const int content = statistics_ ? MeterSummary::StatisticsRows : bar_ ? MeterBar::Rows : 0;
+            const int content = statistics_ ? MeterSummary::StatisticsRows : qcBand_ ? MeterQcBanner::Height : bar_ ? MeterBar::Rows : 0;
             // The block's rows above its content (MIN/MAX/AVG still Lowered within the gap).
             const int lead = statistics_ ? MeterSummary::NameY - MeterSummary::Lowered : 0;
             // The reading's rows: the sign row, the digits, the AC frequency's row under them.
@@ -385,9 +386,13 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     // The trend takes the whole measurements block: no bar graph there.
     const bool showBar = context.showBar && context.display != 2;
     const bool browsing = context.display == 2 && context.archive;
-    if (browsing != browsing_ || (context.display == AnalogDisplay) != analog_ || statisticsRows != statistics_ || showBar != bar_ || (context.display == 2) != trend_) {
+    // QC check's band goes where the bar is: shown with the bar off, it takes the bar's rows (or its own).
+    const bool qcBand = context.qcActive && context.display != AnalogDisplay && context.display != 2;
+    if (browsing != browsing_ || (context.display == AnalogDisplay) != analog_ || statisticsRows != statistics_ || showBar != bar_ || (context.display == 2) != trend_ ||
+        qcBand != qcBand_) {
         statistics_ = statisticsRows;
         bar_ = showBar;
+        qcBand_ = qcBand;
         trend_ = context.display == 2;
         browsing_ = browsing;
         layout(context.display == AnalogDisplay);

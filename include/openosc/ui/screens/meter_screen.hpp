@@ -65,6 +65,7 @@ private:
     bool statistics_ = true; // The measurements block has its statistics' rows (or the trend).
     bool recording_ = false;
     bool bar_ = true, largeReading_ = true, trend_ = false, browsing_ = false, currentLoop_ = false;
+    bool qcBand_ = false; // QC check's verdict band: the layout keeps it room (the bar's place) with the bar off too.
     dmm::CurrentLoopSettings loopSettings_; // The bar's and dial's span with currentLoop_ (GitHub #276).
     dmm::TemperatureAxis temperatureAxis_;
     DataStatus shownState_ = DataStatus::NoData; // Of the reading shown (its row is placed again on a layout).
