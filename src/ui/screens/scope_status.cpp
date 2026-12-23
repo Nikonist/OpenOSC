@@ -29,6 +29,8 @@ void ScopeScreen::status(DataStatus health, bool held) {
         else { text = calibrated ? "AUTO" : "AUTO RAW"; tone = StatusTone::Warning; }
     } else if (!held && model.hasFrame() && triggerMode_ == scope::TriggerMode::Normal && m.triggered)
         text = calibrated ? "TRIG'D" : "TRIG'D RAW"; // Armed with none: WAIT below.
+    if (model.hasFrame()) framed_ = {true, held, triggerMode_, text, tone};
+    else if (framed_.known && framed_.held == held && framed_.mode == triggerMode_) { text = framed_.text; tone = framed_.tone; }
     if (waiting_) { text = triggerMode_ == scope::TriggerMode::Single ? "SGL WAIT" : "WAIT"; tone = StatusTone::Warning; }
     if (held && triggerMode_ == scope::TriggerMode::Single && m.triggered) { text = "SINGLE"; tone = StatusTone::Alert; }
     switch (health) {
