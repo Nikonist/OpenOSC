@@ -48,6 +48,12 @@ void ApplicationController::showCaptures() {
     view_.captures(page);
 }
 void ApplicationController::leaveCaptures(uint32_t now) {
+    if (sqcPicking_) { // Chosen for Analyze > QC check: back to its panel, on the File row.
+        closeCaptures();
+        sqcPicking_ = false;
+        openScopeQc(now, ui::ScopeQcProperties(scopeQc_, sqcActive_, sqcFile_).index(ui::ScopeQcProperties::Row::File));
+        return;
+    }
     if (captures_ && captures_->clearing()) {
         char text[128];
         i18n::format<TextId::WaveformsCleanupStopped>(text, sizeof text, i18n::Integer(long(captures_->erased())), i18n::Integer(long(captures_->count())));
@@ -63,6 +69,15 @@ void ApplicationController::captureKeys(uint32_t keys, uint32_t now) {
     if (keys & Keypad::Mode) { leaveCaptures(now); closeSettings(); return; }
     if (keys & Keypad::F4) { leaveCaptures(now); return; }
     if (!captures_ || captures_->clearing()) return;
+    if (sqcPicking_ && (keys & (Keypad::Menu | Keypad::Right | Keypad::F1))) { // QC check's reference file.
+        if (!captures_->count()) return;
+        std::snprintf(sqcFile_, sizeof sqcFile_, "%s", captures_->name());
+        sqcDirty_ = true; sqcChangedAt_ = now;
+        if (sqcActive_) stopScopeQc(now);
+        leaveCaptures(now);
+        return;
+    }
+    if (sqcPicking_ && (keys & Keypad::F3)) return;
     if (keys & Keypad::F3) {
         if (!captures_->count()) return;
         if (data_.scopeRecording()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishWaveformSaveFirst), now); return; }
@@ -70,7 +85,7 @@ void ApplicationController::captureKeys(uint32_t keys, uint32_t now) {
                          &ApplicationController::deleteCapture);
         return;
     }
-    const bool previous = keys & (Keypad::Up | Keypad::Left), next = keys & (Keypad::Down | Keypad::Right);
+    const bool previous = keys & (Keypad::Up | Keypad::Left), next = keys & (Keypad::Down | (sqcPicking_ ? 0u : uint32_t(Keypad::Right)));
     if (previous || next) {
         if (!captures_->move(next ? 1 : -1) && captures_->error()) view_.notify(Tooltip::Critical, captures_->error(), now);
         showCaptures();
@@ -124,7 +139,8 @@ void ApplicationController::serviceCaptures(uint32_t now) {
 ui::SoftKeys ApplicationController::captureSoftKeys() const {
     ui::SoftKeys keys;
     const bool clearing = captures_ && captures_->clearing();
-    if (captures_ && captures_->count() && !clearing) keys.keys[2] = {TextId::MsgDelete, "", true};
+    if (sqcPicking_) { if (captures_ && captures_->count()) keys.keys[0] = {TextId::ScopeQcChooseFile, "", true}; }
+    else if (captures_ && captures_->count() && !clearing) keys.keys[2] = {TextId::MsgDelete, "", true};
     keys.keys[3] = {clearing ? TextId::MsgStop : TextId::Back, "", true};
     return keys;
 }

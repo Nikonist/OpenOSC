@@ -56,6 +56,7 @@ private:
     void recordEdges(const RecordGaps &gaps);     // Their dashed edges, over the grid.
     void recordGapLabels(const RecordGaps &gaps);
     void traces();
+    void mask(); // Scope QC check: its band, the last failure's columns, its counts (mask_test.hpp).
     void glow(unsigned channel);
     void density(unsigned channel); // A graded channel's density plane, from its own palette (GitHub #85).
     bool densityShown(unsigned channel) const; // Graded with levels to draw: no trace, no glow over it.

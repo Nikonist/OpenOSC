@@ -230,6 +230,14 @@ bool WaveformWidget::captureReference(unsigned channel) {
         lv_obj_invalidate(object_);
     return true;
 }
+void WaveformWidget::loadReference(const plot::Trace &trace, int offset) {
+    model_.loadReference(trace, offset);
+    if (object_) lv_obj_invalidate(object_);
+}
+void WaveformWidget::maskOverlay(const plot::Model::MaskOverlay &overlay) {
+    model_.maskOverlay(overlay);
+    if (object_) lv_obj_invalidate(object_);
+}
 void WaveformWidget::clearReference() {
     model_.clearReference();
     if (object_)

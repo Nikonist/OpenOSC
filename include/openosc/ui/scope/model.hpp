@@ -3,6 +3,7 @@
 #include <array>
 #include "openosc/ui/scope/adaptive_choice.hpp"
 #include "openosc/ui/scope/viewport.hpp"
+#include "openosc/ui/scope/mask_test.hpp"
 #include "openosc/ui/scope/persistence.hpp"
 #include "openosc/ui/scope/waterfall.hpp"
 #include "openosc/ui/scope/eye.hpp"
@@ -84,6 +85,13 @@ public:
     const char *mathUnit() const { return mathUnit_; }
     MathIssue mathIssue() const { return mathIssue_; }
     bool captureReference(unsigned channel);
+    // A reference made elsewhere (QC check: a saved CSV drawn at this view), drawn as the channel's would be.
+    void loadReference(const Trace &trace, int offset) { storage_.reference = trace; referenceOffset_ = int16_t(offset); reference_ = true; }
+    unsigned verticalDivisions() const { return projectedDivisions_; }
+    // Scope QC check's band, its counts and its last failure (drawn by the painter); null: none.
+    struct MaskOverlay { const MaskTest *mask = nullptr; const char *label = nullptr; bool fail = false, highlight = true; };
+    void maskOverlay(const MaskOverlay &overlay) { mask_ = overlay; }
+    const MaskOverlay &maskOverlay() const { return mask_; }
     void clearReference() { reference_ = false; }
     void clearHistory();
     void clear();
@@ -182,6 +190,7 @@ private:
     unsigned xyCount_ = 0;
     int16_t positionOffsets_[2]{};
     int16_t referenceOffset_ = 0;
+    MaskOverlay mask_;
     uint8_t mathScaleStep_ = 0;
     MathIssue mathIssue_ = MathIssue::None;
     const char *mathUnit_ = "V";

@@ -72,6 +72,32 @@ __attribute__((noinline)) void Painter::xy(const Point *points, unsigned count, 
     Path path(layer_, area_, color, opacity, width, model_.statistics());
     xyGeometry(points, count, style, path);
 }
+// Scope QC check: the band's edges, faint between them, the columns the last failure left it red, and
+// the counts at the bottom right.
+void Painter::mask() {
+    const auto &overlay = model_.maskOverlay();
+    if (!overlay.mask || !overlay.mask->built()) return;
+    const auto &m = *overlay.mask;
+    const unsigned width = std::min<unsigned>(m.width(), model_.viewport().width);
+    constexpr uint32_t Band = 0x22c55e, Fail = 0xef4444;
+    // The band's two edges as polylines (one batch each); a column with no reference breaks them.
+    for (int edge = 0; edge < 2; ++edge) {
+        Path path(layer_, area_, Band, 170, 1, model_.statistics());
+        for (unsigned x = 0; x < width; ++x) {
+            const int16_t y = edge ? m.high(x) : m.low(x);
+            if (y == MaskTest::None) path.gap();
+            else path.vertex(int(x), y);
+        }
+    }
+    if (overlay.highlight && overlay.fail)
+        for (unsigned x = 0; x < width; ++x)
+            if (m.marked(x) && m.low(x) != MaskTest::None) line(int(x), m.low(x), int(x), m.high(x), Fail, 110);
+    if (overlay.label) {
+        const int textWidth = ui::Elements::textWidth(overlay.label, 12) + 6;
+        const int x = int(model_.viewport().width) - textWidth - 4, y = int(model_.viewport().height) - 16 - bottomInset_;
+        tag(overlay.label, x, y, 0xffffff, overlay.fail ? 0xb91c1c : 0x15803d);
+    }
+}
 void Painter::traces() {
     const auto &o = model_.options();
     const auto &s = model_.storage();
@@ -88,6 +114,7 @@ void Painter::traces() {
     if (model_.hasReference())
         trace(s.reference, palette_.reference, 160, 1, s.reference.sparsePoints ? Style::Points : Style::Vectors,
               model_.referenceOffset(), true);
+    mask(); // Under the traces: they are what is checked.
     // Each layer back to front: the selected channel last, over the other.
     const auto order = model_.traceOrder();
     if (o.glow)

@@ -343,11 +343,13 @@ void ApplicationController::displayData(uint32_t now) {
                           lastScopeHold_ == data_.scopeHeld() && lastScopeStatus_ == data_.status();
         if (!keep && (scopeFrame(frame) || (shown.needsFrame() && shown.hasFrame() && data_.acquireShownScope(frame, shown.metadata())))) {
             const auto sequence = frame.view().metadata().sequence;
+            const bool fresh = lastScopeSequence_ != sequence;
             if (dataRefresh_ || lastScopeSequence_ != sequence || lastScopeHold_ != data_.scopeHeld() ||
                 lastScopeStatus_ != data_.status() || view_.waveform().needsFrame()) {
                 dataAt_ = now;
                 showTrigger(&frame.view().metadata());
                 view_.capture(frame.view(), data_.scopeHeld(), selectedChannel_, data_.status());
+                if (fresh && sqcActive_ && !data_.scopeHeld()) scopeQcFrame(now); // QC check: each new capture shown.
                 if (following) tracePacing_.projected(sequence, display_.presented(), now);
                 if (live) display_.refreshSoon(); // Drawn when the back buffer is free.
                 lastScopeSequence_ = sequence;

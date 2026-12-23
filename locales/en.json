@@ -2480,6 +2480,160 @@
             "full": "MATH: needs one mains period on screen",
             "short": "MATH: lengthen the time/div",
             "note": "On the plot: the notch needs one mains period on screen"
+        },
+        "analyze_qc_check": {
+            "full": "QC check",
+            "note": "Analyze row and panel title: the scope's QC check, a mask test of each capture against a band around a reference waveform"
+        },
+        "scope_qc_active": {
+            "full": "Check captures",
+            "note": "Scope QC check row: checks every new capture against the mask (On) or not (Off)"
+        },
+        "scope_qc_reference": {
+            "full": "Reference",
+            "note": "Scope QC check row: where the reference waveform of the mask comes from"
+        },
+        "scope_qc_ref_capture": {
+            "full": "Capture now",
+            "note": "Scope QC check reference: the channel's trace on screen when the check starts"
+        },
+        "scope_qc_ref_trace": {
+            "full": "REF trace",
+            "note": "Scope QC check reference: the REF trace already captured (Analyze > Display reference)"
+        },
+        "scope_qc_ref_file": {
+            "full": "Saved file",
+            "note": "Scope QC check reference: a waveform saved before as CSV (Analyze > Save waveform)"
+        },
+        "scope_qc_file": {
+            "full": "File",
+            "note": "Scope QC check row: the saved waveform file used as the reference; MENU chooses it"
+        },
+        "scope_qc_choose_file": {
+            "full": "Choose",
+            "note": "Scope QC check: no file chosen yet; MENU opens the list of saved waveforms"
+        },
+        "scope_qc_divisions": {
+            "full": "Divisions",
+            "note": "Scope QC check tolerance: in divisions of the grid"
+        },
+        "scope_qc_percent": {
+            "full": "Percent",
+            "note": "Scope QC check tolerance: in percent (of the reference's height, and of the screen's width)"
+        },
+        "scope_qc_values": {
+            "full": "Volts and time",
+            "note": "Scope QC check tolerance: in volts (up/down) and seconds (left/right)"
+        },
+        "scope_qc_vertical": {
+            "full": "Up/down",
+            "note": "Scope QC check row: how far above and below the reference a capture may go"
+        },
+        "scope_qc_horizontal": {
+            "full": "Left/right",
+            "note": "Scope QC check row: how far left and right of the reference a capture may go (edges early or late)"
+        },
+        "scope_qc_stop": {
+            "full": "Stop on FAIL",
+            "note": "Scope QC check row: stop (HOLD) at the first capture outside the mask, so it stays on screen"
+        },
+        "scope_qc_save": {
+            "full": "Save failing captures",
+            "note": "Scope QC check row: each capture outside the mask saved as a waveform file (CSV.GZ)"
+        },
+        "scope_qc_log": {
+            "full": "Log to CSV",
+            "note": "Scope QC check row: each FAIL (and a summary when the check stops) written to a CSV log"
+        },
+        "scope_qc_highlight": {
+            "full": "Mark failures",
+            "note": "Scope QC check row: the columns where the last failing capture left the mask marked in red"
+        },
+        "scope_qc_reset_counts": {
+            "full": "Reset counts",
+            "note": "Scope QC check action: PASS and FAIL counts back to 0"
+        },
+        "scope_qc_again": {
+            "full": "New reference",
+            "note": "Scope QC check action: take the reference again (from its source) and build the mask anew"
+        },
+        "msg_scope_qc_time_view": {
+            "full": "QC check needs the time view",
+            "note": "Scope QC check notice: the mask test works on the time view only"
+        },
+        "msg_scope_qc_channel_off": {
+            "full": "Turn the channel on first",
+            "note": "Scope QC check notice: the checked channel is off, so there is no trace to take or check"
+        },
+        "msg_scope_qc_no_ref": {
+            "full": "No REF trace: capture one first",
+            "note": "Scope QC check notice: reference REF trace chosen, but none was captured"
+        },
+        "msg_scope_qc_no_file": {
+            "full": "Choose a saved waveform first",
+            "note": "Scope QC check notice: reference Saved file chosen, but no file yet"
+        },
+        "msg_scope_qc_loading": {
+            "full": "Reading {name}",
+            "note": "Scope QC check notice: the saved waveform being read as the reference",
+            "args": [
+                "name"
+            ]
+        },
+        "msg_scope_qc_raw": {
+            "full": "RAW files have no scale: choose a CSV",
+            "note": "Scope QC check notice: a RAW waveform file has no scale or timing, so only CSV files can be the reference"
+        },
+        "msg_scope_qc_bad_file": {
+            "full": "Not a waveform CSV",
+            "note": "Scope QC check notice: the file could not be read as an OpenOSC waveform CSV"
+        },
+        "msg_scope_qc_no_volts": {
+            "full": "This file has no volts",
+            "note": "Scope QC check notice: the saved channel was uncalibrated, so the file has no volts"
+        },
+        "msg_scope_qc_off_screen": {
+            "full": "The saved waveform is off screen",
+            "note": "Scope QC check notice: no part of the saved waveform falls on the screen at this time/div"
+        },
+        "msg_scope_qc_values": {
+            "full": "Volts and time need calibration",
+            "note": "Scope QC check notice: a tolerance in volts and time needs a calibrated channel and a known time base"
+        },
+        "msg_scope_qc_started": {
+            "full": "QC check on",
+            "note": "Scope QC check notice: the mask is built and every new capture is now checked"
+        },
+        "msg_scope_qc_stopped": {
+            "full": "QC: stopped on FAIL",
+            "note": "Scope QC check notice: Stop on FAIL held the scope on the capture that left the mask"
+        },
+        "msg_scope_qc_saved_log": {
+            "full": "QC log saved: {name}",
+            "note": "Scope QC check notice: the check stopped and its CSV log was closed under this name",
+            "args": [
+                "name"
+            ]
+        },
+        "scope_qc_save_worst": {
+            "full": "Keep worst only",
+            "note": "Scope QC check row: one saved file a check, replaced when a capture goes further outside the band"
+        },
+        "scope_qc_save_most": {
+            "full": "Save at most",
+            "note": "Scope QC check row: how many failing captures one check saves at most; later FAILs are only counted"
+        },
+        "scope_qc_save_gap": {
+            "full": "Time between saves",
+            "note": "Scope QC check row: the shortest time between two saved failing captures, so a burst of FAILs gives one file"
+        },
+        "scope_qc_no_limit": {
+            "full": "No limit",
+            "note": "Scope QC check, Save at most: every failing capture is saved"
+        },
+        "msg_scope_qc_off": {
+            "full": "QC check off",
+            "note": "Scope QC check notice: REL/Power (short press) turned the check off"
         }
     }
 }

@@ -197,6 +197,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         if (recorder_) serviceRecorder(now);
         serviceAwgFiles(now);
         serviceClone();
+        serviceScopeQc(now);
         // Step the decoder before displayData() so a newly published ResultSet is handed to
         // DecodeTable/DecodeStrip with its matching revision before render() draws (avoids a
         // one-frame stale-revision flash where DecodeTable::draw() resets c.set to nullptr).

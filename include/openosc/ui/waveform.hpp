@@ -52,6 +52,9 @@ public:
     void service(uint32_t now);
     bool captureReference(unsigned channel);
     void clearReference();
+    // Scope QC check: a reference read from a file, and the mask overlay (repainted at once).
+    void loadReference(const plot::Trace &trace, int offset);
+    void maskOverlay(const plot::Model::MaskOverlay &overlay);
     void clearHistory();
     void inlineScales(bool enabled) { inlineScales_ = enabled; }
     void bottomInset(uint8_t height);

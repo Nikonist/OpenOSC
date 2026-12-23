@@ -23,6 +23,7 @@
 #include "openosc/settings/theme_store.hpp"
 #include "openosc/ui/application_view.hpp"
 #include "openosc/ui/lvgl_display.hpp"
+#include "openosc/ui/editors/scope_qc_properties.hpp"
 #include "openosc/ui/editors/trigger_editor.hpp"
 #include "openosc/ui/editors/meter_properties.hpp"
 #include "openosc/ui/editors/meter_menu.hpp"
@@ -530,6 +531,34 @@ private:
     CloneWorkspace *clone_ = nullptr;
     void openClone(uint32_t now);
     void closeClone();
+    // Analyze > QC check (scope_qc.cpp, docs/SCOPE_QC_CHECK.md): the mask test of every new capture.
+    struct ScopeQcWorkspace;
+    ScopeQcWorkspace *sqc_ = nullptr; // While the check is on, its panel open or its file chosen (lv_malloc).
+    plot::ScopeQcSettings scopeQc_;
+    uint32_t sqcPasses_ = 0, sqcFails_ = 0, sqcSaved_ = 0;
+    char sqcFile_[40] = "";
+    bool sqcActive_ = false, sqcPicking_ = false, sqcLastFail_ = false;
+    bool sqcOwnsRef_ = false; // The check took the REF trace (Capture now, Saved file): it goes when the check stops.
+    bool sqcLoaded_ = false, sqcDirty_ = false, sqcShotPending_ = false, sqcStopNotice_ = false; // Settings in /openosc/SETTINGS/scope_qc.json.
+    uint32_t sqcChangedAt_ = 0, sqcShotFrame_ = 0;
+    bool loadScopeQc();
+    bool storeScopeQc();
+    bool ensureScopeQc(uint32_t now);
+    void openScopeQc(uint32_t now, unsigned row = 0);
+    ui::ScopeQcProperties scopeQcList() const;
+    void scopeQcKeys(uint32_t keys, uint32_t now);
+    bool startScopeQc(uint32_t now);
+    bool buildScopeQcMask(uint32_t now, bool quiet = false);
+    void stopScopeQc(uint32_t now);
+    void scopeQcFrame(uint32_t now);
+    void serviceScopeQc(uint32_t now);
+    void scopeQcLabel();
+    void scopeQcLog(const char *row, bool flush, uint32_t now);
+    void scopeQcLogBand(uint32_t now);
+    bool beginScopeQcFile(uint32_t now);
+    void serviceScopeQcFile(uint32_t now);
+    void pickScopeQcFile(uint32_t now);
+    plot::MaskGeometry scopeQcGeometry() const;
     void serviceClone();
     void computeClone(bool newest = false);
     void cloneKeys(uint32_t keys, uint32_t now);
@@ -634,7 +663,7 @@ private:
     bool restoreAuto();
     void serviceInstruments(uint32_t now);
     void queuePlotSave(uint32_t now);
-    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterQc, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, QcFiles, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion, Recorder, Clone };
+    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterQc, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, QcFiles, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion, Recorder, Clone, ScopeQc };
     Panel panel_ = Panel::None;
     // Menus over SCPI (GitHub #333, remote/menus.cpp): a host reads a menu's row by its token and sets it
     // through the panel's own list and apply path (MenuRows), and runs Analyze's and the Bode panel's

@@ -9,6 +9,7 @@
 #include <cassert>
 #include "openosc/ui/components/recorder_view.hpp"
 #include "openosc/ui/editors/meter_qc_properties.hpp"
+#include "openosc/ui/editors/scope_qc_properties.hpp"
 #include "openosc/decode/protocols/types.hpp"
 #include "openosc/decode/result.hpp"
 #include "openosc/decode/table_history.hpp"
@@ -1369,6 +1370,50 @@ int main(int argc, char **argv) {
             clone.result = scope::WaveformClone::make(scope::FrameView(metadata, banks, Samples), clone.request, clone.codes);
             ++clone.revision;
             panel("waveform-clone-no-period", ui::WaveformCloneProperties(&clone));
+        }
+        {   // Analyze > QC check: the band around CH1's REF, PASS; then a capture moved out of it, FAIL with
+            // its columns marked; then its panel (Divisions, Volts and time, Saved file).
+            fresh();
+            view.measurement(state);
+            view.capture(frame, false, 0, DataStatus::Ok);
+            auto &qcWidget = view.waveform();
+            if (!qcWidget.captureReference(0)) return 1;
+            static plot::MaskTest qcMask;
+            const auto &qcModel = qcWidget.model();
+            if (!qcMask.build(qcModel.storage().reference, qcModel.referenceOffset(), qcModel.viewport().width, 6, 3)) return 1;
+            if (!qcMask.check(qcModel.storage().traces[0], qcModel.positionOffset(0), qcModel.viewport().width).pass) return 1;
+            static char passLabel[48], failLabel[48];
+            std::snprintf(passLabel, sizeof passLabel, "%s 128  %s 0", tr(TextId::QcPass), tr(TextId::QcFail));
+            begin("scope-qc-pass");
+            qcWidget.maskOverlay({&qcMask, passLabel, false, true});
+            view.capture(frame, false, 0, DataStatus::Ok);
+            shot(display);
+            if (qcMask.check(qcModel.storage().traces[0], qcModel.positionOffset(0) - 12, qcModel.viewport().width).pass) return 1;
+            std::snprintf(failLabel, sizeof failLabel, "%s 128  %s 3", tr(TextId::QcPass), tr(TextId::QcFail));
+            begin("scope-qc-fail");
+            qcWidget.maskOverlay({&qcMask, failLabel, true, true});
+            view.capture(frame, false, 0, DataStatus::Ok);
+            shot(display);
+            qcWidget.maskOverlay({});
+            qcWidget.clearReference();
+            plot::ScopeQcSettings qc;
+            panel("scope-qc-menu", ui::ScopeQcProperties(qc, true, "").counts(128, 3, 0));
+            qc.tolerance = plot::ScopeQcSettings::Tolerance::Values;
+            qc.source = plot::ScopeQcSettings::Source::File;
+            qc.save = plot::ScopeQcSettings::Save::Screenshot;
+            qc.log = true;
+            {   // Saving on: Keep worst only, then Save at most and Time between saves (hidden with worst only).
+                const ui::ScopeQcProperties saving(qc, false, "CAP00012.CSV.GZ");
+                if (saving.index(ui::ScopeQcProperties::Row::SaveMost) == saving.count()) return 1;
+                plot::ScopeQcSettings worst = qc;
+                worst.saveWorst = true;
+                const ui::ScopeQcProperties one(worst, false, "");
+                if (one.index(ui::ScopeQcProperties::Row::SaveMost) != one.count() || one.index(ui::ScopeQcProperties::Row::SaveWorst) == one.count()) return 1;
+            }
+            const ui::ScopeQcProperties values(qc, false, "CAP00012.CSV.GZ");
+            if (values.index(ui::ScopeQcProperties::Row::Again) != values.count() ||
+                values.kind(values.index(ui::ScopeQcProperties::Row::Vertical)) != ui::PropertyKind::Number) return 1;
+            panel("scope-qc-menu-values", values);
         }
         // The decoder over the record: its table and strip, then its panel.
         fresh();
