@@ -3,6 +3,7 @@
 #include "openosc/settings/theme_catalog.hpp"
 #include "openosc/ui/editors/theme_list.hpp"
 #include <unity.h>
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -173,6 +174,8 @@ void test_saved_theme_reads_back() {
 }
 void test_list_rows() {
     static ThemeCatalog catalog; // No folder: Built-in, then Reload theme JSON.
+    static ThemeCatalog::Entry room[ThemeCatalog::Capacity];
+    catalog.storage(room);
     const ui::ThemeList list(catalog, ui::ThemeList::Builtin);
     TEST_ASSERT_EQUAL_UINT(2, list.count());
     TEST_ASSERT_EQUAL_UINT(1, list.reloadRow());
@@ -198,11 +201,38 @@ void test_list_rows() {
     list.value(list.reloadRow(), value, sizeof value);
     TEST_ASSERT_EQUAL_STRING("", value);
 }
+void test_full_list_keeps_first_by_name() {
+    static ThemeCatalog catalog; // 110 themes, read in reverse: the first 100 by name are kept.
+    static ThemeCatalog::Entry room[ThemeCatalog::Capacity];
+    catalog.storage(room);
+    TEST_ASSERT_EQUAL_UINT(100, ThemeCatalog::Capacity);
+    for (int i = 109; i >= 0; --i) {
+        ThemeCatalog::Entry e;
+        std::snprintf(e.name, sizeof e.name, "%03d_Theme", i);
+        e.folder = true;
+        catalog.add(e);
+    }
+    TEST_ASSERT_EQUAL_UINT(100, catalog.count());
+    TEST_ASSERT_EQUAL_UINT(110, catalog.found());
+    TEST_ASSERT_TRUE(catalog.truncated());
+    TEST_ASSERT_EQUAL_STRING("000_Theme", catalog.entry(0).name);
+    TEST_ASSERT_EQUAL_STRING("099_Theme", catalog.entry(99).name);
+    catalog.clear();
+    TEST_ASSERT_FALSE(catalog.truncated());
+    TEST_ASSERT_EQUAL_UINT(0, catalog.found());
+    catalog.storage(nullptr); // No room (the browser closed): an empty list, entry() safe.
+    ThemeCatalog::Entry e;
+    std::strcpy(e.name, "Nord.json");
+    catalog.add(e);
+    TEST_ASSERT_EQUAL_UINT(0, catalog.count());
+    TEST_ASSERT_EQUAL_STRING("", catalog.entry(0).name);
+}
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_names_shown_and_files_taken);
     RUN_TEST(test_pack_theme_applies_its_colours_alone);
     RUN_TEST(test_saved_theme_reads_back);
     RUN_TEST(test_list_rows);
+    RUN_TEST(test_full_list_keeps_first_by_name);
     return UNITY_END();
 }

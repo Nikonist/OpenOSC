@@ -27,8 +27,8 @@ Copy themes into `openosc/UI` over USB (Settings → Files & USB → Recovery / 
   full name, so the numbers set the order.
 * Or a `.json` file of its own, for example `openosc/UI/Nord.json`, shown as "Nord".
 
-Only `theme.json` files are needed: preview images are not used by the device. Up to 40 themes are
-listed. A file that is not a valid theme is marked **Not a theme** and is not applied.
+Only `theme.json` files are needed: preview images are not used by the device. Up to 100 themes are
+listed, the first ones by name; with more, a notice says how many are shown ("Showing 100 of 120 themes"). A file that is not a valid theme is marked **Not a theme** and is not applied.
 
 `openosc/UI/theme.json` remains the theme in force. Without any theme folder nothing changes, and
 **Reload theme JSON** still reads a `theme.json` edited on a computer.

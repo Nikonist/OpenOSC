@@ -11,7 +11,7 @@ namespace openosc {
 // colours (hash) say which one is in force, and a file that is not a theme is marked so.
 class ThemeCatalog {
 public:
-    static constexpr unsigned Capacity = 40, NameBytes = 40;
+    static constexpr unsigned Capacity = 100, NameBytes = 40;
     struct Entry {
         char name[NameBytes]{}; // The folder's or the file's name in /openosc/UI.
         bool folder = false, valid = false;
@@ -29,7 +29,13 @@ public:
     void remove(unsigned i); // From the list alone.
     unsigned count() const { return count_; }
     bool truncated() const { return truncated_; } // More themes than Capacity: the first ones by name.
-    const Entry &entry(unsigned i) const { return entries_[i < count_ ? i : 0]; }
+    unsigned found() const { return found_; }     // The themes in /openosc/UI, listed or not.
+    const Entry &entry(unsigned i) const { static const Entry none; return i < count_ ? entries_[i] : none; }
+    // The entries' room (Capacity of them, StorageBytes): lent while the browser is open, the GUI heap's
+    // (about 4.8 KiB, not kept in RAM for the rest of the time); nullptr: none, an empty list.
+    static constexpr size_t StorageBytes = sizeof(Entry) * Capacity;
+    void storage(Entry *entries) { entries_ = entries; clear(); }
+    bool hasStorage() const { return entries_ != nullptr; }
     // The entry whose colours are `colors` (count(): none).
     unsigned find(const ThemeColors &colors) const;
     // The theme file of an entry: "/openosc/UI/<folder>/theme.json" or "/openosc/UI/<file>".
@@ -50,12 +56,12 @@ public:
     static uint32_t hash(const ThemeColors &colors);
     // An entry in its place by name (refresh, host tests); the last by name drops off a full list.
     void add(const Entry &entry);
-    void clear() { count_ = 0; checked_ = 0; truncated_ = false; }
+    void clear() { count_ = 0; checked_ = 0; found_ = 0; truncated_ = false; }
 
 private:
     static bool parse(const char *path, ThemeColors &colors);
-    Entry entries_[Capacity];
-    unsigned count_ = 0, checked_ = 0;
+    Entry *entries_ = nullptr;
+    unsigned count_ = 0, checked_ = 0, found_ = 0;
     bool truncated_ = false;
 };
 ThemeCatalog &themeCatalog(); // The one list (off the stack: Settings' key chain is the deepest).

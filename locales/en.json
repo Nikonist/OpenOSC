@@ -2524,6 +2524,14 @@
         "msg_cannot_delete_theme": {
             "full": "Cannot delete the theme",
             "note": "Notice: the theme could not be deleted from /openosc/UI"
+        },
+        "msg_themes_truncated": {
+            "full": "Showing {shown} of {total} themes",
+            "note": "Theme list notice: /openosc/UI holds more themes than the list can show; the first {shown} by name are listed",
+            "args": [
+                "shown",
+                "total"
+            ]
         }
     }
 }

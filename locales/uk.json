@@ -2139,6 +2139,7 @@
         "themes_loading": "Завантаження тем",
         "theme_delete_title": "Видалити тему",
         "msg_theme_deleted": "Тему видалено",
-        "msg_cannot_delete_theme": "Тему не видалено"
+        "msg_cannot_delete_theme": "Тему не видалено",
+        "msg_themes_truncated": "Показано тем: {shown} з {total}"
     }
 }

@@ -41,6 +41,7 @@ unsigned ThemeCatalog::find(const ThemeColors &colors) const {
 // without a theme.json is no theme at all (an icon folder); the themes are read afterwards (checkNext).
 [[gnu::noinline]] bool ThemeCatalog::list() {
     clear();
+    if (!entries_) return false;
     DIR directory{};
     FRESULT result = f_opendir(&directory, storage::Layout::Ui);
     if (result == FR_NO_PATH || result == FR_NO_FILE) return true;
@@ -66,7 +67,7 @@ unsigned ThemeCatalog::find(const ThemeColors &colors) const {
         entries_[kept] = e;
         if (!path(kept, file, sizeof file)) continue;
         FILINFO found{};
-        if (e.folder && f_stat(file, &found) != FR_OK) continue;
+        if (e.folder && f_stat(file, &found) != FR_OK) { --found_; continue; } // An icon folder: no theme.
         ++kept;
     }
     count_ = kept;

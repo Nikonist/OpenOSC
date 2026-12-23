@@ -573,6 +573,7 @@ private:
     unsigned activeThemeRow() const;
     // Opening reads the themes one per main loop pass under a gauge (serviceThemes), then lists them.
     bool themesLoading_ = false;
+    ThemeCatalog::Entry *themeStorage_ = nullptr; // The list's entries (lv_malloc) while the browser is open.
     void serviceThemes(uint32_t now);
     void showThemesLoading();
     void listThemes(uint32_t now);

@@ -4,6 +4,7 @@
 #include "openosc/ui/editors/theme_list.hpp"
 #include "openosc/i18n/text.hpp"
 #include <climits>
+#include <new>
 #include <cstring>
 
 namespace openosc {
@@ -24,6 +25,12 @@ void ApplicationController::showThemes() {
 // The names first, then one theme read per main loop pass under a gauge (serviceThemes), then the list.
 void ApplicationController::openThemes(uint32_t now) {
     auto &catalog = themeCatalog();
+    if (!themeStorage_) { // The list's room, from the GUI heap while the browser is open.
+        void *memory = lv_malloc(ThemeCatalog::StorageBytes);
+        if (!memory) { view_.notify(Tooltip::Critical, tr(TextId::MsgNotEnoughMemoryForTheSessionList), now); return; }
+        themeStorage_ = new (memory) ThemeCatalog::Entry[ThemeCatalog::Capacity];
+        catalog.storage(themeStorage_);
+    }
     state_.settingsOpen = false;
     themeSession_ = {ThemeColors::of(themes_.theme()), prefs_.theme};
     const bool listed = catalog.list();
@@ -39,7 +46,16 @@ void ApplicationController::showThemesLoading() {
 }
 // About 40 ms of reading per pass, so that the gauge moves and the keys answer.
 void ApplicationController::serviceThemes(uint32_t now) {
-    if (!themesLoading_) return;
+    if (!themesLoading_) {
+        // The browser closed (its delete confirmation keeps it): the list's room goes back to the GUI heap.
+        auto &catalog = themeCatalog();
+        if (themeStorage_ && panel_ != Panel::Themes && !(panel_ == Panel::Confirmation && confirmationThemes_)) {
+            catalog.storage(nullptr);
+            lv_free(themeStorage_);
+            themeStorage_ = nullptr;
+        }
+        return;
+    }
     if (panel_ != Panel::Themes) { themesLoading_ = false; return; } // Left (MODE): nothing shown, nothing kept.
     auto &catalog = themeCatalog();
     const uint32_t start = HAL_GetTick();
@@ -48,11 +64,17 @@ void ApplicationController::serviceThemes(uint32_t now) {
     if (more || catalog.checked() < catalog.count()) { showThemesLoading(); return; }
     listThemes(now);
 }
-void ApplicationController::listThemes(uint32_t) {
+void ApplicationController::listThemes(uint32_t now) {
     themesLoading_ = false;
+    const auto &catalog = themeCatalog();
     const unsigned active = activeThemeRow();
-    const ui::ThemeList list(themeCatalog(), active);
+    const ui::ThemeList list(catalog, active);
     openPanel(Panel::Themes, list, active < list.count() ? active : ui::ThemeList::Builtin);
+    if (catalog.truncated()) { // More than ThemeCatalog::Capacity: the first ones by name are listed.
+        char text[96];
+        i18n::format<TextId::MsgThemesTruncated>(text, sizeof text, i18n::Integer(long(catalog.count())), i18n::Integer(long(catalog.found())));
+        view_.notify(Tooltip::Unavailable, text, now);
+    }
 }
 void ApplicationController::previewTheme(unsigned row, uint32_t now) {
     const auto &catalog = themeCatalog();

@@ -2007,6 +2007,7 @@
         "themes_loading": "Designs werden geladen",
         "theme_delete_title": "Design löschen",
         "msg_theme_deleted": "Design gelöscht",
-        "msg_cannot_delete_theme": "Design nicht löschbar"
+        "msg_cannot_delete_theme": "Design nicht löschbar",
+        "msg_themes_truncated": "{shown} von {total} Designs angezeigt"
     }
 }

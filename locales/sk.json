@@ -2092,6 +2092,7 @@
         "themes_loading": "Načítavanie tém",
         "theme_delete_title": "Odstrániť tému",
         "msg_theme_deleted": "Téma odstránená",
-        "msg_cannot_delete_theme": "Tému nemožno odstrániť"
+        "msg_cannot_delete_theme": "Tému nemožno odstrániť",
+        "msg_themes_truncated": "Zobrazených {shown} z {total} tém"
     }
 }

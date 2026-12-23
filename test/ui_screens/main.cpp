@@ -1355,6 +1355,8 @@ int main(int argc, char **argv) {
         // theme), a theme file of its own, then Save colors as new theme and Reload theme JSON.
         {
             static ThemeCatalog themes; // Off the stack.
+            static ThemeCatalog::Entry themeRoom[ThemeCatalog::Capacity];
+            themes.storage(themeRoom);
             themes.clear();
             const auto add = [&](const char *name, bool folder, bool valid) {
                 ThemeCatalog::Entry entry;

@@ -1899,6 +1899,7 @@
         "themes_loading": "Caricamento temi",
         "theme_delete_title": "Elimina tema",
         "msg_theme_deleted": "Tema eliminato",
-        "msg_cannot_delete_theme": "Impossibile eliminare il tema"
+        "msg_cannot_delete_theme": "Impossibile eliminare il tema",
+        "msg_themes_truncated": "Mostrati {shown} temi su {total}"
     }
 }
