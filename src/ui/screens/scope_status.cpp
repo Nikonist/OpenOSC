@@ -7,8 +7,10 @@ void ScopeScreen::status(DataStatus health, bool held) {
     newFrame_ = false;
     const auto &model = host_.waveform().model();
     const auto &m = model.metadata();
-    const bool calibrated = model.hasFrame() && (!m.channels[0].enabled || m.channels[0].calibrated) &&
-                            (!m.channels[1].enabled || m.channels[1].calibrated);
+    // RAW: a frame of an uncalibrated channel. No frame says nothing either way: a view rebuilt under a menu
+    // (Settings > Theme shows each theme at once) has none until the Scope is back, and is no RAW.
+    const bool calibrated = !model.hasFrame() || ((!m.channels[0].enabled || m.channels[0].calibrated) &&
+                                                  (!m.channels[1].enabled || m.channels[1].calibrated));
     // The run states are the instrument's annunciators (as on the RUN/STOP key), the same in every
     // language; the other states and the errors are localized. Their colour follows the state.
     StatusTone tone = held ? StatusTone::Alert : StatusTone::Good;
