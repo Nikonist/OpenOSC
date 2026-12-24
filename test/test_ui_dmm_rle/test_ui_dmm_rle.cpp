@@ -8,6 +8,10 @@
 namespace {
 struct Face { const char *name; const lv_font_t *font; uint64_t expected; };
 const Face faces[] = {
+    {"ui_24", &openosc_ui_24, UINT64_C(0x0c6f892b8efb995b)},
+    {"mono_24", &openosc_mono_24, UINT64_C(0xdacee688989f1c03)},
+    {"numeric_32", &openosc_numeric_32, UINT64_C(0xfb28c4be137ff80c)},
+    {"numeric_40", &openosc_numeric_40, UINT64_C(0x126c87b32bdaf8a6)},
     {"ibm_52", &openosc_ibm_52, UINT64_C(0x78497a617b1ef0d3)},
     {"ibm_64", &openosc_ibm_64, UINT64_C(0x8fb9212c352698d2)},
     {"ibm_72", &openosc_ibm_72, UINT64_C(0xbf78ebc8d417b5cb)},

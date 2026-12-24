@@ -1,7 +1,7 @@
 /*******************************************************************************
  * Size: 80 px
  * Bpp: 4
- * Opts: --size 80 --bpp 4 --format lvgl --no-compress --no-kerning --lv-include lvgl.h --font src/NotoSansMono-Regular.ttf --symbols 0123456789.,+-−OL  --lv-font-name openosc_mono_80 -o out/mono_80.c
+ * Opts: --size 80 --bpp 4 --format lvgl --no-kerning --lv-include lvgl.h --font src/NotoSansMono-Regular.ttf --symbols 0123456789.,+-−OL  --lv-font-name openosc_mono_80 -o out/mono_80.c
  ******************************************************************************/
 
 #ifdef LV_LVGL_H_INCLUDE_SIMPLE
