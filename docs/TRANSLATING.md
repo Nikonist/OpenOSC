@@ -169,7 +169,9 @@ outcome. Buffers that had to shorten a formatted text are counted too.
 
 Each face keeps the line height and baseline of its ASCII set, so English layouts do not move. All
 fonts are 4 bits per pixel. `cjk_24`, `hangul_24` and `arabic_24` are RLE-compressed (`LV_USE_FONT_COMPRESSED`). The 12 and 14 px
-subsets stay uncompressed because every menu draws them. The font licenses (SIL Open Font License 1.1)
+subsets stay uncompressed because every menu draws them. The large IBM, Noto and seven-segment DMM
+reading bitmaps also use LVGL RLE; `scripts/compress_dmm_fonts.py --source-ref <uncompressed-revision>
+--write` repacks their checked-in pixels without changing them. The font licenses (SIL Open Font License 1.1)
 are next to the fonts in `src/ui/fonts/`.
 
 The firmware build splits the localized faces (`ui_*`, `mono_*`, `cjk_*`, `hangul_*` and `arabic_*`) with

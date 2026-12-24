@@ -228,7 +228,8 @@ def generate(m, everything):
                     continue
                 selection = ["--symbols", instance["symbols"]] if "symbols" in instance else \
                     ["-r", settings["default_range"], "--symbols", settings["default_symbols"]]
-                run([*conv, "--size", instance["size"], *options, "--font", instance_path(source, instance).relative_to(ROOT),
+                packed = [o for o in options if o != "--no-compress"] if instance.get("compress") else options
+                run([*conv, "--size", instance["size"], *packed, "--font", instance_path(source, instance).relative_to(ROOT),
                      *selection, "--lv-font-name", f"openosc_{name}", "-o", (OUTPUT / f"{name}.c").relative_to(ROOT)])
         for size in m["icons"]["firmware"]["sizes"]:
             ranges = ",".join(hex(m["icons"]["selected"][g]) for g in m["icons"]["firmware"]["glyphs"])

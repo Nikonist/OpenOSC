@@ -36,6 +36,7 @@
         },
         {
           "name": "ibm_52",
+          "compress": true,
           "size": 52,
           "wght": 500,
           "wdth": 100,
@@ -43,6 +44,7 @@
         },
         {
           "name": "ibm_64",
+          "compress": true,
           "size": 64,
           "wght": 500,
           "wdth": 100,
@@ -98,6 +100,7 @@
         },
         {
           "name": "numeric_56",
+          "compress": true,
           "size": 56,
           "wght": 400,
           "wdth": 100,
@@ -106,6 +109,7 @@
         },
         {
           "name": "mono_64",
+          "compress": true,
           "size": 64,
           "wght": 400,
           "wdth": 100,
@@ -288,6 +292,6 @@
         "note": "The menus' down arrow as drawn since the first release (hand-made, not from a source font)."
       }
     },
-    "compression_note": "4 bpp everywhere (small ideographs stay legible). RLE only for cjk_24, hangul_24 and arabic_24: -35 % flash for text that themes rarely draw at 24 px; 12 and 14 px (every menu) stay uncompressed for speed (-12/-16 % only)."
+    "compression_note": "4 bpp everywhere (small ideographs stay legible). Among localized fonts, RLE for cjk_24, hangul_24 and arabic_24: -35 % flash for text that themes rarely draw at 24 px; 12 and 14 px (every menu) stay uncompressed for speed (-12/-16 % only)."
   }
 }
