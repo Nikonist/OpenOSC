@@ -109,9 +109,13 @@ MaskTest::Result MaskTest::check(const Trace &trace, int offset, unsigned width)
             if (r.first == None) r.first = int16_t(x);
             ++r.outside;
             marks_[x >> 3] |= uint8_t(1u << (x & 7));
+        } else {
+            const int room = std::min(low + offset - low_[x], high_[x] - (high + offset));
+            if (r.margin == None || room < r.margin) r.margin = int16_t(room);
         }
     }
     r.pass = !r.outside;
+    if (r.outside) r.margin = 0;
     return r;
 }
 

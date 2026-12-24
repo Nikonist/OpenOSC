@@ -7,6 +7,9 @@ struct Report {
     uint32_t files = 0, directories = 0, erasedEntries = 0, directorySizes = 0;
     uint32_t lostClusters = 0, freeClusters = 0, badClusters = 0;
     uint32_t chainErrors = 0, invalidEntries = 0, mirrorErrors = 0;
+    // Files whose valid, unshared chain goes on past their size: power was lost after the FAT took a new
+    // cluster and before the directory entry took the new size. repair() ends the chain at that size.
+    uint32_t longChains = 0;
     // Mismatching FAT sector pairs with an erased tail on exactly one side.
     uint32_t erasedFatSectors = 0;
     uint32_t fingerprint = 0;
@@ -16,8 +19,8 @@ struct Report {
     // still blocks every other repair until that restore is done.
     bool mirrorRestorable = false;
     bool blocked() const { return chainErrors || invalidEntries || mirrorErrors; }
-    bool needsExplicitRepair() const { return blocked() || erasedEntries || directorySizes || lostClusters || info; }
-    uint32_t fixes() const { return erasedEntries + directorySizes + lostClusters + dirty + label + info; }
+    bool needsExplicitRepair() const { return blocked() || erasedEntries || directorySizes || lostClusters || longChains || info; }
+    uint32_t fixes() const { return erasedEntries + directorySizes + lostClusters + longChains + dirty + label + info; }
 };
 class Observer {
 public:
@@ -65,6 +68,7 @@ private:
     bool directory(uint32_t cluster, bool root, unsigned depth, bool repair);
     bool directorySector(uint32_t sector, unsigned entries, bool root, unsigned depth, bool repair, bool& ended);
     bool claim(uint32_t cluster, uint32_t& count);
+    bool endChain(uint32_t cluster, uint32_t keep);
     bool repairAllocation();
     bool repairMetadata();
     bool fail(const char* message);

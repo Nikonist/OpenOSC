@@ -26,6 +26,19 @@ struct ScopeQcSettings {
     // [saveGap] apart, or (saveWorst) one file a check, replaced by a capture further outside the band.
     static constexpr uint16_t SaveMost[] = {1, 5, 10, 25, 50, 0}, SaveGapSeconds[] = {0, 10, 60, 300};
     static constexpr unsigned SaveMostCount = 6, SaveGapCount = 4;
+    // Check every: each new capture (0), or the first new capture after each tick of that many seconds.
+    static constexpr uint16_t EverySeconds[] = {0, 1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600};
+    static constexpr unsigned EveryCount = 12;
+    // No signal: no new capture for the interval plus two screens plus 2 s (the trigger never came):
+    // not looked for, counted, or counted as a FAIL too.
+    enum class NoSignal : uint8_t { Off, Count, Fail };
+    static constexpr unsigned NoSignalCount = 3;
+    // End after: never, a time, or a number of checks (the check then ends as REL would end it). With Check
+    // every N s a time shorter than two intervals is not offered (stopAllowed), and Time between saves only
+    // offers gaps longer than the interval (gapAllowed): the checks are already that far apart.
+    static constexpr uint32_t StopSeconds[] = {0, 600, 3600, 14400, 28800, 86400, 0, 0, 0};
+    static constexpr uint16_t StopChecks[] = {0, 0, 0, 0, 0, 0, 100, 1000, 10000};
+    static constexpr unsigned StopCount = 9;
     uint8_t channel = 0;
     Source source = Source::Capture;
     Tolerance tolerance = Tolerance::Divisions;
@@ -35,11 +48,27 @@ struct ScopeQcSettings {
     uint8_t saveMost = 1, saveGap = 1; // 5 files, 10 s apart.
     bool saveWorst = false;
     bool stop = false, log = false, highlight = true;
+    uint8_t every = 0, stopAfter = 0;    // Indices into EverySeconds and StopSeconds / StopChecks.
+    NoSignal noSignal = NoSignal::Off;
+    bool logPasses = true;               // Check every N s with Log to CSV: PASS rows too, with their margin.
+    uint32_t everySeconds() const { return EverySeconds[every % EveryCount]; }
+    uint32_t everyMs() const { return everySeconds() * 1000; }
+    bool stopAllowed(unsigned k) const {
+        return k < StopCount && (!k || StopChecks[k] || !every || StopSeconds[k] >= 2 * everySeconds());
+    }
+    bool gapAllowed(unsigned k) const { return k < SaveGapCount && (!SaveGapSeconds[k] || SaveGapSeconds[k] > everySeconds()); }
+    // A choice the interval made pointless goes back to Off (a new interval, a settings file).
+    void normalize() {
+        if (!stopAllowed(stopAfter)) stopAfter = 0;
+        if (!gapAllowed(saveGap)) saveGap = 0;
+    }
+    uint32_t stopSeconds() const { return stopAllowed(stopAfter) ? StopSeconds[stopAfter] : 0; }
+    uint32_t stopChecks() const { return stopAllowed(stopAfter) ? StopChecks[stopAfter] : 0; }
     bool valid() const {
         return channel < 2 && unsigned(source) < SourceCount && unsigned(tolerance) < ToleranceCount && divisionV < Choices &&
                divisionH < Choices && percentV < Choices && percentH < Choices && millivolts >= MinimumMillivolts &&
                millivolts <= MaximumMillivolts && nanoseconds <= MaximumNanoseconds && unsigned(save) < SaveCount && saveMost < SaveMostCount &&
-               saveGap < SaveGapCount;
+               saveGap < SaveGapCount && every < EveryCount && stopAfter < StopCount && unsigned(noSignal) < NoSignalCount;
     }
     // The next step from `value` (direction > 0 up); values off the sequence go to the next one. 1-2-5,
     // or with `all` (Settings > V/div steps: All, as the V/div keys) also 2.5 and 4 of each decade where
@@ -63,6 +92,7 @@ public:
         bool checked = false, pass = true;
         uint16_t outside = 0;  // Columns outside the band.
         int16_t first = None;  // The first of them.
+        int16_t margin = None; // Rows from the trace to the band's nearest edge where it came closest (0: outside).
     };
     // The band around `reference` (its rows plus `offset`), `rows` up and down and `columns` left and
     // right; false (no band) when the reference has no column.

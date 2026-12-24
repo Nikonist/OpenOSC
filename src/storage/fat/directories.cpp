@@ -49,12 +49,18 @@ bool Checker::directorySector(uint32_t sector, unsigned entries, bool root, unsi
             if (changed && !volume_.write(sector, buffer_)) return false;
             changed = false;
             if (!directory(cluster, false, depth + 1, repair) || !volume_.read(sector, buffer_)) return false;
-        } else if (!repair) {
+        } else {
+            const uint32_t expected = (uint64_t(size) + g.clusterBytes() - 1) / g.clusterBytes();
+            if (repair) {
+                if (report_.longChains && expected && !endChain(cluster, expected)) return false;
+                continue;
+            }
             ++report_.files;
             uint32_t count;
+            const uint32_t errors = report_.chainErrors;
             if (!claim(cluster, count)) return false;
-            const uint32_t expected = (uint64_t(size) + g.clusterBytes() - 1) / g.clusterBytes();
-            if (count != expected) ++report_.chainErrors;
+            if (expected && count > expected && report_.chainErrors == errors) ++report_.longChains;
+            else if (count != expected) ++report_.chainErrors;
         }
     }
     return !changed || volume_.write(sector, buffer_);

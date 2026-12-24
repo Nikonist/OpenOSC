@@ -28,7 +28,7 @@ namespace openosc {
 namespace {
 bool timeView(plot::Mode mode) { return mode == plot::Mode::Time || mode == plot::Mode::SpectrumOverlay; }
 constexpr const char *SettingsPath = "/openosc/SETTINGS/scope_qc.json";
-constexpr size_t SettingsCapacity = JSON_OBJECT_SIZE(20) + 256;
+constexpr size_t SettingsCapacity = JSON_OBJECT_SIZE(24) + 320;
 constexpr uint32_t LogFlushMs = 2000;
 bool endsWith(const char *name, const char *tail) {
     const size_t a = std::strlen(name), b = std::strlen(tail);
@@ -40,7 +40,12 @@ struct ApplicationController::ScopeQcWorkspace {
     plot::MaskTest mask;
     ui::ScopeQcProperties list;
     plot::MaskGeometry built; // The view the band was built for: another one builds it again.
-    char label[64] = "";
+    char label[96] = "";
+    // Check every N s: the next tick (the first new capture from it is checked), the last new capture
+    // (No signal: none for too long), no-signal events, the tolerance's rows (the margin's 100 %).
+    uint32_t nextAt = 0, freshAt = 0, noSignals = 0;
+    int tolerance = 0;
+    unsigned shownWait = ~0u; // The seconds to the next check on the tag.
     // The CSV log (Log to CSV): rows gathered here, appended every LogFlushMs and when the check stops.
     char logName[24] = "", log[768];
     uint16_t logUsed = 0;
@@ -95,7 +100,7 @@ bool ApplicationController::ensureScopeQc(uint32_t now) {
     return true;
 }
 ui::ScopeQcProperties ApplicationController::scopeQcList() const {
-    return ui::ScopeQcProperties(scopeQc_, sqcActive_, sqcFile_).counts(sqcPasses_, sqcFails_, sqcSaved_)
+    return ui::ScopeQcProperties(scopeQc_, sqcActive_, sqcFile_).counts(sqcPasses_, sqcFails_, sqcSaved_, sqc_ ? sqc_->noSignals : 0)
         .allSteps(prefs_.scope.keys.allScaleSteps);
 }
 // The settings and the chosen file, kept in /openosc/SETTINGS/scope_qc.json a moment after the last change
@@ -120,7 +125,9 @@ bool ApplicationController::loadScopeQc() {
     s.save = plot::ScopeQcSettings::Save(o["save"] | uint8_t(0));
     s.saveMost = o["save_most"] | uint8_t(1); s.saveGap = o["save_gap"] | uint8_t(1); s.saveWorst = o["save_worst"] | false;
     s.stop = o["stop"] | false; s.log = o["log"] | false; s.highlight = o["highlight"] | true;
-    if (s.valid()) scopeQc_ = s;
+    s.every = o["every"] | uint8_t(0); s.stopAfter = o["stop_after"] | uint8_t(0);
+    s.noSignal = plot::ScopeQcSettings::NoSignal(o["no_signal"] | uint8_t(0)); s.logPasses = o["log_passes"] | true;
+    if (s.valid()) { s.normalize(); scopeQc_ = s; }
     const char *file = o["file"] | "";
     if (std::strlen(file) < sizeof sqcFile_ && !std::strchr(file, '/')) std::snprintf(sqcFile_, sizeof sqcFile_, "%s", file);
     return true;
@@ -137,6 +144,7 @@ bool ApplicationController::storeScopeQc() {
     o["millivolts"] = s.millivolts; o["nanoseconds"] = s.nanoseconds; o["save"] = unsigned(s.save);
     o["save_most"] = s.saveMost; o["save_gap"] = s.saveGap; o["save_worst"] = s.saveWorst;
     o["stop"] = s.stop; o["log"] = s.log; o["highlight"] = s.highlight;
+    o["every"] = s.every; o["stop_after"] = s.stopAfter; o["no_signal"] = unsigned(s.noSignal); o["log_passes"] = s.logPasses;
     o["file"] = sqcFile_;
     if (document->overflowed()) return false;
     const size_t bytes = serializeJson(*document, text.data(), text.capacity());
@@ -219,7 +227,7 @@ bool ApplicationController::startScopeQc(uint32_t now) {
     sqcPasses_ = sqcFails_ = sqcSaved_ = 0;
     sqcLastFail_ = false;
     sqc_->saves = sqc_->worstOutside = 0; sqc_->savedAt = 0; sqc_->worst[0] = 0;
-    sqc_->startedAt = now;
+    sqc_->startedAt = sqc_->nextAt = sqc_->freshAt = now; sqc_->noSignals = 0; sqc_->shownWait = ~0u;
     if (!buildScopeQcMask(now)) { sqcActive_ = false; return false; }
     sqcActive_ = true;
     scopeQcLabel();
@@ -243,6 +251,7 @@ bool ApplicationController::buildScopeQcMask(uint32_t now, bool quiet) {
         return false;
     }
     sqc_->built = g;
+    sqc_->tolerance = rows;
     view_.waveform().maskOverlay({&sqc_->mask, sqc_->label, sqcLastFail_, scopeQc_.highlight});
     if (scopeQc_.log) scopeQcLogBand(now);
     return true;
@@ -288,8 +297,9 @@ void ApplicationController::stopScopeQc(uint32_t now) {
     // The log's end line (also of a check without a FAIL, so a clean run leaves its record too).
     if (sqc_ && sqcActive_ && (sqc_->logOpen || (scopeQc_.log && sqcPasses_ + sqcFails_))) {
         char summary[128];
-        std::snprintf(summary, sizeof summary, "# end=%lu,captures=%lu,passes=%lu,fails=%lu,saved=%lu\r\n", (unsigned long)now,
-                      (unsigned long)(sqcPasses_ + sqcFails_), (unsigned long)sqcPasses_, (unsigned long)sqcFails_, (unsigned long)sqcSaved_);
+        std::snprintf(summary, sizeof summary, "# end=%lu,captures=%lu,passes=%lu,fails=%lu,saved=%lu,no_signal=%lu\r\n", (unsigned long)now,
+                      (unsigned long)(sqcPasses_ + sqcFails_), (unsigned long)sqcPasses_, (unsigned long)sqcFails_, (unsigned long)sqcSaved_,
+                      (unsigned long)(sqc_->noSignals));
         scopeQcLog(summary, true, now);
     }
     if (sqc_ && sqc_->logOpen) {
@@ -308,8 +318,13 @@ void ApplicationController::stopScopeQc(uint32_t now) {
 // "PASS 12  FAIL 3" on the plot.
 void ApplicationController::scopeQcLabel() {
     if (!sqc_) return;
-    std::snprintf(sqc_->label, sizeof sqc_->label, "%s %lu  %s %lu", tr(TextId::QcPass), (unsigned long)sqcPasses_, tr(TextId::QcFail),
-                  (unsigned long)sqcFails_);
+    auto &w = *sqc_;
+    int n = std::snprintf(w.label, sizeof w.label, "%s %lu  %s %lu", tr(TextId::QcPass), (unsigned long)sqcPasses_, tr(TextId::QcFail),
+                          (unsigned long)sqcFails_);
+    if (w.noSignals && n > 0 && size_t(n) < sizeof w.label)
+        n += std::snprintf(w.label + n, sizeof w.label - n, "  %s %lu", tr(TextId::ScopeQcNoSignal), (unsigned long)w.noSignals);
+    if (scopeQc_.every && sqcActive_ && w.shownWait != ~0u && n > 0 && size_t(n) < sizeof w.label)
+        std::snprintf(w.label + n, sizeof w.label - n, "  \xC2\xB7 %us", w.shownWait); // "· 7s": to the next check.
     if (sqcActive_ && sqc_->mask.built()) view_.waveform().maskOverlay({&sqc_->mask, sqc_->label, sqcLastFail_, scopeQc_.highlight});
 }
 
@@ -318,6 +333,12 @@ void ApplicationController::scopeQcFrame(uint32_t now) {
     if (!sqcActive_ || !sqc_ || sqc_->load) return;
     const auto &model = view_.waveform().model();
     if (!timeView(model.options().mode) || !model.hasFrame()) return;
+    sqc_->freshAt = now; // A new capture: there is a signal.
+    if (const uint32_t every = scopeQc_.everyMs()) { // Check every N s: only the first new capture from each tick.
+        if (int32_t(now - sqc_->nextAt) < 0) return;
+        sqc_->nextAt += every;
+        if (int32_t(now - sqc_->nextAt) >= 0) sqc_->nextAt = now + every; // Late (a slow capture): from now.
+    }
     const auto g = scopeQcGeometry();
     const auto &b = sqc_->built;
     if (!sqc_->mask.built() || g.width != b.width || g.height != b.height || g.divisions != b.divisions ||
@@ -327,15 +348,25 @@ void ApplicationController::scopeQcFrame(uint32_t now) {
     const auto r = sqc_->mask.check(model.storage().traces[c], model.positionOffset(c), g.width);
     if (!r.checked) return;
     sqcLastFail_ = !r.pass;
-    if (r.pass) ++sqcPasses_;
-    else {
+    // How close the capture came to the band's edge, in % of the up/down tolerance (100: as far as it).
+    const unsigned margin = r.margin == plot::MaskTest::None || sqc_->tolerance <= 0 ? 100u
+                          : unsigned(std::min<int>(100, std::max<int>(0, r.margin * 100 / sqc_->tolerance)));
+    if (r.pass) {
+        ++sqcPasses_;
+        if (scopeQc_.log && scopeQc_.every && scopeQc_.logPasses) { // The periodic check's timeline: PASS rows too.
+            char row[96];
+            std::snprintf(row, sizeof row, "%lu,%lu,PASS,0,,%lu,%u\r\n", (unsigned long)now, (unsigned long)(sqcPasses_ + sqcFails_),
+                          (unsigned long)model.metadata().sequence, margin);
+            scopeQcLog(row, false, now);
+        }
+    } else {
         ++sqcFails_;
         if (scopeQc_.log) {
             char row[128];
             const double seconds = g.secondsPerColumn > 0 && r.first != plot::MaskTest::None ? (r.first - g.triggerX) * g.secondsPerColumn : 0;
             char at[32] = "";
             if (g.secondsPerColumn > 0) plot::Format::quantity(seconds, "s", at, sizeof at, 4);
-            std::snprintf(row, sizeof row, "%lu,%lu,FAIL,%u,%s,%lu\r\n", (unsigned long)now, (unsigned long)(sqcPasses_ + sqcFails_),
+            std::snprintf(row, sizeof row, "%lu,%lu,FAIL,%u,%s,%lu,0\r\n", (unsigned long)now, (unsigned long)(sqcPasses_ + sqcFails_),
                           unsigned(r.outside), at, (unsigned long)model.metadata().sequence);
             scopeQcLog(row, false, now);
         }
@@ -350,7 +381,7 @@ void ApplicationController::scopeQcFrame(uint32_t now) {
         auto &w = *sqc_;
         const auto &s = scopeQc_;
         const unsigned most = plot::ScopeQcSettings::SaveMost[s.saveMost % plot::ScopeQcSettings::SaveMostCount];
-        const uint32_t gapMs = uint32_t(plot::ScopeQcSettings::SaveGapSeconds[s.saveGap % plot::ScopeQcSettings::SaveGapCount]) * 1000;
+        const uint32_t gapMs = s.gapAllowed(s.saveGap) ? uint32_t(plot::ScopeQcSettings::SaveGapSeconds[s.saveGap]) * 1000 : 0;
         const bool wanted = s.save != Save::Off && w.pending == ScopeQcWorkspace::Pending::None &&
             (s.saveWorst ? r.outside > w.worstOutside : (!most || w.saves < most) && (!w.saves || uint32_t(now - w.savedAt) >= gapMs));
         if (wanted && s.save == Save::Screenshot) {
@@ -408,13 +439,16 @@ void ApplicationController::scopeQcLog(const char *row, bool flush, uint32_t now
                             plot::Format::quantity(q.millivolts / 1000.0, "V", upDown, sizeof upDown, 4);
                             plot::Format::quantity(q.nanoseconds * 1e-9, "s", leftRight, sizeof leftRight, 4);
                         }
-                        char head[320];
+                        static constexpr const char *NoSignals[] = {"off", "count", "fail"};
+                        char head[400];
                         const int bytes = std::snprintf(head, sizeof head,
-                            "# OpenOSC scope QC check,channel=CH%u,start_ms=%lu,reference=%s%s%s,tolerance=%s,up_down=%s,left_right=%s\r\n"
-                            "time_ms,capture,verdict,columns_outside,first_outside,sequence\r\n",
+                            "# OpenOSC scope QC check,channel=CH%u,start_ms=%lu,reference=%s%s%s,tolerance=%s,up_down=%s,left_right=%s,"
+                            "every_s=%u,no_signal=%s,end_after_s=%lu,end_after_checks=%u\r\n"
+                            "time_ms,capture,verdict,columns_outside,first_outside,sequence,margin_pct\r\n",
                             unsigned(q.channel + 1), (unsigned long)w.startedAt, References[unsigned(q.source) % 3],
                             q.source == Q::Source::File ? ",file=" : "", q.source == Q::Source::File ? sqcFile_ : "",
-                            Tolerances[unsigned(q.tolerance) % 3], upDown, leftRight);
+                            Tolerances[unsigned(q.tolerance) % 3], upDown, leftRight, unsigned(Q::EverySeconds[q.every % Q::EveryCount]),
+                            NoSignals[unsigned(q.noSignal) % 3], (unsigned long)q.stopSeconds(), unsigned(q.stopChecks()));
                         UINT written = 0;
                         w.logOpen = bytes > 0 && f_write(file, head, UINT(bytes), &written) == FR_OK && written == UINT(bytes);
                         f_close(file);
@@ -534,7 +568,7 @@ void ApplicationController::serviceScopeQcFile(uint32_t now) {
         return;
     }
     sqc_->saves = sqc_->worstOutside = 0; sqc_->savedAt = 0; sqc_->worst[0] = 0;
-    sqc_->startedAt = now;
+    sqc_->startedAt = sqc_->nextAt = sqc_->freshAt = now; sqc_->noSignals = 0; sqc_->shownWait = ~0u;
     sqcPasses_ = sqcFails_ = sqcSaved_ = 0;
     sqcLastFail_ = false;
     if (!buildScopeQcMask(now)) { sqcActive_ = false; return; }
@@ -544,6 +578,47 @@ void ApplicationController::serviceScopeQcFile(uint32_t now) {
 
 // Each pass: a file being read; the log's buffer out in time; the workspace freed once unused; off
 // outside the Scope's time view.
+// Check every N s: the seconds to the next check on the tag. No signal: no new capture for the interval,
+// two screens and 2 s more (while not held). Stop after: the time or the checks reached, the check ends.
+void ApplicationController::serviceScopeQcTiming(uint32_t now) {
+    auto &w = *sqc_;
+    const auto &q = scopeQc_;
+    using Q = plot::ScopeQcSettings;
+    if (const uint32_t every = q.everyMs()) {
+        const int32_t left = int32_t(w.nextAt - now);
+        const unsigned wait = left > 0 ? unsigned((left + 999) / 1000) : 0;
+        if (wait != w.shownWait) { w.shownWait = wait; scopeQcLabel(); }
+        (void)every;
+    }
+    if (q.noSignal != Q::NoSignal::Off && !data_.scopeHeld()) {
+        const double screen = w.built.secondsPerColumn * w.built.width;
+        const uint32_t timeout = q.everyMs() + uint32_t(std::min(2.0 * screen, 600.0) * 1000) + 2000;
+        if (uint32_t(now - w.freshAt) >= timeout) {
+            w.freshAt = now;
+            if (q.everyMs()) w.nextAt = now; // The next capture that comes is checked at once.
+            ++w.noSignals;
+            const bool fail = q.noSignal == Q::NoSignal::Fail;
+            if (fail) { ++sqcFails_; sqcLastFail_ = true; }
+            if (q.log) {
+                char row[64];
+                std::snprintf(row, sizeof row, "%lu,,NOSIGNAL,,,,\r\n", (unsigned long)now);
+                scopeQcLog(row, false, now);
+            }
+            if (fail && q.stop) {
+                data_.holdScope(true);
+                view_.notify(Tooltip::Advisory, tr(TextId::MsgScopeQcStopped), now);
+            } else view_.notify(Tooltip::Advisory, tr(TextId::MsgScopeQcNoSignal), now);
+            scopeQcLabel();
+        }
+    }
+    // End after: a missed tick (No signal counted) is one of the checks too, so N checks take N intervals.
+    const uint32_t checks = sqcPasses_ + sqcFails_ + (q.noSignal == Q::NoSignal::Count ? w.noSignals : 0);
+    if ((q.stopSeconds() && uint32_t(now - w.startedAt) >= q.stopSeconds() * 1000u) || (q.stopChecks() && checks >= q.stopChecks())) {
+        stopScopeQc(now);
+        view_.notify(Tooltip::Done, tr(TextId::MsgScopeQcFinished), now);
+    }
+}
+
 void ApplicationController::serviceScopeQc(uint32_t now) {
     if (sqcDirty_ && uint32_t(now - sqcChangedAt_) >= 1000) {
         if (storeScopeQc()) sqcDirty_ = false;
@@ -558,6 +633,8 @@ void ApplicationController::serviceScopeQc(uint32_t now) {
         sqcStopNotice_ = false;
         view_.notify(Tooltip::Advisory, tr(TextId::MsgScopeQcStopped), now);
     }
+    if (!sqc_) return;
+    if (sqcActive_ && !sqc_->load) serviceScopeQcTiming(now);
     if (!sqc_) return;
     // A save of this check finished: counted; Keep worst only deletes the file it replaces.
     auto &w = *sqc_;

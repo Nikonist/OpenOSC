@@ -47,7 +47,9 @@ pio run
 ```
 
 This builds Recovery and the firmware for both devices. See [Building](README.md#building) for the
-output files. To build one device only, run `pio run -e recovery -e firmware` (ZT703S).
+output files. To build one device only, run `pio run -e recovery -e firmware` (ZT703S). The firmware
+is in English. To add other languages, see
+[Images and languages](docs/TRANSLATING.md#images-and-languages).
 
 The board definitions live in `config/boards/*.json`. After changing one, regenerate the derived
 files:

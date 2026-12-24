@@ -9,12 +9,14 @@ namespace openosc::ui {
 // log), the red marks, the counts and their reset. The draft is the controller's (ScopeQcSettings).
 class ScopeQcProperties final : public PropertyList {
 public:
-    enum class Row : uint8_t { Active, Channel, Reference, File, Tolerance, Vertical, Horizontal, Stop, Save, SaveWorst, SaveMost, SaveGap, Log,
-                               Highlight, Results, Reset, Again, Count };
+    enum class Row : uint8_t { Active, Channel, Reference, File, Tolerance, Vertical, Horizontal, Every, NoSignal, StopAfter, Stop, Save,
+                               SaveWorst, SaveMost, SaveGap, Log, LogPasses, Highlight, Results, Reset, Again, Count };
     // `file`: the chosen CSV's name ("" none).
     ScopeQcProperties(const plot::ScopeQcSettings &settings = {}, bool active = false, const char *file = "")
         : settings_(settings), active_(active), file_(file ? file : "") {}
-    ScopeQcProperties &counts(uint32_t passes, uint32_t fails, uint32_t saved) { passes_ = passes; fails_ = fails; saved_ = saved; return *this; }
+    ScopeQcProperties &counts(uint32_t passes, uint32_t fails, uint32_t saved, uint32_t noSignals = 0) {
+        passes_ = passes; fails_ = fails; saved_ = saved; noSignals_ = noSignals; return *this;
+    }
     // Volts and time step as the V/div keys do (Settings > V/div steps): 1-2-5, or All.
     ScopeQcProperties &allSteps(bool all) { allSteps_ = all; return *this; }
     const char *title() const override;
@@ -40,6 +42,6 @@ private:
     plot::ScopeQcSettings settings_;
     bool active_ = false, allSteps_ = false;
     const char *file_ = "";
-    uint32_t passes_ = 0, fails_ = 0, saved_ = 0;
+    uint32_t passes_ = 0, fails_ = 0, saved_ = 0, noSignals_ = 0;
 };
 } // namespace openosc::ui

@@ -187,6 +187,21 @@ def run(command):
     subprocess.run([str(c) for c in command], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
 
 
+def packed(options, instance):
+    """The converter's options for a face: RLE (LV_USE_FONT_COMPRESSED) where the manifest says so."""
+    return [o for o in options if o != "--no-compress"] if instance.get("compress") else options
+
+
+def look_ahead(path):
+    """A zero after the last glyph: LVGL's RLE reader may look one byte past it. The localized faces get
+    theirs from scripts/font_pack.py."""
+    text = path.read_text(encoding="utf-8")
+    text, count = re.subn(r"(glyph_bitmap\[\] = \{.*?)(\n\};)", r"\1,\n\n    /* The RLE reader's look-ahead */\n    0x0\2", text, count=1, flags=re.S)
+    if count != 1:
+        raise SystemExit(f"{path.name}: no glyph_bitmap array")
+    path.write_text(text, encoding="utf-8")
+
+
 def generate(m, everything):
     icons = prepare(m)
     conv = converter(m)
@@ -197,9 +212,8 @@ def generate(m, everything):
     for name, chars in cjk.items(): # The subsets first: each face's file names its fallback.
         source, instance = find(m, name)
         out = OUTPUT / f"{name}.c"
-        packed = [o for o in options if o != "--no-compress"] if instance.get("compress") else options # RLE (LV_USE_FONT_COMPRESSED).
         chained = localized.get("cjk_fallback", {}).get(name)
-        run([*conv, "--size", instance["size"], *packed, "--font", instance_path(source, instance).relative_to(ROOT),
+        run([*conv, "--size", instance["size"], *packed(options, instance), "--font", instance_path(source, instance).relative_to(ROOT),
              "--symbols", symbols(chars), "--lv-font-name", f"openosc_{name}",
              *(["--lv-fallback", f"openosc_{chained}"] if chained else []), "-o", out.relative_to(ROOT)])
         visible(out)
@@ -212,7 +226,7 @@ def generate(m, everything):
         reference.parent.mkdir(parents=True, exist_ok=True)
         run([*conv, "--size", instance["size"], *options, *font, "-r", settings["default_range"],
              "--symbols", settings["default_symbols"], "--lv-font-name", f"openosc_{face}", "-o", reference.relative_to(ROOT)])
-        run([*conv, "--size", instance["size"], *options, *font, "-r", settings["default_range"], "--symbols", symbols(chars),
+        run([*conv, "--size", instance["size"], *packed(options, instance), *font, "-r", settings["default_range"], "--symbols", symbols(chars),
              "--lv-font-name", f"openosc_{face}", "--lv-fallback", f"openosc_{localized['fallback'][face]}", "-o", out.relative_to(ROOT)])
         # Fixed meter readout boxes use the original mono line heights even when
         # additional unit symbols extend above the ASCII glyphs.
@@ -228,8 +242,11 @@ def generate(m, everything):
                     continue
                 selection = ["--symbols", instance["symbols"]] if "symbols" in instance else \
                     ["-r", settings["default_range"], "--symbols", settings["default_symbols"]]
-                run([*conv, "--size", instance["size"], *options, "--font", instance_path(source, instance).relative_to(ROOT),
-                     *selection, "--lv-font-name", f"openosc_{name}", "-o", (OUTPUT / f"{name}.c").relative_to(ROOT)])
+                out = OUTPUT / f"{name}.c"
+                run([*conv, "--size", instance["size"], *packed(options, instance), "--font", instance_path(source, instance).relative_to(ROOT),
+                     *selection, "--lv-font-name", f"openosc_{name}", "-o", out.relative_to(ROOT)])
+                if instance.get("compress"):
+                    look_ahead(out)
         for size in m["icons"]["firmware"]["sizes"]:
             ranges = ",".join(hex(m["icons"]["selected"][g]) for g in m["icons"]["firmware"]["glyphs"])
             run([*conv, "--size", size, *options, "--font", icons.relative_to(ROOT), "-r", ranges,

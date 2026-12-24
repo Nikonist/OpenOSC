@@ -104,6 +104,7 @@ private:
     Tint tints_[Count]{};
     bool bottom_ = false;
     uint32_t fills_[Count]{};
+    uint32_t ownFills_[Count]{SoftKey::NoFill, SoftKey::NoFill, SoftKey::NoFill, SoftKey::NoFill}; // A context's cards in their own colour.
     uint32_t background_ = 0, border_ = 0, highlight_ = 0, foreground_ = 0, muted_ = 0;
     uint32_t channels_[2]{}, neutral_ = 0, math_ = 0;
     uint32_t accent(unsigned index) const; // The selected card's fill.

@@ -126,8 +126,59 @@ void test_csv_reference() {
     TEST_ASSERT_FALSE(csv.finish(trace));
     TEST_ASSERT_EQUAL_INT(int(CsvReference::Issue::NotScopeCsv), int(csv.issue()));
 }
+// The margin: rows from the trace to the band's nearest edge where it came closest, 0 when outside.
+void test_margin() {
+    static MaskTest mask;
+    TEST_ASSERT_TRUE(mask.build(flat(100), 0, 300, 5, 0));    // Band 95..105.
+    TEST_ASSERT_EQUAL_INT(5, mask.check(flat(100), 0, 300).margin);
+    TEST_ASSERT_EQUAL_INT(2, mask.check(flat(103), 0, 300).margin);
+    Trace near = flat(100);
+    near.columns[40].a = 96;                                   // One column 1 row from the top edge.
+    TEST_ASSERT_EQUAL_INT(1, mask.check(near, 0, 300).margin);
+    Trace out = flat(100);
+    out.columns[40].a = 80;
+    TEST_ASSERT_EQUAL_INT(0, mask.check(out, 0, 300).margin);
+}
+// The periodic check's settings: intervals, No signal and Stop after are part of valid().
+void test_periodic_settings() {
+    ScopeQcSettings s;
+    TEST_ASSERT_TRUE(s.valid());
+    TEST_ASSERT_EQUAL_UINT32(0, s.everyMs());
+    s.every = 4;
+    TEST_ASSERT_EQUAL_UINT32(10000, s.everyMs());
+    s.every = ScopeQcSettings::EveryCount - 1;
+    TEST_ASSERT_EQUAL_UINT32(600000, s.everyMs());
+    TEST_ASSERT_TRUE(s.valid());
+    s.every = ScopeQcSettings::EveryCount;
+    TEST_ASSERT_FALSE(s.valid());
+    s.every = 0;
+    s.stopAfter = ScopeQcSettings::StopCount;
+    TEST_ASSERT_FALSE(s.valid());
+    s.stopAfter = 0;
+    s.noSignal = ScopeQcSettings::NoSignal(3);
+    TEST_ASSERT_FALSE(s.valid());
+    s.noSignal = ScopeQcSettings::NoSignal::Off;
+    s.every = 11;                         // Every 10 min: End after 10 min (one check) and saves 5 min apart are pointless.
+    s.stopAfter = 1; s.saveGap = 3;
+    TEST_ASSERT_FALSE(s.stopAllowed(1));
+    TEST_ASSERT_TRUE(s.stopAllowed(2));   // 1 h: six checks.
+    TEST_ASSERT_TRUE(s.stopAllowed(6));   // 100 checks: always.
+    TEST_ASSERT_FALSE(s.gapAllowed(3));
+    TEST_ASSERT_TRUE(s.gapAllowed(0));
+    TEST_ASSERT_EQUAL_UINT32(0, s.stopSeconds());
+    s.normalize();
+    TEST_ASSERT_EQUAL_UINT8(0, s.stopAfter);
+    TEST_ASSERT_EQUAL_UINT8(0, s.saveGap);
+    s.every = 0;
+    TEST_ASSERT_TRUE(s.stopAllowed(1));   // Each capture: every choice.
+    for (unsigned k = 0; k < ScopeQcSettings::StopCount; ++k) // One of time or checks, never both.
+        TEST_ASSERT_FALSE(ScopeQcSettings::StopSeconds[k] && ScopeQcSettings::StopChecks[k]);
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_margin);
+    RUN_TEST(test_periodic_settings);
     RUN_TEST(test_band_and_check);
     RUN_TEST(test_horizontal_tolerance_and_gaps);
     RUN_TEST(test_tolerances);

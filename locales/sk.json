@@ -2085,6 +2085,39 @@
             "full": "MATH: treba periódu siete na obrazovke",
             "short": "MATH: zväčšite čas/dielik"
         },
+        "qc_statistics": "Štatistika",
+        "qc_parts": "Kusy",
+        "qc_mean": "Priemer",
+        "qc_no_parts": "Zatiaľ žiadne kusy",
+        "qc_all_parts": "Všetky kusy",
+        "qc_last_parts": "Posledných {count} kusov",
+        "qc_few_parts": {
+            "full": "Menej ako 30 kusov: Cp/Cpk približne",
+            "short": "< 30 kusov: približne"
+        },
+        "qc_cpk_on_screen": "Cpk na DMM",
+        "qc_sigma": "σ",
+        "qc_verdict_good": "Úzke a v strede: veľmi dobré",
+        "qc_verdict_near_upper": "Rozptyl v poriadku, ale blízko hornej hranice",
+        "qc_verdict_near_lower": "Rozptyl v poriadku, ale blízko dolnej hranice",
+        "qc_verdict_fail_upper": "Rozptyl v poriadku, príliš blízko hornej hranice: bude nepodarok",
+        "qc_verdict_fail_lower": "Rozptyl v poriadku, príliš blízko dolnej hranice: bude nepodarok",
+        "qc_verdict_tight": "Rozptyl sa sotva zmestí: malá rezerva",
+        "qc_verdict_tight_off": "Rozptyl sa sotva zmestí a je posunutý: bude nepodarok",
+        "qc_verdict_wide": "Rozptyl je príliš veľký: bude nepodarok",
+        "qc_verdict_none": "Zatiaľ málo rozptylu pre Cp/Cpk",
+        "qc_readings": "Merania",
+        "qc_no_readings": "Zatiaľ žiadne merania",
+        "qc_all_readings": "Všetky merania",
+        "qc_last_readings": "Posledných {count} meraní",
+        "qc_few_readings": {
+            "full": "Menej ako 30 meraní: Cp/Cpk približne",
+            "short": "< 30 meraní: približne"
+        },
+        "qc_verdict_fail_upper_readings": "Rozptyl v poriadku, príliš blízko hornej hranice: merania mimo hraníc",
+        "qc_verdict_fail_lower_readings": "Rozptyl v poriadku, príliš blízko dolnej hranice: merania mimo hraníc",
+        "qc_verdict_tight_off_readings": "Rozptyl sa sotva zmestí a je posunutý: merania mimo hraníc",
+        "qc_verdict_wide_readings": "Rozptyl je príliš veľký: merania mimo hraníc",
         "analyze_qc_check": "QC kontrola",
         "scope_qc_active": "Kontrolovať záznamy",
         "scope_qc_reference": "Referencia",
@@ -2121,6 +2154,16 @@
         "scope_qc_save_most": "Uložiť najviac",
         "scope_qc_save_gap": "Odstup ukladania",
         "scope_qc_no_limit": "Bez limitu",
-        "msg_scope_qc_off": "QC kontrola vypnutá"
+        "msg_scope_qc_off": "QC kontrola vypnutá",
+        "scope_qc_every": "Kontrolovať každých",
+        "scope_qc_every_capture": "Každý záznam",
+        "scope_qc_no_signal": "Bez signálu",
+        "scope_qc_no_signal_count": "Počítať",
+        "scope_qc_no_signal_fail": "Počítať ako FAIL",
+        "scope_qc_log_passes": "Zaznamenať aj PASS",
+        "scope_qc_stop_after": "Ukončiť po",
+        "scope_qc_checks": "{count} kontrol",
+        "msg_scope_qc_no_signal": "QC: bez signálu",
+        "msg_scope_qc_finished": "QC: dokončené"
     }
 }

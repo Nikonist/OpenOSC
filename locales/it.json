@@ -1892,6 +1892,39 @@
             "full": "MATH: serve un periodo di rete a schermo",
             "short": "MATH: aumenta tempo/div"
         },
+        "qc_statistics": "Statistiche",
+        "qc_parts": "Pezzi",
+        "qc_mean": "Media",
+        "qc_no_parts": "Nessun pezzo controllato",
+        "qc_all_parts": "Tutti i pezzi",
+        "qc_last_parts": "Ultimi {count} pezzi",
+        "qc_few_parts": {
+            "full": "Meno di 30 pezzi: Cp/Cpk approssimati",
+            "short": "< 30 pezzi: approssimato"
+        },
+        "qc_cpk_on_screen": "Cpk su DMM",
+        "qc_sigma": "σ",
+        "qc_verdict_good": "Stretto e centrato: ottimo",
+        "qc_verdict_near_upper": "Dispersione buona, ma vicina al limite superiore",
+        "qc_verdict_near_lower": "Dispersione buona, ma vicina al limite inferiore",
+        "qc_verdict_fail_upper": "Dispersione buona, troppo vicina al limite superiore: scarti",
+        "qc_verdict_fail_lower": "Dispersione buona, troppo vicina al limite inferiore: scarti",
+        "qc_verdict_tight": "Dispersione al limite: poco margine",
+        "qc_verdict_tight_off": "Dispersione al limite e decentrata: scarti",
+        "qc_verdict_wide": "Dispersione troppo ampia: scarti",
+        "qc_verdict_none": "Dispersione ancora insufficiente per Cp/Cpk",
+        "qc_readings": "Letture",
+        "qc_no_readings": "Nessuna lettura controllata",
+        "qc_all_readings": "Tutte le letture",
+        "qc_last_readings": "Ultime {count} letture",
+        "qc_few_readings": {
+            "full": "Meno di 30 letture: Cp/Cpk approssimati",
+            "short": "< 30 letture: approssimato"
+        },
+        "qc_verdict_fail_upper_readings": "Dispersione buona, troppo vicina al limite superiore: letture fuori limite",
+        "qc_verdict_fail_lower_readings": "Dispersione buona, troppo vicina al limite inferiore: letture fuori limite",
+        "qc_verdict_tight_off_readings": "Dispersione al limite e decentrata: letture fuori limite",
+        "qc_verdict_wide_readings": "Dispersione troppo ampia: letture fuori limite",
         "analyze_qc_check": "Controllo QC",
         "scope_qc_active": "Controlla acquisizioni",
         "scope_qc_reference": "Riferimento",
@@ -1928,6 +1961,16 @@
         "scope_qc_save_most": "Salva al massimo",
         "scope_qc_save_gap": "Tempo tra salvataggi",
         "scope_qc_no_limit": "Nessun limite",
-        "msg_scope_qc_off": "Controllo QC disattivato"
+        "msg_scope_qc_off": "Controllo QC disattivato",
+        "scope_qc_every": "Verifica ogni",
+        "scope_qc_every_capture": "Ogni acquisizione",
+        "scope_qc_no_signal": "Nessun segnale",
+        "scope_qc_no_signal_count": "Conta",
+        "scope_qc_no_signal_fail": "Conta come FAIL",
+        "scope_qc_log_passes": "Registra anche PASS",
+        "scope_qc_stop_after": "Termina dopo",
+        "scope_qc_checks": "{count} verifiche",
+        "msg_scope_qc_no_signal": "QC: nessun segnale",
+        "msg_scope_qc_finished": "QC: terminato"
     }
 }

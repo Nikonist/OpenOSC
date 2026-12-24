@@ -2,17 +2,41 @@
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include <cstdio>
+#include <cstring>
 
 namespace openosc::ui {
 namespace {
 using Settings = plot::ScopeQcSettings;
 constexpr ScopeQcProperties::Row Order[] = {
     ScopeQcProperties::Row::Active, ScopeQcProperties::Row::Channel, ScopeQcProperties::Row::Reference, ScopeQcProperties::Row::File,
-    ScopeQcProperties::Row::Tolerance, ScopeQcProperties::Row::Vertical, ScopeQcProperties::Row::Horizontal, ScopeQcProperties::Row::Stop, ScopeQcProperties::Row::Save, ScopeQcProperties::Row::SaveWorst, ScopeQcProperties::Row::SaveMost,
-    ScopeQcProperties::Row::SaveGap, ScopeQcProperties::Row::Log, ScopeQcProperties::Row::Highlight,
+    ScopeQcProperties::Row::Tolerance, ScopeQcProperties::Row::Vertical, ScopeQcProperties::Row::Horizontal, ScopeQcProperties::Row::Every,
+    ScopeQcProperties::Row::NoSignal, ScopeQcProperties::Row::StopAfter, ScopeQcProperties::Row::Stop, ScopeQcProperties::Row::Save, ScopeQcProperties::Row::SaveWorst, ScopeQcProperties::Row::SaveMost,
+    ScopeQcProperties::Row::SaveGap, ScopeQcProperties::Row::Log, ScopeQcProperties::Row::LogPasses, ScopeQcProperties::Row::Highlight,
     ScopeQcProperties::Row::Results, ScopeQcProperties::Row::Reset, ScopeQcProperties::Row::Again};
 static_assert(sizeof Order / sizeof *Order == unsigned(ScopeQcProperties::Row::Count));
 void tenths(unsigned value, char *output, size_t capacity) { std::snprintf(output, capacity, "\xC2\xB1%u.%u div", value / 10, value % 10); }
+// The choices a row offers now, as indices into its table: End after and Time between saves leave out what
+// Check every makes pointless (Settings::stopAllowed, gapAllowed); the other rows offer all.
+unsigned choices(const Settings &s, ScopeQcProperties::Row row, uint8_t *out) {
+    unsigned n = 0;
+    if (row == ScopeQcProperties::Row::StopAfter) {
+        for (unsigned k = 0; k < Settings::StopCount; ++k) if (s.stopAllowed(k)) out[n++] = uint8_t(k);
+    } else if (row == ScopeQcProperties::Row::SaveGap) {
+        for (unsigned k = 0; k < Settings::SaveGapCount; ++k) if (s.gapAllowed(k)) out[n++] = uint8_t(k);
+    }
+    return n;
+}
+unsigned position(const uint8_t *list, unsigned n, unsigned value) {
+    for (unsigned i = 0; i < n; ++i) if (list[i] == value) return i;
+    return 0;
+}
+// A duration as on the menu: "50 s", "17 min", "2.5 h", "28 h".
+void duration(uint32_t seconds, char *output, size_t capacity) {
+    if (seconds < 60) std::snprintf(output, capacity, "%lu s", (unsigned long)seconds);
+    else if (seconds < 3600) std::snprintf(output, capacity, "%lu min", (unsigned long)((seconds + 30) / 60));
+    else if (seconds < 36000 && seconds % 3600) std::snprintf(output, capacity, "%lu.%lu h", (unsigned long)(seconds / 3600), (unsigned long)(seconds % 3600 * 10 / 3600));
+    else std::snprintf(output, capacity, "%lu h", (unsigned long)((seconds + 1800) / 3600));
+}
 } // namespace
 
 const char *ScopeQcProperties::title() const { return tr(TextId::AnalyzeQcCheck); }
@@ -21,7 +45,9 @@ ScopeQcProperties::Row ScopeQcProperties::row(unsigned index) const {
         const bool saving = settings_.save != Settings::Save::Off;
         const bool shown = (r != Row::File || settings_.source == Settings::Source::File) &&
                            (r != Row::Again || active_) && (r != Row::SaveWorst || saving) &&
-                           ((r != Row::SaveMost && r != Row::SaveGap) || (saving && !settings_.saveWorst));
+                           ((r != Row::SaveMost && r != Row::SaveGap) || (saving && !settings_.saveWorst)) &&
+                           (r != Row::SaveGap || settings_.gapAllowed(Settings::SaveGapCount - 1)) && // Checks 5 min apart or more: no gap to add.
+                           (r != Row::LogPasses || (settings_.log && settings_.every)); // PASS rows: the periodic check's.
         if (!shown) continue;
         if (!index--) return r;
     }
@@ -39,12 +65,13 @@ unsigned ScopeQcProperties::index(Row wanted) const {
 }
 bool ScopeQcProperties::separatorAbove(unsigned index) const {
     const Row r = row(index);
-    return r == Row::Tolerance || r == Row::Stop || r == Row::Results;
+    return r == Row::Tolerance || r == Row::Every || r == Row::Stop || r == Row::Results;
 }
 PropertyKind ScopeQcProperties::kind(unsigned index) const {
     switch (row(index)) {
-    case Row::Active: case Row::Stop: case Row::Log: case Row::Highlight: case Row::SaveWorst: return PropertyKind::Toggle;
-    case Row::Channel: case Row::Reference: case Row::Tolerance: case Row::Save: case Row::SaveMost: case Row::SaveGap: return PropertyKind::Choice;
+    case Row::Active: case Row::Stop: case Row::Log: case Row::Highlight: case Row::SaveWorst: case Row::LogPasses: return PropertyKind::Toggle;
+    case Row::Channel: case Row::Reference: case Row::Tolerance: case Row::Save: case Row::SaveMost: case Row::SaveGap:
+    case Row::Every: case Row::NoSignal: case Row::StopAfter: return PropertyKind::Choice;
     case Row::Vertical: case Row::Horizontal: return values() ? PropertyKind::Number : PropertyKind::Choice;
     case Row::Results: return PropertyKind::Info;
     default: return PropertyKind::Action;
@@ -59,6 +86,10 @@ TextId ScopeQcProperties::nameId(unsigned index) const {
     case Row::Tolerance: return TextId::QcTolerance;
     case Row::Vertical: return TextId::ScopeQcVertical;
     case Row::Horizontal: return TextId::ScopeQcHorizontal;
+    case Row::Every: return TextId::ScopeQcEvery;
+    case Row::NoSignal: return TextId::ScopeQcNoSignal;
+    case Row::StopAfter: return TextId::ScopeQcStopAfter;
+    case Row::LogPasses: return TextId::ScopeQcLogPasses;
     case Row::Stop: return TextId::ScopeQcStop;
     case Row::Save: return TextId::ScopeQcSave;
     case Row::SaveWorst: return TextId::ScopeQcSaveWorst;
@@ -77,9 +108,14 @@ void ScopeQcProperties::value(unsigned index, char *output, size_t capacity) con
     const Row r = row(index);
     if (r == Row::File) { std::snprintf(output, capacity, "%s", *file_ ? file_ : tr(TextId::ScopeQcChooseFile)); return; }
     if (r == Row::Results) {
-        if (saved_) std::snprintf(output, capacity, "%s %lu  %s %lu  (%lu)", tr(TextId::QcPass), (unsigned long)passes_, tr(TextId::QcFail),
-                                  (unsigned long)fails_, (unsigned long)saved_);
-        else std::snprintf(output, capacity, "%s %lu  %s %lu", tr(TextId::QcPass), (unsigned long)passes_, tr(TextId::QcFail), (unsigned long)fails_);
+        const int n = std::snprintf(output, capacity, "%s %lu  %s %lu", tr(TextId::QcPass), (unsigned long)passes_, tr(TextId::QcFail), (unsigned long)fails_);
+        if (saved_ && n > 0 && size_t(n) < capacity) std::snprintf(output + n, capacity - n, "  (%lu)", (unsigned long)saved_);
+        return;
+    }
+    if (r == Row::NoSignal && noSignals_ && settings_.noSignal != Settings::NoSignal::Off) { // "Count (3)": how many so far.
+        char name[48];
+        optionName(index, option(index), name, sizeof name);
+        std::snprintf(output, capacity, "%s (%lu)", name, (unsigned long)noSignals_);
         return;
     }
     if ((r == Row::Vertical || r == Row::Horizontal) && values()) {
@@ -99,7 +135,9 @@ unsigned ScopeQcProperties::options(unsigned index) const {
     case Row::Tolerance: return Settings::ToleranceCount;
     case Row::Save: return Settings::SaveCount;
     case Row::SaveMost: return Settings::SaveMostCount;
-    case Row::SaveGap: return Settings::SaveGapCount;
+    case Row::SaveGap: case Row::StopAfter: { uint8_t list[16]; return choices(settings_, row(index), list); }
+    case Row::Every: return Settings::EveryCount;
+    case Row::NoSignal: return Settings::NoSignalCount;
     case Row::Vertical: case Row::Horizontal: return values() ? 0 : Settings::Choices;
     default: return kind(index) == PropertyKind::Toggle ? 2 : 0;
     }
@@ -118,7 +156,11 @@ unsigned ScopeQcProperties::option(unsigned index) const {
     case Row::Save: return unsigned(s.save);
     case Row::SaveWorst: return s.saveWorst;
     case Row::SaveMost: return s.saveMost;
-    case Row::SaveGap: return s.saveGap;
+    case Row::SaveGap: { uint8_t list[16]; return position(list, choices(s, Row::SaveGap, list), s.saveGap); }
+    case Row::Every: return s.every;
+    case Row::NoSignal: return unsigned(s.noSignal);
+    case Row::StopAfter: { uint8_t list[16]; return position(list, choices(s, Row::StopAfter, list), s.stopAfter); }
+    case Row::LogPasses: return s.logPasses;
     case Row::Log: return s.log;
     case Row::Highlight: return s.highlight;
     default: return 0;
@@ -152,10 +194,47 @@ void ScopeQcProperties::optionName(unsigned index, unsigned option, char *output
         return;
     }
     case Row::SaveGap: {
-        const unsigned seconds = Settings::SaveGapSeconds[option % Settings::SaveGapCount];
+        uint8_t list[16];
+        const unsigned n = choices(settings_, Row::SaveGap, list);
+        const unsigned seconds = Settings::SaveGapSeconds[option < n ? list[option] : 0];
         if (!seconds) i18n::copy(output, capacity, TextId::Off);
         else if (seconds < 60) std::snprintf(output, capacity, "%u s", seconds);
         else std::snprintf(output, capacity, "%u min", seconds / 60);
+        return;
+    }
+    case Row::Every: {
+        const unsigned seconds = Settings::EverySeconds[option % Settings::EveryCount];
+        if (!seconds) i18n::copy(output, capacity, TextId::ScopeQcEveryCapture);
+        else if (seconds < 60) std::snprintf(output, capacity, "%u s", seconds);
+        else std::snprintf(output, capacity, "%u min", seconds / 60);
+        return;
+    }
+    case Row::NoSignal: {
+        static constexpr TextId names[] = {TextId::Off, TextId::ScopeQcNoSignalCount, TextId::ScopeQcNoSignalFail};
+        i18n::copy(output, capacity, names[option % Settings::NoSignalCount]);
+        return;
+    }
+    case Row::StopAfter: {
+        // With Check every N s, each choice also says what it means in the other unit: "100 (17 min)",
+        // "8 h (960)": the checks come one an interval.
+        uint8_t list[16];
+        const unsigned n = choices(settings_, Row::StopAfter, list);
+        const unsigned k = option < n ? list[option] : 0;
+        const uint32_t seconds = Settings::StopSeconds[k], checks = Settings::StopChecks[k], every = settings_.everySeconds();
+        char other[24] = "";
+        if (checks) {
+            if (every) duration(checks * every, other, sizeof other);
+            if (*other) std::snprintf(output, capacity, "%lu (%s)", (unsigned long)checks, other);
+            else i18n::format<TextId::ScopeQcChecks>(output, capacity, i18n::Integer(long(checks)));
+        } else if (!seconds) {
+            i18n::copy(output, capacity, TextId::Off);
+        } else {
+            duration(seconds, output, capacity);
+            if (every) {
+                const size_t used = std::strlen(output);
+                std::snprintf(output + used, capacity - used, " (%lu)", (unsigned long)(seconds / every));
+            }
+        }
         return;
     }
     case Row::Vertical:
@@ -184,7 +263,11 @@ bool ScopeQcProperties::choose(unsigned index, unsigned option) {
     case Row::Save: s.save = Settings::Save(option); return true;
     case Row::SaveWorst: s.saveWorst = option; return true;
     case Row::SaveMost: s.saveMost = uint8_t(option); return true;
-    case Row::SaveGap: s.saveGap = uint8_t(option); return true;
+    case Row::SaveGap: { uint8_t list[16]; const unsigned n = choices(s, Row::SaveGap, list); s.saveGap = option < n ? list[option] : 0; return true; }
+    case Row::Every: s.every = uint8_t(option); s.normalize(); return true; // An End after or a gap it makes pointless: Off.
+    case Row::NoSignal: s.noSignal = Settings::NoSignal(option); return true;
+    case Row::StopAfter: { uint8_t list[16]; const unsigned n = choices(s, Row::StopAfter, list); s.stopAfter = option < n ? list[option] : 0; return true; }
+    case Row::LogPasses: s.logPasses = option; return true;
     case Row::Log: s.log = option; return true;
     case Row::Highlight: s.highlight = option; return true;
     default: return false;
