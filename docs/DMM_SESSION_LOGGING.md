@@ -40,7 +40,8 @@ A session ends and its file is completed when any of these happens:
 - the file reaches its size limit of 4 MiB (`storage_full`);
 - the storage reports an error (`error`; what was written so far stays in the `.TMP` file).
 
-The file is written as `SESnnnnn.TMP`, synced to the storage once a minute, and renamed to
+The file is written as `SESnnnnn.TMP`, synced to the storage at the start, once a minute and
+each time it takes a new cluster, and renamed to
 `SESnnnnn.CSV` after its contents have been read back and verified, as other OpenOSC recordings are. If
 power is lost, or the shutdown runs out of time before the verification ends, the `.TMP` file stays with
 everything synced so far. The session list shows it as unfinished and opens it like any other.
