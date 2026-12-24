@@ -262,9 +262,10 @@ struct Options {
     bool eyeValid() const { EyeOptions e; return EyeOptions::unpack({eyePacked0, eyePacked1, eyePacked2}, e); }
     bool usesSquareGrid() const { return squareGrid; }
     bool showsSpectrum() const { return mode == Mode::Spectrum || mode == Mode::SpectrumOverlay || mode == Mode::Waterfall; }
+    bool timeView() const { return mode == Mode::Time || mode == Mode::SpectrumOverlay; } // Traces over a time axis.
     // A view of the FFT alone: no time traces, markers or time-domain history.
     bool spectrumOnly() const { return mode == Mode::Spectrum || mode == Mode::Waterfall; }
-    bool showsMath() const { return math != Math::Off && (mode == Mode::Time || mode == Mode::SpectrumOverlay); }
+    bool showsMath() const { return math != Math::Off && timeView(); }
     // Auto follows Persistence, with a one-second default when Persistence is off.
     static constexpr uint16_t DensityHistoryMs = 1000;
     uint16_t densityHistoryMs(unsigned c) const {

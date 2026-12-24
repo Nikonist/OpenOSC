@@ -3,6 +3,7 @@
 #include <array>
 #include "openosc/ui/scope/adaptive_choice.hpp"
 #include "openosc/ui/scope/viewport.hpp"
+#include "openosc/ui/scope/column_map.hpp"
 #include "openosc/ui/scope/persistence.hpp"
 #include "openosc/ui/scope/waterfall.hpp"
 #include "openosc/ui/scope/eye.hpp"
@@ -37,6 +38,7 @@ struct Storage {
     Point xy[MaximumXYPoints];
     int32_t averages[3][MaximumWidth];
     bool averageValid[3][MaximumWidth];
+    DrawnWindow drawn; // Of `traces`. Here: the application's Model has no stack to spare for it.
     Persistence persistence;
 };
 struct CursorReadout {
@@ -63,6 +65,15 @@ public:
     // A null next record restores the captured positions.
     bool previewPositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger = nullptr);
     int positionOffset(unsigned channel) const { return positionOffsets_[channel]; }
+    // Issue #725: a new time/div, pan or zoom whose record's samples are gone (a one-slot capture waiting
+    // for its trigger, or Auto before its next record). The window moves at once and the drawn columns
+    // move and stretch with it, until a projection replaces them. True when the window changed.
+    bool previewWindow();
+    // Whether previewWindow can show a change of the window: drawn columns of a finite record's time view.
+    bool windowFollows() const {
+        return valid_ && options_.timeView() && !metadata_.rolling && storage_.drawn.spanQ16;
+    }
+    ColumnMap columnMap() const { return {storage_.drawn, viewport_}; }
     bool cursorLines(const CursorOptions &cursors); // Only the overlay changes: nothing is re-projected.
     // Transient focus only affects guide visibility, never the captured frame or its projection.
     bool triggerFocus(bool focused); // Returns true when the plot needs repainting.

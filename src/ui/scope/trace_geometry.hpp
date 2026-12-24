@@ -1,13 +1,15 @@
 #pragma once
-#include "openosc/ui/scope/options.hpp"
+#include "openosc/ui/scope/column_map.hpp"
 #include <algorithm>
 
 namespace openosc::plot {
+// `at`: where each column goes in the window on show (Model::columnMap).
 template <class Path>
-void traceGeometry(const Trace &trace, unsigned width, Style style, bool center, Path &path, Path &extrema) {
+void traceGeometry(const Trace &trace, unsigned width, Style style, bool center, const ColumnMap &at, Path &path, Path &extrema) {
     int previous = Missing;
-    for (unsigned x = 0; x < width; ++x) {
-        const auto &p = trace.columns[x];
+    for (unsigned column = 0; column < width; ++column) {
+        const auto &p = trace.columns[column];
+        const int x = at(column);
         if (p.first == Missing) {
             path.gap();
             previous = Missing;

@@ -360,7 +360,9 @@ private:
     void showTrigger(const scope::FrameMetadata *shown);
     void beginHeldView();
     bool keepHeldPan(); // GitHub #514: an explicit Horizontal position in HOLD is also the one RUN returns to.
-    void followNextCapture(); // A held record is shown at the next capture's time/div and V/div (issues #7, #93).
+    // The record shown (or about to be) is drawn at the next capture's time/div and, held, at its V/div
+    // (issues #7, #93, #725).
+    void followNextCapture(const scope::FrameMetadata &record);
     void moveTrace(uint32_t keys, uint32_t now, bool fine);
     bool scopeAdjustmentsEnabled() const;
     void dismissDisabledAdjustment(); // The pop-up on screen goes once its screen's Adjustment pop-ups are off.

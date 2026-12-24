@@ -120,6 +120,11 @@ void ApplicationView::capture(const scope::FrameView &frame, bool held, unsigned
     if (!host_.overlayActive()) overview_.update(host_.waveform().model(), host_.channelView());
     refreshIndicators();
 }
+void ApplicationView::previewScopeWindow() {
+    if (!host_.waveform().previewWindow()) return;
+    scope_.windowChanged();
+    if (!host_.overlayActive()) overview_.update(host_.waveform().model(), host_.channelView());
+}
 void ApplicationView::refreshIndicators() {
     // A state wider than its column hides what it would cover instead of overlapping it. The
     // right side (overview, USB, GEN) lies past the widest state and never gives way.
