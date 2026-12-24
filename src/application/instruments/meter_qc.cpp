@@ -4,6 +4,8 @@
 #include "openosc/storage/directories.hpp"
 #include "openosc/storage/layout.hpp"
 #include "openosc/ui/format/qc_text.hpp"
+#include "openosc/data/decimal.hpp"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #if defined(__arm__) && OPENOSC_BOARD == 703
@@ -66,6 +68,7 @@ bool ApplicationController::meterQcHold(uint32_t holds, uint32_t now) {
     selectQcProfile(f);
     qc_.enabled = true;
     qcPasses_ = qcFails_ = 0;
+    qcStats_.reset(0, 0); // Set to the limits with the first part.
     qcTracker_.reset();
     qcSetupLogged_ = false;
     qcSequence_ = data_.meter().live().sequence;
@@ -89,6 +92,7 @@ void ApplicationController::qcExit(uint32_t now) {
     qc_.enabled = false;
     qcVerdict_ = dmm::QcVerdict::None;
     qcPasses_ = qcFails_ = 0;
+    qcStats_.reset(0, 0);
     qcTracker_.reset();
     dataRefresh_ = true;
     if (saved) i18n::format<TextId::MsgQcOffSaved>(text, sizeof text, name);
@@ -175,6 +179,7 @@ void ApplicationController::meterQcAction(ui::MeterQcProperties::Row row, uint32
         qcEditor_ = meterQc();
         view_.notify(Tooltip::Done, tr(TextId::MsgQcReset), now);
     } else if (row == Row::Files) openQcFiles(now);
+    else if (row == Row::Statistics) openQcStatistics();
 }
 // Called as the DMM screen is drawn: the texts of the band.
 void ApplicationController::qcPrepare(const dmm::Result &reading) {
@@ -196,6 +201,15 @@ void ApplicationController::qcPrepare(const dmm::Result &reading) {
     else if (qc_.tolerancePermille % 10) std::snprintf(qcTag_, sizeof qcTag_, "QC ±%u.%u%%", unsigned(qc_.tolerancePermille / 10), unsigned(qc_.tolerancePermille % 10));
     else std::snprintf(qcTag_, sizeof qcTag_, "QC ±%u%%", unsigned(qc_.tolerancePermille / 10));
     std::snprintf(qcCounts_, sizeof qcCounts_, "%s %lu  %s %lu", tr(TextId::QcPass), (unsigned long)qcPasses_, tr(TextId::QcFail), (unsigned long)qcFails_);
+    if (qc_.cpkOnScreen) { // Statistics > Cpk on DMM: the capability of the parts so far, over the chosen window.
+        double lower = 0, upper = 0;
+        const auto summary = qcStats_.summary(dmm::QcStatistics::window(qc_.statisticsWindow));
+        char cpk[16] = "--";
+        if (qc_.bounds(lower, upper) && qcStats_.limits(lower, upper) && summary.capable)
+            Decimal::fixed(std::max(-99.99, std::min(summary.cpk, 99.99)), 2, cpk, sizeof cpk);
+        const size_t length = std::strlen(qcCounts_);
+        std::snprintf(qcCounts_ + length, sizeof qcCounts_ - length, "  Cpk %s", cpk);
+    }
 }
 // Once a pass: the settings loaded after power-on and saved after a change; the parameters' live field;
 // the verdict of the reading on the screen, and a settled part counted, logged and beeped once. Nothing is
@@ -235,7 +249,9 @@ void ApplicationController::serviceMeterQc(uint32_t now) {
             qcChangedAt_ = now;
         }
     }
-    if (qcFiles_ && panel_ != Panel::QcFiles && !(panel_ == Panel::Confirmation && confirmationQcFiles_)) closeQcFiles(false);
+    if (qcFileStats_ && !(panel_ == Panel::QcStatistics && qcStatsFile_)) freeQcFileStatistics();
+    if (qcFiles_ && panel_ != Panel::QcFiles && !(panel_ == Panel::Confirmation && confirmationQcFiles_) &&
+        !(panel_ == Panel::QcStatistics && qcStatsFile_)) closeQcFiles(false);
     if (panel_ == Panel::MeterQc && qcEditor_.capturing() && uiReady_ && navigator_.mode() == ui::PropertyNavigator::Mode::Browse) {
         const auto &reading = data_.meter().live();
         double si = 0;
@@ -285,6 +301,10 @@ void ApplicationController::serviceMeterQc(uint32_t now) {
             }
             qcLogFailed_ = false;
             ++(pass ? qcPasses_ : qcFails_);
+            // The statistics of the limits in force: new limits start them again (the counts go on).
+            if (!qcStats_.count() || !qcStats_.limits(lower, upper)) qcStats_.reset(lower, upper);
+            qcStats_.add(reading.primary.si, pass);
+            if (panel_ == Panel::QcStatistics && !qcStatsFile_) { showQcStatistics(); refreshSoftKeys(); } // The page follows the parts.
             if (qcLogRows_ >= MaximumLogRows) {
                 char name[24], text[96];
                 qcWorkChecked_ = commitQcLog(name, sizeof name);

@@ -1969,6 +1969,39 @@
         "plot_math_period": {
             "full": "MATH: potrzebny okres sieci na ekranie",
             "short": "MATH: zwiększ czas/dz"
-        }
+        },
+        "qc_statistics": "Statystyki",
+        "qc_parts": "Części",
+        "qc_mean": "Średnia",
+        "qc_no_parts": "Brak sprawdzonych części",
+        "qc_all_parts": "Wszystkie części",
+        "qc_last_parts": "Ostatnie {count} części",
+        "qc_few_parts": {
+            "full": "Poniżej 30 części: Cp/Cpk przybliżone",
+            "short": "< 30 części: przybliżone"
+        },
+        "qc_cpk_on_screen": "Cpk na DMM",
+        "qc_sigma": "σ",
+        "qc_verdict_good": "Wąsko i centralnie: bardzo dobrze",
+        "qc_verdict_near_upper": "Rozrzut dobry, ale blisko górnej granicy",
+        "qc_verdict_near_lower": "Rozrzut dobry, ale blisko dolnej granicy",
+        "qc_verdict_fail_upper": "Rozrzut dobry, za blisko górnej granicy: będą braki",
+        "qc_verdict_fail_lower": "Rozrzut dobry, za blisko dolnej granicy: będą braki",
+        "qc_verdict_tight": "Rozrzut ledwo się mieści: mały zapas",
+        "qc_verdict_tight_off": "Rozrzut ledwo się mieści i jest przesunięty: będą braki",
+        "qc_verdict_wide": "Rozrzut za duży: będą braki",
+        "qc_verdict_none": "Za mały rozrzut na Cp/Cpk",
+        "qc_readings": "Odczyty",
+        "qc_no_readings": "Brak sprawdzonych odczytów",
+        "qc_all_readings": "Wszystkie odczyty",
+        "qc_last_readings": "Ostatnie {count} odczytów",
+        "qc_few_readings": {
+            "full": "Poniżej 30 odczytów: Cp/Cpk przybliżone",
+            "short": "< 30 odczytów: przybliżone"
+        },
+        "qc_verdict_fail_upper_readings": "Rozrzut dobry, za blisko górnej granicy: odczyty poza granicami",
+        "qc_verdict_fail_lower_readings": "Rozrzut dobry, za blisko dolnej granicy: odczyty poza granicami",
+        "qc_verdict_tight_off_readings": "Rozrzut ledwo się mieści i jest przesunięty: odczyty poza granicami",
+        "qc_verdict_wide_readings": "Rozrzut za duży: odczyty poza granicami"
     }
 }
