@@ -1868,6 +1868,42 @@
         "plot_math_period": {
             "full": "MATH：屏幕上需一个市电周期",
             "short": "MATH：请增大时基"
-        }
+        },
+        "qc_statistics": "统计",
+        "qc_parts": "零件",
+        "qc_mean": "均值",
+        "qc_no_parts": "尚未检测零件",
+        "qc_all_parts": "全部零件",
+        "qc_last_parts": "最近 {count} 个零件",
+        "qc_few_parts": {
+            "full": "少于 30 个零件：Cp/Cpk 为近似值",
+            "short": "< 30 个：近似值"
+        },
+        "qc_cpk_on_screen": {
+            "full": "DMM 显示 Cpk",
+            "short": "显示 Cpk"
+        },
+        "qc_sigma": "σ",
+        "qc_verdict_good": "分布窄且居中：很好",
+        "qc_verdict_near_upper": "离散良好，但接近上限",
+        "qc_verdict_near_lower": "离散良好，但接近下限",
+        "qc_verdict_fail_upper": "离散良好，但太接近上限：会有不良",
+        "qc_verdict_fail_lower": "离散良好，但太接近下限：会有不良",
+        "qc_verdict_tight": "离散刚好合格：余量小",
+        "qc_verdict_tight_off": "离散刚好合格且偏离中心：会有不良",
+        "qc_verdict_wide": "离散过大：会有不良",
+        "qc_verdict_none": "离散不足，暂无 Cp/Cpk",
+        "qc_readings": "读数",
+        "qc_no_readings": "尚未检测读数",
+        "qc_all_readings": "全部读数",
+        "qc_last_readings": "最近 {count} 个读数",
+        "qc_few_readings": {
+            "full": "少于 30 个读数：Cp/Cpk 为近似值",
+            "short": "< 30 个：近似值"
+        },
+        "qc_verdict_fail_upper_readings": "离散良好，但太接近上限：读数超出限值",
+        "qc_verdict_fail_lower_readings": "离散良好，但太接近下限：读数超出限值",
+        "qc_verdict_tight_off_readings": "离散刚好合格且偏离中心：读数超出限值",
+        "qc_verdict_wide_readings": "离散过大：读数超出限值"
     }
 }

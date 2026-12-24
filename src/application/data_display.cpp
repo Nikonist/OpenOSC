@@ -100,6 +100,7 @@ void ApplicationController::refreshSoftKeys() {
     else if (panel_ == Panel::Captures) keys = captureSoftKeys();
     else if (panel_ == Panel::Sessions) keys = sessionSoftKeys();
     else if (panel_ == Panel::QcFiles) keys = qcFilesSoftKeys();
+    else if (panel_ == Panel::QcStatistics) keys = qcStatisticsSoftKeys();
     else if (panel_ == Panel::AwgFiles) keys = awgSoftKeys();
     else if (panel_ == Panel::Generator || panel_ == Panel::Frequency) {
         using Generator = ui::GeneratorKeys::Panel;
@@ -273,7 +274,7 @@ void ApplicationController::displayData(uint32_t now) {
                 options.restoreHeldView(heldView_);
                 view_.waveform().configure(options); heldViewActive_=false; dataRefresh_=true;
             }
-            followNextCapture(); // A timebase or channel change staged by keys, a menu or a host.
+            followNextCapture(view_.waveform().model().metadata()); // A timebase or channel change staged by keys, a menu or a host.
         }
         options=view_.waveform().options();
         // The next capture's settings do not change what a held record contains.
@@ -346,6 +347,7 @@ void ApplicationController::displayData(uint32_t now) {
             if (dataRefresh_ || lastScopeSequence_ != sequence || lastScopeHold_ != data_.scopeHeld() ||
                 lastScopeStatus_ != data_.status() || view_.waveform().needsFrame()) {
                 dataAt_ = now;
+                followNextCapture(frame.view().metadata());
                 showTrigger(&frame.view().metadata());
                 view_.capture(frame.view(), data_.scopeHeld(), selectedChannel_, data_.status());
                 if (following) tracePacing_.projected(sequence, display_.presented(), now);
@@ -359,8 +361,9 @@ void ApplicationController::displayData(uint32_t now) {
             view_.captureStatus(data_.status(), data_.scopeHeld());
             lastScopeStatus_ = data_.status();
         }
-        // A position edit can discard the raw record. Move its cached traces, and keep that
+        // An edit can discard the raw record. Move its cached traces, and keep that
         // position if HOLD is waiting for the replacement. Staged settings are for the next RUN.
+        view_.previewScopeWindow();
         if (!data_.scopeHoldPending() || frame.valid())
             view_.waveform().previewPositions(data_.scopeHeld() || autoBusy() || data_.zeroBusy() ? nullptr : &data_.scopeMetadata(),
                                               &data_.scopeRequest().trigger);

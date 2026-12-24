@@ -252,7 +252,7 @@ void TrendRecorder::service(uint64_t nowUs) {
             const uint64_t from = hasRow_ ? lastRowUs_ + silenceUs_ : silenceUs_;
             if (t >= from && !writeRow(hasRow_ ? from : 0, 0, LogStatus::NoData)) return;
         }
-        if (recording() && nowUs_ - syncedUs_ >= SyncUs) {
+        if (recording() && (nowUs_ - syncedUs_ >= SyncUs || file_.grown())) {
             syncedUs_ = nowUs_;
             if (!file_.sync()) { failRecording(); return; }
         }

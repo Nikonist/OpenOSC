@@ -54,7 +54,7 @@ lv_obj_t *ParameterBar::create(lv_obj_t *parent) {
     selected_ = screenSelected_ = Count;
     context_ = false;
     for (unsigned i = 0; i < Count; ++i) {
-        screen_[i] = {}; live_[i] = true; shownIds_[i][0] = shownIds_[i][1] = TextId::Count;
+        screen_[i] = {}; live_[i] = true; ownFills_[i] = SoftKey::NoFill; shownIds_[i][0] = shownIds_[i][1] = TextId::Count;
         for (auto *&child : hidden_[i]) child = nullptr;
         signs_[i] = nullptr; signKinds_[i] = SoftSign::None; // Deleted with the cards of an earlier create().
     }
@@ -204,6 +204,13 @@ void ParameterBar::paint() {
                         : readable(foreground, fill));
         textColor(titles_[i], !live ? readable(muted, fill) : selected ? on : readable(marked ? highlight_ : muted, fill));
         underline(titles_[i], selected && marked);
+        if (context_ && ownFills_[i] != SoftKey::NoFill) { // A grade: its colour, white texts, no frame.
+            fills_[i] = ownFills_[i];
+            fillColor(cards_[i], ownFills_[i]);
+            frame(cards_[i], 0);
+            textColor(values_[i], 0xffffff);
+            textColor(titles_[i], 0xffffff);
+        }
     }
 }
 void ParameterBar::tint(unsigned index, Tint tint) {
@@ -287,6 +294,7 @@ void ParameterBar::context(const SoftKeys &keys, const MenuPalette *menu) {
     if (menu) menu_ = *menu;
     for (unsigned i = 0; i < Count; ++i) {
         live_[i] = keys.keys[i].live;
+        ownFills_[i] = keys.keys[i].fill;
         sign(i, keys.keys[i].sign);
         show(i, keys.keys[i].title, keys.keys[i].value);
         if (screen_[i].condensed) fit(i);
@@ -299,6 +307,7 @@ void ParameterBar::release() {
     context_ = false;
     for (unsigned i = 0; i < Count; ++i) {
         live_[i] = true;
+        ownFills_[i] = SoftKey::NoFill;
         sign(i, SoftSign::None);
         show(i, screen_[i].titleText(), screen_[i].valueText());
         if (screen_[i].condensed) fit(i); // The same text as the context's keeps its face otherwise.

@@ -360,7 +360,9 @@ private:
     void showTrigger(const scope::FrameMetadata *shown);
     void beginHeldView();
     bool keepHeldPan(); // GitHub #514: an explicit Horizontal position in HOLD is also the one RUN returns to.
-    void followNextCapture(); // A held record is shown at the next capture's time/div and V/div (issues #7, #93).
+    // The record shown (or about to be) is drawn at the next capture's time/div and, held, at its V/div
+    // (issues #7, #93, #725).
+    void followNextCapture(const scope::FrameMetadata &record);
     void moveTrace(uint32_t keys, uint32_t now, bool fine);
     bool scopeAdjustmentsEnabled() const;
     void dismissDisabledAdjustment(); // The pop-up on screen goes once its screen's Adjustment pop-ups are off.
@@ -634,7 +636,7 @@ private:
     bool restoreAuto();
     void serviceInstruments(uint32_t now);
     void queuePlotSave(uint32_t now);
-    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterQc, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, QcFiles, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion, Recorder, Clone };
+    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterQc, QcStatistics, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, QcFiles, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion, Recorder, Clone };
     Panel panel_ = Panel::None;
     // Menus over SCPI (GitHub #333, remote/menus.cpp): a host reads a menu's row by its token and sets it
     // through the panel's own list and apply path (MenuRows), and runs Analyze's and the Bode panel's
@@ -764,8 +766,27 @@ private:
     bool qcDirty_ = false, qcFromHold_ = false, confirmationQcFiles_ = false, qcSetupLogged_ = false;
     bool qcLoaded_ = false, qcWorkChecked_ = false, qcSaveFailed_ = false, qcLogFailed_ = false;
     uint32_t qcRetryAt_ = 0;
-    char qcLimits_[56] = "", qcCounts_[56] = "", qcTag_[48] = "";
+    char qcLimits_[56] = "", qcCounts_[72] = "", qcTag_[48] = "";
     QcFileBrowser *qcFiles_ = nullptr;
+    // QC check > Statistics (meter_qc_statistics.cpp): the parts counted since the limits were set, and a
+    // saved log's (QC log files, F1) while its page is open.
+    dmm::QcStatistics qcStats_;
+    dmm::QcStatistics *qcFileStats_ = nullptr; // A saved log's, while its Statistics page is open (lv_malloc).
+    uint8_t qcFileWindow_ = 0; // Its parts: all, or the last 25 .. 200 (QcStatistics::Windows).
+    char qcCp_[12] = "--", qcCpk_[12] = "--"; // The Statistics page's Cp and Cpk, on F2 and F3, coloured by grade.
+    dmm::QcStatistics::Capability qcCpGrade_ = dmm::QcStatistics::Capability::None, qcCpkGrade_ = dmm::QcStatistics::Capability::None;
+    dmm::Function qcFileFunction_ = dmm::Function::Unknown;
+    bool qcStatsFile_ = false, qcFileTolerance_ = false;
+    char qcFileName_[24] = "";
+    void openQcStatistics();
+    void openQcFileStatistics(uint32_t now);
+    bool loadQcFileStatistics(uint32_t now);
+    void freeQcFileStatistics();
+    void showQcStatisticsView(const ui::QcStatisticsView &view);
+    static void qcSource(char *output, size_t capacity, unsigned window, bool parts);
+    void showQcStatistics();
+    void qcStatisticsKeys(uint32_t keys, uint32_t now);
+    ui::SoftKeys qcStatisticsSoftKeys() const;
     ui::MeterQcProperties meterQc() const;
     void openMeterQc(bool fromHold, unsigned row = 0);
     void meterQcKeys(uint32_t keys, uint32_t now);

@@ -7,11 +7,11 @@ namespace openosc::ui {
 // with the check on or off (from a hold of a mode key, F1-F4, one second, or from the DMM menu). Method:
 // nominal with a tolerance, or Min and Max. Nominal, Min and Max are taken from the live reading: MENU
 // shows it in the field, MENU again keeps it (the controller drives that with capture()). The rows after
-// them: the beep, the state and counts of the session, Reset settings and the list of the saved QC log
+// them: the beep, Cpk on the DMM screen (kept with or without the check), the state and counts of the session, Reset settings and the list of the saved QC log
 // files. The log itself is saved when the check is turned off.
 class MeterQcProperties final : public PropertyList {
 public:
-    enum class Row : uint8_t { Method, Nominal, Tolerance, Low, High, Beep, Display, Results, Reset, Files, Count };
+    enum class Row : uint8_t { Method, Nominal, Tolerance, Low, High, Beep, Display, CpkOnScreen, Results, Statistics, Reset, Files, Count };
     explicit MeterQcProperties(const dmm::QcSettings &settings = {}, bool fahrenheit = false) : settings_(settings), fahrenheit_(fahrenheit) {}
     const dmm::QcSettings &settings() const { return settings_; }
     MeterQcProperties &counts(uint32_t passes, uint32_t fails) { passes_ = passes; fails_ = fails; return *this; }

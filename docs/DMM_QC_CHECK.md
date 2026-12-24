@@ -25,9 +25,28 @@ QC uses the absolute measurement even when REL shows a difference. The menu and 
 
 To finish the series, hold the same key again or tap any of F1–F4. The first tap ends QC and keeps the current function. Leaving the DMM, including via SCPI, also ends the series.
 
+## Statistics
+
+While a check is on, **Measurement → QC check → Statistics** summarises the parts counted since the limits were set: the number of parts, PASS and FAIL with the pass rate, the mean, the standard deviation (σ), the minimum and maximum, and the process capability on the F2 and F3 cards:
+
+- **Cp** = (upper − lower limit) ÷ 6σ: how narrow the spread is against the tolerance.
+- **Cpk** = the distance from the mean to the nearer limit ÷ 3σ: Cp with an off-centre batch counted.
+
+Each card is dark green from 1.33, dark amber from 1.0 and red below, with white text; "--" means there are too few parts or no spread yet. Under the figures, one line says what the two mean together, for example "Narrow and centred: very good" or "Spread OK, too near the upper limit: parts will fail". A line too long for the screen scrolls. Resistance and capacitance checks count parts ("Parts 50", "parts will fail"); voltage, current and temperature checks count readings ("Readings 50", "readings out of limits").
+
+A histogram shows the parts between the limits, with a quarter of the tolerance on each side; parts beyond the limits are red, and a `<` or `>` marks values past the histogram's ends. With the tolerance method, a dotted line marks the nominal value. Below 30 parts, Cp and Cpk are marked as approximate. Checking goes on while the page is open: each new part is counted, logged and added to the figures.
+
+**F1 Parts** chooses the parts used: all of them, or the last 25, 50, 100 or 200 (the newest 200 are always kept, so changing it needs no new parts). It is kept with each function's QC settings in `qc.json`.
+
+**Cpk on DMM**, a row of the QC check menu (there also while the check is off), shows Cpk beside the PASS and FAIL counts on the DMM screen's QC band, over the same parts.
+
+The statistics start again when QC is turned on and when the limits change; the PASS and FAIL counts are not affected by that.
+
+In **Log files**, F1 shows the same page for the selected saved log, over the parts after its last change of limits. F1 chooses all of them or the last 25 to 200 again; Up/Left and Down/Right show the previous and next log in the list, and F4 goes back to the list on the log shown last. The CSV format is unchanged.
+
 ## Review and export results
 
-Open **Measurement → QC check → Log files** to see the newest 200 saved logs. Press MENU to open a file. In the viewer, use Up and Down to move one row, F1 and F2 to change pages, F3 to jump to the first or last row and F4 to go back. In the file list, F3 deletes the selected log and F2 deletes all QC logs, including older ones outside the list. Both actions require confirmation.
+Open **Measurement → QC check → Log files** to see the newest 200 saved logs. Press MENU to open a file, or F1 to see its statistics. In the viewer, use Up and Down to move one row, F1 and F2 to change pages, F3 to jump to the first or last row and F4 to go back. In the file list, F3 deletes the selected log and F2 deletes all QC logs, including older ones outside the list. Both actions require confirmation.
 
 OpenOSC appends each settled reading to `/openosc/LOGS/QCWORK.TMP`. It renames the file to `QCnnnnn.CSV` when the series ends or the file reaches the viewer's row limit. After an interruption, it tries to finalize the working file when writable storage returns. If storage is unavailable, the screen can still show a verdict, but counting and logging pause. Wait for storage to return before testing the next part.
 
