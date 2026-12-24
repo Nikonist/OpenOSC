@@ -13,7 +13,8 @@ namespace openosc::dmm {
 // Over all parts since the limits were set (running sums, numerically stable), or over the last N parts
 // (Windows): the newest Ring values are always kept, so a change of N needs no new parts. The histogram
 // spans the limits with a quarter of the tolerance on each side: 16 of its Bins inside the limits, 4 on
-// each side; a value beyond its ends counts in the end bin (and says so).
+// each side; a value beyond its ends counts in the end bin (and says so). QC's verdict chooses between
+// the bins inside and outside the limits: a value on a limit passes.
 class QcStatistics {
 public:
     static constexpr unsigned Bins = 24, InsideFirst = 4, InsideLast = 19, Ring = 200, FewParts = 30;
@@ -51,8 +52,9 @@ public:
     uint32_t count() const { return count_; }
     // Over all parts (window 0) or the last `window` of them (at most Ring).
     Summary summary(unsigned window = 0) const;
-    // The histogram bin of a value, and whether it lies beyond the histogram (-1 below, 1 above, 0 within).
-    unsigned bin(double value, int &beyond) const;
+    // The histogram bin of a value with its verdict, and whether it lies beyond the histogram (-1 below,
+    // 1 above, 0 within).
+    unsigned bin(double value, bool pass, int &beyond) const;
     static unsigned window(unsigned index) { return Windows[index < WindowCount ? index : 0]; }
 
 private:

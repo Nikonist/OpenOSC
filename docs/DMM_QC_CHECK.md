@@ -34,7 +34,7 @@ While a check is on, **Measurement → QC check → Statistics** summarises the 
 
 Each card is dark green from 1.33, dark amber from 1.0 and red below, with white text; "--" means there are too few parts or no spread yet. Under the figures, one line says what the two mean together, for example "Narrow and centred: very good" or "Spread OK, too near the upper limit: parts will fail". A line too long for the screen scrolls. Resistance and capacitance checks count parts ("Parts 50", "parts will fail"); voltage, current and temperature checks count readings ("Readings 50", "readings out of limits").
 
-A histogram shows the parts between the limits, with a quarter of the tolerance on each side; parts beyond the limits are red, and a `<` or `>` marks values past the histogram's ends. With the tolerance method, a dotted line marks the nominal value. Below 30 parts, Cp and Cpk are marked as approximate. The page follows each new part.
+A histogram shows the parts between the limits, with a quarter of the tolerance on each side; parts beyond the limits are red, and a `<` or `>` marks values past the histogram's ends. With the tolerance method, a dotted line marks the nominal value. Below 30 parts, Cp and Cpk are marked as approximate. Checking goes on while the page is open: each new part is counted, logged and added to the figures.
 
 **F1 Parts** chooses the parts used: all of them, or the last 25, 50, 100 or 200 (the newest 200 are always kept, so changing it needs no new parts). It is kept with each function's QC settings in `qc.json`.
 

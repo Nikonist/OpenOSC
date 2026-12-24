@@ -48,6 +48,7 @@ void MeterQcBanner::show(const View &view) {
     // The limits and counts take the band's width past the verdict word (Cpk may follow the counts).
     const unsigned size = lv_obj_get_style_text_font(verdict_, LV_PART_MAIN) == Elements::font(24) ? 24 : 14;
     const int x = std::min(160, 8 + int(Elements::textWidth(word, size)) + 12);
+    lv_obj_set_width(verdict_, x - 12); // Its own part of the band: a right-to-left word is drawn at its right end.
     for (auto *label : {limits_, counts_}) {
         if (lv_obj_get_x(label) == x) continue;
         lv_obj_set_x(label, x);

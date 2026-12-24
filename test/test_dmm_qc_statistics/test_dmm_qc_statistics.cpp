@@ -77,13 +77,16 @@ void test_histogram_bins_and_ends() {
     QcStatistics s;
     s.reset(100, 200); // 16 bins of 6.25 inside, 4 each side: 25 .. 275.
     int beyond = 0;
-    TEST_ASSERT_EQUAL_UINT(QcStatistics::InsideFirst, s.bin(100, beyond));
+    TEST_ASSERT_EQUAL_UINT(QcStatistics::InsideFirst, s.bin(100, true, beyond));
     TEST_ASSERT_EQUAL_INT(0, beyond);
-    TEST_ASSERT_EQUAL_UINT(QcStatistics::InsideLast, s.bin(199.9, beyond));
-    TEST_ASSERT_EQUAL_UINT(QcStatistics::InsideLast + 1, s.bin(200.1, beyond));
-    TEST_ASSERT_EQUAL_UINT(0, s.bin(10, beyond));
+    TEST_ASSERT_EQUAL_UINT(QcStatistics::InsideLast, s.bin(199.9, true, beyond));
+    TEST_ASSERT_EQUAL_UINT(QcStatistics::InsideLast, s.bin(200, true, beyond)); // On the limit: a PASS, inside.
+    TEST_ASSERT_EQUAL_INT(0, beyond);
+    TEST_ASSERT_EQUAL_UINT(QcStatistics::InsideLast + 1, s.bin(200.1, false, beyond));
+    TEST_ASSERT_EQUAL_UINT(QcStatistics::InsideFirst - 1, s.bin(99.9999999, false, beyond));
+    TEST_ASSERT_EQUAL_UINT(0, s.bin(10, false, beyond));
     TEST_ASSERT_EQUAL_INT(-1, beyond);
-    TEST_ASSERT_EQUAL_UINT(QcStatistics::Bins - 1, s.bin(1000, beyond));
+    TEST_ASSERT_EQUAL_UINT(QcStatistics::Bins - 1, s.bin(1000, false, beyond));
     TEST_ASSERT_EQUAL_INT(1, beyond);
     s.add(150, true); s.add(150.1, true); s.add(5, false);
     const auto m = s.summary();
@@ -91,6 +94,23 @@ void test_histogram_bins_and_ends() {
     TEST_ASSERT_EQUAL_UINT32(1, m.bins[0]);
     TEST_ASSERT_TRUE(m.below);
     TEST_ASSERT_FALSE(m.above);
+}
+void test_histogram_agrees_with_the_verdicts() {
+    // Values on both limits and just past them, over all parts and over the window's rounded values.
+    const double limits[][2] = {{4.9, 5.1}, {-0.1, 0.1}, {950, 1050}, {4.465e-9, 4.935e-9}, {9.9e6, 10.1e6}, {5, 5}};
+    for (const auto &l : limits) {
+        const double step = std::max((l[1] - l[0]) * 1e-9, std::fabs(l[1]) * 1e-9);
+        const auto s = fed(l[0], l[1], {l[0] - step, l[0], l[1], l[1] + step, l[0], l[1]});
+        for (const unsigned window : {0U, 5U}) {
+            const auto m = s.summary(window);
+            uint32_t inside = 0, outside = 0;
+            for (unsigned i = 0; i < QcStatistics::Bins; ++i)
+                (i >= QcStatistics::InsideFirst && i <= QcStatistics::InsideLast ? inside : outside) += m.bins[i];
+            TEST_ASSERT_EQUAL_UINT32(4, m.passes);
+            TEST_ASSERT_EQUAL_UINT32(m.passes, inside);
+            TEST_ASSERT_EQUAL_UINT32(m.fails, outside);
+        }
+    }
 }
 void test_edge_cases() {
     QcStatistics s;
@@ -142,6 +162,7 @@ int main() {
     RUN_TEST(test_large_values_keep_precision);
     RUN_TEST(test_last_parts_window);
     RUN_TEST(test_histogram_bins_and_ends);
+    RUN_TEST(test_histogram_agrees_with_the_verdicts);
     RUN_TEST(test_edge_cases);
     RUN_TEST(test_verdicts);
     return UNITY_END();

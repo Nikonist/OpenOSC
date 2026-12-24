@@ -1584,6 +1584,8 @@ int main(int argc, char **argv) {
                 if (offMenu.count() != 8 || offMenu.row(5) != ui::MeterQcProperties::Row::CpkOnScreen || offMenu.row(6) != ui::MeterQcProperties::Row::Reset) return 1;
                 panel("qc-menu-statistics", menu);
                 panel("qc-menu-off", offMenu);
+                fresh();
+                view.measurement(state); // The menus closed: the band again.
             }
             begin("dmm-qc-fail");
             qc.qcVerdict = dmm::QcVerdict::Fail;

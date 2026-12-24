@@ -9,13 +9,15 @@ void QcStatistics::reset(double lower, double upper) {
     upper_ = std::max(lower, upper);
     middle_ = (lower_ + upper_) / 2;
 }
-unsigned QcStatistics::bin(double value, int &beyond) const {
+unsigned QcStatistics::bin(double value, bool pass, int &beyond) const {
     double span = upper_ - lower_;
     if (!(span > 0)) span = std::max(std::fabs(middle_) * 0.01, 1e-12); // Min = Max: a window of 1 % around it.
     const double first = (lower_ + upper_) / 2 - span * 0.75, width = span * 1.5 / Bins;
     const double position = (value - first) / width;
     beyond = position < 0 ? -1 : position >= Bins ? 1 : 0;
-    return beyond < 0 ? 0 : beyond > 0 ? Bins - 1 : std::min<unsigned>(unsigned(position), Bins - 1);
+    const unsigned at = beyond < 0 ? 0 : beyond > 0 ? Bins - 1 : unsigned(position);
+    if (pass) return std::clamp(at, InsideFirst, InsideLast);
+    return value < middle_ ? std::min(at, InsideFirst - 1) : std::max(at, InsideLast + 1);
 }
 void QcStatistics::add(double value, bool pass) {
     if (!std::isfinite(value)) return;
@@ -27,7 +29,7 @@ void QcStatistics::add(double value, bool pass) {
     minimum_ = count_ == 1 ? value : std::min(minimum_, value);
     maximum_ = count_ == 1 ? value : std::max(maximum_, value);
     int beyond = 0;
-    ++bins_[bin(value, beyond)];
+    ++bins_[bin(value, pass, beyond)];
     below_ = below_ || beyond < 0;
     above_ = above_ || beyond > 0;
     ring_[head_] = float(value - middle_);
@@ -63,15 +65,16 @@ QcStatistics::Summary QcStatistics::summary(unsigned window) const {
         for (unsigned k = 0; k < window; ++k) {
             const unsigned at = (head_ + Ring - 1 - k) % Ring;
             const double value = middle_ + double(ring_[at]);
+            const bool pass = passed_[at / 8] & (1U << (at % 8));
             ++s.count;
-            if (passed_[at / 8] & (1U << (at % 8))) ++s.passes;
+            if (pass) ++s.passes;
             const double delta = value - mean;
             mean += delta / s.count;
             m2 += delta * (value - mean);
             s.minimum = s.count == 1 ? value : std::min(s.minimum, value);
             s.maximum = s.count == 1 ? value : std::max(s.maximum, value);
             int beyond = 0;
-            ++s.bins[bin(value, beyond)];
+            ++s.bins[bin(value, pass, beyond)];
             s.below = s.below || beyond < 0;
             s.above = s.above || beyond > 0;
         }

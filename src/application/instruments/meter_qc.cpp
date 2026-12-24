@@ -95,6 +95,7 @@ void ApplicationController::qcExit(uint32_t now) {
     qcStats_.reset(0, 0);
     qcTracker_.reset();
     dataRefresh_ = true;
+    if (panel_ == Panel::QcStatistics && !qcStatsFile_) closePanel(); // The function changed under its page.
     if (saved) i18n::format<TextId::MsgQcOffSaved>(text, sizeof text, name);
     if (uiReady_) view_.notify(logged && !saved ? Tooltip::Critical : Tooltip::Done, saved ? text : logged ? tr(TextId::MsgQcSaveFailed) : tr(TextId::MsgQcOff), now);
 }
@@ -213,7 +214,8 @@ void ApplicationController::qcPrepare(const dmm::Result &reading) {
 }
 // Once a pass: the settings loaded after power-on and saved after a change; the parameters' live field;
 // the verdict of the reading on the screen, and a settled part counted, logged and beeped once. Nothing is
-// checked while a panel is open (the parameters are being taken from the probes then).
+// checked while a panel is open (the parameters are being taken from the probes then), except for the
+// Statistics page of the check itself, which follows the parts.
 void ApplicationController::serviceMeterQc(uint32_t now) {
     const bool writable = fs_.mounted() && !fs_.readOnly();
     const bool needProfiles = qc_.enabled || qcDirty_ || panel_ == Panel::MeterQc;
@@ -268,7 +270,8 @@ void ApplicationController::serviceMeterQc(uint32_t now) {
     if (qc_.enabled && state_.mode == MeasurementMode::Multimeter && !meter.held() && !meterRestorePending() &&
         meterSelecting() == dmm::Function::Unknown && meterMode().function != dmm::Function::Unknown &&
         meterMode().function != qc_.function) qcExit(now);
-    if (qc_.enabled && panel_ == Panel::None && !recorder_ && !state_.settingsOpen && state_.mode == MeasurementMode::Multimeter && data_.meterEnabled() && shutdown_ == Shutdown::None) {
+    const bool statistics = panel_ == Panel::QcStatistics && !qcStatsFile_;
+    if (qc_.enabled && (panel_ == Panel::None || statistics) && !recorder_ && !state_.settingsOpen && state_.mode == MeasurementMode::Multimeter && data_.meterEnabled() && shutdown_ == Shutdown::None) {
         const auto &reading = meter.live();
         const auto &shown = meter.displayed();
         const bool ready = meter.status(data_.nowUs(), 2000000) == DataStatus::Ok &&
@@ -304,7 +307,7 @@ void ApplicationController::serviceMeterQc(uint32_t now) {
             // The statistics of the limits in force: new limits start them again (the counts go on).
             if (!qcStats_.count() || !qcStats_.limits(lower, upper)) qcStats_.reset(lower, upper);
             qcStats_.add(reading.primary.si, pass);
-            if (panel_ == Panel::QcStatistics && !qcStatsFile_) { showQcStatistics(); refreshSoftKeys(); } // The page follows the parts.
+            if (statistics) { showQcStatistics(); refreshSoftKeys(); }
             if (qcLogRows_ >= MaximumLogRows) {
                 char name[24], text[96];
                 qcWorkChecked_ = commitQcLog(name, sizeof name);
