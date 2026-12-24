@@ -70,7 +70,6 @@ class Locale:
     complete: bool
     path: Path
     entries: dict = field(default_factory=dict)
-    default_build: bool = True  # languages.json "default_build": in the default STM32 application image.
 
 
 def camel(key):
@@ -169,11 +168,10 @@ def load():
     listed = registry["languages"]
     for item in listed:
         if not isinstance(item, dict) or not isinstance(item.get("code"), str) or not item["code"] \
-                or not isinstance(item.get("complete", False), bool) \
-                or not isinstance(item.get("default_build", True), bool):
+                or not isinstance(item.get("complete", False), bool):
             raise LocaleError(f"languages.json: each language is an object with a \"code\" text and an optional "
-                              f"\"complete\" and \"default_build\" true or false, found {item!r}")
-    if not listed or listed[0].get("code") != "en" or listed[0].get("default_build", True) is not True:
+                              f"\"complete\" true or false, found {item!r}")
+    if not listed or listed[0].get("code") != "en":
         raise LocaleError("languages.json: English (en) is the first language, the fallback and in every build")
     locales = []
     for item in listed:
@@ -182,7 +180,6 @@ def load():
         if not path.exists():
             raise LocaleError(f"languages.json: {code}: {path.relative_to(ROOT)} is missing")
         locales.append(load_locale(path, bool(item.get("complete", False))))
-        locales[-1].default_build = item.get("default_build", True)
     codes = [l.code for l in locales]
     if len(set(codes)) != len(codes):
         raise LocaleError("languages.json: a language is listed twice")
@@ -193,9 +190,9 @@ def load():
     return locales
 
 
-def selected_locales(codes, locales=None):
+def selected_locales(codes):
     """English and the registered languages `codes` names, in menu order."""
-    locales = locales or load()
+    locales = load()
     unknown = [code for code in codes if not any(locale.code == code for locale in locales)]
     if unknown:
         raise LocaleError(f"unknown language(s) {', '.join(map(repr, unknown))}")
@@ -208,22 +205,17 @@ def release_locales(language):
 
 
 def build_locales(environment):
-    """The languages of an STM32 application image, or None for the committed catalog (every language).
+    """The languages of an STM32 application image.
 
     OPENOSC_RELEASE_LANGUAGE=<code>: a release image, English and that language.
     OPENOSC_LANGUAGES=<code>,<code>: a development image with English and the listed languages.
-    Neither: the default image, every language that languages.json does not mark "default_build": false
-    (a language whose tables do not fit beside all the others)."""
+    Neither: English alone (the tables of every language together do not fit in flash)."""
     release, listed = environment.get("OPENOSC_RELEASE_LANGUAGE"), environment.get("OPENOSC_LANGUAGES")
     if release and listed:
         raise LocaleError("set OPENOSC_RELEASE_LANGUAGE or OPENOSC_LANGUAGES, not both")
     if release:
         return release_locales(release)
-    locales = load()
-    if listed:
-        return selected_locales([code.strip() for code in listed.split(",") if code.strip()], locales)
-    default = [locale for locale in locales if locale.default_build]
-    return None if len(default) == len(locales) else default
+    return selected_locales([code.strip() for code in (listed or "").split(",") if code.strip()])
 
 
 def order(entry, key):
