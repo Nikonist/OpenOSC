@@ -186,7 +186,7 @@ struct ApplicationController::RecorderScreen {
             const auto &r = m.live();
             if (!r.sequence || r.sequence == sequence || m.status(us, TrendRecorder::SilenceUs) == DataStatus::Stale) return;
             sequence = r.sequence;
-            const auto function = m.functionOf(r);
+            const auto function = m.reported(r);
             const auto type = m.temperatureSettings().type;
             if (!log.recording()) {
                 dmm::LogContext next;

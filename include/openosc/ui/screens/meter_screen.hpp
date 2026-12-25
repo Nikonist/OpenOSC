@@ -65,6 +65,7 @@ private:
     bool statistics_ = true; // The measurements block has its statistics' rows (or the trend).
     bool recording_ = false;
     bool bar_ = true, largeReading_ = true, trend_ = false, browsing_ = false, currentLoop_ = false;
+    bool qcBand_ = false; // QC check's verdict band: the layout keeps it room (the bar's place) with the bar off too.
     dmm::CurrentLoopSettings loopSettings_; // The bar's and dial's span with currentLoop_ (GitHub #276).
     dmm::TemperatureAxis temperatureAxis_;
     DataStatus shownState_ = DataStatus::NoData; // Of the reading shown (its row is placed again on a layout).
@@ -74,6 +75,7 @@ private:
     int readingBottom_ = 0, readingY_ = 0, unitY_ = 0, readingBaseline_ = 0; // centre(): the block's end, showRow's places.
     bool unitMoves_ = false; // The unit beside the digits (or none), not in the sign row.
     int signY_ = 0, holdY_ = 0; // holdY_: analog, HOLD's label's top (screen y). // Digital: the sign row's top (screen y): the sign, the jacks, the meta group, the large unit.
+    char mark_ = 0; // The reading's mark on a face with an indicator tube (MeterReading::show).
     int digits_ = ScreenLayout::Digits; // Digital: the size the reading block holds (ScreenLayout::digitsFor).
     DigitalArrangement digital_;
     AnalogArrangement analogOrder_;

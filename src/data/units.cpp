@@ -35,6 +35,7 @@ bool UnitParser::parse(const char *text, const char *unit, NumericValue &output)
         {"V", Quantity::Voltage, 1},         {"mV", Quantity::Voltage, 1e-3},
         {"uV", Quantity::Voltage, 1e-6},     {"A", Quantity::Current, 1},
         {"mA", Quantity::Current, 1e-3},     {"uA", Quantity::Current, 1e-6},
+        {"kA", Quantity::Current, 1e3},      // A current clamp on a high voltage range.
         {"&", Quantity::Resistance, 1},      {"K&", Quantity::Resistance, 1e3},
         {"M&", Quantity::Resistance, 1e6},   {"Ohm", Quantity::Resistance, 1},
         {"kOhm", Quantity::Resistance, 1e3}, {"MOhm", Quantity::Resistance, 1e6},

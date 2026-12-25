@@ -249,6 +249,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
                 else data_.skipScopeDisplayFrame();
             }
             serviceDecoderCsv(now); // A file being saved: one bounded slice; nothing when none is.
+            serviceThemes(now); // After the keys: a list just left gives the theme back before it is drawn.
             store(now);
             if (uiReady_) {
                 const uint32_t start = DWT->CYCCNT;

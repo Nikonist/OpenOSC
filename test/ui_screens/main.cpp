@@ -21,6 +21,7 @@
 #include "openosc/ui/application_view.hpp"
 #include "openosc/ui/components/menu_row.hpp"
 #include "openosc/ui/components/text_fit.hpp"
+#include "openosc/ui/components/tube_digits.hpp"
 #include "openosc/ui/editors/decoder_properties.hpp"
 #include "openosc/ui/editors/generator_editor.hpp"
 #include "openosc/ui/editors/meter_menu.hpp"
@@ -31,6 +32,8 @@
 #include "openosc/ui/editors/meter_voltage_warning_properties.hpp"
 #include "openosc/ui/editors/property_navigator.hpp"
 #include "openosc/ui/editors/trigger_editor.hpp"
+#include "openosc/ui/editors/theme_list.hpp"
+#include "openosc/ui/editors/scope_appearance_properties.hpp"
 #include "openosc/ui/screens/meter_screen.hpp"
 #include "openosc/ui/scope/controls.hpp"
 #include "openosc/ui/scope/display_properties.hpp"
@@ -183,7 +186,7 @@ bool clearAboveKeys(lv_display_t *display) {
 }
 void begin(const char *name) {
     screen = name;
-    ui::TextDiagnostics::screen(name);
+    ui::TextDiagnostics::screen(screen.c_str()); // It keeps the pointer.
 }
 void shot(lv_display_t *display) {
     lv_obj_invalidate(lv_screen_active());
@@ -1352,6 +1355,34 @@ int main(int argc, char **argv) {
             mathControls.options.math = plot::Math::Multiply;
             if (mathControls.count() != 2 || mathControls.row(1) != plot::Controls::MathCoupling) return 1;
         }
+        // Settings > Display > Appearance > Theme: Built-in, a theme pack's folders (one in force, one not a
+        // theme), a theme file of its own, then Reload theme JSON.
+        {
+            static ThemeCatalog themes; // Off the stack.
+            themes.clear();
+            const auto add = [&](const char *name, bool folder, bool valid) {
+                ThemeCatalog::Entry entry;
+                std::snprintf(entry.name, sizeof entry.name, "%s", name);
+                entry.folder = folder; entry.valid = valid;
+                themes.add(entry);
+            };
+            add("16_Tokyo_Night", true, true);
+            add("07_Solarized_dark", true, true);
+            add("Broken.json", false, false);
+            add("12_Nord", true, true);
+            add("My_theme_1", true, true);
+            if (themes.count() != 5 || std::strcmp(themes.entry(0).name, "07_Solarized_dark")) return 1;
+            const ui::ThemeList list(themes, ui::ThemeList::First + 1); // Nord in force.
+            if (list.count() != 7 || list.reloadRow() != 6 || !list.theme(5) || list.theme(6)) return 1;
+            panel("themes", list);
+            // Save colors as new theme under Reset all in Scope colors.
+            const ui::ScopeAppearanceProperties scopeColors(Theme::builtin());
+            if (scopeColors.at(scopeColors.count() - 1) != ui::ScopeAppearanceProperties::SaveTheme) return 1;
+            panel("scope-colors", scopeColors);
+            begin("themes-loading"); // Opening: the themes read under a gauge.
+            view.themesLoading(tr(TextId::PageTheme), 12, 34);
+            shot(display);
+        }
         // Waveform clone: one period of the eye's UART record made a waveform (its preview, points and rate),
         // and a part that is refused (no whole period at this span).
         {
@@ -1538,6 +1569,38 @@ int main(int argc, char **argv) {
             std::printf("%s: the DMM's MIN/MAX/AVG or bar is within MinGap of the keys\n", language.c_str());
             ++failed;
         }
+        // The gas-discharge digits (GitHub #732): the Nixie's indicator takes the minus's place, so the
+        // digits do not move with it, and the screens below get the plain digits back.
+        for (const unsigned face : {unsigned(ui::MeterStyles::Panaplex), unsigned(ui::MeterStyles::Nixie)}) {
+            struct { const char *name; dmm::Kind kind; Quantity quantity; const char *unit; double si; const char *text, *shown; } readings[] = {
+                {"minus", dmm::Kind::Dc, Quantity::Voltage, "V", -12.345, "-12.345", "-12.345"},
+                {"plus", dmm::Kind::Dc, Quantity::Voltage, "V", 12.345, "12.345", "+12.345"},
+                {"ac", dmm::Kind::Ac, Quantity::Voltage, "V", 23.047, "23.047", "~23.047"},
+                {"ohm", dmm::Kind::Resistance, Quantity::Resistance, "kOhm", 15670, "15.670", "15.670"}};
+            const bool nixie = face == ui::MeterStyles::Nixie;
+            auto *label = view.element(ElementId::Reading);
+            for (const bool full : {false, true}) {
+                int left = -1;
+                for (const auto &r : readings) {
+                    dmm::Result tube;
+                    tube.kind = r.kind; tube.range = dmm::RangeMode::Auto; tube.primary = {r.si, r.quantity, DataStatus::Ok};
+                    std::strcpy(tube.mainText, r.text); tube.rawMagnitude = 12345; tube.decimals = 3; std::strcpy(tube.unit, r.unit);
+                    ui::MeterContext context{&statistics};
+                    context.face = face; context.showStatistics = context.showBar = full; context.largeReading = !full;
+                    begin((std::string("dmm-") + (nixie ? "nixie-" : "panaplex-") + r.name + (full ? "-full" : "")).c_str());
+                    view.multimeter(tube, false, DataStatus::Ok, context);
+                    shot(display);
+                    lv_area_t area;
+                    lv_obj_get_coords(label, &area);
+                    const auto *font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+                    if (left < 0) left = area.x1;
+                    if (std::strcmp(lv_label_get_text(label), nixie ? r.shown : r.text) || area.x1 != left || !ui::TubeDigits::glows(font)) {
+                        std::printf("%s %s FAILED: shows \"%s\" from x %d (expected %d)\n", language.c_str(), screen.c_str(), lv_label_get_text(label), int(area.x1), left);
+                        ++failed;
+                    }
+                }
+            }
+        }
         view.multimeter(result, false, DataStatus::Ok, &statistics);
         begin("dmm-analog");
         view.multimeter(result, false, DataStatus::Ok, ui::MeterContext{&statistics, nullptr, nullptr, 3, true, 0, 0});
@@ -1554,6 +1617,34 @@ int main(int argc, char **argv) {
         begin("dmm-high-voltage");
         view.multimeter(mains, false, DataStatus::Ok, warningContext);
         shot(display);
+        {   // A current clamp on the V jack (GitHub #741): amperes on the voltage function, the clamp named by the jacks.
+            using Clamp = dmm::CurrentClamp;
+            auto clamp = result;
+            clamp.kind = dmm::Kind::Dc;
+            clamp.primary = {12.345, Quantity::Current, DataStatus::Ok};
+            std::strcpy(clamp.unit, "A"); std::strcpy(clamp.mainText, "12.345"); clamp.rawMagnitude = 12345; clamp.decimals = 3;
+            clamp.clamp = {Clamp::MillivoltsPerAmpere100, uint8_t(dmm::Function::VoltageDc), 0};
+            dmm::Statistics amperes;
+            for (const double si : {11.902, 12.345, 12.871}) amperes.push({si, Quantity::Current, DataStatus::Ok});
+            ui::MeterContext context;
+            context.statistics = &amperes;
+            begin("dmm-current-clamp");
+            view.multimeter(clamp, false, DataStatus::Ok, context);
+            shot(display);
+            // The longest line: VFC or RMS, the clamp and the jacks, beside a manual range.
+            clamp.kind = dmm::Kind::Ac; clamp.trueRms = true; clamp.range = dmm::RangeMode::Manual;
+            clamp.vfc = dmm::Functions::VfcModel;
+            clamp.clamp.function = uint8_t(dmm::Function::VoltageAc);
+            clamp.secondary = {50, Quantity::Frequency, DataStatus::Ok};
+            std::strcpy(clamp.secondaryText, "50.00Hz");
+            begin("dmm-current-clamp-ac");
+            view.multimeter(clamp, false, DataStatus::Ok, context);
+            shot(display);
+            context.display = 3;
+            begin("dmm-current-clamp-analog");
+            view.multimeter(clamp, false, DataStatus::Ok, context);
+            shot(display);
+        }
         {   // QC check: PASS, FAIL and "no limits", with the statistics shown and off.
             auto part = result;
             part.kind = dmm::Kind::Resistance;
@@ -1680,6 +1771,20 @@ int main(int argc, char **argv) {
             qc.qcLimits = "950.0 \xCE\xA9 .. 1.050 k\xCE\xA9";
             view.multimeter(part, false, DataStatus::Ok, qc);
             shot(display);
+            {   // The bar off (DMM appearance): the band keeps the bar's place, over the buttons' row never.
+                ui::MeterContext noBar = qc;
+                noBar.showStatistics = true;
+                noBar.showBar = false;
+                noBar.qcVerdict = dmm::QcVerdict::Fail;
+                noBar.qcLabel = tr(TextId::LevelHigh);
+                begin("dmm-qc-nobar");
+                view.multimeter(part, false, DataStatus::Ok, noBar);
+                shot(display);
+                noBar.showStatistics = false;
+                begin("dmm-qc-nobar-nostats");
+                view.multimeter(part, false, DataStatus::Ok, noBar);
+                shot(display);
+            }
             {   // The trend view: no band, the pill after LIVE.
                 ui::MeterContext trend = qc;
                 trend.display = 2;
@@ -1981,6 +2086,11 @@ int main(int argc, char **argv) {
         shot(display);
         begin("dmm-voltage-warning");
         view.properties(ui::MeterVoltageWarningProperties(), ui::MeterVoltageWarningProperties::Color);
+        shot(display);
+        meter.clamp(dmm::CurrentClamp::MillivoltsPerAmpere100);
+        meterMenu.page(MeterPage::Root);
+        begin("dmm-current-clamp-row");
+        view.properties(meterMenu, meterMenu.row(ui::MeterProperties::CurrentClamp));
         shot(display);
         begin("dmm-current-loop-panel");
         view.properties(ui::MeterCurrentLoopProperties({-400, 1000}), ui::MeterCurrentLoopProperties::Low);

@@ -78,6 +78,8 @@
         "face_ibm": "IBM",
         "face_mono": "Mono",
         "face_segment": "Segmentos",
+        "face_panaplex": "Panaplex",
+        "face_nixie": "Nixie",
         "palette_dark": "Oscura",
         "palette_amber": "Ámbar",
         "palette_paper": "Papel",
@@ -244,10 +246,6 @@
         "settings_reload_theme_json": {
             "full": "Recargar JSON del tema",
             "short": "Recargar tema JSON"
-        },
-        "settings_use_built_in_theme": {
-            "full": "Usar tema integrado",
-            "short": "Tema integrado"
         },
         "settings_reload_settings_json": {
             "full": "Recargar JSON de ajustes",
@@ -503,8 +501,6 @@
         "adc_codes": "{value} códigos",
         "usb_off_at": "{mode}, inactivo a {mhz}",
         "usb_off_on_hsi": "{mode}, inactivo en HSI",
-        "theme_built_in": "Tema: integrado",
-        "theme_custom": "Tema: JSON propio",
         "header_performance": {
             "full": "Datos USB solo a 200 MHz, sin reinicio",
             "short": "USB solo a 200 MHz"
@@ -1579,6 +1575,7 @@
         "voltage_warning_ac": "Umbral AC",
         "voltage_warning_color": "Color de lectura",
         "voltage_warning_notice": "Señal de peligro desde el umbral",
+        "meter_current_clamp": "Pinza amperimétrica",
         "current_loop_row": "Lazo 4-20 mA",
         "current_loop_zero_row": "Lazo 0-20 mA",
         "current_loop_title": "LAZO 4-20 mA",
@@ -2964,6 +2961,19 @@
         "qc_verdict_fail_lower_readings": "Dispersión bien, muy cerca del límite inferior: lecturas fuera de límites",
         "qc_verdict_tight_off_readings": "Dispersión justa y descentrada: lecturas fuera de límites",
         "qc_verdict_wide_readings": "Dispersión demasiado amplia: lecturas fuera de límites",
+        "theme_built_in_row": "Integrado",
+        "theme_active": "Activo",
+        "msg_not_a_theme": "No es un tema",
+        "theme_save_colors": "Guardar colores como tema nuevo",
+        "msg_theme_saved_as": "Guardado como {name}",
+        "msg_cannot_save_theme": "No se puede guardar el tema",
+        "theme_keep": "Usar",
+        "msg_theme_applied": "Tema aplicado",
+        "themes_loading": "Cargando temas",
+        "theme_delete_title": "Eliminar tema",
+        "msg_theme_deleted": "Tema eliminado",
+        "msg_cannot_delete_theme": "No se puede eliminar el tema",
+        "msg_themes_truncated": "Se muestran {shown} de {total} temas",
         "analyze_qc_check": "Control QC",
         "scope_qc_active": "Comprobar capturas",
         "scope_qc_reference": "Referencia",

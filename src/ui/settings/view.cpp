@@ -37,8 +37,7 @@ int SettingsView::menu(const SettingsMenu &menu, const SettingsProperties &rows,
     breadcrumb(menu);
     int firstY = 54;
     const auto shown = menu.page();
-    const TextId id = shown == SettingsPage::Theme ? (rows.preferences().useBuiltinTheme() ? TextId::ThemeBuiltIn : TextId::ThemeCustom)
-        : shown == SettingsPage::Performance ? TextId::HeaderPerformance
+    const TextId id = shown == SettingsPage::Performance ? TextId::HeaderPerformance
         : shown == SettingsPage::Power ? TextId::HeaderPower
         : shown == SettingsPage::Calibration ? TextId::HeaderCalibration
         : shown == SettingsPage::Gain ? TextId::HeaderGain

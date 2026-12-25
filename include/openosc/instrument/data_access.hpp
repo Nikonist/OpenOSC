@@ -385,6 +385,7 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     void describeChannels(scope::FrameMetadata &metadata);
     // The DMM control word follows what the generator's output needs (generator::controlBits).
     void followMeterGenerator();
+    bool meterStarting() const; // Powered on (or about to be), no function reported yet.
     // The capture's share of the bus with the ZT703S DAC stream (bus_load.cpp, Q-14).
     bool dacStreamStarting() override;
     void followBusLoad();
@@ -556,7 +557,7 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
 #else
     DmmSessionRecorder session_;
 #endif
-    dmm::Function meterFunction() const; // The function a reading is of (thermocouple: Temperature).
+    dmm::Function meterFunction() const; // The logs' function of a reading (thermocouple: Temperature, current clamp: DC or AC current).
     dmm::ThermocoupleType thermocoupleType() const; // The curve of a thermocouple reading; Count otherwise.
     scope::FrameLease heldFrame_;
     scope::HeldTrigger heldTrigger_;

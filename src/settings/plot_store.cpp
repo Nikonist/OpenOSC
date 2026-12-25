@@ -25,4 +25,9 @@ bool ThemeStore::savePlot(const plot::Options &options) {
     error_ = TextId::Count;
     return true;
 }
+bool ThemeStore::useColors(const ThemeColors &colors) {
+    if (repairBeforeSave_ && (!load(false, true) || repairBeforeSave_)) return false;
+    colors.applyTo(theme_);
+    return true;
+}
 } // namespace openosc

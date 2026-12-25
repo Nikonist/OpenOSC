@@ -12,7 +12,7 @@ namespace openosc::dmm {
 // measurement): a fresh valid reading at least Percent of its scale from the reference, the last
 // reading that counted or the baseline. The reference then moves to it, so a slow drift counts once
 // each time it has gone that far, and quiet packets or a reading seen again (the same sequence) never
-// count again. The scale is the range's full scale (Ranges::current, the range the packet reports).
+// count again. The scale is the range's full scale (Ranges::fullScale, of the range the packet reports).
 // On one scale (one range, one quantum) the comparison is in the reading's own counts
 // (Resolution::quantum), so the threshold is exact: ceil(full scale counts / 10), 2500 counts of the
 // 2.5 V range, 1000 of 9.999 nF.
@@ -113,12 +113,12 @@ private:
             state.overload = true;
             unsigned index = 0;
             const bool rangeless = function == Function::Continuity || function == Function::Diode;
-            const RangeInfo *range = rangeless ? nullptr : Ranges::current(reading, &index);
-            if (range && std::isfinite(range->maximumSi) && range->maximumSi > 0) {
+            const double maximumSi = rangeless ? 0 : Ranges::fullScale(reading, &index);
+            if (std::isfinite(maximumSi) && maximumSi > 0) {
                 state.ranged = true;
                 state.range = uint8_t(index);
-                state.si = reading.mainText[0] == '-' ? -range->maximumSi : range->maximumSi;
-                state.thresholdSi = range->maximumSi * Percent / 100;
+                state.si = reading.mainText[0] == '-' ? -maximumSi : maximumSi;
+                state.thresholdSi = maximumSi * Percent / 100;
             }
             return true;
         }
@@ -129,7 +129,7 @@ private:
         unsigned index = 0;
         if (function == Function::Continuity) maximumSi = BoardScale.fullScale * quantum;
         else if (function == Function::Diode) maximumSi = DiodeScale.fullScale * 1e-3; // DiodeDecimals: mV counts.
-        else if (const RangeInfo *range = Ranges::current(reading, &index)) maximumSi = range->maximumSi;
+        else maximumSi = Ranges::fullScale(reading, &index);
         if (!std::isfinite(maximumSi) || !(maximumSi > 0)) return false;
         // Above the scale in whole counts: the decoded value and the range literal may differ by an
         // ULP at full scale (9.999 mF), which rounding to counts removes.

@@ -572,6 +572,23 @@ Use `CONF:LOOP` to select the loop view. `FUNC?` returns `"LOOP"`. The first fie
 still means an unknown function. The measured current is in amperes.
 The settings match [Measurement → 4-20 mA loop](DMM_CURRENT_LOOP.md).
 
+## Multimeter current clamp
+
+| Command | Units and choices |
+| --- | --- |
+| `SYST:DMM:CONT[?] CLAMP` | `0` Off, `1` 100 mV/A, `2` 10 mV/A, `3` 1 mV/A |
+
+This is **Measurement → [Current clamp](DMM_CURRENT_CLAMP.md)**. While a scale is selected, the
+V and mV functions report amperes:
+
+- `MEAS?`, `READ?`, `SYST:DMM:RES?` and `SYST:DMM:STAT?` give the current.
+- `FUNC?` returns `"CURR"` or `"CURR AC"`, and the first field of `SYST:DMM:RES?` is `6` or `7`.
+- `SYST:DMM:RANG:LIST?` lists the full scales of the voltage ranges in amperes. `RANG` takes the
+  same indexes as without a clamp.
+
+Select the input with `CONF:VOLT:DC`, `CONF:VOLT:AC`, `CONF:MVOL:DC` or `CONF:MVOL:AC`. The `CONF:CURR`
+and `CONF:MCUR` commands still select the meter's own current inputs. Send `SYST:DMM:CONT CLAMP,0` to read volts again.
+
 ## Multimeter temperature
 
 | Command | Units and choices |

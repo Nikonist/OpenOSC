@@ -79,6 +79,7 @@ public:
     // without rebuilding anything (record, HOLD, zoom, readouts stay). The same value is a no-op.
     void scopeAppearance(const ScopeAppearance &appearance);
     const ScopeAppearance &scopeAppearance() const { return scopeAppearance_; }
+    const Theme &scopeTheme() const { return scopeTheme_; } // The base theme under the Scope's appearance.
     void multimeter(const dmm::Result &result, bool held, DataStatus status,
                     const dmm::Statistics *statistics = nullptr) { multimeter(result, held, status, ui::MeterContext{statistics}); }
     void multimeter(const dmm::Result &result, bool held, DataStatus status, const ui::MeterContext &context);
@@ -126,6 +127,8 @@ public:
     // QC check > Statistics (ui::QcStatisticsView): four lines, the histogram (the limits marked, the
     // bins outside them in red) and the footer.
     void qcStatistics(const ui::QcStatisticsView &view);
+    // Settings > Display > Appearance > Theme while the themes are read: "Loading themes  12/34" over a gauge.
+    void themesLoading(const char *title, unsigned done, unsigned total);
     void settings(const ui::SettingsMenu &menu, const ui::SettingsProperties &rows, const ui::PropertyNavigator &navigator,
                   const char *persistence);
     void information(const ui::SettingsMenu &menu, const DeviceInfo &info);

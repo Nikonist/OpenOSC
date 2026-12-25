@@ -4,15 +4,15 @@
 namespace openosc {
 namespace {
 using T = i18n::TextId;
-constexpr T readingFonts[] = {T::FaceIbm, T::FaceMono, T::FaceSegment}, textFonts[] = {T::FaceIbm, T::FaceMono},
+constexpr T readingFonts[] = {T::FaceIbm, T::FaceMono, T::FaceSegment, T::FacePanaplex, T::FaceNixie}, textFonts[] = {T::FaceIbm, T::FaceMono},
             lines[] = {T::StyleThin, T::StyleBold};
-constexpr const char *readingKeys[] = {"ibm", "mono", "segment"}, *textKeys[] = {"ibm", "mono"}, *lineKeys[] = {"thin", "bold"};
+constexpr const char *readingKeys[] = {"ibm", "mono", "segment", "panaplex", "nixie"}, *textKeys[] = {"ibm", "mono"}, *lineKeys[] = {"thin", "bold"};
 constexpr MeterRoleInfo color(T name, const char *key) { return {name, key, 0, nullptr, nullptr, 0, nullptr, nullptr}; }
 constexpr MeterRoleInfo line(T name, const char *key) { return {name, key, 0, nullptr, nullptr, 2, lines, lineKeys}; }
 constexpr MeterRoleInfo text(T name, const char *key) { return {name, key, 2, textFonts, textKeys, 0, nullptr, nullptr}; }
 constexpr MeterRoleInfo roles[MeterAppearance::Roles] = {
     color(T::RoleBackground, "background"),
-    {T::BlockReading, "reading", 3, readingFonts, readingKeys, 0, nullptr, nullptr},
+    {T::BlockReading, "reading", sizeof readingFonts / sizeof *readingFonts, readingFonts, readingKeys, 0, nullptr, nullptr},
     text(T::RoleUnit, "unit"),
     color(T::RoleFunctionSign, "function"),
     line(T::RoleDialArc, "arc"), line(T::RoleDialTicks, "ticks"), text(T::RoleScaleNumbers, "scale_numbers"), line(T::RoleNeedle, "needle"),
