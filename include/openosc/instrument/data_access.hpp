@@ -132,6 +132,7 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     // enumerates, a fast capture stops and fast ones do not start; true once that holds. Apart from
     // the overlay pause (pauseCapture): frame demand never ends it.
     bool quietCapture(bool quiet);
+    void softCapture(bool on) { capture_.softStart(on); } // Fast captures start gradually (usb::ClockPolicy).
 #ifdef OPENOSC_GD32H737
     // PNG encoding and NOR writes can stall the AXI bus with live ADC DMA and USB.
     bool pauseForScreenshot(bool pause);

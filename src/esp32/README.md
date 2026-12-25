@@ -214,7 +214,7 @@ OpenOCD and GDB can halt and resume the CPU, read and write memory and registers
 
    For GD32 installation and updates, use the [GD32 Wireless SWD tool](../../scripts/gd32_swd.py). Never use the STM32 flash driver on a GD32.
 
-   Wi-Fi listens on TCP port 4441 only while SWD is enabled. The listener accepts any host that can reach it on the active network. AP mode uses the companion's existing WPA2 password to join the network.
+   Wi-Fi listens on TCP port 4441 only while SWD is enabled. The listener accepts any host that can reach it on the active network. AP mode uses the companion's existing WPA2 password to join the network. Bluetooth stops advertising while a computer is connected this way, so the radio serves only the transfer, and starts again after it disconnects.
 
 3. For Bluetooth, use the advertised name or address and the Bleak dependency above. Complete ordinary Bluetooth pairing if prompted. After the bridge reports readiness, run OpenOCD in another terminal.
 

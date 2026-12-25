@@ -7,6 +7,7 @@ namespace openosc::companion {
 class DapProbe {
 public:
     static constexpr size_t PacketSize = 512;
+    static constexpr unsigned PacketCount = 4; // That the host may send ahead of their responses.
     void reserve();
     SwdCheck checkTarget();
     void disconnect();

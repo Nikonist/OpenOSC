@@ -13,8 +13,11 @@ public:
     SwdCheck checkTarget() { return dap_.checkTarget(); }
 private:
     void resetSession(uint8_t session);
+    bool flush();
+    bool receive(uint32_t now);
     void packet(uint32_t now);
     static constexpr size_t Header = 8, FrameSize = Header + DapProbe::PacketSize;
+    static_assert(DapProbe::PacketCount * FrameSize <= Bridge::InboundBytes);
     Bridge &bridge_;
     DapProbe dap_;
     uint8_t input_[FrameSize]{}, output_[FrameSize]{};

@@ -121,7 +121,7 @@ void Network::closeTcp() {
 }
 void Network::wifiOff() {
     webScpi_.stop();
-    setScpiLowLatency(false);
+    setLowLatency(false);
     localName_.stop();
     closeTcp();
     release(dns_);
@@ -378,14 +378,14 @@ void Network::poll(uint32_t now, int8_t stationRssi) {
     else closeTcp();
     if (!debug_ && tcp_ && ip) webScpi_.poll(now, ip);
     else webScpi_.stop();
-    setScpiLowLatency(mode_ == Mode::Station && ip &&
-                      (bridge_.active(Bridge::Owner::WebSocket) || bridge_.active(Bridge::Owner::Relay)));
+    setLowLatency(mode_ == Mode::Station && ip &&
+                  (debug_ || bridge_.active(Bridge::Owner::WebSocket) || bridge_.active(Bridge::Owner::Relay)));
 }
-void Network::setScpiLowLatency(bool active) {
-    if (active == scpiLowLatency_) return;
-    // Avoid beacon-interval delays during an interactive SCPI session.
+void Network::setLowLatency(bool active) {
+    if (active == lowLatency_) return;
+    // Avoid beacon-interval delays during an interactive SCPI session and while the SWD probe runs.
     if (esp_wifi_set_ps(active ? WIFI_PS_NONE : WIFI_PS_MIN_MODEM) == ESP_OK)
-        scpiLowLatency_ = active;
+        lowLatency_ = active;
 }
 void Network::offerDns(uint32_t ip) {
     dnsOffered_ = true;
@@ -412,18 +412,19 @@ void Network::serveTcp(uint32_t now) {
     if (client_ < 0) return;
     if (!bridge_.active(Owner::Tcp)) { release(client_); return; }
     const auto drop = [&] { bridge_.close(Owner::Tcp); release(client_); };
+    // Everything that has arrived and everything that waits: a piece per pass would cost a tick each.
     uint8_t bytes[512];
-    const auto capacity = std::min(sizeof bytes, bridge_.space(Owner::Tcp));
-    if (capacity) {
+    while (const auto capacity = std::min(sizeof bytes, bridge_.space(Owner::Tcp))) {
         const int got = recv(client_, bytes, capacity, MSG_DONTWAIT);
         if (!got || (got < 0 && !retry())) { drop(); return; }
         if (got > 0 && bridge_.input(Owner::Tcp, bytes, got, now) != unsigned(got)) { drop(); return; }
+        if (got < int(capacity)) break;
     }
-    const auto count = bridge_.output(Owner::Tcp, bytes, sizeof bytes);
-    if (count) {
+    while (const auto count = bridge_.output(Owner::Tcp, bytes, sizeof bytes)) {
         const int sent = send(client_, bytes, count, MSG_DONTWAIT);
-        if (sent < 0 && !retry()) drop();
-        else if (sent > 0) bridge_.sent(Owner::Tcp, sent, now);
+        if (sent < 0 && !retry()) { drop(); return; }
+        if (sent > 0) bridge_.sent(Owner::Tcp, sent, now);
+        if (sent < int(sizeof bytes)) break;
     }
 }
 void Network::serveDns() {

@@ -9,6 +9,7 @@
 #include "capture_lanes.hpp"
 #include "openosc/acquisition/history_schedule.hpp"
 #include "openosc/acquisition/sample_plan.hpp"
+#include "openosc/acquisition/soft_start.hpp"
 #include "openosc/acquisition/trigger_record.hpp"
 #include <algorithm>
 
@@ -178,10 +179,16 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
     capture_dma::SampleTimer->CR1 = 0;
     capture_dma::SampleTimer->CR2 = 0;
     capture_dma::triggerConfig() = 0; // Ignore updates during ADC clock warm-up.
+    // Only a gated ring may begin with the climb's uneven samples: the gate fills its history after them.
+    const bool soft = soft_ && gated && SoftStart::applies(timing.prescaler, timing.period);
+    if (soft) clock_.climb(timing.period);
     // The ADCs convert once per sample; a rate change updates TIM1 (TRGO) only now TIM3 ignores it.
     clock_.configure(timing.prescaler, timing.period, TimerClock::apb2(), interleaved); // TIM1 is on APB2.
     capture_dma::SampleTimer->PSC = timing.prescaler;
-    capture_dma::SampleTimer->ARR = timing.period * 4 - 1;
+    // The period that serves the four lanes once; every step of a soft start serves them all as well.
+    const auto lanePeriod = [&](uint32_t step) { return SoftStart::period(timing.period * 4, timing.period, step) - 1; };
+    if (soft) capture_dma::SampleTimer->CR1 = TIM_CR1_ARPE; // A step takes over at the timer's update.
+    capture_dma::SampleTimer->ARR = lanePeriod(soft ? 1 : SoftStart::Steps);
     capture_dma::SampleTimer->CCR1 = timing.laneCompare(0);
     capture_dma::SampleTimer->CCR2 = timing.laneCompare(1);
     capture_dma::SampleTimer->CCR3 = timing.laneCompare(2);
@@ -280,17 +287,26 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
     deadline_ = Board::milliseconds() + duration + 1000;
     uint64_t segmentTicks=0; // TC marks the end of each segment of every lane.
     TriggerDelayPlan::sampleTicks(buffer_.segmentTransfers*4,timing.sampleRate,SystemCoreClock,segmentTicks);
-    cycleGuard_.begin(segmentTicks,DWT->CYCCNT);
+    cycleGuard_.begin(segmentTicks,DWT->CYCCNT+(soft ? SystemCoreClock/1000000*SoftStart::LateUs : 0));
     __DMB();
     // One step for the DMA IRQs: an error at enable must find the capture started with its armed
     // gate, so its quiesce stops both. Between EN and begin() it would quiesce the capture, and the
     // lines below would then restart TIM3 requests and arm the gate over the stopped capture.
-    CriticalSection guard;
-    for (auto *stream : streams)
-        stream->CR |= DMA_SxCR_EN;
-    capture_dma::SampleTimer->DIER = TIM_DIER_CC1DE | TIM_DIER_CC2DE | TIM_DIER_CC3DE | TIM_DIER_CC4DE;
-    capture_dma::triggerConfig() = capture_dma::StartOnUpdate;
-    if (gated_) gate_.begin(*this);
+    {
+        CriticalSection guard;
+        for (auto *stream : streams)
+            stream->CR |= DMA_SxCR_EN;
+        capture_dma::SampleTimer->DIER = TIM_DIER_CC1DE | TIM_DIER_CC2DE | TIM_DIER_CC3DE | TIM_DIER_CC4DE;
+        capture_dma::triggerConfig() = capture_dma::StartOnUpdate;
+        if (gated_ && !soft) gate_.begin(*this);
+    }
+    if (soft) {
+        for (uint32_t step = 1; step <= SoftStart::Steps; ++step) {
+            capture_dma::SampleTimer->ARR = lanePeriod(step);
+            SoftStart::hold();
+        }
+        gate_.begin(*this); // Does nothing if an error quiesced the capture, and so the gate, meanwhile.
+    }
     return true;
 }
 OPENOSC_GD32_HOT_CODE("service") void CaptureDma::interrupt(unsigned bank) {
