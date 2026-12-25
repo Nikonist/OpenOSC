@@ -283,6 +283,10 @@ private:
                 if (check.stage != SwdCheck::Stage::Ready) return;
             }
             const uint32_t timeout = (network_.idle() ? network_.idle() : 5u) * 60000u;
+            const bool ble = bluetooth_.enabled();
+            const auto allowBluetooth = [&](bool on) {
+                if (ble) bluetooth_.enable(on, network_.name(), network_.passkey());
+            };
             remote_.poll(false);
             portal_.stop();
             bluetooth_.disconnect();
@@ -292,10 +296,13 @@ private:
                 Watchdog::feed();
                 const auto now = milliseconds();
                 network_.poll(now);
+                // A host on Wi-Fi has the probe to itself, and advertising would take the radio from it.
+                allowBluetooth(!bridge_.active(Bridge::Owner::Tcp));
                 bluetooth_.poll(now);
                 if (!service.poll(now, timeout)) break;
                 vTaskDelay(1);
             }
+            allowBluetooth(true);
         }
         bluetooth_.disconnect();
         network_.useDebugPort(false);

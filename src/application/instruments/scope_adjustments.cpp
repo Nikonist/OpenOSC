@@ -166,7 +166,7 @@ void ApplicationController::dismissDisabledAdjustment() {
     }
     if (!spectrum && (area.height < 2 || !input.enabled || !model.axis(channel).factor)) return;
     const double codes = spectrum ? model.spectrum().maximum / .85 * (1000 - position) / 1000
-                                  : model.axis(channel).code(plot::cursorPixel(position, area.height - 1));
+                                  : model.shownAxis(channel).code(plot::cursorPixel(position, area.height - 1));
     if (input.calibrated) {
         const double zero = spectrum ? 0 : input.zeroCode;
         scopeAdjustment(title, (codes - zero) * input.voltsPerCode * input.probeNumerator / input.probeDenominator,

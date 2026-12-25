@@ -4,6 +4,7 @@
 #include "openosc/ui/scope/adaptive_choice.hpp"
 #include "openosc/ui/scope/viewport.hpp"
 #include "openosc/ui/scope/column_map.hpp"
+#include "openosc/ui/scope/row_map.hpp"
 #include "openosc/ui/scope/persistence.hpp"
 #include "openosc/ui/scope/waterfall.hpp"
 #include "openosc/ui/scope/eye.hpp"
@@ -74,6 +75,11 @@ public:
         return valid_ && options_.timeView() && !metadata_.rolling && storage_.drawn.spanQ16;
     }
     ColumnMap columnMap() const { return {storage_.drawn, viewport_}; }
+    // Issue #743: a channel's axis as it is on show, its previewed position included. A change of the V/div,
+    // gain or invert whose record's samples are gone applies at once, and rowMap() stretches the drawn
+    // columns to it. The one they were projected on: axis().
+    Axis shownAxis(unsigned channel) const;
+    RowMap rowMap(unsigned channel) const { return {axes_[channel], shownAxis(channel)}; }
     bool cursorLines(const CursorOptions &cursors); // Only the overlay changes: nothing is re-projected.
     // Transient focus only affects guide visibility, never the captured frame or its projection.
     bool triggerFocus(bool focused); // Returns true when the plot needs repainting.
@@ -130,7 +136,7 @@ public:
     // untriggered, the record's pretrigger point. A live edit can preview the next position (#687).
     int triggerX() const { return triggerX_; }
     int triggerY() const {
-        return axes_[unsigned(triggerChannel_)].pixel(int32_t(triggerLevel_ * 256)) + positionOffset(unsigned(triggerChannel_));
+        return shownAxis(unsigned(triggerChannel_)).pixel(int32_t(triggerLevel_ * 256));
     }
     scope::Channel triggerChannel() const { return triggerChannel_; }
     double triggerLevel() const { return triggerLevel_; } // In the shown record's codes (trigger()).

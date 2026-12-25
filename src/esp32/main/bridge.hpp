@@ -11,6 +11,7 @@ namespace openosc::companion {
 class Bridge {
 public:
     enum class Owner { Tcp, Ble, WebSocket, Relay };
+    static constexpr size_t InboundBytes = 2080; // SwdService's host sends its packets ahead into it.
     Bridge() : mutex_(xSemaphoreCreateMutexStatic(&storage_)) {}
     bool open(Owner owner, uint32_t now) {
         Lock lock(mutex_);
@@ -161,7 +162,7 @@ private:
     StaticSemaphore_t storage_{};
     SemaphoreHandle_t mutex_;
     // Outbound: the instrument's output on its way to the computer, room for several Stream frames.
-    Queue<2048> inbound_;
+    Queue<InboundBytes> inbound_;
     Queue<8192> outbound_;
     Owner owner_ = Owner::Tcp;
     uint8_t session_ = 0, generation_ = 0;
