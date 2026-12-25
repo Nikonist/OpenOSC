@@ -15,6 +15,7 @@ public:
     void update(const scope::FrameView &frame, bool held, unsigned channel, DataStatus status);
     void status(DataStatus status, bool held);
     void settings(const scope::FrameMetadata &next, unsigned channel);
+    void windowChanged() { cards(); } // The plot's window moved without a new record.
     // panReverse: Settings > Display > Pan direction, for Zoom & Pan's Left/Right hint.
     void context(unsigned channel, plot::Focus focus, bool panReverse = false, bool math = false);
     void generator(const generator::Snapshot &output, bool captureHalved);
@@ -64,6 +65,9 @@ private:
     static constexpr uint32_t TrigdHoldMs = 500;
     bool trigd_ = false, newFrame_ = false; // newFrame_: status() called by update() for a record not shown before.
     uint32_t trigdAt_ = 0;
+    // The run state shown with the last frame (AUTO, TRIG'D, RUN, STOP ...), kept while the view has no frame of
+    // its own (rebuilt under a menu: Settings > Theme shows each theme at once) in the same mode and RUN/STOP.
+    struct FramedState { bool known = false, held = false; scope::TriggerMode mode = scope::TriggerMode::Auto; TextRef text; StatusTone tone = StatusTone::Good; } framed_;
     // The record update() was last given (sequence and timestamp, as Model::project tells records apart):
     // the same record passed again (a pan, a data refresh, a HOLD or status change) is no new frame.
     bool frameSeen_ = false;

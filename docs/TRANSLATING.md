@@ -12,7 +12,7 @@ before a build.
 
 | Path | Purpose |
 | --- | --- |
-| `locales/languages.json` | The languages in menu order. English is first. `complete: true` makes a missing text an error. `default_build: false` leaves a language out of the default `pio run` image (see [Images and languages](#images-and-languages)). |
+| `locales/languages.json` | The languages in menu order. English is first. `complete: true` makes a missing text an error. |
 | `locales/en.json` | Every text identifier and its English text: the reference for placeholders. |
 | `locales/<code>.json` | One language (`de`, `zh-CN`, `ru`, `es`, `uk`, `fr`, `sk`, `it`, `ko`, `nl`, `pl`, `fa`). The file name is the language code. |
 | `scripts/i18n.py` | Validates the locales and generates the firmware tables. |
@@ -101,8 +101,7 @@ interfaces or fixed-width listings:
    network access once (the sources are pinned by URL and SHA-256 and cached in `build/fonts/`),
    Python `fontTools`, and Node.js for `lv_font_conv`. Scripts beyond Latin, Cyrillic and CJK need a
    source font with those glyphs in `config/fonts.json`.
-5. Build both models and check the flash use (`pio run`). The default image stores the texts of every
-   language without `default_build: false`.
+5. Build both models with the language and check the flash use (`OPENOSC_RELEASE_LANGUAGE=<code> pio run`).
    The glyph bitmaps a language adds beyond English go to the font pack of the `.OSC` (see
    [Fonts](#fonts)), so they count against the storage drive.
 
@@ -114,9 +113,9 @@ The STM32 application image chooses which languages it stores:
 
 | Build | Languages in the image |
 | --- | --- |
-| `pio run` | English, German, Chinese, Russian, Spanish, Ukrainian, French, Slovak, Italian, Korean, Dutch and Polish. The ZT703S flash limit requires `default_build: false` for Persian. |
+| `pio run` | English. The texts of all languages together do not fit in flash. |
 | `OPENOSC_RELEASE_LANGUAGE=<code> pio run` | English and that language, as in the release. `fa` gives English + Persian. |
-| `OPENOSC_LANGUAGES=pl,fa pio run` | English and the listed languages, in menu order. Use this for development images with a group of languages that fits in flash. |
+| `OPENOSC_LANGUAGES=pl,fa pio run` | English and the listed languages, in menu order. Use this for development images with a few languages. The build stops if the image does not fit in flash. |
 
 Set only one of the two variables. The release build creates an English-only `.OSC` and a separate
 English + one language `.OSC` for each registered translation on both models. Each bilingual file
@@ -169,8 +168,10 @@ outcome. Buffers that had to shorten a formatted text are counted too.
 | `arrows_12` | Menu down arrow before `cjk_12` | U+2193 |
 
 Each face keeps the line height and baseline of its ASCII set, so English layouts do not move. All
-fonts are 4 bits per pixel. `cjk_24`, `hangul_24` and `arabic_24` are RLE-compressed (`LV_USE_FONT_COMPRESSED`). The 12 and 14 px
-subsets stay uncompressed because every menu draws them. The font licenses (SIL Open Font License 1.1)
+fonts are 4 bits per pixel. The text and digit faces from 24 px up are RLE-compressed (`LV_USE_FONT_COMPRESSED`,
+`compress` in `config/fonts.json`). The 11 to 14 px faces stay uncompressed because every menu and the Scope draw
+them. `scripts/compress_dmm_fonts.py --source-ref <uncompressed-revision> --write` repacks the checked-in pixels of
+the large DMM reading faces, some of which the generator does not make, without changing them. The font licenses (SIL Open Font License 1.1)
 are next to the fonts in `src/ui/fonts/`.
 
 The firmware build splits the localized faces (`ui_*`, `mono_*`, `cjk_*`, `hangul_*` and `arabic_*`) with

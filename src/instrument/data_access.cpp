@@ -411,12 +411,11 @@ void DataAccess::beginShutdown() {
     session_.stop(timeUs_, dmm::LogEnd::Shutdown);
 }
 dmm::Function DataAccess::meterFunction() const {
-    return meter_.functionOf(meter_.latest());
+    return meter_.reported(meter_.recorded());
 }
 bool DataAccess::startMeterSession(const dmm::LogSettings &settings) {
     if (!active_ || stopping_ || !meterEnabled()) return false;
-    const auto &reading = meter_.live().primary.quantity == Quantity::Temperature ? meter_.live() : meter_.latest();
-    return session_.begin(settings, reading, meterFunction(), timeUs_, board::Current::Name, thermocoupleType());
+    return session_.begin(settings, meter_.recorded(), meterFunction(), timeUs_, board::Current::Name, thermocoupleType());
 }
 dmm::ThermocoupleType DataAccess::thermocoupleType() const {
     return meter_.thermocouple() ? meter_.temperatureSettings().type : dmm::ThermocoupleType::Count;

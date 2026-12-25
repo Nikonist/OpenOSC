@@ -45,7 +45,8 @@ void ApplicationController::qcFilesKeys(const KeyEvents &events, uint32_t keys, 
             return;
         }
         if (keys & (Keypad::Up | Keypad::Down)) { files.move(keys & Keypad::Down ? 1 : -1); showQcFiles(); return; }
-        if ((keys & (Keypad::Menu | Keypad::Right | Keypad::F1)) && files.count()) {
+        if ((keys & Keypad::F1) && files.count()) { openQcFileStatistics(now); return; } // The selected log's statistics.
+        if ((keys & (Keypad::Menu | Keypad::Right)) && files.count()) {
             if (!files.open()) view_.notify(Tooltip::Critical, files.error() ? files.error() : tr(TextId::MsgCannotOpenSession), now);
             showQcFiles();
         }
@@ -90,7 +91,7 @@ ui::SoftKeys ApplicationController::qcFilesSoftKeys() const {
     if (!qcFiles_) return keys;
     if (!qcFiles_->viewing()) {
         if (qcFiles_->count()) {
-            keys.keys[0] = {TextId::MsgOpen, "MENU", true};
+            keys.keys[0] = {TextId::QcStatistics, "", true}; // MENU opens the log.
             keys.keys[1] = {TextId::MsgDelete, TextId::MsgAll, true};
             keys.keys[2] = {TextId::MsgDelete, "", true};
         }

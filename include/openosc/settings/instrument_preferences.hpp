@@ -1,6 +1,7 @@
 #pragma once
 #include "openosc/settings/meter_f4.hpp"
 #include "openosc/measurement/meter_function.hpp"
+#include "openosc/measurement/dmm/current_clamp.hpp"
 #include "openosc/measurement/dmm/current_loop.hpp"
 #include "openosc/measurement/dmm/hold.hpp"
 #include "openosc/measurement/dmm/log_settings.hpp"
@@ -59,7 +60,8 @@ struct ScopePreferences {
 };
 struct MeterPreferences {
     // display: 0 primary, 1 statistics (MIN/MAX/AVG always shown), 2 trend, 3 analog dial (appended: 0..2 keep their meaning).
-    static constexpr uint32_t Displays = 4, Faces = 3, Palettes = 3, AnalogDisplay = 3;
+    // The first LegacyFaces are those builds before the gas-discharge faces read (GitHub #732).
+    static constexpr uint32_t Displays = 4, Faces = 5, LegacyFaces = 3, Palettes = 3, AnalogDisplay = 3;
     // One byte each (all are small indices or flags): the 4-20 mA loop settings (GitHub #276) took the bytes.
     uint8_t display = 0, statistics = 1, automatic = 1, range = 0;
     uint8_t bar = 1; // The 0-25 bar graph.
@@ -73,7 +75,9 @@ struct MeterPreferences {
     static constexpr uint8_t F2Priorities = 5;
     uint8_t f2Priority = 0;
     MeterF4 f4;
-    uint8_t face = 0, palette = 0; // ui::MeterStyles: IBM/Mono/Segment, Dark/Amber/Paper.
+    uint8_t face = 0, palette = 0; // ui::MeterStyles: IBM/Mono/Segment/Panaplex/Nixie, Dark/Amber/Paper.
+    // Measurement > Current clamp (GitHub #741): the clamp on the V jack. In the byte before `rangeFunction`.
+    dmm::CurrentClamp::Scale clamp = dmm::CurrentClamp::Off;
     // The Statistics display is offered only with the `statistics` setting off: with it on, Primary
     // already shows MIN/MAX/AVG.
     static constexpr uint32_t StatisticsDisplay = 1;
@@ -141,7 +145,7 @@ struct MeterPreferences {
         return display < Displays && statistics <= 1 && bar <= 1 && automatic <= 1 && range < 8 && face < Faces && palette < Palettes && preset < Presets &&
                rangeFunction <= MeterFunctionCount && trendSpan < TrendSpans && appearance.valid() && digitalArrangement.valid() && analogArrangement.valid() &&
                hold.valid() && temperature.valid() && log.valid() && voltageWarning.valid() && warningColorValid(voltageWarningColor) &&
-               currentLoop.valid() && (board::Current::Features.diodeTones || !diodeTones) && f2Priority < F2Priorities;
+               currentLoop.valid() && (board::Current::Features.diodeTones || !diodeTones) && f2Priority < F2Priorities && clamp < dmm::CurrentClamp::Count;
     }
 };
 } // namespace openosc

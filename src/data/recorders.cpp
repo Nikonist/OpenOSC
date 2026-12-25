@@ -214,7 +214,7 @@ bool DmmCsvLogger::begin(uint64_t maximum, HeldPolicy policy) {
         return false;
     }
     const size_t header = std::strlen(Csv::DmmHeader);
-    if (!file_.write(Csv::DmmHeader, header)) {
+    if (!file_.write(Csv::DmmHeader, header) || !file_.sync()) {
         status_ = file_.status();
         return false;
     }
@@ -254,7 +254,7 @@ bool DmmCsvLogger::append(const dmm::Result &result, bool held, const dmm::Curre
     sequence_ = result.sequence;
     hasSequence_ = true;
     const uint32_t now = Board::milliseconds();
-    if (uint32_t(now - syncedAt_) >= SyncMs) {
+    if (uint32_t(now - syncedAt_) >= SyncMs || file_.grown()) {
         syncedAt_ = now;
         if (!file_.sync()) { status_ = file_.status(); cancel(); return false; }
     }
@@ -285,7 +285,7 @@ bool DmmSessionRecorder::begin(const dmm::LogSettings &settings, const dmm::Resu
     const size_t header = dmm::SessionCsv::metadata(settings, context, board, line, sizeof line);
     if (!header) { status_ = DataStatus::InvalidArgument; return false; }
     if (!file_.begin(storage::Layout::Logs, Prefix, "CSV", settings.reserveBytes())) { status_ = file_.status(); return false; }
-    if (!file_.write(line, header)) { status_ = file_.status(); return false; }
+    if (!file_.write(line, header) || !file_.sync()) { status_ = file_.status(); return false; }
     if (!log_.begin(settings, context, nowUs)) { file_.cancel(); status_ = DataStatus::InvalidArgument; return false; }
     bytes_ = header;
     syncedAt_ = Board::milliseconds();
@@ -331,7 +331,7 @@ void DmmSessionRecorder::service(uint64_t nowUs) {
         settle();
         if (!active_) return;
         const uint32_t now = Board::milliseconds();
-        if (!finishing_ && uint32_t(now - syncedAt_) >= SyncMs) {
+        if (!finishing_ && (uint32_t(now - syncedAt_) >= SyncMs || file_.grown())) {
             syncedAt_ = now;
             if (!file_.sync()) { status_ = file_.status(); active_ = false; return; }
         }

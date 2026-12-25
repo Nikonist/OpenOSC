@@ -40,7 +40,8 @@ A session ends and its file is completed when any of these happens:
 - the file reaches its size limit of 4 MiB (`storage_full`);
 - the storage reports an error (`error`; what was written so far stays in the `.TMP` file).
 
-The file is written as `SESnnnnn.TMP`, synced to the storage once a minute, and renamed to
+The file is written as `SESnnnnn.TMP`, synced to the storage at the start, once a minute and
+each time it takes a new cluster, and renamed to
 `SESnnnnn.CSV` after its contents have been read back and verified, as other OpenOSC recordings are. If
 power is lost, or the shutdown runs out of time before the verification ends, the `.TMP` file stays with
 everything synced so far. The session list shows it as unfinished and opens it like any other.
@@ -132,6 +133,8 @@ keeps the session.
   without the REL offset.
 - The meter's own HOLD and REL (the readings the meter itself freezes or offsets) are recorded as
   `held`, or as `other_function` when its REL changes from what it was at the start.
+- With a [current clamp](DMM_CURRENT_CLAMP.md) scale selected, a V or mV session records amperes as
+  `current_dc` or `current_ac`. Changing between volts and amperes counts as another quantity.
 - Another function, or a reading in another quantity, is recorded as `other_function` without a value.
   Return to the original function to continue the session, or stop it and start a new one.
 - A temperature session keeps the thermocouple type it started with. If the type changes during the

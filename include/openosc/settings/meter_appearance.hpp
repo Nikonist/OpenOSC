@@ -58,10 +58,10 @@ public:
     // A key's index in `keys` (a role's fonts or styles) or among the swatches; Inherit if none.
     static uint8_t find(const char *const *keys, unsigned count, const char *key);
     static uint8_t swatchByKey(const char *key);
-    // Reading fonts: IBM, Mono, Segment (Default: the legacy face, MeterPreferences::face). Every
+    // Reading fonts: IBM, Mono, Segment, Panaplex, Nixie (Default: the legacy face, MeterPreferences::face). Every
     // other text: IBM (IBM Plex Sans) or Mono (Noto Sans Mono), both with Ω, µ, ° and the minus at
     // each size the DMM draws (12, 14, 24).
-    enum ReadingFont : uint8_t { ReadingIbm, ReadingMono, ReadingSegment };
+    enum ReadingFont : uint8_t { ReadingIbm, ReadingMono, ReadingSegment, ReadingPanaplex, ReadingNixie };
     enum TextFont : uint8_t { TextIbm, TextMono };
     enum LineStyle : uint8_t { Thin, Bold }; // Arc, ticks, needle.
     // Preset Hybrid: the look of the user's photo (dark body, white dial, light needle, amber reading

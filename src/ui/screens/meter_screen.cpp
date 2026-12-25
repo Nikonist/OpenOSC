@@ -41,6 +41,15 @@ int capTop(const lv_font_t *font) {
 // The function sign's DC/AC letters (FunctionSymbols: the 24 px UI font, its line centred in the sign).
 const lv_font_t *signFont() { return Elements::font(24); }
 int signLine() { return (FunctionIcon::Height - signFont()->line_height) / 2; }
+// The reading's mark (MeterReading::show): ~ for an alternating quantity, + for one with a sign.
+char markOf(dmm::Function function) {
+    using F = dmm::Function;
+    switch (function) {
+    case F::VoltageAc: case F::MillivoltsAc: case F::CurrentAc: case F::MilliampsAc: return '~';
+    case F::VoltageDc: case F::MillivoltsDc: case F::CurrentDc: case F::MilliampsDc: case F::Temperature: return '+';
+    default: return 0;
+    }
+}
 }
 void MeterScreen::activate(const ApplicationState &) {
     temperatureAxis_.reset();
@@ -146,7 +155,8 @@ void MeterScreen::layout(bool analog) {
         // With MIN/MAX/AVG and the bar (or the trend) the blocks keep their fixed rows. Otherwise the
         // measurements block holds only what is shown and the free rows are equal gaps: above the
         // sign row, between the digits and the measurements, below them (two when nothing is shown).
-        const bool full = statistics_ && (bar_ || trend_);
+        const bool band = bar_ || qcBand_; // The bar's place: the bar, or QC check's band over it.
+        const bool full = statistics_ && (band || trend_);
         int top = -1, digits = 0; // The reading's top inside its block (-1: centred) and its digit size.
         int centred = 0; // Nothing below the reading: centre() uses only these rows of its block (0: all).
         if (browsing_) {
@@ -155,10 +165,10 @@ void MeterScreen::layout(bool analog) {
             const int heights[] = {L::Body - height - L::ButtonsHeight, height, L::ButtonsHeight};
             L::stack(digital_, heights, digitalSpans_);
             digits = L::Digits - MeterTrend::ExtraHeight;
-        } else if (full) ScreenLayout::digital(digital_, statistics_, bar_, digitalSpans_);
+        } else if (full) ScreenLayout::digital(digital_, statistics_, band, digitalSpans_);
         else {
             using L = ScreenLayout;
-            const int content = statistics_ ? MeterSummary::StatisticsRows : bar_ ? MeterBar::Rows : 0;
+            const int content = statistics_ ? MeterSummary::StatisticsRows : qcBand_ ? MeterQcBanner::Height : bar_ ? MeterBar::Rows : 0;
             // The block's rows above its content (MIN/MAX/AVG still Lowered within the gap).
             const int lead = statistics_ ? MeterSummary::NameY - MeterSummary::Lowered : 0;
             // The reading's rows: the sign row, the digits, the AC frequency's row under them.
@@ -205,7 +215,9 @@ void MeterScreen::layout(bool analog) {
         host_.buttons(digitalSpans_[unsigned(DigitalBlock::Buttons)].y);
     }
     host_.dial().visible(analog);
-    this->reading(lv_label_get_text(value), shownState_, standalone_); // The row in its new box (an order changes no reading).
+    char shown[64]; // Its own copy: the label's text changes with the font.
+    utf8::copy(shown, sizeof shown, MeterReading::text(value));
+    this->reading(shown, shownState_, standalone_); // The row in its new box (an order changes no reading).
 }
 // The sign row's texts: the jacks SideGap after the sign's own ink (DC, AC, a symbol: its width), the
 // meta group (AUTO/MANUAL, range) at the right, against the reading's right edge, or SideGap left of
@@ -294,7 +306,6 @@ void MeterScreen::reading(const char *text, DataStatus state, bool standalone) {
     // The theme's default Digits takes the block's size (digitsFor); a larger Reading font is kept up to it.
     const int font = analog_ ? box.font : box.font == ScreenLayout::Digits ? digits_ : std::min<int>(box.font, digits_);
     const auto fonts = MeterStyles::reading(look_.face, decltype(box.font)(font));
-    const bool changed = std::strcmp(lv_label_get_text(label), text) != 0;
     const bool centred = standalone || state == DataStatus::Overload;
     shownState_ = state;
     standalone_ = centred;
@@ -303,8 +314,8 @@ void MeterScreen::reading(const char *text, DataStatus state, bool standalone) {
     const lv_area_t unitBadge{unit.x, unitY, unit.x + unit.width - 1, unitY + unit.height - 1};
     using Placement = MeterReading::UnitPlacement;
     const auto placement = analog_ ? Placement::CentredRow : largeReading_ ? Placement::Above : Placement::Inline;
-    MeterReading::showRow(label, elements.get(ElementId::Unit), text, fonts, readingBox_, unitBadge, placement, UnitGap,
-                          centred);
+    const bool changed = MeterReading::showRow(label, elements.get(ElementId::Unit), text, fonts, readingBox_, unitBadge, placement,
+                                               UnitGap, centred, mark_);
     readingY_ = lv_obj_get_style_y(label, LV_PART_MAIN); unitY_ = lv_obj_get_style_y(elements.get(ElementId::Unit), LV_PART_MAIN); // As showRow set them.
     readingBaseline_ = readingBox_.y1 + baseline(fonts.fonts[0]);
     unitMoves_ = placement == Placement::Inline || centred; // Above: the unit in the sign row.
@@ -385,9 +396,13 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     // The trend takes the whole measurements block: no bar graph there.
     const bool showBar = context.showBar && context.display != 2;
     const bool browsing = context.display == 2 && context.archive;
-    if (browsing != browsing_ || (context.display == AnalogDisplay) != analog_ || statisticsRows != statistics_ || showBar != bar_ || (context.display == 2) != trend_) {
+    // QC check's band goes where the bar is: shown with the bar off, it takes the bar's rows (or its own).
+    const bool qcBand = context.qcActive && context.display != AnalogDisplay && context.display != 2;
+    if (browsing != browsing_ || (context.display == AnalogDisplay) != analog_ || statisticsRows != statistics_ || showBar != bar_ || (context.display == 2) != trend_ ||
+        qcBand != qcBand_) {
         statistics_ = statisticsRows;
         bar_ = showBar;
+        qcBand_ = qcBand;
         trend_ = context.display == 2;
         browsing_ = browsing;
         layout(context.display == AnalogDisplay);
@@ -479,16 +494,19 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     // The function as its sign; the row says only what the sign cannot: RMS, the jacks.
     host_.functionIcon().show(function, result.kind == dmm::Kind::DiodeWithBeeper, look_.color(MeterRole::Function),
                               function == dmm::Function::CurrentLoop && loopSettings.zeroBased());
+    mark_ = relative || result.peerRelative ? '+' : markOf(function);
     reading(text, state, loopOpenScaled);
     // AC V.F.C. (the ZT706S's third F1 position) is V AC with its mark, as on the factory screen:
     // "VFC" first on the sign row (digital) or before the jacks at the top right (analog), and on the
     // F1 card's value line.
     const bool vfc = dmm::Functions::vfc(result);
+    // A current clamp's marking before the jacks: why a voltage input reads amperes.
+    const char *clamp = dmm::CurrentClamp::name(result.clamp.scale), *gap = analog_ ? " " : "  ";
+    const bool rms = result.trueRms && !(vfc && *clamp); // The three marks do not fit beside the jacks together.
     char details[64];
-    if (!analog_) std::snprintf(details, sizeof details, "%s%s%s", vfc ? "VFC  " : "", result.trueRms ? "RMS  " : "", terminals);
-    else { // Analog: VFC, RMS and the jacks at the top right; the dial draws the AC frequency under them.
-        std::snprintf(details, sizeof details, "%s%s%s", vfc ? "VFC " : "", result.trueRms ? "RMS " : "", terminals);
-    }
+    // Analog: at the top right; the dial draws the AC frequency under them.
+    std::snprintf(details, sizeof details, "%s%s%s%s%s%s%s", vfc ? "VFC" : "", vfc ? gap : "", rms ? "RMS" : "",
+                  rms ? gap : "", clamp, *clamp ? gap : "", terminals);
     elements.text(ElementId::Details, details);
     // The card of the recognised function's key group (the diode is F2 Ohm / C although it reads
     // volts); an unrecognised function selects none.

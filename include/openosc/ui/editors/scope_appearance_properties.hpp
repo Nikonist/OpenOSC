@@ -14,7 +14,8 @@ namespace openosc::ui {
 // was. `theme` is the base theme (Theme JSON), not the effective one, and must outlive the list.
 class ScopeAppearanceProperties final : public PropertyList {
 public:
-    enum Row : uint8_t { Scheme, Element, Source, Red, Green, Blue, ResetElement, ResetAll, Rows };
+    // SaveTheme: Save colors as new theme (the display theme's colours as a theme of /openosc/UI, ThemeCatalog).
+    enum Row : uint8_t { Scheme, Element, Source, Red, Green, Blue, ResetElement, ResetAll, SaveTheme, Rows };
     ScopeAppearanceProperties(const Theme &theme, const ScopeAppearance &appearance = ScopeAppearance(), ScopeRole element = ScopeRole::Channel1)
         : theme_(&theme), appearance_(appearance), element_(element) {}
     const ScopeAppearance &appearance() const { return appearance_; }

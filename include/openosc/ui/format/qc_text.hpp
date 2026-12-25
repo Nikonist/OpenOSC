@@ -74,6 +74,15 @@ public:
         if (!Decimal::fixed(si < 0 ? -scaled : scaled, decimals, number, sizeof number)) { std::snprintf(output, capacity, "--"); return; }
         std::snprintf(output, capacity, "%s %s%s", number, Prefixes[group], Symbols[unsigned(u)]);
     }
+    // A spread (a standard deviation, a difference) in the function's unit: as value(), without the
+    // Fahrenheit offset (a difference of 1 °C is one of 1.8 °F).
+    static void spread(dmm::Function function, double si, char *output, size_t capacity, bool fahrenheit = false) {
+        if (!capacity) return;
+        if (unit(function) != Unit::Celsius) { value(function, si, output, capacity); return; }
+        char number[20];
+        if (!std::isfinite(si) || !Decimal::fixed(fahrenheit ? si * 1.8 : si, 2, number, sizeof number)) { std::snprintf(output, capacity, "--"); return; }
+        std::snprintf(output, capacity, "%s %s", number, fahrenheit ? "°F" : "°C");
+    }
     // An SI value for the log file ("1003.5", "4.7e-9"): up to nine significant digits, no trailing zeros,
     // plain where it reads well and with an exponent beyond; integer arithmetic only, like value().
     static void plain(double si, char *output, size_t capacity) {

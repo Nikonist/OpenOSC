@@ -4,6 +4,8 @@
 #include "openosc/storage/directories.hpp"
 #include "openosc/storage/layout.hpp"
 #include "openosc/ui/format/qc_text.hpp"
+#include "openosc/data/decimal.hpp"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #if defined(__arm__) && OPENOSC_BOARD == 703
@@ -27,11 +29,16 @@ constexpr Note FailNotes[] = {{1400, 300}, {0, 80}, {1400, 300}};
 #endif
 } // namespace
 
+// The function whose limits apply: a current clamp's readings are checked as DC or AC current.
+dmm::Function ApplicationController::qcFunction() const {
+    const auto &meter = data_.meter();
+    return meter.latest().sequence ? meter.reported(meter.recorded()) : dmm::Function::Unknown;
+}
 ui::MeterQcProperties ApplicationController::meterQc() const {
     return ui::MeterQcProperties(qc_, prefs_.meter.temperature.fahrenheit).counts(qcPasses_, qcFails_);
 }
 void ApplicationController::openMeterQc(bool fromHold, unsigned row) {
-    if (!qc_.enabled) selectQcProfile(meterMode().function);
+    if (!qc_.enabled) selectQcProfile(qcFunction());
     qcFromHold_ = fromHold;
     qcEditor_ = meterQc();
     qcEditor_.focus(row);
@@ -42,8 +49,8 @@ bool ApplicationController::qcLive(double &si) const {
     const auto &meter = data_.meter();
     const auto &reading = meter.live();
     if (meter.held() || meterRestorePending() || meterSelecting() != dmm::Function::Unknown ||
-        !dmm::QcSettings::supported(qc_.function) || meterMode().function != qc_.function ||
-        dmm::Functions::identify(reading) != qc_.function || !reading.primary.valid() ||
+        !dmm::QcSettings::supported(qc_.function) || qcFunction() != qc_.function ||
+        dmm::Functions::reported(reading) != qc_.function || !reading.primary.valid() ||
         meter.status(data_.nowUs(), 2000000) != DataStatus::Ok) return false;
     si = reading.primary.si;
     return true;
@@ -53,19 +60,20 @@ bool ApplicationController::qcLive(double &si) const {
 bool ApplicationController::meterQcHold(uint32_t holds, uint32_t now) {
     holds &= Keypad::F1 | Keypad::F2 | Keypad::F3 | Keypad::F4;
     if (!holds || state_.mode != MeasurementMode::Multimeter || panel_ != Panel::None || state_.settingsOpen || !uiReady_) return false;
-    const auto f = meterMode().function;
+    const auto f = qcFunction();
     if (f == dmm::Function::Unknown) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgQcNeedsReading), now); return true; }
     if (!dmm::QcSettings::supported(f)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgQcNotHere), now); return true; }
     auto group = dmm::CommandGroup::Voltage;
     if (holds & Keypad::F2) group = dmm::CommandGroup::ResistanceGroup;
     if (holds & Keypad::F3) group = dmm::CommandGroup::Current;
     if (holds & Keypad::F4) group = data_.meter().latest().currentInput ? dmm::CommandGroup::Milliamps : dmm::CommandGroup::Millivolts;
-    if (dmm::Functions::group(f) != group) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgQcOtherKey), now); return true; }
+    if (dmm::Functions::group(meterMode().function) != group) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgQcOtherKey), now); return true; }
     if (qc_.enabled && qc_.function == f) { qcExit(now); return true; }
     if (qc_.enabled) qcExit(now);
     selectQcProfile(f);
     qc_.enabled = true;
     qcPasses_ = qcFails_ = 0;
+    qcStats_.reset(0, 0); // Set to the limits with the first part.
     qcTracker_.reset();
     qcSetupLogged_ = false;
     qcSequence_ = data_.meter().live().sequence;
@@ -89,8 +97,10 @@ void ApplicationController::qcExit(uint32_t now) {
     qc_.enabled = false;
     qcVerdict_ = dmm::QcVerdict::None;
     qcPasses_ = qcFails_ = 0;
+    qcStats_.reset(0, 0);
     qcTracker_.reset();
     dataRefresh_ = true;
+    if (panel_ == Panel::QcStatistics && !qcStatsFile_) closePanel(); // The function changed under its page.
     if (saved) i18n::format<TextId::MsgQcOffSaved>(text, sizeof text, name);
     if (uiReady_) view_.notify(logged && !saved ? Tooltip::Critical : Tooltip::Done, saved ? text : logged ? tr(TextId::MsgQcSaveFailed) : tr(TextId::MsgQcOff), now);
 }
@@ -159,7 +169,7 @@ void ApplicationController::meterQcAction(ui::MeterQcProperties::Row row, uint32
     using Row = ui::MeterQcProperties::Row;
     if (row == Row::Nominal || row == Row::Low || row == Row::High) { // MENU: the live reading in the field.
         if (!qc_.enabled) { // From the menu with the check off: the values are for the mode in use now.
-            const auto f = meterMode().function;
+            const auto f = qcFunction();
             if (f == dmm::Function::Unknown) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgQcNeedsReading), now); return; }
             if (!dmm::QcSettings::supported(f)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgQcNotHere), now); return; }
             selectQcProfile(f);
@@ -175,12 +185,13 @@ void ApplicationController::meterQcAction(ui::MeterQcProperties::Row row, uint32
         qcEditor_ = meterQc();
         view_.notify(Tooltip::Done, tr(TextId::MsgQcReset), now);
     } else if (row == Row::Files) openQcFiles(now);
+    else if (row == Row::Statistics) openQcStatistics();
 }
 // Called as the DMM screen is drawn: the texts of the band.
 void ApplicationController::qcPrepare(const dmm::Result &reading) {
     if (qc_.function == dmm::Function::Unknown) {
         std::snprintf(qcLimits_, sizeof qcLimits_, "%s", tr(TextId::QcNoLimits));
-    } else if (dmm::Functions::identify(reading) != qc_.function) {
+    } else if (dmm::Functions::reported(reading) != qc_.function) {
         i18n::format<TextId::QcOtherFunction>(qcLimits_, sizeof qcLimits_, tr(MeterFunctions[unsigned(qc_.function)].name));
     } else {
         double lower = 0, upper = 0;
@@ -196,10 +207,20 @@ void ApplicationController::qcPrepare(const dmm::Result &reading) {
     else if (qc_.tolerancePermille % 10) std::snprintf(qcTag_, sizeof qcTag_, "QC ±%u.%u%%", unsigned(qc_.tolerancePermille / 10), unsigned(qc_.tolerancePermille % 10));
     else std::snprintf(qcTag_, sizeof qcTag_, "QC ±%u%%", unsigned(qc_.tolerancePermille / 10));
     std::snprintf(qcCounts_, sizeof qcCounts_, "%s %lu  %s %lu", tr(TextId::QcPass), (unsigned long)qcPasses_, tr(TextId::QcFail), (unsigned long)qcFails_);
+    if (qc_.cpkOnScreen) { // Statistics > Cpk on DMM: the capability of the parts so far, over the chosen window.
+        double lower = 0, upper = 0;
+        const auto summary = qcStats_.summary(dmm::QcStatistics::window(qc_.statisticsWindow));
+        char cpk[16] = "--";
+        if (qc_.bounds(lower, upper) && qcStats_.limits(lower, upper) && summary.capable)
+            Decimal::fixed(std::max(-99.99, std::min(summary.cpk, 99.99)), 2, cpk, sizeof cpk);
+        const size_t length = std::strlen(qcCounts_);
+        std::snprintf(qcCounts_ + length, sizeof qcCounts_ - length, "  Cpk %s", cpk);
+    }
 }
 // Once a pass: the settings loaded after power-on and saved after a change; the parameters' live field;
 // the verdict of the reading on the screen, and a settled part counted, logged and beeped once. Nothing is
-// checked while a panel is open (the parameters are being taken from the probes then).
+// checked while a panel is open (the parameters are being taken from the probes then), except for the
+// Statistics page of the check itself, which follows the parts.
 void ApplicationController::serviceMeterQc(uint32_t now) {
     const bool writable = fs_.mounted() && !fs_.readOnly();
     const bool needProfiles = qc_.enabled || qcDirty_ || panel_ == Panel::MeterQc;
@@ -235,7 +256,9 @@ void ApplicationController::serviceMeterQc(uint32_t now) {
             qcChangedAt_ = now;
         }
     }
-    if (qcFiles_ && panel_ != Panel::QcFiles && !(panel_ == Panel::Confirmation && confirmationQcFiles_)) closeQcFiles(false);
+    if (qcFileStats_ && !(panel_ == Panel::QcStatistics && qcStatsFile_)) freeQcFileStatistics();
+    if (qcFiles_ && panel_ != Panel::QcFiles && !(panel_ == Panel::Confirmation && confirmationQcFiles_) &&
+        !(panel_ == Panel::QcStatistics && qcStatsFile_)) closeQcFiles(false);
     if (panel_ == Panel::MeterQc && qcEditor_.capturing() && uiReady_ && navigator_.mode() == ui::PropertyNavigator::Mode::Browse) {
         const auto &reading = data_.meter().live();
         double si = 0;
@@ -250,14 +273,15 @@ void ApplicationController::serviceMeterQc(uint32_t now) {
     auto verdict = dmm::QcVerdict::None;
     const auto &meter = data_.meter();
     if (qc_.enabled && state_.mode == MeasurementMode::Multimeter && !meter.held() && !meterRestorePending() &&
-        meterSelecting() == dmm::Function::Unknown && meterMode().function != dmm::Function::Unknown &&
-        meterMode().function != qc_.function) qcExit(now);
-    if (qc_.enabled && panel_ == Panel::None && !recorder_ && !state_.settingsOpen && state_.mode == MeasurementMode::Multimeter && data_.meterEnabled() && shutdown_ == Shutdown::None) {
+        meterSelecting() == dmm::Function::Unknown && qcFunction() != dmm::Function::Unknown &&
+        qcFunction() != qc_.function) qcExit(now);
+    const bool statistics = panel_ == Panel::QcStatistics && !qcStatsFile_;
+    if (qc_.enabled && (panel_ == Panel::None || statistics) && !recorder_ && !state_.settingsOpen && state_.mode == MeasurementMode::Multimeter && data_.meterEnabled() && shutdown_ == Shutdown::None) {
         const auto &reading = meter.live();
         const auto &shown = meter.displayed();
         const bool ready = meter.status(data_.nowUs(), 2000000) == DataStatus::Ok &&
                            meterSelecting() == dmm::Function::Unknown;
-        verdict = dmm::QcCheck::verdict(qc_, dmm::Functions::identify(shown), ready && shown.primary.valid(), shown.primary.si);
+        verdict = dmm::QcCheck::verdict(qc_, dmm::Functions::reported(shown), ready && shown.primary.valid(), shown.primary.si);
         // Stable and Auto freeze the digits. Only a manual HOLD stops the live checks.
         const bool fresh = reading.sequence != qcSequence_;
         qcSequence_ = reading.sequence;
@@ -270,7 +294,7 @@ void ApplicationController::serviceMeterQc(uint32_t now) {
         }
         const bool paused = meter.held() || meterRestorePending() || meterSelecting() != dmm::Function::Unknown || !logging;
         if (paused) qcTracker_.pause();
-        const auto live = dmm::QcCheck::verdict(qc_, dmm::Functions::identify(reading), ready && reading.primary.valid(), reading.primary.si);
+        const auto live = dmm::QcCheck::verdict(qc_, dmm::Functions::reported(reading), ready && reading.primary.valid(), reading.primary.si);
         const auto settled = paused ? dmm::QcVerdict::None : qcTracker_.update(live, fresh, reading.primary.si, lower, upper);
         if (settled != dmm::QcVerdict::None) {
             const bool pass = settled == dmm::QcVerdict::Pass;
@@ -285,6 +309,10 @@ void ApplicationController::serviceMeterQc(uint32_t now) {
             }
             qcLogFailed_ = false;
             ++(pass ? qcPasses_ : qcFails_);
+            // The statistics of the limits in force: new limits start them again (the counts go on).
+            if (!qcStats_.count() || !qcStats_.limits(lower, upper)) qcStats_.reset(lower, upper);
+            qcStats_.add(reading.primary.si, pass);
+            if (statistics) { showQcStatistics(); refreshSoftKeys(); }
             if (qcLogRows_ >= MaximumLogRows) {
                 char name[24], text[96];
                 qcWorkChecked_ = commitQcLog(name, sizeof name);

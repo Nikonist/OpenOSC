@@ -12,6 +12,7 @@
 #include "openosc/ui/screens/scope_screen.hpp"
 #include "openosc/ui/editors/frequency_editor.hpp"
 #include "openosc/ui/editors/text_keyboard.hpp"
+#include "openosc/ui/format/qc_statistics_view.hpp"
 #include "openosc/ui/editors/cutoff_keypad.hpp"
 #include "openosc/ui/editors/property_list.hpp"
 #include "openosc/ui/settings/view.hpp"
@@ -53,6 +54,8 @@ public:
     const ui::DecodeTable &decodeTable() const { return host_.decodeTable(); }
     const ui::DecodeStrip &decodeStrip() const { return host_.decodeStrip(); }
     void scopeSettings(const scope::FrameMetadata &metadata, unsigned channel) { scope_.settings(metadata, channel); }
+    // A changed view that no stored record can redraw: the trace on show, its cards and the overview follow it.
+    void previewScopeWindow();
     void scopeContext(unsigned channel, plot::Focus focus, bool panReverse = false, bool math = false) {
         scope_.context(channel, focus, panReverse, math);
     }
@@ -77,6 +80,7 @@ public:
     // without rebuilding anything (record, HOLD, zoom, readouts stay). The same value is a no-op.
     void scopeAppearance(const ScopeAppearance &appearance);
     const ScopeAppearance &scopeAppearance() const { return scopeAppearance_; }
+    const Theme &scopeTheme() const { return scopeTheme_; } // The base theme under the Scope's appearance.
     void multimeter(const dmm::Result &result, bool held, DataStatus status,
                     const dmm::Statistics *statistics = nullptr) { multimeter(result, held, status, ui::MeterContext{statistics}); }
     void multimeter(const dmm::Result &result, bool held, DataStatus status, const ui::MeterContext &context);
@@ -121,6 +125,11 @@ public:
     void frequencyEditor(const ui::FrequencyEditor &editor);
     // A line typed on the on-screen keyboard (a Wi-Fi password), for `target` (the network).
     void keyboard(ui::TextRef title, const char *target, const ui::TextKeyboard &keyboard);
+    // QC check > Statistics (ui::QcStatisticsView): four lines, the histogram (the limits marked, the
+    // bins outside them in red) and the footer.
+    void qcStatistics(const ui::QcStatisticsView &view);
+    // Settings > Display > Appearance > Theme while the themes are read: "Loading themes  12/34" over a gauge.
+    void themesLoading(const char *title, unsigned done, unsigned total);
     // Channel > Filter > Cutoff (ui::CutoffKeypad): the number typed and its unit, the keys, the range.
     void cutoffKeypad(const char *title, const ui::CutoffKeypad &keypad);
     void settings(const ui::SettingsMenu &menu, const ui::SettingsProperties &rows, const ui::PropertyNavigator &navigator,

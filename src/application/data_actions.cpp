@@ -52,6 +52,7 @@ PreferencesResult ApplicationController::applyDataPreferences() {
     result.meterRequested = data_.meterEnabled();
     data_.meter().configureTemperature(prefs_.meter.temperature, data_.nowUs());
     data_.meter().configureCurrentLoop(prefs_.meter.currentLoop);
+    data_.meter().configureClamp(prefs_.meter.clamp);
     if (result.meterRequested) {
         result.meter = selectSavedMeterFunction();
         meterRestore_.arm(result.meter);
@@ -353,10 +354,12 @@ bool ApplicationController::applyGenerator(const generator::Settings &settings, 
     case Panel::MeterLog: meterLogKeys(keys, now); break;
     case Panel::Sessions: break; // onKeys hands it its keys (sessionKeys).
     case Panel::QcFiles: break;  // onKeys hands it its keys (qcFilesKeys).
+    case Panel::QcStatistics: qcStatisticsKeys(keys, now); break;
     case Panel::MeterLayout: meterLayoutKeys(keys, now); break;
     case Panel::ScopeLayout: scopeLayoutKeys(keys, now); break;
     case Panel::GeneratorLayout: generatorLayoutKeys(keys, now); break;
     case Panel::ScopeColors: scopeColorsKeys(keys, now); break;
+    case Panel::Themes: themeKeys(keys, now); break;
     case Panel::Channel:
     case Panel::Acquisition: scopeEditorKeys(keys, now); break;
     case Panel::Measurements: measurementKeys(keys, now); break;

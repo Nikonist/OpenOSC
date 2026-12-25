@@ -2,6 +2,7 @@
 #include "openosc/i18n/utf8.hpp"
 #include "openosc/ui/components/text_fit.hpp"
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 
@@ -17,6 +18,10 @@ struct SoftKey {
     TextRef title, value; // Localized texts keep their shorter versions for the card (ParameterBar).
     bool live = false; // The key acts here. An inert card is drawn muted and never accented.
     SoftSign sign = SoftSign::None;
+    // A card in a colour of its own (a grade: QC statistics' Cp and Cpk), its texts in white; NoFill: the
+    // usual live or inert card.
+    static constexpr uint32_t NoFill = 0xFFFFFFFFu;
+    uint32_t fill = NoFill;
 };
 struct SoftKeys {
     static constexpr unsigned Count = 4, None = Count;

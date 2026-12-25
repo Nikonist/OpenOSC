@@ -104,9 +104,15 @@ Time is measured in microseconds since recording began. Rows with no usable
 value have an empty value field. A sustained error produces a single status
 row until the status changes.
 
-The recorder syncs the header at startup and the data once a minute. It stops
-at 4 MiB or when space runs low. The instrument verifies the file before
-renaming it from `.TMP` to `.CSV`. An interruption may leave a `.TMP` with
-only the data already synced. The file list can open its complete rows.
+The recorder syncs the header at startup, then the data once a minute and each
+time the file takes a new cluster, usually 4 or 8 KiB. It stops at 4 MiB or
+when space runs low. The instrument verifies the file before renaming it from
+`.TMP` to `.CSV`. An interruption may leave a `.TMP` with only the data already
+synced. The file list can open its complete rows.
+
+If power is lost during the sync itself, the drive can start read-only with
+"Disk read-only. Run Check FAT in Recovery". Run **CHECK / REPAIR FAT** in
+Recovery and confirm the repair. It cuts the unfinished file to its last synced
+size and frees the space after it.
 
 For interval or event logging in the background, see [DMM session logging](DMM_SESSION_LOGGING.md).
