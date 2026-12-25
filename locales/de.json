@@ -339,6 +339,7 @@
     "voltage_warning_ac": "AC-Schwelle",
     "voltage_warning_color": "Farbe des Messwerts",
     "voltage_warning_notice": "Gefahrensymbol ab der Schwelle",
+    "meter_current_clamp": "Stromzange",
     "current_loop_row": "4-20 mA-Schleife",
     "current_loop_zero_row": "0-20 mA-Schleife",
     "current_loop_title": "4-20 mA-SCHLEIFE",

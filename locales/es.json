@@ -1575,6 +1575,7 @@
         "voltage_warning_ac": "Umbral AC",
         "voltage_warning_color": "Color de lectura",
         "voltage_warning_notice": "Señal de peligro desde el umbral",
+        "meter_current_clamp": "Pinza amperimétrica",
         "current_loop_row": "Lazo 4-20 mA",
         "current_loop_zero_row": "Lazo 0-20 mA",
         "current_loop_title": "LAZO 4-20 mA",

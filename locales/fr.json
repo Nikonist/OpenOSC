@@ -1133,6 +1133,7 @@
         "voltage_warning_ac": "Seuil AC",
         "voltage_warning_color": "Couleur de la mesure",
         "voltage_warning_notice": "Symbole de danger dès le seuil atteint",
+        "meter_current_clamp": "Pince ampèremétrique",
         "current_loop_row": "Boucle 4-20 mA",
         "current_loop_zero_row": "Boucle 0-20 mA",
         "current_loop_title": "BOUCLE 4-20 mA",

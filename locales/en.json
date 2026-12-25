@@ -1318,6 +1318,7 @@
         "voltage_warning_ac": "AC threshold",
         "voltage_warning_color": "Reading color",
         "voltage_warning_notice": {"full": "Danger sign at or above a threshold", "note": "The DMM draws a high-voltage sign by the function sign at V DC/V AC readings at or above these thresholds"},
+        "meter_current_clamp": {"full": "Current clamp", "note": "An external current clamp on the DMM voltage input; its value is the clamp's scale, for example 100 mV/A"},
         "current_loop_row": "4-20 mA loop",
         "current_loop_zero_row": "0-20 mA loop",
         "current_loop_title": "4-20 mA LOOP",

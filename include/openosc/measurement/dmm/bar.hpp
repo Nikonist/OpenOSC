@@ -22,12 +22,12 @@ struct BarReading {
     float fraction() const { return float(std::abs(counts)) / float(scale.fullScale); }
     // The decimals the dial numbers this scale with (AnalogDial::scale; 255: unknown): fixed for the
     // temperature and the diode, else the reading's layout; an OL, which may omit it (ZT703S, 25 MOhm),
-    // takes its range's.
+    // takes its range's (a current clamp's reading has its own already).
     unsigned decimals(const Result &result) const {
         if (temperature) return TemperatureAxis::Decimals;
         if (loopPercent) return CurrentLoopDecimals;
         if (scale == DiodeScale) return DiodeDecimals;
-        if (result.primary.status == DataStatus::Overload)
+        if (result.primary.status == DataStatus::Overload && !result.clamp.active())
             if (const auto *range = Ranges::current(result)) return range->decimals;
         return result.primary.valid() ? Resolution::decimals(result) : result.decimals;
     }

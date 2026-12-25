@@ -227,6 +227,15 @@ void currentLoop(JsonObject meter, const dmm::CurrentLoopSettings &values) {
     array.add(values.lowTenths); array.add(values.highTenths);
     array.add(unsigned(values.unit)); array.add(unsigned(values.flags));
 }
+// meter.clamp_mv_per_a (GitHub #741): the clamp's output in millivolts per ampere, absent while off. Any
+// other value keeps it off.
+dmm::CurrentClamp::Scale clamp(JsonVariantConst value) {
+    for (unsigned i = 1; i < dmm::CurrentClamp::Count; ++i) {
+        const auto scale = dmm::CurrentClamp::Scale(i);
+        if (value.is<unsigned>() && value.as<unsigned>() == dmm::CurrentClamp::millivoltsPerAmpere(scale)) return scale;
+    }
+    return dmm::CurrentClamp::Off;
+}
 // scope.decoder: every field optional; an invalid one (type, name, range) keeps the decoder's
 // defaults whole, never rejects the file (the decoder is not worth losing the Scope's settings).
 // The protocols' own parameters in an object each; LIN's lengths as 64 hex digits (one an ID).
@@ -500,6 +509,7 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
     if (meter["log"].is<JsonArrayConst>()) sessionLog(meter["log"].as<JsonArrayConst>(), output.meter.log);
     if (meter["voltage_warning"].is<JsonArrayConst>()) voltageWarning(meter["voltage_warning"].as<JsonArrayConst>(), output.meter);
     if (meter["current_loop"].is<JsonArrayConst>()) currentLoop(meter["current_loop"].as<JsonArrayConst>(), output.meter.currentLoop);
+    output.meter.clamp = clamp(meter["clamp_mv_per_a"]);
     // meter.diode_tones (GitHub #49): only on a board with the capability; a wrong type keeps it off.
     if (board::Current::Features.diodeTones && meter["diode_tones"].is<bool>()) output.meter.diodeTones = meter["diode_tones"].as<bool>();
     if (const auto temperature = meter["temperature"].as<JsonObjectConst>(); !temperature.isNull()) {
@@ -677,6 +687,7 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
     sessionLog(meter, values.meter.log);
     voltageWarning(meter, values.meter);
     currentLoop(meter, values.meter.currentLoop);
+    if (values.meter.clamp != dmm::CurrentClamp::Off) meter["clamp_mv_per_a"] = dmm::CurrentClamp::millivoltsPerAmpere(values.meter.clamp);
     if (board::Current::Features.diodeTones && values.meter.diodeTones) meter["diode_tones"] = true; // Absent while off.
     const auto &temperature = values.meter.temperature;
     if (!(temperature == dmm::TemperatureSettings{})) {

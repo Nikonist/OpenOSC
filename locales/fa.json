@@ -4638,6 +4638,7 @@
         "voltage_warning_notice": {
             "full": "علامت خطر در آستانه یا بالاتر از آن"
         },
+        "meter_current_clamp": {"full": "گیره جریان"},
         "current_loop_row": {"full": "بازه 4-20 mA"},
         "current_loop_zero_row": {"full": "بازه 0-20 mA"},
         "current_loop_title": {"full": "بازه 4-20 mA"},

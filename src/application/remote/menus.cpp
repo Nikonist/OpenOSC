@@ -57,7 +57,7 @@ constexpr Token MeterTokens[] = {
     {"STATISTICS", MeterRow::Statistics}, {"BARGRAPH", MeterRow::BarGraph}, {"BARUNIT", MeterRow::BarUnit},
     {"RELATIVE", MeterRow::Relative}, {"RESETSTATISTICS", MeterRow::ResetStatistics}, {"LOGGING", MeterRow::Logging},
     {"THERMOCOUPLE", MeterRow::ThermocoupleType}, {"JUNCTION", MeterRow::JunctionSource}, {"COLDJUNCTION", MeterRow::ColdJunction},
-    {"TEMPUNIT", MeterRow::TemperatureUnit}, {"SERIAL", MeterRow::SerialOutput}};
+    {"TEMPUNIT", MeterRow::TemperatureUnit}, {"CLAMP", MeterRow::CurrentClamp}, {"SERIAL", MeterRow::SerialOutput}};
 using LogRow = ui::MeterLogProperties::Row;
 constexpr Token LogTokens[] = {
     {"LOGSTART", LogRow::Action}, {"LOGMODE", LogRow::Mode}, {"LOGINTERVAL", LogRow::Interval}, {"LOGDURATION", LogRow::Duration},

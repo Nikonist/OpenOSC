@@ -1051,6 +1051,7 @@
         "voltage_warning_ac": "Soglia AC",
         "voltage_warning_color": "Colore lettura",
         "voltage_warning_notice": "Segnale di pericolo a una soglia o oltre",
+        "meter_current_clamp": "Pinza amperometrica",
         "current_loop_row": "Loop 4-20 mA",
         "current_loop_zero_row": "Loop 0-20 mA",
         "current_loop_title": "LOOP 4-20 mA",

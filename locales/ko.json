@@ -1026,6 +1026,7 @@
     "voltage_warning_ac": "AC 임계값",
     "voltage_warning_color": "측정값 색",
     "voltage_warning_notice": {"full": "임계값 이상이면 위험 표시"},
+    "meter_current_clamp": "전류 클램프",
     "current_loop_row": "4-20 mA 범위",
     "current_loop_zero_row": "0-20 mA 범위",
     "current_loop_title": "4-20 mA 범위",

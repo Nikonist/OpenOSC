@@ -1,6 +1,7 @@
 #pragma once
 #include "openosc/settings/meter_f4.hpp"
 #include "openosc/measurement/meter_function.hpp"
+#include "openosc/measurement/dmm/current_clamp.hpp"
 #include "openosc/measurement/dmm/current_loop.hpp"
 #include "openosc/measurement/dmm/hold.hpp"
 #include "openosc/measurement/dmm/log_settings.hpp"
@@ -75,6 +76,8 @@ struct MeterPreferences {
     uint8_t f2Priority = 0;
     MeterF4 f4;
     uint8_t face = 0, palette = 0; // ui::MeterStyles: IBM/Mono/Segment/Panaplex/Nixie, Dark/Amber/Paper.
+    // Measurement > Current clamp (GitHub #741): the clamp on the V jack. In the byte before `rangeFunction`.
+    dmm::CurrentClamp::Scale clamp = dmm::CurrentClamp::Off;
     // The Statistics display is offered only with the `statistics` setting off: with it on, Primary
     // already shows MIN/MAX/AVG.
     static constexpr uint32_t StatisticsDisplay = 1;
@@ -142,7 +145,7 @@ struct MeterPreferences {
         return display < Displays && statistics <= 1 && bar <= 1 && automatic <= 1 && range < 8 && face < Faces && palette < Palettes && preset < Presets &&
                rangeFunction <= MeterFunctionCount && trendSpan < TrendSpans && appearance.valid() && digitalArrangement.valid() && analogArrangement.valid() &&
                hold.valid() && temperature.valid() && log.valid() && voltageWarning.valid() && warningColorValid(voltageWarningColor) &&
-               currentLoop.valid() && (board::Current::Features.diodeTones || !diodeTones) && f2Priority < F2Priorities;
+               currentLoop.valid() && (board::Current::Features.diodeTones || !diodeTones) && f2Priority < F2Priorities && clamp < dmm::CurrentClamp::Count;
     }
 };
 } // namespace openosc

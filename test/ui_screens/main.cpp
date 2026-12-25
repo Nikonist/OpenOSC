@@ -1544,6 +1544,34 @@ int main(int argc, char **argv) {
         begin("dmm-high-voltage");
         view.multimeter(mains, false, DataStatus::Ok, warningContext);
         shot(display);
+        {   // A current clamp on the V jack (GitHub #741): amperes on the voltage function, the clamp named by the jacks.
+            using Clamp = dmm::CurrentClamp;
+            auto clamp = result;
+            clamp.kind = dmm::Kind::Dc;
+            clamp.primary = {12.345, Quantity::Current, DataStatus::Ok};
+            std::strcpy(clamp.unit, "A"); std::strcpy(clamp.mainText, "12.345"); clamp.rawMagnitude = 12345; clamp.decimals = 3;
+            clamp.clamp = {Clamp::MillivoltsPerAmpere100, uint8_t(dmm::Function::VoltageDc), 0};
+            dmm::Statistics amperes;
+            for (const double si : {11.902, 12.345, 12.871}) amperes.push({si, Quantity::Current, DataStatus::Ok});
+            ui::MeterContext context;
+            context.statistics = &amperes;
+            begin("dmm-current-clamp");
+            view.multimeter(clamp, false, DataStatus::Ok, context);
+            shot(display);
+            // The longest line: VFC or RMS, the clamp and the jacks, beside a manual range.
+            clamp.kind = dmm::Kind::Ac; clamp.trueRms = true; clamp.range = dmm::RangeMode::Manual;
+            clamp.vfc = dmm::Functions::VfcModel;
+            clamp.clamp.function = uint8_t(dmm::Function::VoltageAc);
+            clamp.secondary = {50, Quantity::Frequency, DataStatus::Ok};
+            std::strcpy(clamp.secondaryText, "50.00Hz");
+            begin("dmm-current-clamp-ac");
+            view.multimeter(clamp, false, DataStatus::Ok, context);
+            shot(display);
+            context.display = 3;
+            begin("dmm-current-clamp-analog");
+            view.multimeter(clamp, false, DataStatus::Ok, context);
+            shot(display);
+        }
         {   // QC check: PASS, FAIL and "no limits", with the statistics shown and off.
             auto part = result;
             part.kind = dmm::Kind::Resistance;
@@ -1971,6 +1999,11 @@ int main(int argc, char **argv) {
         shot(display);
         begin("dmm-voltage-warning");
         view.properties(ui::MeterVoltageWarningProperties(), ui::MeterVoltageWarningProperties::Color);
+        shot(display);
+        meter.clamp(dmm::CurrentClamp::MillivoltsPerAmpere100);
+        meterMenu.page(MeterPage::Root);
+        begin("dmm-current-clamp-row");
+        view.properties(meterMenu, meterMenu.row(ui::MeterProperties::CurrentClamp));
         shot(display);
         begin("dmm-current-loop-panel");
         view.properties(ui::MeterCurrentLoopProperties({-400, 1000}), ui::MeterCurrentLoopProperties::Low);

@@ -1205,6 +1205,7 @@
         "voltage_warning_ac": "Порог AC",
         "voltage_warning_color": "Цвет показаний",
         "voltage_warning_notice": "Знак опасности от порога и выше",
+        "meter_current_clamp": "Токовые клещи",
         "current_loop_row": "Петля 4-20 мА",
         "current_loop_zero_row": "Петля 0-20 мА",
         "current_loop_title": "ПЕТЛЯ 4-20 мА",

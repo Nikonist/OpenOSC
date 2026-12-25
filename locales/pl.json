@@ -1104,6 +1104,7 @@
         "voltage_warning_dc": "Próg DC",
         "voltage_warning_ac": "Próg AC",
         "voltage_warning_color": "Kolor odczytu",
+        "meter_current_clamp": "Cęgi prądowe",
         "current_loop_row": "Pętla 4-20 mA",
         "current_loop_zero_row": "Pętla 0-20 mA",
         "current_loop_title": "PĘTLA 4-20 mA",

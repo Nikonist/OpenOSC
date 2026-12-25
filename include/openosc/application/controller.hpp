@@ -806,6 +806,7 @@ private:
     void showQcStatistics();
     void qcStatisticsKeys(uint32_t keys, uint32_t now);
     ui::SoftKeys qcStatisticsSoftKeys() const;
+    dmm::Function qcFunction() const;
     ui::MeterQcProperties meterQc() const;
     void openMeterQc(bool fromHold, unsigned row = 0);
     void meterQcKeys(uint32_t keys, uint32_t now);

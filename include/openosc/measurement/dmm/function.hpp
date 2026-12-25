@@ -8,6 +8,10 @@ enum class Function : unsigned { VoltageDc, VoltageAc, Resistance, Continuity, D
 class Functions {
 public:
     static Function identify(const Result &result);
+    // The function whose quantity the reading is in, for what works in that quantity alone (limits, logs,
+    // remote clients): a clamp's current is a DC or AC current. Any other reading: identify's.
+    static Function reported(const Result &result) { return reported(result, identify(result)); }
+    static Function reported(const Result &result, Function function);
     static CommandGroup group(Function function);
     // The blank AUTO frame both controllers send first after a power-on. The function follows more than a
     // second later (1.1 to 1.3 s measured on a ZT703S and a ZT706S).
@@ -21,7 +25,7 @@ public:
     // dBm of an AC voltage reading (GitHub #392) across the fixed DbmReferenceOhms reference:
     // 10 log10(V_rms^2 / (DbmReferenceOhms * 1 mW)), taken as 20 log10(V_rms) less the reference's
     // level so no square can underflow or overflow. Only the absolute shown AC V or mV primary
-    // (SI volts, true RMS or not, VFC included); DC, current, a reading that is not a finite
+    // (SI volts, true RMS or not, VFC included); DC, current (a clamp's too), a reading that is not a finite
     // positive value and the DMM's own REL (peerRelative: only the difference) give false, `dbm`
     // unchanged.
     static constexpr unsigned DbmReferenceOhms = 50;

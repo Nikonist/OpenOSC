@@ -1247,6 +1247,7 @@
         "voltage_warning_ac": "Поріг AC",
         "voltage_warning_color": "Колір показання",
         "voltage_warning_notice": "Знак небезпеки від порогу і вище",
+        "meter_current_clamp": "Струмові кліщі",
         "current_loop_row": "Петля 4-20 мА",
         "current_loop_zero_row": "Петля 0-20 мА",
         "current_loop_title": "ПЕТЛЯ 4-20 мА",

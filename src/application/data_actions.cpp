@@ -52,6 +52,7 @@ PreferencesResult ApplicationController::applyDataPreferences() {
     result.meterRequested = data_.meterEnabled();
     data_.meter().configureTemperature(prefs_.meter.temperature, data_.nowUs());
     data_.meter().configureCurrentLoop(prefs_.meter.currentLoop);
+    data_.meter().configureClamp(prefs_.meter.clamp);
     if (result.meterRequested) {
         result.meter = selectSavedMeterFunction();
         meterRestore_.arm(result.meter);

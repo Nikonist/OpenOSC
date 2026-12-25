@@ -133,6 +133,8 @@ keeps the session.
   without the REL offset.
 - The meter's own HOLD and REL (the readings the meter itself freezes or offsets) are recorded as
   `held`, or as `other_function` when its REL changes from what it was at the start.
+- With a [current clamp](DMM_CURRENT_CLAMP.md) scale selected, a V or mV session records amperes as
+  `current_dc` or `current_ac`. Changing between volts and amperes counts as another quantity.
 - Another function, or a reading in another quantity, is recorded as `other_function` without a value.
   Return to the original function to continue the session, or stop it and start a new one.
 - A temperature session keeps the thermocouple type it started with. If the type changes during the

@@ -50,6 +50,47 @@ Result asTemperature(const Result &packet, const TemperatureSettings &settings, 
     Decimal::fixed(shown, result.decimals, result.mainText, sizeof result.mainText);
     return result;
 }
+// A voltage packet as the current of the clamp that gives it: the meter's own digits, the decimal point
+// and the unit moved, nothing rounded. Another function's packet is returned as it is.
+Result asClampCurrent(const Result &packet, CurrentClamp::Scale scale) {
+    const auto function = Functions::identify(packet);
+    NumericValue volt;
+    if (scale == CurrentClamp::Off || Functions::quantity(function) != Quantity::Voltage ||
+        !UnitParser::parse("1", packet.unit, volt)) return packet;
+    Result result = packet;
+    unsigned range = ClampReading::NoRange;
+    Ranges::current(packet, &range);
+    result.clamp = {scale, uint8_t(function), uint8_t(range)};
+    result.primary.quantity = Quantity::Current;
+    // The last digit's power of ten in amperes, then the first unit that shows it with 0 to 4 decimals. An
+    // OL or dashes without a point say nothing of it: amperes.
+    const bool layout = packet.decimals != 255 || packet.primary.valid();
+    const int digit = int(std::lround(std::log10(volt.si))) - int(layout ? Resolution::decimals(packet) : 0) + CurrentClamp::exponent(scale);
+    static constexpr struct { const char *name; int exponent; } Units[] = {{"A", 0}, {"mA", -3}, {"kA", 3}};
+    const auto *unit = std::find_if(std::begin(Units), std::end(Units), [&](const auto &u) { return u.exponent >= digit && u.exponent <= digit + 4; });
+    if (!layout || unit == std::end(Units)) unit = Units;
+    const unsigned decimals = unsigned(std::max(0, unit->exponent - digit));
+    std::strcpy(result.unit, unit->name);
+    std::strcpy(result.rawUnit, unit->name);
+    if (layout) result.decimals = uint8_t(decimals);
+    if (!packet.primary.valid()) return result; // OL and dashes keep their text.
+    char digits[sizeof result.mainText];
+    unsigned count = 0;
+    for (const char *c = packet.mainText; *c; ++c) if (*c >= '0' && *c <= '9') digits[count++] = *c;
+    // One digit before the point; more only where they count.
+    unsigned first = 0;
+    while (count - first > decimals + 1 && digits[first] == '0') ++first;
+    char *out = result.mainText;
+    if (packet.mainText[0] == '-') *out++ = '-';
+    const unsigned kept = count - first, zeros = kept > decimals ? 0 : decimals + 1 - kept;
+    for (unsigned i = 0; i < zeros + kept; ++i) {
+        if (decimals && i + decimals == zeros + kept) *out++ = '.';
+        *out++ = i < zeros ? '0' : digits[first + i - zeros];
+    }
+    *out = 0;
+    UnitParser::parse(result.mainText, result.unit, result.primary);
+    return result;
+}
 }
 
 void Session::resetTemperatureReading(uint64_t nowUs) {
@@ -76,6 +117,21 @@ void Session::thermocouple(bool enabled, uint64_t nowUs) {
     thermocouple_ = enabled;
     resetTemperatureReading(nowUs);
 }
+Result Session::view(const Result &packet) const {
+    if (thermocouple_ || packet.primary.quantity == Quantity::Temperature)
+        return asTemperature(packet, temperatureSettings_, thermocouple_, mcuJunction());
+    return asClampCurrent(packet, clamp_);
+}
+void Session::configureClamp(CurrentClamp::Scale scale) {
+    if (scale >= CurrentClamp::Count || scale == clamp_) return;
+    clamp_ = scale;
+    if (thermocouple_ || Functions::quantity(Functions::identify(latest_)) != Quantity::Voltage) return;
+    userHold_ = frozen_ = false;
+    relative_.clear();
+    reselect();
+    shown_ = view(latest_);
+}
+Function Session::reported(const Result &reading) const { return Functions::reported(reading, functionOf(reading)); }
 Function Session::functionOf(const Result &reading) const {
     if (thermocouple_) return Function::Temperature;
     const auto physical = Functions::identify(reading);
@@ -318,9 +374,9 @@ bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, 
     latest_ = candidate;
     trendClock(timestampUs); // The DMM's own HOLD starts or ends with this packet.
     // Keep the wire result for DMM command confirmation. The rest of the session works in the
-    // displayed quantity, so HOLD, REL, statistics and history see temperature, not millivolts.
-    if (thermocouple_ || candidate.primary.quantity == Quantity::Temperature)
-        candidate = asTemperature(candidate, temperatureSettings_, thermocouple_, mcuJunction());
+    // displayed quantity: HOLD, REL, statistics and history see the temperature of a thermocouple and
+    // the amperes of a current clamp.
+    candidate = view(latest_);
     // The hold mode sees the packet in the context it settles (before HOLD's stop: a mode's cycle never
     // freezes with the display). While a function command is in flight the hold window cannot use
     // this reading. A local REL that this packet's function change clears does not apply to it.

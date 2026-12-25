@@ -1045,6 +1045,7 @@
         "voltage_warning_ac": "交流阈值",
         "voltage_warning_color": "读数颜色",
         "voltage_warning_notice": "达到阈值时显示警告",
+        "meter_current_clamp": "电流钳",
         "current_loop_row": "4-20 mA 量程",
         "current_loop_zero_row": "0-20 mA 量程",
         "current_loop_title": "4-20 mA 量程",

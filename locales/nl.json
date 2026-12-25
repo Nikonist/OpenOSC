@@ -1084,6 +1084,7 @@
         "voltage_warning_ac": "AC-drempel",
         "voltage_warning_color": "Meetkleur",
         "voltage_warning_notice": "Gevarensymbool bij of boven een drempel",
+        "meter_current_clamp": "Stroomtang",
         "current_loop_row": "4-20 mA-lus",
         "current_loop_zero_row": "0-20 mA-lus",
         "current_loop_title": "4-20 mA-LUS",

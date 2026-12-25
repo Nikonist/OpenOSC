@@ -495,11 +495,13 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     // "VFC" first on the sign row (digital) or before the jacks at the top right (analog), and on the
     // F1 card's value line.
     const bool vfc = dmm::Functions::vfc(result);
+    // A current clamp's marking before the jacks: why a voltage input reads amperes.
+    const char *clamp = dmm::CurrentClamp::name(result.clamp.scale), *gap = analog_ ? " " : "  ";
+    const bool rms = result.trueRms && !(vfc && *clamp); // The three marks do not fit beside the jacks together.
     char details[64];
-    if (!analog_) std::snprintf(details, sizeof details, "%s%s%s", vfc ? "VFC  " : "", result.trueRms ? "RMS  " : "", terminals);
-    else { // Analog: VFC, RMS and the jacks at the top right; the dial draws the AC frequency under them.
-        std::snprintf(details, sizeof details, "%s%s%s", vfc ? "VFC " : "", result.trueRms ? "RMS " : "", terminals);
-    }
+    // Analog: at the top right; the dial draws the AC frequency under them.
+    std::snprintf(details, sizeof details, "%s%s%s%s%s%s%s", vfc ? "VFC" : "", vfc ? gap : "", rms ? "RMS" : "",
+                  rms ? gap : "", clamp, *clamp ? gap : "", terminals);
     elements.text(ElementId::Details, details);
     // The card of the recognised function's key group (the diode is F2 Ohm / C although it reads
     // volts); an unrecognised function selects none.

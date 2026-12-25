@@ -1161,6 +1161,7 @@
         "voltage_warning_ac": "Prah AC",
         "voltage_warning_color": "Farba odčítania",
         "voltage_warning_notice": {"full": "Znak nebezpečenstva pri alebo nad prahovou hodnotou", "note": "The DMM draws a high-voltage sign by the function sign at V DC/V AC readings at or above these thresholds"},
+        "meter_current_clamp": "Prúdové kliešte",
         "current_loop_row": "4-20 mA slučka",
         "current_loop_zero_row": "0-20 mA slučka",
         "current_loop_title": "4-20 mA SLUČKA",

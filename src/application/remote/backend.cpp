@@ -155,7 +155,7 @@ const dmm::Result &InstrumentBackend::meter() const {
 }
 dmm::Function InstrumentBackend::meterFunction() const {
     const auto &session = application_.data_.meter();
-    return session.functionOf(session.displayed());
+    return session.reported(session.displayed());
 }
 DataStatus InstrumentBackend::meterStatus() const { return application_.data_.meter().status(application_.data_.nowUs(),2000000); }
 bool InstrumentBackend::selectFunction(dmm::Function f) {
