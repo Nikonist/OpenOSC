@@ -51,13 +51,15 @@ void Painter::markers() {
             if (traces[c].adcClipped)
                 text(slot ? "2 CLIP" : "1 CLIP", w - 44, 14 + slot * 14, color, 44);
             bool top = traces[c].clippedTop, bottom = traces[c].clippedBottom;
-            if (offsets[c]) {
+            const RowMap rows = model_.rowMap(c);
+            if (offsets[c] || rows.scaled()) {
                 top = bottom = false;
                 for (unsigned x = 0; x <= unsigned(w) && !(top && bottom); ++x) {
                     const auto &column = traces[c].columns[x];
                     if (column.first == Missing) continue;
-                    top |= std::min(column.a, column.b) + offsets[c] < 0;
-                    bottom |= std::max(column.a, column.b) + offsets[c] > h;
+                    const int a = rows(column.a) + offsets[c], b = rows(column.b) + offsets[c];
+                    top |= std::min(a, b) < 0;
+                    bottom |= std::max(a, b) > h;
                 }
             }
             if (top)

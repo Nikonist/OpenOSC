@@ -290,8 +290,6 @@
         "shortcut_cursor_settings": "Réglages curseurs",
         "shortcut_measurements": "Mesures",
         "shortcut_acquisition": "Acquisition",
-        "usb_auto_only": "Auto ({mhz} MHz seul)",
-        "usb_enabled_only": "Activé ({mhz} MHz uniquement)",
         "disabled": "Désactivé",
         "enabled": "Activé",
         "auto": "Auto",
@@ -316,11 +314,8 @@
         "measuring": "Mesure...",
         "not_measured": "Non mesuré",
         "adc_codes": "{value} codes",
-        "usb_off_at": {
-            "full": "{mode}, inactif à {mhz}"
-        },
         "usb_off_on_hsi": "{mode}, inactif sur HSI",
-        "header_performance": "Données USB à 200 MHz seul, sans redémarrage",
+        "header_performance": "Appliqué sans redémarrage",
         "header_power": "USB / sortie active empêchent l'arrêt auto",
         "header_calibration": "Zéro : entrées à la masse. Gain : réf. DC",
         "header_gain": "Volts en pointe de sonde, rapport une fois",

@@ -314,8 +314,6 @@
         "shortcut_cursor_settings": "Cursor settings",
         "shortcut_measurements": "Measurements",
         "shortcut_acquisition": "Acquisition",
-        "usb_auto_only": "Auto ({mhz} MHz only)",
-        "usb_enabled_only": "Enabled ({mhz} MHz only)",
         "disabled": "Disabled",
         "enabled": "Enabled",
         "auto": "Auto",
@@ -348,15 +346,8 @@
         "measuring": "Measuring...",
         "not_measured": "Not measured",
         "adc_codes": "{value} codes",
-        "usb_off_at": {
-            "full": "{mode}, off at {mhz}",
-            "args": [
-                "mode",
-                "mhz"
-            ]
-        },
         "usb_off_on_hsi": "{mode}, off on HSI",
-        "header_performance": "USB data only at 200 MHz, no restart",
+        "header_performance": "Applied without a restart",
         "header_power": "USB / active output inhibit auto off",
         "header_calibration": "Zero: ground inputs. Gain: DC reference",
         "header_gain": "Volts at the probe tip, ratio once",

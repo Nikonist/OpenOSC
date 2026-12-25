@@ -254,8 +254,6 @@
     "output_off": "AUS",
     "measuring": "Messung läuft …",
     "not_measured": "Nicht gemessen",
-    "usb_auto_only": "Auto (nur {mhz} MHz)",
-    "usb_enabled_only": "Aktiviert (nur {mhz} MHz)",
     "minutes_old": "{minutes} min (alt)",
     "restore_last_state": "Letzten Zustand wiederherstellen ({state})",
     "msg_delete_selected_waveform": "Ausgewählten Signalverlauf löschen",
@@ -848,11 +846,8 @@
     "interleave_wait_trial": "Testlauf",
     "interleave_wait_run_mode": "Betriebsmodus",
     "adc_codes": "{value} Codes",
-    "usb_off_at": {
-      "full": "{mode}, aus bei {mhz}"
-    },
     "usb_off_on_hsi": "{mode}, aus bei HSI",
-    "header_performance": "USB-Daten nur bei 200 MHz, kein Neustart",
+    "header_performance": "Gilt sofort, ohne Neustart",
     "header_power": "USB oder aktiver Ausgang sperrt Auto-Aus",
     "header_calibration": "Nullpunkt: Eingänge an Masse. Gain: DC-Referenz",
     "header_gain": "Spannung an der Tastkopfspitze, Verhältnis einmalig",

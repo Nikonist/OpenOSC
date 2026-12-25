@@ -371,11 +371,6 @@
         },
         "shortcut_measurements": "Вимірювання",
         "shortcut_acquisition": "Збір даних",
-        "usb_auto_only": "Авто (лише {mhz} MHz)",
-        "usb_enabled_only": {
-            "full": "Увімкнено (лише {mhz} MHz)",
-            "short": "Увімк. (лише {mhz} MHz)"
-        },
         "disabled": "Вимкнено",
         "enabled": "Увімкнено",
         "auto": "Авто",
@@ -399,12 +394,8 @@
         "measuring": "Вимірювання...",
         "not_measured": "Не виміряно",
         "adc_codes": "{value} од.",
-        "usb_off_at": "{mode}, вимк. при {mhz}",
         "usb_off_on_hsi": "{mode}, вимк. на HSI",
-        "header_performance": {
-            "full": "Дані USB лише при 200 MHz, без перезапуску",
-            "short": "USB лише при 200 MHz"
-        },
+        "header_performance": "Застосовується без перезапуску",
         "header_power": {
             "full": "USB і ввімкнений вихід блокують автовимкнення",
             "short": "USB/вихід блокують автовимк."

@@ -180,7 +180,7 @@ void ApplicationController::settingsKeys(uint32_t keys, uint32_t now) {
     else utf8::copy(text, sizeof text, RunModeSwitch::describe(result.outcome));
     using Outcome = RunModeSwitch::Outcome;
     const auto kind = result.outcome == Outcome::Refused ? Tooltip::Unavailable :
-                      !RemoteClock::settled(result) ? Tooltip::Critical :
+                      !result.settled() ? Tooltip::Critical :
                       result.outcome == Outcome::Applied && overclocked ? Tooltip::Advisory : Tooltip::Done;
     view_.notify(kind, text, now);
 }

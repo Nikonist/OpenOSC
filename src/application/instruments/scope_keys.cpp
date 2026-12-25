@@ -178,35 +178,33 @@ int ApplicationController::triggerStep(int direction, bool fine) {
 // and RUN keeps it; the record's metadata, lease and capture are untouched. FFT keeps its own axis.
 // Issue #93: so is each channel's V/div (its range and probe, F1 Up/Down, the Channel menu, a host),
 // for a calibrated record (an uncalibrated one has no volts to rescale: the change stays pending).
-// Issue #725: a running capture may take seconds to bring its first record at a new time/div (Normal or
-// Single waiting, a slow Auto). Until then a finite record on show follows the time/div too, with the
-// zoom kept; its V/div stays its own, marked as pending. `record`: the one the view shows, or a new one
-// just before its projection, which then needs no second one.
+// Issues #725, #743: a running capture may take seconds to bring its first record at a new time/div or
+// V/div (Normal or Single waiting, a slow Auto). Until then a finite record on show follows both too, with
+// the zoom kept. `record`: the one the view shows, or a new one just before its projection, which then
+// needs no second one.
 void ApplicationController::followNextCapture(const scope::FrameMetadata &record) {
     const auto &model = view_.waveform().model();
     const auto &request = data_.scopeRequest();
     const auto &next = data_.scopeMetadata();
     const auto &current = view_.waveform().options();
     const bool held = data_.scopeHeld() && model.hasFrame() && !current.spectrumOnly();
-    const bool live = !data_.scopeHeld() && !autoBusy() && !request.rolling() && !record.rolling && current.timeView();
+    const bool live = !data_.scopeHeld() && !autoBusy() && !data_.zeroBusy() && !request.rolling() && !record.rolling && current.timeView();
     const uint64_t timebase = (held || live) && record.timebaseNs && request.timebaseNs != record.timebaseNs ? request.timebaseNs : 0;
     const bool time = timebase != current.heldTimebaseNs;
-    if (!held && !time && !current.channels[0].heldMillivoltsAtTip && !current.channels[1].heldMillivoltsAtTip)
-        return;
-    auto options = current;
-    options.heldTimebaseNs = timebase;
-    bool scales = false;
+    float millivolts[2]{};
     for (unsigned c = 0; c < 2; ++c) {
         const auto &own = record.channels[c];
         const auto &target = next.channels[c];
-        const bool differs = held && own.enabled && own.calibrated &&
+        if ((held || live) && own.enabled && own.calibrated &&
             (target.millivoltsPerDivision != own.millivoltsPerDivision || target.probeNumerator != own.probeNumerator ||
-             target.probeDenominator != own.probeDenominator);
-        auto &o = options.channels[c];
-        o.heldMillivoltsAtTip = differs ? float(plot::DisplayScale::nominalMillivolts(target)) : 0;
-        scales |= o.heldMillivoltsAtTip != current.channels[c].heldMillivoltsAtTip;
+             target.probeDenominator != own.probeDenominator))
+            millivolts[c] = float(plot::DisplayScale::nominalMillivolts(target));
     }
+    const bool scales = millivolts[0] != current.channels[0].heldMillivoltsAtTip || millivolts[1] != current.channels[1].heldMillivoltsAtTip;
     if (!time && !scales) return;
+    auto options = current;
+    options.heldTimebaseNs = timebase;
+    for (unsigned c = 0; c < 2; ++c) options.channels[c].heldMillivoltsAtTip = millivolts[c];
     if (held) beginHeldView();
     if (held && time && !prefs_.scope.keys.keepZoom) { // By default the new time/div replaces the zoom.
         options.zoom = options.zoomOut = 1;

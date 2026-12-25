@@ -10,14 +10,18 @@
 #include <string.h>
 
 #define CPU_CLOCK               (CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ * 1000000U)
+#if CONFIG_IDF_TARGET_ESP32C3
+#define IO_PORT_WRITE_CYCLES    20U // Half an SWCLK period without its delay, as measured.
+#else
 #define IO_PORT_WRITE_CYCLES    2U
+#endif
 #define DAP_SWD                 1
 #define DAP_JTAG                0
 #define DAP_JTAG_DEV_CNT         0
 #define DAP_DEFAULT_PORT        1U
 #define DAP_DEFAULT_SWJ_CLOCK   500000U
 #define DAP_PACKET_SIZE         512U
-#define DAP_PACKET_COUNT        1U
+#define DAP_PACKET_COUNT        4U
 #define SWO_UART                0
 #define SWO_MANCHESTER          0
 #define SWO_STREAM              0

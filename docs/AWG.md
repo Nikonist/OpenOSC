@@ -10,7 +10,7 @@ The STM32 ZT703S and the ZT706S can play a repeating waveform loaded from a CSV 
 | Output | DAC, one code per update | External generator module, one byte per sample |
 | Points | 2 to 1024 | 20 to 255 |
 | Codes | 0 to 4095, used directly | 0 to 4095, each sent as the nearest byte 0 to 255 |
-| Sample rate | 1 S/s to 6.25 MS/s at 200 MHz, 10 MS/s at 280 or 360 MHz | 1 S/s to 200 MS/s, nominal |
+| Sample rate | 1 S/s to 6.25 MS/s at 200 or 250 MHz, 10 MS/s at 280 or 360 MHz | 1 S/s to 200 MS/s, nominal |
 | Applied rate | The DAC timer's nearest rate | 200 MHz ÷ divisor, nominal |
 
 The sample rate sets how quickly the output advances through the table. Divide the applied rate by the number of points to get the waveform's repetition frequency. The generator screen shows the applied rate and the repetition frequency.
@@ -96,7 +96,7 @@ The ZT706S sends the waveform to its generator module as the 512-byte frame the 
 | --- | --- |
 | Points | ZT703S: 2 to 1024, in one 2 KiB DAC buffer in SRAM4. ZT706S: 20 to 255, in SRAM4. The table plays at its exact length. |
 | Codes | Whole numbers from 0 to 4095. |
-| Sample rate | Whole S/s from 1 S/s. ZT703S: up to 6.25 MS/s at 200 MHz and 10 MS/s at 280 or 360 MHz. ZT706S: up to 200 MS/s, nominal. |
+| Sample rate | Whole S/s from 1 S/s. ZT703S: up to 6.25 MS/s at 200 or 250 MHz and 10 MS/s at 280 or 360 MHz. ZT706S: up to 200 MS/s, nominal. |
 | Frequency | Applied sample rate ÷ points. For example, 1024 points at 1.024 MS/s repeat at 1 kHz on the ZT703S, and 20 points at 200 MS/s repeat at 10 MHz on the ZT706S. |
 | CSV file | A `.csv` under `/openosc/AWG`, up to 64 KiB, lines up to 64 characters. The relative path including folder names and separators can be up to 71 bytes. |
 

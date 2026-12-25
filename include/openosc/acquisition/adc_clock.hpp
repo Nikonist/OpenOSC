@@ -24,6 +24,9 @@ public:
     // The output polarity sets the read phase (AdcReadPhase for this timer clock). A changed rate,
     // compare or phase is applied at once and settles before the reads start.
     void configure(uint16_t prescaler, uint16_t period, uint32_t timerHz, bool interleaved = false);
+    // Drops a running clock to a sixteenth of the rate of `period` and climbs towards it (SoftStart);
+    // configure() then takes the last step. The caller's reads are stopped.
+    void climb(uint16_t period);
     static uint32_t outputs(uint32_t timerHz, uint16_t prescaler, uint16_t period, bool interleaved);
     // TIM1 compare (CCR1/CCR3): half of a fast ADC period, rounded down (period 2: 1, period 3: 1,
     // period 4: 2); the factory's 1 for the slow branch (period >= 20), where it sets where the reads fall.

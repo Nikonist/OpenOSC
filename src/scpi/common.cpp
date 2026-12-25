@@ -240,7 +240,11 @@ bool Engine::common(const Command &c) {
             double value;
             if (argument(c, value)) {
                 if (value <= 0 || value > 1000 || value != unsigned(value)) error(-224);
-                else if (const int code = backend_.coreMhz(unsigned(value))) error(code);
+                else {
+                    // As apply(): this session's kept record does not hold back the change.
+                    if (unsigned(value) != backend_.coreMhz()) { backend_.releaseFrame(); preambleChannels_ = 0; }
+                    if (const int code = backend_.coreMhz(unsigned(value))) error(code);
+                }
             }
         }
     } else if (match("SYSTem:MODE")) {
