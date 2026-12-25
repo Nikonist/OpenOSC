@@ -2128,6 +2128,11 @@
         "theme_delete_title": "Удалить тему",
         "msg_theme_deleted": "Тема удалена",
         "msg_cannot_delete_theme": "Тема не удалена",
-        "msg_themes_truncated": "Показано тем: {shown} из {total}"
+        "msg_themes_truncated": "Показано тем: {shown} из {total}",
+        "companion_beeper_group": "Зуммер",
+        "companion_beeper_title": "ЗУММЕР",
+        "companion_beeper_pitch": "Высота тона",
+        "companion_beeper_duty": "Скважность",
+        "companion_beeper_test": "Пробный сигнал"
     }
 }

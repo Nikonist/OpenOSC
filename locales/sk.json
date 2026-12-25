@@ -2136,6 +2136,11 @@
         "theme_delete_title": "Odstrániť tému",
         "msg_theme_deleted": "Téma odstránená",
         "msg_cannot_delete_theme": "Tému nemožno odstrániť",
-        "msg_themes_truncated": "Zobrazených {shown} z {total} tém"
+        "msg_themes_truncated": "Zobrazených {shown} z {total} tém",
+        "companion_beeper_group": "Bzučiak",
+        "companion_beeper_title": "BZUČIAK",
+        "companion_beeper_pitch": "Výška tónu",
+        "companion_beeper_duty": "Strieda",
+        "companion_beeper_test": "Skúšobný tón"
     }
 }

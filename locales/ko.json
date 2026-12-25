@@ -1859,6 +1859,11 @@
         "theme_delete_title": "테마 삭제",
         "msg_theme_deleted": "테마 삭제됨",
         "msg_cannot_delete_theme": "테마를 삭제할 수 없음",
-        "msg_themes_truncated": "테마 {total}개 중 {shown}개 표시"
+        "msg_themes_truncated": "테마 {total}개 중 {shown}개 표시",
+        "companion_beeper_group": "부저",
+        "companion_beeper_title": "부저",
+        "companion_beeper_pitch": "음 높이",
+        "companion_beeper_duty": "듀티",
+        "companion_beeper_test": "테스트 비프"
     }
 }

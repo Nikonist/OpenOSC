@@ -1917,6 +1917,11 @@
         "theme_delete_title": "删除主题",
         "msg_theme_deleted": "主题已删除",
         "msg_cannot_delete_theme": "无法删除主题",
-        "msg_themes_truncated": "显示 {total} 个主题中的 {shown} 个"
+        "msg_themes_truncated": "显示 {total} 个主题中的 {shown} 个",
+        "companion_beeper_group": "蜂鸣器",
+        "companion_beeper_title": "蜂鸣器",
+        "companion_beeper_pitch": "音调",
+        "companion_beeper_duty": "占空比",
+        "companion_beeper_test": "测试鸣响"
     }
 }

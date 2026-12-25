@@ -109,9 +109,14 @@ struct MeterPreferences {
     // The first LegacyTrendSpans (10 s .. 1 h) are those builds before 3..24 h read (GitHub #516).
     static constexpr uint8_t TrendSpans = 12, LegacyTrendSpans = 8, DefaultTrendSpan = 2;
     uint8_t trendSpan = DefaultTrendSpan;
+    // Beeper duty in percent, 0 for the default (older files). In the byte before hold.
+    uint8_t beeperDuty = 0;
     // How HOLD takes its reading (Measurement > Hold): Manual by default and in files before it. Only
     // the mode and its parameters are kept: a cycle or a snapshot never outlives a restart.
     dmm::HoldSettings hold;
+    // Settings > Wireless Module > Beeper (GitHub #730, companion::Beeper): the pitch of the meter's own
+    // tones in hundreds of hertz, 0 for the default (older files). In the padding after `hold`.
+    uint8_t beeperPitch = 0;
     dmm::TemperatureSettings temperature;
     // Measurement > Voltage warning (GitHub #327): the sign over a dangerous voltage, and the reading's
     // colour while it shows: a named colour (ColorCatalog), or ColorValue::Inherit for the reading's own,

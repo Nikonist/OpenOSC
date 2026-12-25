@@ -2021,6 +2021,11 @@
         "theme_delete_title": "Usuń motyw",
         "msg_theme_deleted": "Motyw usunięty",
         "msg_cannot_delete_theme": "Nie można usunąć motywu",
-        "msg_themes_truncated": "Pokazano {shown} z {total} motywów"
+        "msg_themes_truncated": "Pokazano {shown} z {total} motywów",
+        "companion_beeper_group": "Brzęczyk",
+        "companion_beeper_title": "BRZĘCZYK",
+        "companion_beeper_pitch": "Wysokość tonu",
+        "companion_beeper_duty": "Wypełnienie",
+        "companion_beeper_test": "Sygnał testowy"
     }
 }
