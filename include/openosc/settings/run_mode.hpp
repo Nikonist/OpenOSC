@@ -24,10 +24,11 @@ inline constexpr uint32_t OverclockedRunMode = UINT32_MAX; // All CPU clocks are
 inline constexpr uint32_t OverclockedRunMode = 2;
 inline constexpr uint32_t GuardedRunMode = OverclockedRunMode;
 // The factory firmware picks PLL1 from a stored setting: HSE/5, N=80 or 112, P=2, and every
-// APB bus at HCLK/2. The third profile extends that scheme beyond the 280 MHz data sheet limit
-// (and beyond the wide PLL1 VCO range of 560 MHz: VCO = 5 MHz x N): 360 MHz / 90 MS/s (divider 4), under
-// trial. The slot held 340/170, then in trials on 2026-11-13 320/160, 300/150, 400/100 (rejected) and
-// 330/110; a saved index 2 selects whatever the slot holds.
+// APB bus at HCLK/2. The last profile, N=100, lies between the two: 250 MHz / 125 MS/s. The third one
+// extends the scheme beyond the 280 MHz data sheet limit (and beyond the wide PLL1 VCO range of
+// 560 MHz: VCO = 5 MHz x N): 360 MHz / 90 MS/s (divider 4), under trial. The slot held 340/170, then in
+// trials on 2026-11-13 320/160, 300/150, 400/100 (rejected) and 330/110; a saved index 2 selects
+// whatever the slot holds.
 // TIM1 (ADC clock) and TIM3 (reads) run at the core clock; one ADC period lasts at least `adcDivider`
 // timer ticks (2, 3 or 4; period 3 gives a 33/67 % clock), so a profile's per-channel maximum is
 // coreHz / adcDivider. The ADCs are marked MXT2088 (MXTronics, 100 MSPS, clock levels >= 4.3 ns); 90 MS/s
@@ -41,9 +42,24 @@ constexpr uint32_t overclockedFlashLatency(uint32_t coreHz) {
 constexpr RunMode overclockedRunMode(uint32_t mhz, uint32_t adcDivider) {
     return {mhz * 1000000, mhz * 2 / 5, adcDivider, overclockedFlashLatency(mhz * 1000000)};
 }
-inline constexpr RunMode RunModes[] = {{200000000, 80, 2, 5}, {280000000, 112, 2, 5}, overclockedRunMode(360, 4)};
+inline constexpr RunMode RunModes[] = {{200000000, 80, 2, 5}, {280000000, 112, 2, 5}, overclockedRunMode(360, 4), {250000000, 100, 2, 5}};
 #endif
 inline constexpr uint32_t RunModeCount = sizeof RunModes / sizeof RunModes[0];
+// The menu's order. A profile's index in RunModes is its number in settings.json and never changes.
+struct RunModeMenu {
+#ifdef OPENOSC_GD32H737
+    static constexpr uint8_t Order[] = {0, 1, 2, 3, 4};
+#else
+    static constexpr uint8_t Order[] = {0, 3, 1, 2}; // By the core clock.
+#endif
+    static_assert(sizeof Order == RunModeCount);
+    static constexpr uint32_t mode(unsigned position) { return Order[position % RunModeCount]; }
+    static constexpr unsigned position(uint32_t mode) {
+        unsigned at = 0;
+        while (at + 1 < RunModeCount && Order[at] != mode) ++at;
+        return at;
+    }
+};
 // The highest per-channel sample rate of any profile (a top profile with a larger divider may be lower).
 constexpr uint32_t highestSampleRate() {
     uint32_t highest = 0;

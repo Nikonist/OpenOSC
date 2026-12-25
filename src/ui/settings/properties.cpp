@@ -128,7 +128,7 @@ unsigned SettingsProperties::option(unsigned row) const {
     case Action::HoldTime: return prefs_.holdTime;
     case Action::BatteryDisplay: return prefs_.batteryDisplay;
     case Action::BatteryColor: return ColorRows::option(ColorValue::named(prefs_.batteryColor));
-    case Action::RunProfile: return activeRunMode_ < RunModeCount ? activeRunMode_ : prefs_.scope.runMode;
+    case Action::RunProfile: return RunModeMenu::position(activeRunMode_ < RunModeCount ? activeRunMode_ : prefs_.scope.runMode);
     case Action::BufferSize: return indexOf(prefs_.scope.recordPoints, scope::RecordBudget::Steps);
     case Action::BacklightTimeout: return indexOf(prefs_.idle.backlightSeconds, Backlight);
     case Action::BacklightIdleLevel: return indexOf(prefs_.idle.dimPercent, IdleSettings::DimLevels);
@@ -167,7 +167,7 @@ void SettingsProperties::optionName(unsigned row, unsigned index, char *output, 
     case Action::TooltipDone: case Action::TooltipAdvisory: text(index ? TextId::On : TextId::Off); break;
     case Action::HoldTime: { static constexpr const char *holds[] = {"1 s", "1.5 s", "2 s"}; std::snprintf(output, capacity, "%s", holds[index % 3]); break; }
     case Action::RunProfile: {
-        const auto &mode = RunModes[index % RunModeCount];
+        const auto &mode = RunModes[RunModeMenu::mode(index)];
         i18n::format<TextId::RunProfileOption>(output, capacity, i18n::Integer(long(mode.coreHz / 1000000UL)),
                                                i18n::Integer(long(mode.maximumSampleRate() / 1000000UL))); // The capture maximum, MS/s.
         break;
@@ -305,7 +305,7 @@ bool SettingsProperties::choose(unsigned row, unsigned index) {
     case Action::HoldTime: prefs_.holdTime = index; break;
     case Action::BatteryDisplay: prefs_.batteryDisplay = index; break;
     case Action::BatteryColor: prefs_.batteryColor = index ? uint8_t(index - 1) : ColorValue::Inherit; break;
-    case Action::RunProfile: prefs_.scope.runMode = index; break;
+    case Action::RunProfile: prefs_.scope.runMode = RunModeMenu::mode(index); break;
     case Action::BufferSize: prefs_.scope.recordPoints = scope::RecordBudget::Steps[index]; break;
     case Action::BacklightTimeout: prefs_.idle.backlightSeconds = Backlight[index]; break;
     case Action::BacklightIdleLevel: prefs_.idle.dimPercent = IdleSettings::DimLevels[index]; break;
