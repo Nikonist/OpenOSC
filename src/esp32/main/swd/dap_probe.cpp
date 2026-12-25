@@ -7,7 +7,7 @@
 #include <algorithm>
 
 namespace openosc::companion {
-static_assert(DapProbe::PacketSize == DAP_PACKET_SIZE);
+static_assert(DapProbe::PacketSize == DAP_PACKET_SIZE && DapProbe::PacketCount == DAP_PACKET_COUNT);
 namespace {
 constexpr uint32_t Ap = DAP_TRANSFER_APnDP, Read = DAP_TRANSFER_RnW;
 constexpr uint32_t Csw = 0, Tar = 4, Drw = 12; // MEM-AP bank 0
