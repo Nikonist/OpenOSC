@@ -52,7 +52,12 @@ public:
         ResumeFailed, // The clock change held, but a user did not start again (its status says why).
         Unguarded,    // prepare() refused the target (the 360 MHz guard could not be written): unchanged.
     };
-    struct Result { Outcome outcome; uint32_t active; };
+    struct Result {
+        Outcome outcome;
+        uint32_t active;
+        // The target runs with every user resumed.
+        constexpr bool settled() const { return outcome == Outcome::Applied || outcome == Outcome::Unchanged; }
+    };
     static Result change(Steps &steps, uint32_t target, Link &link);
     static const char *describe(Outcome outcome);
 };
@@ -63,26 +68,5 @@ struct RunModeChoice {
     static constexpr bool changes(uint32_t chosen, uint32_t saved, uint32_t active, bool committedRow) {
         return chosen != saved || (committedRow && chosen != active);
     }
-};
-// USB Remote runs at the default profile (100 MS/s per channel). Remote is
-// entered only when that profile runs with every user resumed, and changes made for Remote never
-// overwrite the user's Standalone profile (the setting), which is restored when Remote ends.
-struct RemoteClock {
-    static constexpr uint32_t Mode = 0;
-    // The target runs with every user resumed.
-    static constexpr bool settled(const RunModeSwitch::Result &r) {
-        return r.outcome == RunModeSwitch::Outcome::Applied || r.outcome == RunModeSwitch::Outcome::Unchanged;
-    }
-    static constexpr bool entered(const RunModeSwitch::Result &r) { return settled(r) && r.active == Mode; }
-    // A refused Remote change that still moved the clock away from `previous` (the profile that ran
-    // before): only then is it changed back. Busy/Disrupted changed nothing; Restored is back already.
-    static constexpr bool rollback(const RunModeSwitch::Result &r, uint32_t previous) {
-        return !entered(r) && r.outcome != RunModeSwitch::Outcome::Refused &&
-               r.outcome != RunModeSwitch::Outcome::Disrupted && r.active != previous && previous < RunModeCount;
-    }
-    // A host may ask for any profile in Standalone (the change reattaches the STM32's USB link);
-    // in Remote only for the default profile.
-    static constexpr bool allowed(uint32_t mode, bool remote) { return !remote || mode == Mode; }
-    static constexpr bool persists(bool remote) { return !remote; }
 };
 } // namespace openosc

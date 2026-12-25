@@ -146,7 +146,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         applyBrightness();
         bootNotice(applied);
         BootTiming::mark(BootTiming::View);
-    } else { // Headless: no UI; Remote (and its 200 MHz) only if that profile really runs.
+    } else { // Headless: no UI; Remote only if a profile really runs.
         boot_diagnostics.error = 2; display_.enabled(false); setRemote(true);
     }
     // While a host enumerates the capture keeps quiet (usb::QuietAttach); DataAccess answers for it.
