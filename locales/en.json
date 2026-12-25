@@ -208,7 +208,6 @@
         "settings_advisory_warnings": "Advisory warnings",
         "settings_critical_alerts": "Critical alerts",
         "settings_reload_theme_json": "Reload theme JSON",
-        "settings_use_built_in_theme": "Use built-in theme",
         "settings_reload_settings_json": "Reload settings JSON",
         "settings_recovery_usb_files": "Recovery / USB files",
         "settings_usb_controller": "USB controller",
@@ -357,8 +356,6 @@
             ]
         },
         "usb_off_on_hsi": "{mode}, off on HSI",
-        "theme_built_in": "Theme: Built-in",
-        "theme_custom": "Theme: Custom JSON",
         "header_performance": "USB data only at 200 MHz, no restart",
         "header_power": "USB / active output inhibit auto off",
         "header_calibration": "Zero: ground inputs. Gain: DC reference",
@@ -2598,6 +2595,62 @@
         "qc_verdict_wide_readings": {
             "full": "Spread too wide: readings out of limits",
             "note": "QC statistics: one-line verdict on Cp and Cpk under the figures, for readings (V, mV, A, mA and temperature checks count readings, not parts) (Cp below 1: the spread is wider than the tolerance)"
+        },
+        "theme_built_in_row": {
+            "full": "Built-in",
+            "note": "Theme list row: the firmware's built-in theme"
+        },
+        "theme_active": {
+            "full": "Active",
+            "note": "Theme list value: the theme in force"
+        },
+        "msg_not_a_theme": {
+            "full": "Not a theme",
+            "note": "Theme list: the file is not a valid theme (a bubble, and the row's value)"
+        },
+        "theme_save_colors": {
+            "full": "Save colors as new theme",
+            "note": "Scope colors action: the Scope's colours in force saved as a new theme folder in /openosc/UI"
+        },
+        "msg_theme_saved_as": {
+            "full": "Saved as {name}",
+            "note": "Notice: the new theme folder made, by its name"
+        },
+        "msg_cannot_save_theme": {
+            "full": "Cannot save the theme",
+            "note": "Notice: the theme could not be written to /openosc/UI"
+        },
+        "theme_keep": {
+            "full": "Keep",
+            "note": "Soft key F4 in the theme list: keep the theme shown and go back"
+        },
+        "msg_theme_applied": {
+            "full": "Theme applied",
+            "note": "Notice: the theme chosen is in force and saved"
+        },
+        "themes_loading": {
+            "full": "Loading themes",
+            "note": "Theme list opening: the themes being read, followed by \"12/34\" and a gauge"
+        },
+        "theme_delete_title": {
+            "full": "Delete theme",
+            "note": "Confirmation title: delete the theme named below from /openosc/UI"
+        },
+        "msg_theme_deleted": {
+            "full": "Theme deleted",
+            "note": "Notice: the theme was deleted from /openosc/UI"
+        },
+        "msg_cannot_delete_theme": {
+            "full": "Cannot delete the theme",
+            "note": "Notice: the theme could not be deleted from /openosc/UI"
+        },
+        "msg_themes_truncated": {
+            "full": "Showing {shown} of {total} themes",
+            "note": "Theme list notice: /openosc/UI holds more themes than the list can show; the first {shown} by name are listed",
+            "args": [
+                "shown",
+                "total"
+            ]
         }
     }
 }

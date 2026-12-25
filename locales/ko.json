@@ -145,7 +145,6 @@
     "settings_advisory_warnings": "일반 경고",
     "settings_critical_alerts": "중요 경고",
     "settings_reload_theme_json": "테마 JSON 다시 읽기",
-    "settings_use_built_in_theme": "기본 테마 사용",
     "settings_reload_settings_json": "설정 JSON 다시 읽기",
     "settings_recovery_usb_files": "Recovery / USB 파일",
     "settings_usb_controller": "USB 컨트롤러",
@@ -266,8 +265,6 @@
     "adc_codes": "{value} 코드",
     "usb_off_at": {"full": "{mode}, {mhz}에서 꺼짐"},
     "usb_off_on_hsi": "{mode}, HSI에서 꺼짐",
-    "theme_built_in": "테마: 기본",
-    "theme_custom": "테마: 사용자 JSON",
     "header_performance": "USB 데이터는 200 MHz에서만, 재시작 없음",
     "header_power": "USB / 출력 켜짐 중에는 자동 꺼짐 안 함",
     "header_calibration": "영점: 입력 접지. 게인: DC 기준",
@@ -1848,6 +1845,19 @@
         "qc_verdict_fail_upper_readings": "산포는 좋으나 상한에 너무 가까움: 측정값이 한계를 벗어남",
         "qc_verdict_fail_lower_readings": "산포는 좋으나 하한에 너무 가까움: 측정값이 한계를 벗어남",
         "qc_verdict_tight_off_readings": "산포가 겨우 맞고 치우침: 측정값이 한계를 벗어남",
-        "qc_verdict_wide_readings": "산포가 너무 큼: 측정값이 한계를 벗어남"
+        "qc_verdict_wide_readings": "산포가 너무 큼: 측정값이 한계를 벗어남",
+        "theme_built_in_row": "내장",
+        "theme_active": "사용 중",
+        "msg_not_a_theme": "테마가 아님",
+        "theme_save_colors": "색상을 새 테마로 저장",
+        "msg_theme_saved_as": "{name}(으)로 저장됨",
+        "msg_cannot_save_theme": "테마를 저장할 수 없음",
+        "theme_keep": "유지",
+        "msg_theme_applied": "테마 적용됨",
+        "themes_loading": "테마 불러오는 중",
+        "theme_delete_title": "테마 삭제",
+        "msg_theme_deleted": "테마 삭제됨",
+        "msg_cannot_delete_theme": "테마를 삭제할 수 없음",
+        "msg_themes_truncated": "테마 {total}개 중 {shown}개 표시"
     }
 }

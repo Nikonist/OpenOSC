@@ -196,7 +196,6 @@
             "short": "Критичні"
         },
         "settings_reload_theme_json": "Перечитати JSON теми",
-        "settings_use_built_in_theme": "Вбудована тема",
         "settings_reload_settings_json": {
             "full": "Перечитати JSON налаштувань",
             "short": "Перечитати налашт."
@@ -402,8 +401,6 @@
         "adc_codes": "{value} од.",
         "usb_off_at": "{mode}, вимк. при {mhz}",
         "usb_off_on_hsi": "{mode}, вимк. на HSI",
-        "theme_built_in": "Тема: вбудована",
-        "theme_custom": "Тема: свій JSON",
         "header_performance": {
             "full": "Дані USB лише при 200 MHz, без перезапуску",
             "short": "USB лише при 200 MHz"
@@ -2166,6 +2163,19 @@
         "qc_verdict_fail_upper_readings": "Розкид у нормі, надто близько до верхньої межі: показання поза межами",
         "qc_verdict_fail_lower_readings": "Розкид у нормі, надто близько до нижньої межі: показання поза межами",
         "qc_verdict_tight_off_readings": "Розкид ледве вміщується і зміщений: показання поза межами",
-        "qc_verdict_wide_readings": "Розкид завеликий: показання поза межами"
+        "qc_verdict_wide_readings": "Розкид завеликий: показання поза межами",
+        "theme_built_in_row": "Вбудована",
+        "theme_active": "Активна",
+        "msg_not_a_theme": "Не тема",
+        "theme_save_colors": "Зберегти кольори як тему",
+        "msg_theme_saved_as": "Збережено: {name}",
+        "msg_cannot_save_theme": "Тему не збережено",
+        "theme_keep": "Лишити",
+        "msg_theme_applied": "Тему застосовано",
+        "themes_loading": "Завантаження тем",
+        "theme_delete_title": "Видалити тему",
+        "msg_theme_deleted": "Тему видалено",
+        "msg_cannot_delete_theme": "Тему не видалено",
+        "msg_themes_truncated": "Показано тем: {shown} з {total}"
     }
 }

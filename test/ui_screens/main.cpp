@@ -31,6 +31,8 @@
 #include "openosc/ui/editors/meter_voltage_warning_properties.hpp"
 #include "openosc/ui/editors/property_navigator.hpp"
 #include "openosc/ui/editors/trigger_editor.hpp"
+#include "openosc/ui/editors/theme_list.hpp"
+#include "openosc/ui/editors/scope_appearance_properties.hpp"
 #include "openosc/ui/screens/meter_screen.hpp"
 #include "openosc/ui/scope/controls.hpp"
 #include "openosc/ui/scope/display_properties.hpp"
@@ -1349,6 +1351,34 @@ int main(int argc, char **argv) {
             if (mathControls.count() != 3 || mathControls.row(1) != plot::Controls::MathInput) return 1;
             mathControls.options.math = plot::Math::Multiply;
             if (mathControls.count() != 2 || mathControls.row(1) != plot::Controls::MathCoupling) return 1;
+        }
+        // Settings > Display > Appearance > Theme: Built-in, a theme pack's folders (one in force, one not a
+        // theme), a theme file of its own, then Reload theme JSON.
+        {
+            static ThemeCatalog themes; // Off the stack.
+            themes.clear();
+            const auto add = [&](const char *name, bool folder, bool valid) {
+                ThemeCatalog::Entry entry;
+                std::snprintf(entry.name, sizeof entry.name, "%s", name);
+                entry.folder = folder; entry.valid = valid;
+                themes.add(entry);
+            };
+            add("16_Tokyo_Night", true, true);
+            add("07_Solarized_dark", true, true);
+            add("Broken.json", false, false);
+            add("12_Nord", true, true);
+            add("My_theme_1", true, true);
+            if (themes.count() != 5 || std::strcmp(themes.entry(0).name, "07_Solarized_dark")) return 1;
+            const ui::ThemeList list(themes, ui::ThemeList::First + 1); // Nord in force.
+            if (list.count() != 7 || list.reloadRow() != 6 || !list.theme(5) || list.theme(6)) return 1;
+            panel("themes", list);
+            // Save colors as new theme under Reset all in Scope colors.
+            const ui::ScopeAppearanceProperties scopeColors(Theme::builtin());
+            if (scopeColors.at(scopeColors.count() - 1) != ui::ScopeAppearanceProperties::SaveTheme) return 1;
+            panel("scope-colors", scopeColors);
+            begin("themes-loading"); // Opening: the themes read under a gauge.
+            view.themesLoading(tr(TextId::PageTheme), 12, 34);
+            shot(display);
         }
         // Waveform clone: one period of the eye's UART record made a waveform (its preview, points and rate),
         // and a part that is refused (no whole period at this span).
