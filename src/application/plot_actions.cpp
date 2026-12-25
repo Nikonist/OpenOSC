@@ -40,6 +40,11 @@ void ApplicationController::plotKeys(uint32_t keys, uint32_t now, bool fine) {
         if (key != FieldKey::Open) return;
         using Entry = ui::DisplayProperties::Entry;
         const auto entry = Entry(navigator_.row());
+        if (entry == Entry::Layout || entry == Entry::Colors) { // Their own panels; Back returns here.
+            pushScopeReturn();
+            openScopeLooks(entry == Entry::Colors);
+            return;
+        }
         plotControls_.group = ui::DisplayProperties::group(entry);
         plotControls_.listing = false;
         navigator_.reset();

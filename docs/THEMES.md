@@ -9,14 +9,20 @@ The themes are read when the list opens, under a gauge ("Loading themes 12/34").
 | Key | Action |
 |---|---|
 | Up, Down | Move to a theme. The screen shows its colors at once. |
-| F4 **Keep** (or MENU on a theme) | Keep the theme shown and go back. It stays after a restart. |
-| F3 **Cancel** | Put back the theme that was in force and go back. |
+| F4 **Keep** (or MENU on a theme) | Keep the theme shown and go back. |
+| F3 **Cancel** (or Left) | Go back with the theme that was in force. |
 | F1 **Delete** | Delete the framed theme from `openosc/UI`, after a confirmation (a folder with all its files). The next theme in the list is then shown, as if the frame had moved to it. |
 
+A theme is only shown until you keep it. MODE, a MENU hold, Remote and switching the instrument off
+all return to the theme that was in force.
+
+A kept theme is saved with the other settings when the instrument switches off or restarts from its
+menu.
+
 A theme changes only the twelve colors. The layout, element positions and icons, and the Scope's own
-settings saved with the theme (view, cursors, MATH and so on) stay as they are. Scope colors under
-**Settings → Display → Appearance** can still override the channel and trace colors on top of the
-theme.
+settings saved with the theme (view, cursors, MATH and so on) stay as they are. An element that has a
+color of its own in `theme.json` keeps it. Scope colors under **Settings → Display → Appearance** can
+still override the channel and trace colors on top of the theme.
 
 ## Adding themes
 
@@ -27,18 +33,20 @@ Copy themes into `openosc/UI` over USB (Settings → Files & USB → Recovery / 
   full name, so the numbers set the order.
 * Or a `.json` file of its own, for example `openosc/UI/Nord.json`, shown as "Nord".
 
-Only `theme.json` files are needed: preview images are not used by the device. Up to 100 themes are
-listed, the first ones by name; with more, a notice says how many are shown ("Showing 100 of 120 themes"). A file that is not a valid theme is marked **Not a theme** and is not applied.
+Folder and file names can have up to 39 characters; longer ones are left out of the list. Only the
+`theme.json` files are needed, the device does not use preview images. Up to 100 themes are listed,
+the first ones by name; with more, a notice says how many are shown ("Showing 100 of 120 themes"). A
+file that is not a valid theme is marked **Not a theme** and is never applied.
 
 `openosc/UI/theme.json` remains the theme in force. Without any theme folder nothing changes, and
 **Reload theme JSON** still reads a `theme.json` edited on a computer.
 
 ## Saving your own
 
-**Save colors as new theme**, under **Reset all** in **Settings → Display → Appearance → Scope colors**
-and in **DMM appearance → Customize**, writes the display theme's colors in force to a new folder,
+**Save colors as new theme**, under **Reset all** in **Settings → Display → Appearance → Scope colors**,
+writes the Scope's colors as you see them there, your changes included, to a new folder,
 `openosc/UI/My_theme_1/theme.json` (then 2, 3 and so on). Rename the folder over USB to give it a
-better name. The Scope colors and DMM appearance overrides are not part of a theme. The file holds the schema, the layout and the colors, for example:
+better name. The file holds the schema, the layout and the colors, for example:
 
 ```json
 {

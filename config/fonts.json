@@ -30,12 +30,14 @@
         },
         {
           "name": "ui_24",
+          "compress": true,
           "size": 24,
           "wght": 450,
           "wdth": 100
         },
         {
           "name": "ibm_52",
+          "compress": true,
           "size": 52,
           "wght": 500,
           "wdth": 100,
@@ -43,6 +45,7 @@
         },
         {
           "name": "ibm_64",
+          "compress": true,
           "size": 64,
           "wght": 500,
           "wdth": 100,
@@ -76,6 +79,7 @@
         },
         {
           "name": "mono_24",
+          "compress": true,
           "line_height": 24,
           "size": 24,
           "wght": 400,
@@ -84,20 +88,25 @@
         },
         {
           "name": "numeric_32",
+          "compress": true,
           "size": 32,
           "wght": 400,
           "wdth": 100,
+          "symbols": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~°±µμΩΔ×÷−",
           "static_font": "NotoSansMono-Regular.ttf"
         },
         {
           "name": "numeric_40",
+          "compress": true,
           "size": 40,
           "wght": 400,
           "wdth": 100,
+          "symbols": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~°±µμΩΔ×÷−",
           "static_font": "NotoSansMono-Regular.ttf"
         },
         {
           "name": "numeric_56",
+          "compress": true,
           "size": 56,
           "wght": 400,
           "wdth": 100,
@@ -106,6 +115,7 @@
         },
         {
           "name": "mono_64",
+          "compress": true,
           "size": 64,
           "wght": 400,
           "wdth": 100,
@@ -288,6 +298,6 @@
         "note": "The menus' down arrow as drawn since the first release (hand-made, not from a source font)."
       }
     },
-    "compression_note": "4 bpp everywhere (small ideographs stay legible). RLE only for cjk_24, hangul_24 and arabic_24: -35 % flash for text that themes rarely draw at 24 px; 12 and 14 px (every menu) stay uncompressed for speed (-12/-16 % only)."
+    "compression_note": "4 bpp everywhere (small ideographs stay legible). RLE from 24 px up (-35 to -60 % flash): the DMM reading, number entry and headings, drawn a few times a second. 11 to 14 px (every menu and the Scope) stay uncompressed for speed (-10 to -19 % only)."
   }
 }

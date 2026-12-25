@@ -35,6 +35,9 @@ bool Functions::voltageDbm(const Result &r, double &dbm) {
     dbm = 20 * std::log10(r.primary.si) - 10 * std::log10(DbmReferenceOhms * 1e-3);
     return true;
 }
+bool Functions::starting(const Result &r) {
+    return r.kind == Kind::Unknown && r.range == RangeMode::Auto && identify(r) == Function::Unknown;
+}
 CommandGroup Functions::group(Function f) {
     if (f == Function::VoltageDc || f == Function::VoltageAc) return CommandGroup::Voltage;
     if (f >= Function::Resistance && f <= Function::Capacitance) return CommandGroup::ResistanceGroup;
@@ -57,11 +60,9 @@ bool FunctionSelector::poll(const Result &latest, uint32_t now, CommandGroup &co
     const Function shown = latest.sequence ? Functions::identify(latest) : Function::Unknown;
     if (latest.sequence && shown == requested_) { status_ = DataStatus::Ok; return false; }
     if (!latest.sequence || int32_t(now - nextAt_) < 0) return false;
-    // The ZT706S powers up with a blank AUTO packet before it reports a function (#584).
-    // A group key here can toggle the very function we want. Keep the original deadline.
-    if constexpr (board::Current::Features.dmmCounts == board::DmmCounts::Counts66000) {
-        if (shown == Function::Unknown && latest.kind == Kind::Unknown && latest.range == RangeMode::Auto) return false;
-    }
+    // The controller is still starting (#584, #737). A group key here can toggle the very function we
+    // want, and the factory firmware ignores its keys until then. Keep the original deadline.
+    if (Functions::starting(latest)) return false;
     // Another key only once the last one has shown (see KeySettleMs); otherwise wait for the deadline.
     if (attempts_ && (latest.sequence == sequence_ || shown == Function::Unknown || shown == origin_)) return false;
     if (attempts_ >= 6) { status_ = DataStatus::Timeout; return false; }

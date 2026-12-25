@@ -10,6 +10,7 @@ void ApplicationController::applyLooks() {
     view_.scopeAppearance(prefs_.scope.appearance);
 }
 const Theme &ApplicationController::activeTheme() const {
+    if (themePreview_) return *themePreview_; // The theme list shows the framed one.
     return prefs_.useBuiltinTheme() ? Theme::builtin() : themes_.theme();
 }
 void ApplicationController::buildView(const plot::Options *plot) {
@@ -81,7 +82,7 @@ void ApplicationController::scopeColorsKeys(uint32_t keys, uint32_t now) {
     if (outcome == Outcome::Back) { backPanel(); return; } // Display on its row, or Settings.
     if (outcome == Outcome::Activate) { // A reset may drop the R/G/B rows: the action keeps its selection at its new index.
         const auto action = colorsEditor_.at(navigator_.row());
-        if (action == ui::ScopeAppearanceProperties::SaveTheme) { // The display theme's colours, not these overrides.
+        if (action == ui::ScopeAppearanceProperties::SaveTheme) {
             saveThemeColors(now);
             view_.properties(colorsEditor_, navigator_);
             return;

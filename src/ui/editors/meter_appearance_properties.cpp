@@ -46,14 +46,13 @@ void MeterAppearanceProperties::edit() {
 }
 PropertyKind MeterAppearanceProperties::kind(unsigned index) const {
     const auto row = at(index);
-    if (row == ResetElement || row == ResetAll || row == SaveTheme) return PropertyKind::Action;
+    if (row == ResetElement || row == ResetAll) return PropertyKind::Action;
     return channelRow(row) ? PropertyKind::Number : PropertyKind::Choice;
 }
 void MeterAppearanceProperties::name(unsigned index, char *output, size_t capacity) const {
     static constexpr TextId names[Rows] = {TextId::Preset, TextId::MeterBaseColors, TextId::AppearanceElement, TextId::Color,
                                            TextId::ColorChannelRed, TextId::ColorChannelGreen, TextId::ColorChannelBlue,
-                                           TextId::AppearanceFont, TextId::AppearanceStyle, TextId::AppearanceResetElement, TextId::AppearanceResetAll,
-                                           TextId::ThemeSaveColors};
+                                           TextId::AppearanceFont, TextId::AppearanceStyle, TextId::AppearanceResetElement, TextId::AppearanceResetAll};
     const auto row = at(index);
     i18n::copy(output, capacity, row < Rows ? names[row] : TextId::Count);
 }

@@ -9,8 +9,11 @@ bool Checker::repair(uint32_t expectedFingerprint) {
     if (!report_.fixes()) return true;
     const auto& g = volume_.geometry();
     observer_.progress("REPAIRING DIRECTORY METADATA", 0, 1);
-    if (!directory(g.rootCluster, true, 0, true) || !repairAllocation()
-        || !repairMetadata() || !volume_.finish()) return false;
+    if (!directory(g.rootCluster, true, 0, true)) return false;
+    // What endChain() cut off is lost clusters now: count and mark them for repairAllocation().
+    if (report_.longChains && (!volume_.finish() || !check())) return false;
+    if (report_.blocked() || report_.longChains) return fail("FAT ERRORS REMAIN AFTER REPAIR");
+    if (!repairAllocation() || !repairMetadata() || !volume_.finish()) return false;
     if (!check()) return false;
     return (!report_.blocked() && !report_.fixes()) || fail("FAT ERRORS REMAIN AFTER REPAIR");
 }
@@ -39,6 +42,20 @@ bool Checker::reconcileMetadata() {
     const auto& r = report_;
     if (r.needsExplicitRepair()) return true;
     return !(r.dirty || r.label) || repair(r.fingerprint);
+}
+// Ends a file's chain after `keep` clusters. check() found the whole chain valid and unshared.
+bool Checker::endChain(uint32_t cluster, uint32_t keep) {
+    const auto& g = volume_.geometry();
+    uint32_t next;
+    while (true) {
+        if (!volume_.entry(cluster, next)) return false;
+        if (next >= g.eoc()) return true;
+        if (!--keep) break;
+        cluster = next;
+    }
+    for (unsigned copy = 0; copy < g.copies; ++copy)
+        if ((g.mirrored || copy == g.activeFat) && !volume_.setEntry(copy, cluster, g.eoc() | 7)) return false;
+    return true;
 }
 bool Checker::repairAllocation() {
     const auto& g = volume_.geometry();

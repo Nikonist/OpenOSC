@@ -41,6 +41,15 @@ int capTop(const lv_font_t *font) {
 // The function sign's DC/AC letters (FunctionSymbols: the 24 px UI font, its line centred in the sign).
 const lv_font_t *signFont() { return Elements::font(24); }
 int signLine() { return (FunctionIcon::Height - signFont()->line_height) / 2; }
+// The reading's mark (MeterReading::show): ~ for an alternating quantity, + for one with a sign.
+char markOf(dmm::Function function) {
+    using F = dmm::Function;
+    switch (function) {
+    case F::VoltageAc: case F::MillivoltsAc: case F::CurrentAc: case F::MilliampsAc: return '~';
+    case F::VoltageDc: case F::MillivoltsDc: case F::CurrentDc: case F::MilliampsDc: case F::Temperature: return '+';
+    default: return 0;
+    }
+}
 }
 void MeterScreen::activate(const ApplicationState &) {
     temperatureAxis_.reset();
@@ -205,7 +214,9 @@ void MeterScreen::layout(bool analog) {
         host_.buttons(digitalSpans_[unsigned(DigitalBlock::Buttons)].y);
     }
     host_.dial().visible(analog);
-    this->reading(lv_label_get_text(value), shownState_, standalone_); // The row in its new box (an order changes no reading).
+    char shown[64]; // Its own copy: the label's text changes with the font.
+    utf8::copy(shown, sizeof shown, MeterReading::text(value));
+    this->reading(shown, shownState_, standalone_); // The row in its new box (an order changes no reading).
 }
 // The sign row's texts: the jacks SideGap after the sign's own ink (DC, AC, a symbol: its width), the
 // meta group (AUTO/MANUAL, range) at the right, against the reading's right edge, or SideGap left of
@@ -294,7 +305,6 @@ void MeterScreen::reading(const char *text, DataStatus state, bool standalone) {
     // The theme's default Digits takes the block's size (digitsFor); a larger Reading font is kept up to it.
     const int font = analog_ ? box.font : box.font == ScreenLayout::Digits ? digits_ : std::min<int>(box.font, digits_);
     const auto fonts = MeterStyles::reading(look_.face, decltype(box.font)(font));
-    const bool changed = std::strcmp(lv_label_get_text(label), text) != 0;
     const bool centred = standalone || state == DataStatus::Overload;
     shownState_ = state;
     standalone_ = centred;
@@ -303,8 +313,8 @@ void MeterScreen::reading(const char *text, DataStatus state, bool standalone) {
     const lv_area_t unitBadge{unit.x, unitY, unit.x + unit.width - 1, unitY + unit.height - 1};
     using Placement = MeterReading::UnitPlacement;
     const auto placement = analog_ ? Placement::CentredRow : largeReading_ ? Placement::Above : Placement::Inline;
-    MeterReading::showRow(label, elements.get(ElementId::Unit), text, fonts, readingBox_, unitBadge, placement, UnitGap,
-                          centred);
+    const bool changed = MeterReading::showRow(label, elements.get(ElementId::Unit), text, fonts, readingBox_, unitBadge, placement,
+                                               UnitGap, centred, mark_);
     readingY_ = lv_obj_get_style_y(label, LV_PART_MAIN); unitY_ = lv_obj_get_style_y(elements.get(ElementId::Unit), LV_PART_MAIN); // As showRow set them.
     readingBaseline_ = readingBox_.y1 + baseline(fonts.fonts[0]);
     unitMoves_ = placement == Placement::Inline || centred; // Above: the unit in the sign row.
@@ -479,6 +489,7 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
     // The function as its sign; the row says only what the sign cannot: RMS, the jacks.
     host_.functionIcon().show(function, result.kind == dmm::Kind::DiodeWithBeeper, look_.color(MeterRole::Function),
                               function == dmm::Function::CurrentLoop && loopSettings.zeroBased());
+    mark_ = relative || result.peerRelative ? '+' : markOf(function);
     reading(text, state, loopOpenScaled);
     // AC V.F.C. (the ZT706S's third F1 position) is V AC with its mark, as on the factory screen:
     // "VFC" first on the sign row (digital) or before the jacks at the top right (analog), and on the

@@ -139,7 +139,7 @@ bool VolumeGuard::apply(uint32_t sector) {
     // An unrelated orphan must not prevent reattaching a valid tree. Never free it
     // here. The final check keeps the disk protected until the user confirms repair.
     if (!clean && (checker_.error() || trial.blocked() || trial.erasedEntries
-        || trial.directorySizes || trial.info || trial.lostClusters > lost)) return false;
+        || trial.directorySizes || trial.longChains || trial.info || trial.lostClusters > lost)) return false;
     if (trial.lostClusters) {
         for (uint32_t c = 2; c < limit; ++c)
             if (checker_.orphaned(c) && !work_.source[c]) return false;

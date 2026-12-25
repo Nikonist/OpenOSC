@@ -8,7 +8,8 @@ namespace openosc {
 // ("07_Solarized_dark/theme.json"), or a .json file of its own ("Nord.json"); theme.json, its .previous and
 // .bad.NNNN copies and the icons are not themes. Listed by their names (the folder's or the file's), in that
 // order, so a "07_" prefix sorts them; at most Capacity of them, each read once when the list is made: its
-// colours (hash) say which one is in force, and a file that is not a theme is marked so.
+// colours (hash) say which one is in force, and a file that is not a theme is marked so. A name of NameBytes
+// or more is not listed.
 class ThemeCatalog {
 public:
     static constexpr unsigned Capacity = 100, NameBytes = 40;
@@ -17,10 +18,9 @@ public:
         bool folder = false, valid = false;
         uint32_t hash = 0;      // Of its colours (ThemeColors), when valid.
     };
-    // Read /openosc/UI and every theme in it. False: the folder cannot be read (an empty or missing one is
-    // an empty list). In steps for a progress gauge: list() the names, then checkNext() reads one theme
-    // after the other (false: all read).
-    bool refresh();
+    // In steps for a progress gauge: list() the names in /openosc/UI (false: the folder cannot be read; an
+    // empty or missing one is an empty list), then checkNext() reads one theme after the other (false: all read);
+    // a folder without a theme.json leaves the list then.
     bool list();
     bool checkNext();
     unsigned checked() const { return checked_; }
@@ -31,11 +31,6 @@ public:
     bool truncated() const { return truncated_; } // More themes than Capacity: the first ones by name.
     unsigned found() const { return found_; }     // The themes in /openosc/UI, listed or not.
     const Entry &entry(unsigned i) const { static const Entry none; return i < count_ ? entries_[i] : none; }
-    // The entries' room (Capacity of them, StorageBytes): lent while the browser is open, the GUI heap's
-    // (about 4.8 KiB, not kept in RAM for the rest of the time); nullptr: none, an empty list.
-    static constexpr size_t StorageBytes = sizeof(Entry) * Capacity;
-    void storage(Entry *entries) { entries_ = entries; clear(); }
-    bool hasStorage() const { return entries_ != nullptr; }
     // The entry whose colours are `colors` (count(): none).
     unsigned find(const ThemeColors &colors) const;
     // The theme file of an entry: "/openosc/UI/<folder>/theme.json" or "/openosc/UI/<file>".
@@ -54,15 +49,15 @@ public:
     // The colours' theme.json: schema, layout and colors (no plot, no element: they stay the device's).
     static size_t encode(const ThemeColors &colors, LayoutPreset layout, char *output, size_t capacity);
     static uint32_t hash(const ThemeColors &colors);
-    // An entry in its place by name (refresh, host tests); the last by name drops off a full list.
+    // An entry in its place by name (list, host tests); the last by name drops off a full list.
     void add(const Entry &entry);
     void clear() { count_ = 0; checked_ = 0; found_ = 0; truncated_ = false; }
 
 private:
-    static bool parse(const char *path, ThemeColors &colors);
-    Entry *entries_ = nullptr;
+    enum class File : uint8_t { Theme, Invalid, Missing };
+    static File parse(const char *path, ThemeColors &colors);
+    Entry entries_[Capacity];
     unsigned count_ = 0, checked_ = 0, found_ = 0;
     bool truncated_ = false;
 };
-ThemeCatalog &themeCatalog(); // The one list (off the stack: Settings' key chain is the deepest).
 } // namespace openosc

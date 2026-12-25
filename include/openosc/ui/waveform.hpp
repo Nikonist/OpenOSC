@@ -31,6 +31,7 @@ public:
     void held(bool value);
     void prepareSingle() { model_.prepareSingle(); }
     void trigger(scope::Channel channel, double codes);
+    bool previewWindow(); // Before previewPositions, once no record can redraw a changed view (plot::Model).
     void previewPositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger = nullptr);
     bool cursorLines(const plot::CursorOptions &cursors);
     void cursorFocus(plot::CursorLine line);

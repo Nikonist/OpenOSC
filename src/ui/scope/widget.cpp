@@ -174,6 +174,11 @@ void WaveformWidget::counter(const char *text, uint32_t color) {
     // Math and eye labels move with the counter, including on a held trace.
     if (wasVisible != bool(*text) && (options().math != plot::Math::Off || options().mode == plot::Mode::Eye)) lv_obj_invalidate(object_);
 }
+bool WaveformWidget::previewWindow() {
+    if (!model_.previewWindow()) return false;
+    if (object_) lv_obj_invalidate(object_);
+    return true;
+}
 void WaveformWidget::previewPositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger) {
     if (model_.previewPositions(next, trigger) && object_)
         lv_obj_invalidate(object_);

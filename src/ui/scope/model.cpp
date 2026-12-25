@@ -176,6 +176,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
                             m.timebaseNs == metadata_.timebaseNs && m.samplesPerSecond.numerator == metadata_.samplesPerSecond.numerator &&
                             m.samplesPerSecond.denominator == metadata_.samplesPerSecond.denominator;
     viewport_ = next;
+    storage_.drawn = options_.timeView() ? DrawnWindow{next.startQ16, next.spanQ16} : DrawnWindow{};
     metadata_ = m;
     projectedTriggerX_ = int16_t(keepMarker ? viewport_.keptX(triggerPosition(), projectedTriggerX_) : viewport_.positionX(triggerPosition()));
     triggerX_ = projectedTriggerX_;
@@ -263,12 +264,27 @@ void Model::trigger(scope::Channel channel, double codes) {
         triggerLevel_ = codes;
     }
 }
+bool Model::previewWindow() {
+    if (!dirty_ || !windowFollows()) return false;
+    // The crossing found in the samples stays the trigger's place in every window of this record. An
+    // aggregating window does not use it; keep it there for the next one that does.
+    const uint16_t phase = viewport_.phaseQ16;
+    Viewport next;
+    if (!next.calculate(metadata_, options_, viewport_.width, viewport_.height, phase)) return false;
+    next.phaseQ16 = phase;
+    if (next == viewport_) return false;
+    viewport_ = next;
+    const int x = viewport_.positionX(triggerPosition());
+    triggerX_ = int16_t(triggerX_ + x - projectedTriggerX_); // A previewed pretrigger moves along.
+    projectedTriggerX_ = int16_t(x);
+    return true;
+}
 bool Model::previewPositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger) {
-    const bool time = options_.mode == Mode::Time || options_.mode == Mode::SpectrumOverlay;
+    const bool time = options_.timeView();
     // Repeated edits can rearm capture faster than a record completes. Move only the
     // marker and guide until a matching record supplies their actual position.
     int x = projectedTriggerX_;
-    if (valid_ && !dirty_ && time && next && trigger && !held_ && !metadata_.rolling && metadata_.pretriggerKnown) {
+    if (windowFollows() && next && trigger && !held_ && metadata_.pretriggerKnown) {
         const uint32_t point = (metadata_.samples - 1) * trigger->position / 1000;
         if (point != metadata_.pretrigger) x = viewport_.pretriggerX(metadata_, options_, point);
     }

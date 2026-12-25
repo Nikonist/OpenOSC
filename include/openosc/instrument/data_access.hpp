@@ -385,6 +385,7 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     void describeChannels(scope::FrameMetadata &metadata);
     // The DMM control word follows what the generator's output needs (generator::controlBits).
     void followMeterGenerator();
+    bool meterStarting() const; // Powered on (or about to be), no function reported yet.
     // The capture's share of the bus with the ZT703S DAC stream (bus_load.cpp, Q-14).
     bool dacStreamStarting() override;
     void followBusLoad();
@@ -411,10 +412,11 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     bool internalCapture() const;
     bool zeroTrial() const; // A zero calibration's trial phase: its captures alone are untriggered.
     bool reserveCapture(bool rolling, scope::CaptureBuffer &buffer);
-    // Issue #89: a change of the trigger alone from Auto or Normal into Normal or Single keeps the
-    // record on show for the view (acquireShownScope) when the capture has a second slot: it is from
-    // before the arm, so acquireScope, the trigger inspection and hosts refuse it. A one-slot geometry
-    // (Compact, Split, 512K) has no room for it: the store drops it as before.
+    // Issues #89, #725: a change into a Normal or Single capture keeps the record on show for the
+    // view (acquireShownScope), which projects it again while the capture waits. The record lies in one
+    // slot and the next capture takes the other. It is from before the arm, so acquireScope, the trigger
+    // inspection and hosts refuse it. A one-slot geometry (Compact, Split, 512K) has no room for it: the
+    // store drops it, and the view moves the columns it has drawn (plot::Model::previewWindow).
     bool retainsShown(const ScopeRequest &next) const;
     // A record from before the arm of a Normal or Single capture (Auto takes any).
     bool beforeArm(uint32_t sequence) const {
@@ -424,10 +426,12 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     bool samplePlan(scope::SamplePlan &plan, const scope::CaptureBuffer &buffer, bool rolling) const;
     bool planCapture(scope::SamplePlan &plan, scope::CaptureBuffer &buffer, bool &rolling) const;
     // A timed video search uses the whole arena, while the requested budget still controls the record.
-    uint32_t recordBufferBudget() const {
-        return request_.trigger.videoSearchMs() ? scope::RecordBudget::Maximum : request_.recordPoints;
+    static uint32_t recordBufferBudget(const ScopeRequest &request) {
+        return request.trigger.videoSearchMs() ? scope::RecordBudget::Maximum : request.recordPoints;
     }
-    scope::AcquisitionArena::Geometry recordGeometry() const;
+    uint32_t recordBufferBudget() const { return recordBufferBudget(request_); }
+    scope::AcquisitionArena::Geometry recordGeometry(const ScopeRequest &request) const;
+    scope::AcquisitionArena::Geometry recordGeometry() const { return recordGeometry(request_); }
     // ZT706S interleave (InterleavePolicy): whether a request gets it, the front end it then sets and
     // the frequency tracking for the range correction and gain (the HIGH ADC's correction:
     // interleaveOffset, public above).

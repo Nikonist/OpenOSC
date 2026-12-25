@@ -1,7 +1,6 @@
 #pragma once
 #include "openosc/settings/theme_catalog.hpp"
 #include "openosc/ui/editors/property_list.hpp"
-#include <cstdio>
 
 namespace openosc::ui {
 // Settings > Display > Appearance > Theme (ThemeCatalog): Built-in, the themes of /openosc/UI by name, then
@@ -13,7 +12,7 @@ public:
     ThemeList(const ThemeCatalog &catalog, unsigned active) : catalog_(catalog), active_(active) {}
     unsigned reloadRow() const { return First + catalog_.count(); }
     bool theme(unsigned row) const { return row >= First && row < reloadRow(); }
-    unsigned index(unsigned row) const { return row - First; } // A theme row's catalog entry.
+    static unsigned index(unsigned row) { return row - First; } // A theme row's catalog entry.
     const char *title() const override { return tr(TextId::PageTheme); }
     unsigned count() const override { return reloadRow() + 1; }
     bool separatorAbove(unsigned row) const override { return row == reloadRow(); }

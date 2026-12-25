@@ -23,7 +23,21 @@ void FatDataFile::discard() {
 bool FatDataFile::sync() {
     if (!open_) return false;
     if (f_sync(&file_) != FR_OK) return fail(DataStatus::IoError);
+    syncedCluster_ = file_.clust;
+    syncedBytes_ = bytes_;
     return true;
+}
+uint32_t FatDataFile::clusterBytes() const {
+    const FATFS *fs = file_.obj.fs;
+#if FF_MAX_SS != FF_MIN_SS
+    return uint32_t(fs->csize) * fs->ssize;
+#else
+    return uint32_t(fs->csize) * FF_MAX_SS;
+#endif
+}
+bool FatDataFile::grown() const {
+    return open_ && file_.clust != syncedCluster_ &&
+           (clusterBytes() >= EraseBytes || bytes_ - syncedBytes_ >= EraseBytes);
 }
 bool FatDataFile::fail(DataStatus status) {
     cancel(true); // An I/O error keeps what was written.
@@ -59,6 +73,8 @@ bool FatDataFile::begin(const char *directory, const char *prefix, const char *e
             return fail(DataStatus::IoError);
         open_ = staged_ = true;
         bytes_ = 0;
+        syncedCluster_ = 0;
+        syncedBytes_ = 0;
         crc_ = Crc32{};
         status_ = DataStatus::Ok;
         return true;
@@ -81,13 +97,7 @@ bool FatDataFile::writeWithinHeadroom(const void *data, size_t bytes) {
     if (!open_) return fail(DataStatus::InvalidArgument);
     if (bytes > UINT_MAX) return fail(DataStatus::InvalidArgument);
     if (!fs_.refreshFree()) return fail(DataStatus::IoError); // FatFs keeps the count: no FAT scan after the first.
-    const FATFS *fs = file_.obj.fs;
-#if FF_MAX_SS != FF_MIN_SS
-    const uint64_t cluster = uint64_t(fs->csize) * fs->ssize;
-#else
-    const uint64_t cluster = uint64_t(fs->csize) * FF_MAX_SS;
-#endif
-    const uint64_t free = fs_.freeBytes();
+    const uint64_t cluster = clusterBytes(), free = fs_.freeBytes();
     if (!cluster) return fail(DataStatus::IoError);
     const uint64_t tail = bytes_ % cluster;
     const uint64_t added = (tail + bytes + cluster - 1) / cluster - (tail != 0);

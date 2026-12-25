@@ -9,6 +9,9 @@ class Functions {
 public:
     static Function identify(const Result &result);
     static CommandGroup group(Function function);
+    // The blank AUTO frame both controllers send first after a power-on. The function follows more than a
+    // second later (1.1 to 1.3 s measured on a ZT703S and a ZT706S).
+    static bool starting(const Result &result);
     // The board whose V key has AC V.F.C. as its third position: the ZT706S (its 66000-count
     // controller, as Ranges picks its tables). The ZT703S's F1 is DC/AC only: no VFC there.
     static constexpr bool VfcModel = board::Current::Features.dmmCounts == board::DmmCounts::Counts66000;

@@ -74,6 +74,7 @@ private:
     int readingBottom_ = 0, readingY_ = 0, unitY_ = 0, readingBaseline_ = 0; // centre(): the block's end, showRow's places.
     bool unitMoves_ = false; // The unit beside the digits (or none), not in the sign row.
     int signY_ = 0, holdY_ = 0; // holdY_: analog, HOLD's label's top (screen y). // Digital: the sign row's top (screen y): the sign, the jacks, the meta group, the large unit.
+    char mark_ = 0; // The reading's mark on a face with an indicator tube (MeterReading::show).
     int digits_ = ScreenLayout::Digits; // Digital: the size the reading block holds (ScreenLayout::digitsFor).
     DigitalArrangement digital_;
     AnalogArrangement analogOrder_;

@@ -1,4 +1,5 @@
 #include "openosc/application/controller.hpp"
+#include "openosc/application/theme_browser.hpp"
 #include "openosc/ui/editors/theme_list.hpp"
 #include <climits>
 #include "openosc/i18n/text.hpp"
@@ -102,6 +103,7 @@ void ApplicationController::refreshSoftKeys() {
     else if (panel_ == Panel::Captures) keys = captureSoftKeys();
     else if (panel_ == Panel::Sessions) keys = sessionSoftKeys();
     else if (panel_ == Panel::QcFiles) keys = qcFilesSoftKeys();
+    else if (panel_ == Panel::QcStatistics) keys = qcStatisticsSoftKeys();
     else if (panel_ == Panel::AwgFiles) keys = awgSoftKeys();
     else if (panel_ == Panel::Generator || panel_ == Panel::Frequency) {
         using Generator = ui::GeneratorKeys::Panel;
@@ -115,8 +117,8 @@ void ApplicationController::refreshSoftKeys() {
 #endif
     } else if (panel_ == Panel::Themes) { // F1 deletes the theme framed; F3 puts back the one in force, F4 keeps the one shown.
         keys = Keys::list(false);
-        if (!themesLoading_) {
-            const ui::ThemeList list(themeCatalog(), UINT_MAX);
+        if (themeBrowser_ && !themeBrowser_->loading) {
+            const ui::ThemeList list(themeBrowser_->catalog, UINT_MAX);
             if (list.theme(navigator_.row())) keys.keys[0] = {TextId::MsgDelete, "", true}; // Empty on Built-in, Reload.
             keys.keys[2] = {TextId::Cancel, "", true};
             keys.keys[3] = {TextId::ThemeKeep, "", true};
@@ -283,7 +285,7 @@ void ApplicationController::displayData(uint32_t now) {
                 options.restoreHeldView(heldView_);
                 view_.waveform().configure(options); heldViewActive_=false; dataRefresh_=true;
             }
-            followNextCapture(); // A timebase or channel change staged by keys, a menu or a host.
+            followNextCapture(view_.waveform().model().metadata()); // A timebase or channel change staged by keys, a menu or a host.
         }
         options=view_.waveform().options();
         // The next capture's settings do not change what a held record contains.
@@ -356,6 +358,7 @@ void ApplicationController::displayData(uint32_t now) {
             if (dataRefresh_ || lastScopeSequence_ != sequence || lastScopeHold_ != data_.scopeHeld() ||
                 lastScopeStatus_ != data_.status() || view_.waveform().needsFrame()) {
                 dataAt_ = now;
+                followNextCapture(frame.view().metadata());
                 showTrigger(&frame.view().metadata());
                 view_.capture(frame.view(), data_.scopeHeld(), selectedChannel_, data_.status());
                 if (following) tracePacing_.projected(sequence, display_.presented(), now);
@@ -369,8 +372,9 @@ void ApplicationController::displayData(uint32_t now) {
             view_.captureStatus(data_.status(), data_.scopeHeld());
             lastScopeStatus_ = data_.status();
         }
-        // A position edit can discard the raw record. Move its cached traces, and keep that
+        // An edit can discard the raw record. Move its cached traces, and keep that
         // position if HOLD is waiting for the replacement. Staged settings are for the next RUN.
+        view_.previewScopeWindow();
         if (!data_.scopeHoldPending() || frame.valid())
             view_.waveform().previewPositions(data_.scopeHeld() || autoBusy() || data_.zeroBusy() ? nullptr : &data_.scopeMetadata(),
                                               &data_.scopeRequest().trigger);

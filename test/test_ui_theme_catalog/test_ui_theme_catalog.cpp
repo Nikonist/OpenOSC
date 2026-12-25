@@ -159,6 +159,28 @@ void test_pack_theme_applies_its_colours_alone() {
         for (unsigned i = 0; i < ElementCount; ++i)
             if (!(mode == 1 && i == 1)) TEST_ASSERT_EQUAL_HEX32(nord.elements[mode][i].color, active.elements[mode][i].color);
 }
+// A theme that gives the accent, CH1, the generator and the text one colour, then another one: the elements
+// still take the colour theirs is in the stock theme.
+void test_equal_colours_keep_their_elements_apart() {
+    static Theme paper, active;
+    TEST_ASSERT_TRUE(parse(Paper, paper));
+    active = Theme::defaults();
+    auto one = ThemeColors::of(paper);
+    one.values[ThemeColors::Accent] = one.values[ThemeColors::Channel1] = one.values[ThemeColors::Generator] =
+        one.values[ThemeColors::Foreground] = 0x808080;
+    one.applyTo(active);
+    for (const auto &screen : active.elements) for (const auto &e : screen) TEST_ASSERT_EQUAL_HEX32(0x808080, e.color);
+    ThemeColors::of(paper).applyTo(active);
+    for (unsigned mode = 0; mode < InstrumentModeCount; ++mode)
+        for (unsigned i = 0; i < ElementCount; ++i)
+            TEST_ASSERT_EQUAL_HEX32(paper.elements[mode][i].color, active.elements[mode][i].color);
+    // And back to the stock palette: the stock theme.
+    ThemeColors::of(Theme::builtin()).applyTo(active);
+    TEST_ASSERT_TRUE(ThemeColors::of(active) == ThemeColors::of(Theme::builtin()));
+    for (unsigned mode = 0; mode < InstrumentModeCount; ++mode)
+        for (unsigned i = 0; i < ElementCount; ++i)
+            TEST_ASSERT_EQUAL_HEX32(Theme::builtin().elements[mode][i].color, active.elements[mode][i].color);
+}
 void test_saved_theme_reads_back() {
     static Theme paper, back;
     TEST_ASSERT_TRUE(parse(Paper, paper));
@@ -174,8 +196,6 @@ void test_saved_theme_reads_back() {
 }
 void test_list_rows() {
     static ThemeCatalog catalog; // No folder: Built-in, then Reload theme JSON.
-    static ThemeCatalog::Entry room[ThemeCatalog::Capacity];
-    catalog.storage(room);
     const ui::ThemeList list(catalog, ui::ThemeList::Builtin);
     TEST_ASSERT_EQUAL_UINT(2, list.count());
     TEST_ASSERT_EQUAL_UINT(1, list.reloadRow());
@@ -203,8 +223,6 @@ void test_list_rows() {
 }
 void test_full_list_keeps_first_by_name() {
     static ThemeCatalog catalog; // 110 themes, read in reverse: the first 100 by name are kept.
-    static ThemeCatalog::Entry room[ThemeCatalog::Capacity];
-    catalog.storage(room);
     TEST_ASSERT_EQUAL_UINT(100, ThemeCatalog::Capacity);
     for (int i = 109; i >= 0; --i) {
         ThemeCatalog::Entry e;
@@ -220,17 +238,13 @@ void test_full_list_keeps_first_by_name() {
     catalog.clear();
     TEST_ASSERT_FALSE(catalog.truncated());
     TEST_ASSERT_EQUAL_UINT(0, catalog.found());
-    catalog.storage(nullptr); // No room (the browser closed): an empty list, entry() safe.
-    ThemeCatalog::Entry e;
-    std::strcpy(e.name, "Nord.json");
-    catalog.add(e);
-    TEST_ASSERT_EQUAL_UINT(0, catalog.count());
-    TEST_ASSERT_EQUAL_STRING("", catalog.entry(0).name);
+    TEST_ASSERT_EQUAL_STRING("", catalog.entry(0).name); // None: safe to read.
 }
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_names_shown_and_files_taken);
     RUN_TEST(test_pack_theme_applies_its_colours_alone);
+    RUN_TEST(test_equal_colours_keep_their_elements_apart);
     RUN_TEST(test_saved_theme_reads_back);
     RUN_TEST(test_list_rows);
     RUN_TEST(test_full_list_keeps_first_by_name);

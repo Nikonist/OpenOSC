@@ -50,7 +50,6 @@ size_t ThemeCatalog::encode(const ThemeColors &colors, LayoutPreset layout, char
 }
 void ThemeCatalog::add(const Entry &entry) {
     ++found_;
-    if (!entries_) { truncated_ = true; return; }
     unsigned at = count_;
     while (at && compare(entry.name, entries_[at - 1].name) < 0) --at;
     if (at == Capacity) { truncated_ = true; return; }

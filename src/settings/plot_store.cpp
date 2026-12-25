@@ -25,24 +25,9 @@ bool ThemeStore::savePlot(const plot::Options &options) {
     error_ = TextId::Count;
     return true;
 }
-bool ThemeStore::saveColors(const ThemeColors &colors, const plot::Options &options) {
-    if (!options.valid()) { error_ = TextId::MsgInvalidDisplayOptions; return false; }
-    if (!fs_.mounted()) { error_ = TextId::CsvStorageNotAvailable; return false; }
-    // A theme read without repair (built-in appearance) is repaired first: that reload reads the file
-    // again, so the colours go in after it.
+bool ThemeStore::useColors(const ThemeColors &colors) {
     if (repairBeforeSave_ && (!load(false, true) || repairBeforeSave_)) return false;
-    const auto previousPlot = theme_.plot;
-    const auto previousColors = ThemeColors::of(theme_);
     colors.applyTo(theme_);
-    theme_.plot = options;
-    theme_.plot.centerHeldTrigger = false;
-    if (!write(theme_)) {
-        previousColors.applyTo(theme_);
-        theme_.plot = previousPlot;
-        error_ = TextId::MsgCannotSaveDisplayJson;
-        return false;
-    }
-    error_ = TextId::Count;
     return true;
 }
 } // namespace openosc

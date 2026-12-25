@@ -31,6 +31,11 @@ struct QcSettings {
     uint16_t tolerancePermille = 50;       // 5.0 %
     double nominal = 0, low = 0, high = 0; // SI.
     bool nominalSet = false, lowSet = false, highSet = false; // Each value taken by the user.
+    // Statistics (QcStatistics): over all parts or the last N (an index of QcStatistics::Windows), and Cpk
+    // shown on the DMM screen's band beside the counts.
+    uint8_t statisticsWindow = 0;
+    bool cpkOnScreen = false;
+    static constexpr unsigned StatisticsWindows = 5;
 
     static constexpr bool supported(Function f) {
         return f < Function::Unknown && f != Function::Continuity && f != Function::Diode && f != Function::CurrentLoop;
@@ -65,20 +70,23 @@ struct QcSettings {
     bool valid() const {
         bool listed = false;
         for (const auto value : Tolerances) if (tolerancePermille == value) listed = true;
-        return mode < QcMode::Count && listed &&
+        return mode < QcMode::Count && listed && statisticsWindow < StatisticsWindows &&
                (function == Function::Unknown || supported(function)) && std::isfinite(nominal) && std::isfinite(low) && std::isfinite(high);
     }
     bool operator==(const QcSettings &o) const {
         return enabled == o.enabled && beep == o.beep && directional == o.directional && mode == o.mode && function == o.function && tolerancePermille == o.tolerancePermille &&
-               nominal == o.nominal && low == o.low && high == o.high && nominalSet == o.nominalSet && lowSet == o.lowSet && highSet == o.highSet;
+               nominal == o.nominal && low == o.low && high == o.high && nominalSet == o.nominalSet && lowSet == o.lowSet && highSet == o.highSet &&
+               statisticsWindow == o.statisticsWindow && cpkOnScreen == o.cpkOnScreen;
     }
     bool operator!=(const QcSettings &o) const { return !(*this == o); }
-    // The method, tolerance, values and beep back to what they were at first; the check stays on its function.
+    // The method, tolerance, values and beep back to what they were at first; the check stays on its function,
+    // the statistics as they are shown.
     void reset() {
-        const bool on = enabled;
+        const bool on = enabled, cpk = cpkOnScreen;
         const Function f = function;
+        const uint8_t window = statisticsWindow;
         *this = QcSettings();
-        enabled = on; function = f;
+        enabled = on; function = f; cpkOnScreen = cpk; statisticsWindow = window;
     }
 };
 

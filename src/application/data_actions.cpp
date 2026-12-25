@@ -353,6 +353,7 @@ bool ApplicationController::applyGenerator(const generator::Settings &settings, 
     case Panel::MeterLog: meterLogKeys(keys, now); break;
     case Panel::Sessions: break; // onKeys hands it its keys (sessionKeys).
     case Panel::QcFiles: break;  // onKeys hands it its keys (qcFilesKeys).
+    case Panel::QcStatistics: qcStatisticsKeys(keys, now); break;
     case Panel::MeterLayout: meterLayoutKeys(keys, now); break;
     case Panel::ScopeLayout: scopeLayoutKeys(keys, now); break;
     case Panel::GeneratorLayout: generatorLayoutKeys(keys, now); break;

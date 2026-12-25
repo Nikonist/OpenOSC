@@ -7,22 +7,33 @@ namespace openosc {
 // theme of /openosc/UI (ThemeCatalog) into the theme in force. Its layout, element positions, icons and the
 // Scope's plot settings stay as they are.
 struct ThemeColors {
-    static constexpr unsigned Count = 12;
+    // The order of `values`, and of theme.json's names (name()).
+    enum Role : uint8_t { Background, Foreground, Accent, Grid, Channel1, Channel2, Panel, Muted, Generator, Math, Reference, Cursor, Count };
     uint32_t values[Count]{};
     static ThemeColors of(const Theme &theme) {
         return {{theme.background, theme.foreground, theme.accent, theme.grid, theme.channel1, theme.channel2,
                  theme.panel, theme.muted, theme.generator, theme.math, theme.reference, theme.cursor}};
     }
-    // The colours into `theme`, and each element whose colour followed the old palette's text, accent,
-    // CH1 or generator colour (as ThemeParser gives them) to the new one; a colour of its own stays.
+    // The palette colour an element takes when theme.json gives it none of its own: its colour in
+    // Theme::defaults() (the stock accent, CH1 or generator colour) tells which.
+    static constexpr Role followed(uint32_t stock) {
+        return stock == 0x38bdf8 ? Accent : stock == 0xfacc15 ? Channel1 : stock == 0xfb923c ? Generator : Foreground;
+    }
+    // The colours into `theme`, and into each element whose colour followed the old palette; a colour of
+    // its own stays. Two palette colours can be equal: the one the stock element takes goes first.
     void applyTo(Theme &theme) const {
         const auto old = of(theme);
-        const auto follow = [&](uint32_t c) {
-            c &= 0xffffff;
-            return c == (old.values[2] & 0xffffff) ? values[2] & 0xffffff : c == (old.values[4] & 0xffffff) ? values[4] & 0xffffff
-                 : c == (old.values[8] & 0xffffff) ? values[8] & 0xffffff : c == (old.values[1] & 0xffffff) ? values[1] & 0xffffff : c;
+        const auto follow = [&](uint32_t color, Role stock) {
+            for (const Role role : {stock, Accent, Channel1, Generator, Foreground})
+                if (((color ^ old.values[role]) & 0xffffff) == 0) return values[role] & 0xffffff;
+            return color;
         };
-        for (auto &screen : theme.elements) for (auto &e : screen) e.color = follow(e.color);
+        const auto &stock = Theme::builtin().elements;
+        for (unsigned mode = 0; mode < InstrumentModeCount; ++mode)
+            for (unsigned i = 0; i < ElementCount; ++i) {
+                auto &e = theme.elements[mode][i];
+                e.color = follow(e.color, followed(stock[mode][i].color));
+            }
         uint32_t *const fields[Count] = {&theme.background, &theme.foreground, &theme.accent, &theme.grid, &theme.channel1,
                                          &theme.channel2, &theme.panel, &theme.muted, &theme.generator, &theme.math,
                                          &theme.reference, &theme.cursor};

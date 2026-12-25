@@ -8,18 +8,19 @@
 #include <cstring>
 
 namespace openosc {
-bool ThemeCatalog::parse(const char *path, ThemeColors &colors) {
-    if (!JsonWorkspace::idle()) return false;
+ThemeCatalog::File ThemeCatalog::parse(const char *path, ThemeColors &colors) {
+    if (!JsonWorkspace::idle()) return File::Invalid;
     JsonWorkspace::Text text;
-    if (!text) return false;
+    if (!text) return File::Invalid;
     size_t bytes = 0;
-    if (JsonFiles::read(path, text.data(), text.capacity(), bytes) != JsonFiles::ReadResult::Complete) return false;
+    const auto read = JsonFiles::read(path, text.data(), text.capacity(), bytes);
+    if (read != JsonFiles::ReadResult::Complete) return read == JsonFiles::ReadResult::Missing ? File::Missing : File::Invalid;
     JsonWorkspace::ThemeLease slot(JsonWorkspace::ThemeSlot::Store); // Off the stack.
-    if (!slot) return false;
+    if (!slot) return File::Invalid;
     Theme &theme = slot.make([] { return Theme{}; });
-    if (!ThemeParser::parse(text.data(), bytes, theme)) return false;
+    if (!ThemeParser::parse(text.data(), bytes, theme)) return File::Invalid;
     colors = ThemeColors::of(theme);
-    return true;
+    return File::Theme;
 }
 bool ThemeCatalog::path(unsigned i, char *output, size_t capacity) const {
     if (i >= count_) return false;
@@ -30,18 +31,17 @@ bool ThemeCatalog::path(unsigned i, char *output, size_t capacity) const {
 }
 bool ThemeCatalog::read(unsigned i, ThemeColors &colors) const {
     char file[JsonFiles::PathBytes];
-    return path(i, file, sizeof file) && parse(file, colors);
+    return path(i, file, sizeof file) && parse(file, colors) == File::Theme;
 }
 unsigned ThemeCatalog::find(const ThemeColors &colors) const {
     const uint32_t h = hash(colors);
     for (unsigned i = 0; i < count_; ++i) if (entries_[i].valid && entries_[i].hash == h) return i;
     return count_;
 }
-// The directory in a frame of its own (FILINFO holds a long name): the list sorted as it is read. A folder
-// without a theme.json is no theme at all (an icon folder); the themes are read afterwards (checkNext).
+// The directory in a frame of its own (FILINFO holds a long name): the list sorted as it is read. The themes
+// are read afterwards (checkNext).
 [[gnu::noinline]] bool ThemeCatalog::list() {
     clear();
-    if (!entries_) return false;
     DIR directory{};
     FRESULT result = f_opendir(&directory, storage::Layout::Ui);
     if (result == FR_NO_PATH || result == FR_NO_FILE) return true;
@@ -59,36 +59,24 @@ unsigned ThemeCatalog::find(const ThemeColors &colors) const {
     }
     const bool listed = result == FR_OK;
     f_closedir(&directory);
-    if (!listed) { clear(); return false; }
-    unsigned kept = 0;
-    for (unsigned i = 0; i < count_; ++i) {
-        const auto e = entries_[i];
-        char file[JsonFiles::PathBytes];
-        entries_[kept] = e;
-        if (!path(kept, file, sizeof file)) continue;
-        FILINFO found{};
-        if (e.folder && f_stat(file, &found) != FR_OK) { --found_; continue; } // An icon folder: no theme.
-        ++kept;
-    }
-    count_ = kept;
-    return true;
+    if (!listed) clear();
+    return listed;
 }
+// A folder without a theme.json is no theme at all (an icon folder): it leaves the list.
 bool ThemeCatalog::checkNext() {
     if (checked_ >= count_) return false;
     auto &e = entries_[checked_];
     char file[JsonFiles::PathBytes];
     ThemeColors colors;
-    e.valid = path(checked_, file, sizeof file) && parse(file, colors);
+    const auto result = path(checked_, file, sizeof file) ? parse(file, colors) : File::Invalid;
+    if (result == File::Missing) { --found_; remove(checked_); return true; }
+    e.valid = result == File::Theme;
     e.hash = e.valid ? hash(colors) : 0;
     ++checked_;
     return true;
 }
-bool ThemeCatalog::refresh() {
-    if (!list()) return false;
-    while (checkNext()) {}
-    return true;
-}
-// A folder: its files, then itself (a folder inside it stays, and so does the theme).
+// A folder: its files, then itself. One that holds another folder stays on the drive without its theme.json,
+// so it is no theme any more.
 [[gnu::noinline]] bool ThemeCatalog::erase(unsigned i) {
     if (i >= count_) return false;
     const auto &e = entries_[i];
@@ -111,8 +99,7 @@ bool ThemeCatalog::refresh() {
     }
     f_closedir(&directory);
     if (!removed || f_unlink(folder) != FR_OK) {
-        FILINFO left{};
-        if (!path(i, file, sizeof file) || f_stat(file, &left) == FR_OK) return false; // Its theme.json is still there.
+        if (!path(i, file, sizeof file) || f_stat(file, &info) == FR_OK) return false; // Its theme.json is still there.
     }
     remove(i);
     return true;
@@ -132,14 +119,10 @@ bool ThemeCatalog::refresh() {
         if (exists != FR_NO_FILE && exists != FR_NO_PATH) return false;
         if (f_mkdir(folder) != FR_OK) return false;
         std::snprintf(file, sizeof file, "%s/theme.json", folder);
-        if (!JsonFiles::write(file, text.data(), length)) return false;
+        if (!JsonFiles::write(file, text.data(), length)) { f_unlink(folder); return false; }
         std::snprintf(name, capacity, "My_theme_%u", n);
         return true;
     }
     return false;
-}
-ThemeCatalog &themeCatalog() {
-    static ThemeCatalog catalog;
-    return catalog;
 }
 } // namespace openosc

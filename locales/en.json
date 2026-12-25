@@ -58,6 +58,14 @@
             "full": "Segment",
             "note": "Seven-segment display face"
         },
+        "face_panaplex": {
+            "full": "Panaplex",
+            "note": "Name of a gas-discharge display"
+        },
+        "face_nixie": {
+            "full": "Nixie",
+            "note": "Name of a gas-discharge tube"
+        },
         "palette_dark": "Dark",
         "palette_amber": "Amber",
         "palette_paper": "Paper",
@@ -926,6 +934,7 @@
         "analyze_display": "Display",
         "analyze_cursors": "Cursors",
         "analyze_layout": "Layout",
+        "analyze_colors": "Colors",
         "analyze_decoder": "Decoder",
         "analyze_rearm_single": "Rearm Single",
         "analyze_spectrum": "FFT spectrum",
@@ -2477,6 +2486,116 @@
             "short": "MATH: lengthen the time/div",
             "note": "On the plot: the notch needs one mains period on screen"
         },
+        "qc_statistics": {
+            "full": "Statistics",
+            "note": "QC check row and page title: mean, sigma, Cp/Cpk and a histogram of the parts checked"
+        },
+        "qc_parts": {
+            "full": "Parts",
+            "note": "QC statistics: the number of parts counted (also the soft key choosing all parts or the last N)"
+        },
+        "qc_mean": {
+            "full": "Mean",
+            "note": "QC statistics: the mean of the parts' values"
+        },
+        "qc_no_parts": {
+            "full": "No parts checked yet",
+            "note": "QC statistics: no part has been counted yet with these limits"
+        },
+        "qc_all_parts": {
+            "full": "All parts",
+            "note": "QC statistics: computed over all the parts counted"
+        },
+        "qc_last_parts": {
+            "full": "Last {count} parts",
+            "note": "QC statistics: computed over the last {count} parts counted"
+        },
+        "qc_few_parts": {
+            "full": "Under 30 parts: Cp/Cpk approximate",
+            "short": "< 30 parts: approximate",
+            "note": "QC statistics footer: fewer than 30 parts, so Cp and Cpk are only approximate"
+        },
+        "qc_cpk_on_screen": {
+            "full": "Cpk on DMM",
+            "note": "QC statistics soft key: show Cpk beside the counts on the DMM screen's QC band"
+        },
+        "qc_sigma": {
+            "full": "σ",
+            "note": "QC statistics: the symbol of the standard deviation (sigma), before its value"
+        },
+        "qc_verdict_good": {
+            "full": "Narrow and centred: very good",
+            "note": "QC statistics: one-line verdict on Cp and Cpk under the figures (Cpk at least 1.33: spread narrow and centred)"
+        },
+        "qc_verdict_near_upper": {
+            "full": "Spread OK, but close to the upper limit",
+            "note": "QC statistics: one-line verdict on Cp and Cpk under the figures (Cp good, Cpk 1 to 1.33, mean towards the upper limit)"
+        },
+        "qc_verdict_near_lower": {
+            "full": "Spread OK, but close to the lower limit",
+            "note": "QC statistics: one-line verdict on Cp and Cpk under the figures (Cp good, Cpk 1 to 1.33, mean towards the lower limit)"
+        },
+        "qc_verdict_fail_upper": {
+            "full": "Spread OK, too near the upper limit: parts will fail",
+            "note": "QC statistics: one-line verdict on Cp and Cpk under the figures (Cp good, Cpk below 1, mean towards the upper limit)"
+        },
+        "qc_verdict_fail_lower": {
+            "full": "Spread OK, too near the lower limit: parts will fail",
+            "note": "QC statistics: one-line verdict on Cp and Cpk under the figures (Cp good, Cpk below 1, mean towards the lower limit)"
+        },
+        "qc_verdict_tight": {
+            "full": "Spread just fits: little margin",
+            "note": "QC statistics: one-line verdict on Cp and Cpk under the figures (Cp and Cpk 1 to 1.33: little margin)"
+        },
+        "qc_verdict_tight_off": {
+            "full": "Spread just fits and off-centre: parts will fail",
+            "note": "QC statistics: one-line verdict on Cp and Cpk under the figures (Cp 1 to 1.33, Cpk below 1: off-centre)"
+        },
+        "qc_verdict_wide": {
+            "full": "Spread too wide: parts will fail",
+            "note": "QC statistics: one-line verdict on Cp and Cpk under the figures (Cp below 1: the spread is wider than the tolerance)"
+        },
+        "qc_verdict_none": {
+            "full": "Not enough spread for Cp/Cpk yet",
+            "note": "QC statistics: one-line verdict on Cp and Cpk under the figures (fewer than 2 parts, or all parts the same: no Cp or Cpk)"
+        },
+        "qc_readings": {
+            "full": "Readings",
+            "note": "QC statistics: the number of readings counted, and the soft key choosing all or the last N (V, mV, A, mA and temperature checks count readings, not parts)"
+        },
+        "qc_no_readings": {
+            "full": "No readings checked yet",
+            "note": "QC statistics: no reading has been counted yet with these limits (V, mV, A, mA and temperature checks count readings, not parts)"
+        },
+        "qc_all_readings": {
+            "full": "All readings",
+            "note": "QC statistics: computed over all the readings counted (V, mV, A, mA and temperature checks count readings, not parts)"
+        },
+        "qc_last_readings": {
+            "full": "Last {count} readings",
+            "note": "QC statistics: computed over the last {count} readings counted (V, mV, A, mA and temperature checks count readings, not parts)"
+        },
+        "qc_few_readings": {
+            "full": "Under 30 readings: Cp/Cpk approximate",
+            "short": "< 30 readings: approximate",
+            "note": "QC statistics footer: fewer than 30 readings, so Cp and Cpk are only approximate (V, mV, A, mA and temperature checks count readings, not parts)"
+        },
+        "qc_verdict_fail_upper_readings": {
+            "full": "Spread OK, too near the upper limit: readings out of limits",
+            "note": "QC statistics: one-line verdict on Cp and Cpk under the figures, for readings (V, mV, A, mA and temperature checks count readings, not parts) (Cp good, Cpk below 1, mean towards the upper limit)"
+        },
+        "qc_verdict_fail_lower_readings": {
+            "full": "Spread OK, too near the lower limit: readings out of limits",
+            "note": "QC statistics: one-line verdict on Cp and Cpk under the figures, for readings (V, mV, A, mA and temperature checks count readings, not parts) (Cp good, Cpk below 1, mean towards the lower limit)"
+        },
+        "qc_verdict_tight_off_readings": {
+            "full": "Spread just fits and off-centre: readings out of limits",
+            "note": "QC statistics: one-line verdict on Cp and Cpk under the figures, for readings (V, mV, A, mA and temperature checks count readings, not parts) (Cp 1 to 1.33, Cpk below 1: off-centre)"
+        },
+        "qc_verdict_wide_readings": {
+            "full": "Spread too wide: readings out of limits",
+            "note": "QC statistics: one-line verdict on Cp and Cpk under the figures, for readings (V, mV, A, mA and temperature checks count readings, not parts) (Cp below 1: the spread is wider than the tolerance)"
+        },
         "theme_built_in_row": {
             "full": "Built-in",
             "note": "Theme list row: the firmware's built-in theme"
@@ -2491,7 +2610,7 @@
         },
         "theme_save_colors": {
             "full": "Save colors as new theme",
-            "note": "Theme list action: the colours shown saved as a new theme folder in /openosc/UI"
+            "note": "Scope colors action: the Scope's colours in force saved as a new theme folder in /openosc/UI"
         },
         "msg_theme_saved_as": {
             "full": "Saved as {name}",

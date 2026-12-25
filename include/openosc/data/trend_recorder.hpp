@@ -26,9 +26,10 @@ namespace openosc {
 // The trailer is missing from a .TMP that a shutdown or an I/O error left; its last row then ends it.
 //
 // Storage: FatDataFile (.TMP, renamed after a CRC-verified commit). FatFs's own sector window buffers
-// the rows; the file is synced every SyncUs. Recording stops as storage_full before the volume's free
-// space falls below FatDataFile::FreeHeadroom + MarginBytes, or at MaximumBytes (the commit's read
-// stays bounded as for DMM sessions), with its trailer, then commits.
+// the rows; the file is synced every SyncUs and once it takes a new cluster (FatDataFile::grown).
+// Recording stops as storage_full before the volume's free space falls below
+// FatDataFile::FreeHeadroom + MarginBytes, or at MaximumBytes (the commit's read stays bounded as for
+// DMM sessions), with its trailer, then commits.
 //
 // Memory: fixed, no heap of its own (sizeof is about 8 KiB on the MCU, see the static_assert in the
 // .cpp); meant to be placed on the LVGL heap by the Recorder view for as long as it shows.

@@ -15,6 +15,7 @@ public:
     void update(const scope::FrameView &frame, bool held, unsigned channel, DataStatus status);
     void status(DataStatus status, bool held);
     void settings(const scope::FrameMetadata &next, unsigned channel);
+    void windowChanged() { cards(); } // The plot's window moved without a new record.
     // panReverse: Settings > Display > Pan direction, for Zoom & Pan's Left/Right hint.
     void context(unsigned channel, plot::Focus focus, bool panReverse = false, bool math = false);
     void generator(const generator::Snapshot &output, bool captureHalved);

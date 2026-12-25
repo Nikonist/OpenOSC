@@ -77,7 +77,7 @@ void keys(JsonObjectConst object, ScopeKeys &output) {
     output.channelMenuCycle = object["channel_menu_cycle"] | bool(output.channelMenuCycle);
     output.allScaleSteps = object["all_scale_steps"] | bool(output.allScaleSteps);
 }
-static_assert(sizeof displays / sizeof *displays == MeterPreferences::Displays && sizeof faces / sizeof *faces == MeterPreferences::Faces &&
+static_assert(sizeof displays / sizeof *displays == MeterPreferences::Displays && sizeof faces / sizeof *faces == MeterPreferences::LegacyFaces &&
               sizeof palettes / sizeof *palettes == MeterPreferences::Palettes && sizeof presets / sizeof *presets == MeterPreferences::Presets);
 // A colour's file text: a named colour by its static key (not copied), Custom as "#rrggbb" (copied
 // into the document), Inherit not written.
@@ -458,6 +458,14 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
         !boolean(meter, "bar_scale_unit", output.meter.barUnit) || !boolean(meter,"auto",output.meter.automatic) ||
         !number(meter,"range_index",output.meter.range) || !choice(meter, "face", output.meter.face, faces) ||
         !choice(meter, "palette", output.meter.palette, palettes) || !choice(meter, "appearance_preset", output.meter.preset, presets)) return false;
+    // meter.face is one of the LegacyFaces: builds before the gas-discharge faces refuse the file for any other
+    // value. A tube face is written there as Segment and in the optional meter.tube, which they ignore:
+    // 1 Panaplex, 2 Nixie. The number keeps the longest file within MaxBytes. The key counts only with the
+    // Segment it stands for; an unknown value keeps Segment (GitHub #732).
+    if (output.meter.face == MeterPreferences::LegacyFaces - 1) {
+        const unsigned tube = meter["tube"] | 0u;
+        if (tube <= MeterPreferences::Faces - MeterPreferences::LegacyFaces) output.meter.face = uint8_t(output.meter.face + tube);
+    }
     // Old files and unrecognised values keep both F4 functions available.
     output.meter.f4.temperature = meter["f4_temperature"] | true;
     output.meter.f4.currentLoop = meter["f4_current_loop"] | true;
@@ -657,7 +665,9 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
     if (span < MeterPreferences::LegacyTrendSpans) meter["trend_span_s"] = trendSpans[span];
     else { meter["trend_span_s"] = trendSpans[MeterPreferences::LegacyTrendSpans - 1]; meter["trend_span_long_s"] = trendSpans[span]; }
     meter["auto"] = bool(values.meter.automatic); meter["range_index"] = values.meter.range;
-    meter["face"] = faces[values.meter.face]; meter["palette"] = palettes[values.meter.palette];
+    if (values.meter.face < MeterPreferences::LegacyFaces) meter["face"] = faces[values.meter.face];
+    else { meter["face"] = faces[MeterPreferences::LegacyFaces - 1]; meter["tube"] = values.meter.face - (MeterPreferences::LegacyFaces - 1); }
+    meter["palette"] = palettes[values.meter.palette];
     meter["appearance_preset"] = presets[values.meter.preset]; // Always: without it a Custom equal to Hybrid would migrate.
     arrangement(meter, "arrangement_digital", values.meter.digitalArrangement);
     arrangement(meter, "arrangement_analog", values.meter.analogArrangement);

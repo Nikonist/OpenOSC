@@ -369,11 +369,6 @@ void ApplicationController::meterAppearanceKeys(uint32_t keys, uint32_t now) {
     }
     if (outcome == Outcome::Activate) { // A reset may drop the R/G/B rows: the action keeps its selection at its new index.
         const auto action = appearanceEditor_.at(navigator_.row());
-        if (action == ui::MeterAppearanceProperties::SaveTheme) { // The display theme's colours, not this look.
-            saveThemeColors(now);
-            view_.properties(appearanceEditor_, navigator_);
-            return;
-        }
         const char *done = appearanceEditor_.reset(action);
         navigator_.reset(appearanceEditor_.index(action));
         if (done) view_.notify(Tooltip::Done, done, now);

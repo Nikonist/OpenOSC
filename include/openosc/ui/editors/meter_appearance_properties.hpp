@@ -19,8 +19,7 @@ namespace openosc::ui {
 // `parameters` (the DMM cards' highlight, as MeterStyles::look takes them): without a theme, none.
 class MeterAppearanceProperties final : public PropertyList {
 public:
-    // SaveTheme: Save colors as new theme (the display theme's colours as a theme of /openosc/UI, ThemeCatalog).
-    enum Row : uint8_t { Preset, Base, Element, Color, Red, Green, Blue, Font, Style, ResetElement, ResetAll, SaveTheme, Rows };
+    enum Row : uint8_t { Preset, Base, Element, Color, Red, Green, Blue, Font, Style, ResetElement, ResetAll, Rows };
     MeterAppearanceProperties(unsigned palette = 0, unsigned face = 0, const MeterAppearance &appearance = MeterAppearance(),
                               MeterRole element = MeterRole::Reading, const Theme *theme = nullptr, uint32_t parameters = 0,
                               bool hybrid = false)

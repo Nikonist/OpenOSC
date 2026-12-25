@@ -80,15 +80,11 @@ class Repository(unittest.TestCase):
         with self.assertRaises(i18n.LocaleError):
             i18n.release_locales("unknown")
 
-    def test_default_image_leaves_out_languages_marked_for_their_own_image(self):
-        locales = i18n.load()
+    def test_default_image_is_the_english_release_image(self):
         default = i18n.build_locales({})
-        codes = [locale.code for locale in default]
-        # Persian's shaped tables fit beside English alone (GitHub #493); every language stays validated.
-        self.assertEqual([locale.code for locale in locales if locale.code != "fa"], codes)
-        self.assertIn("pl", codes)
-        self.assertIn("fa", [locale.code for locale in locales])
-        self.assertEqual(list(i18n.render(default)[2]), [*codes, "en-XA"])
+        self.assertEqual(["en"], [locale.code for locale in default])
+        self.assertEqual(["en", "en-XA"], list(i18n.render(default)[2]))
+        self.assertEqual(i18n.render(i18n.build_locales({"OPENOSC_RELEASE_LANGUAGE": "en"})), i18n.render(default))
         self.assertEqual(["en", "fa"], [locale.code for locale in i18n.build_locales({"OPENOSC_RELEASE_LANGUAGE": "fa"})])
 
     def test_development_image_lists_its_languages(self):
@@ -99,10 +95,6 @@ class Repository(unittest.TestCase):
                             {"OPENOSC_LANGUAGES": "pl", "OPENOSC_RELEASE_LANGUAGE": "fa"}):
             with self.subTest(environment=environment), self.assertRaises(i18n.LocaleError):
                 i18n.build_locales(environment)
-
-    def test_every_language_in_the_default_image_without_the_flag(self):
-        with Locales({"en": ENGLISH, "ru": {**ENGLISH, "between": "От {low} до {high}"}}):
-            self.assertIsNone(i18n.build_locales({}))  # The committed catalog.
 
 
 class Validation(unittest.TestCase):
@@ -172,20 +164,11 @@ class Validation(unittest.TestCase):
         refused(self, {"en": ENGLISH}, "unregistered file(s) de.json",
                 raw={"de.json": json.dumps({"schema": 1}).encode()})
 
-    def test_build_selection_flag(self):
-        with Locales({"en": ENGLISH, "ru": {**ENGLISH, "between": "От {low} до {high}"}}) as folder:
-            registry = Path(folder.folder.name) / "languages.json"
-            for listed, message in (([{"code": "en"}, {"code": "ru", "default_build": "no"}], "\"default_build\" true or false"),
-                                    ([{"code": "en", "default_build": False}, {"code": "ru"}], "in every build")):
-                with self.subTest(listed=listed):
-                    registry.write_text(json.dumps({"schema": 1, "languages": listed}), encoding="utf-8")
-                    with self.assertRaises(i18n.LocaleError) as caught:
-                        i18n.load()
-                    self.assertIn(message, str(caught.exception))
-            registry.write_text(json.dumps({"schema": 1, "languages": [
-                {"code": "en"}, {"code": "ru", "default_build": False, "note": "Custom metadata"}
-            ]}), encoding="utf-8")
-            self.assertEqual(["en"], [locale.code for locale in i18n.build_locales({})])
+    def test_complete_flag_is_true_or_false(self):
+        with Locales({"en": ENGLISH, "ru": {**ENGLISH, "between": "От {low} до {high}"}}, complete={"ru": "no"}):
+            with self.assertRaises(i18n.LocaleError) as caught:
+                i18n.load()
+            self.assertIn("\"complete\" true or false", str(caught.exception))
 
     def test_english_is_first(self):
         refused(self, {"ru": ENGLISH, "en": ENGLISH}, "English (en) is the first language")
