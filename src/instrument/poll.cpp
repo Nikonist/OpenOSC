@@ -6,10 +6,15 @@
 #include <utility>
 
 namespace openosc {
+bool DataAccess::meterStarting() const {
+    const auto &latest = meter_.latest();
+    return !latest.sequence || latest.timestampUs < dmmActivatedAtUs_ || dmm::Functions::starting(latest);
+}
 void DataAccess::followMeterGenerator() {
     if (!active_ || stopping_ || parallel_ || watchdog_.off() || !meterEnabled()) return;
     const uint16_t bits = generator::controlBits(generator_.offConfirmed());
     if (bits == meterGeneratorBits_) return;
+    if (!bits && meterStarting()) return; // No supply change while the DMM chip starts (#737).
     meterGeneratorBits_ = bits;
     frontend_.multimeter(bits);
     if (!bits) generator_.unpowered();
