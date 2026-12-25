@@ -266,7 +266,7 @@
         "not_measured": "未测量",
         "adc_codes": "{value} 码",
         "usb_off_on_hsi": "{mode}，HSI 时关闭",
-        "header_performance": "无需重启即可生效",
+        "header_performance": "应用时无需重启",
         "header_power": "USB 或输出开启时不自动关机",
         "header_calibration": "零点：输入接地。增益：直流基准",
         "header_gain": "探头端电压，衰减比仅一次",
