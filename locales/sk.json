@@ -297,8 +297,6 @@
         "shortcut_cursor_settings": "Nastavenia kurzora",
         "shortcut_measurements": "Meranie",
         "shortcut_acquisition": "Zber dát (Akvizícia)",
-        "usb_auto_only": "Auto (iba {mhz} MHz)",
-        "usb_enabled_only": "Povolené (iba {mhz} MHz)",
         "disabled": "Zakázaný",
         "enabled": "Povolený",
         "auto": {
@@ -327,11 +325,8 @@
         "measuring": "Prebieha meranie...",
         "not_measured": "Nenamerané",
         "adc_codes": "{value} kódov",
-        "usb_off_at": {
-            "full": "{mode}, vypnuté pri {mhz}"
-        },
         "usb_off_on_hsi": "{mode}, vypnuté pri HSI",
-        "header_performance": "USB dáta len pri 200 MHz, bez reštartu",
+        "header_performance": "Použije sa bez reštartu",
         "header_power": "USB / aktívny výstup blokuje aut. vypnutie",
         "header_calibration": "Nula: uzemniť vstupy. Zisk: DC referencia",
         "header_gain": "Volty na hrote sondy, pomer raz",

@@ -41,7 +41,6 @@ static_assert(unsigned(Action::TooltipAdvisory) - unsigned(Action::TooltipUsage)
 constexpr unsigned AdjustmentMeter = 1, AdjustmentScope = 2, AdjustmentScreenCount = 4;
 static_assert(unsigned(IdleSettings::Wake::Meter) == AdjustmentMeter && unsigned(IdleSettings::Wake::Scope) == AdjustmentScope &&
               unsigned(IdleSettings::Wake::Both) == (AdjustmentMeter | AdjustmentScope) && IdleSettings::WakeCount == AdjustmentScreenCount);
-unsigned long megahertz(uint32_t mode) { return (unsigned long)(RunModes[mode].coreHz / 1000000UL); }
 template <size_t N> unsigned indexOf(uint32_t value, const uint32_t (&choices)[N]) {
     for (unsigned i = 0; i < N; ++i) if (choices[i] == value) return i;
     return N;
@@ -198,17 +197,9 @@ void SettingsProperties::optionName(unsigned row, unsigned index, char *output, 
              : index ? TextId::InterleaveOnAlone : TextId::Off);
         break;
     case Action::AutoKey: text(AutoKeys[index % unsigned(ScopeKeys::Auto::Count)]); break;
-    case Action::UsbController: { // Enabled and Auto say where they run; Auto, that it needs a computer.
-#ifdef OPENOSC_GD32H737
+    case Action::UsbController:
         text(index == Preferences::UsbAuto ? TextId::Auto : index ? TextId::Enabled : TextId::Disabled);
-#else
-        const i18n::Integer mhz{long(megahertz(usb::ClockPolicy::Mode))};
-        if (index == Preferences::UsbAuto) i18n::format<TextId::UsbAutoOnly>(output, capacity, mhz);
-        else if (index) i18n::format<TextId::UsbEnabledOnly>(output, capacity, mhz);
-        else text(TextId::Disabled);
-#endif
         break;
-    }
     default: PropertyList::optionName(row, index, output, capacity); break;
     }
 }
@@ -268,8 +259,6 @@ void SettingsProperties::value(unsigned row, char *output, size_t capacity) cons
         const char *mode = tr(prefs_.usbController == Preferences::UsbAuto ? TextId::Auto : TextId::Enabled);
         if (!prefs_.usbController) text(TextId::Disabled);
         else if (usb::ClockPolicy::allows(activeRunMode_)) utf8::copy(output, capacity, mode);
-        else if (activeRunMode_ < RunModeCount)
-            i18n::format<TextId::UsbOffAt>(output, capacity, mode, i18n::Integer(long(megahertz(activeRunMode_))));
         else i18n::format<TextId::UsbOffOnHsi>(output, capacity, mode);
         break;
     }

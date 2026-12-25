@@ -58,8 +58,8 @@ bool Board::initialize(bool keepBootDisplay) {
         generatorPin = {}; generatorPin.Pin=GPIO_PIN_6; generatorPin.Mode=GPIO_MODE_ANALOG;
         HAL_GPIO_Init(GPIOA,&generatorPin);
     }
-    // Factory/Recovery may hand over a running OTG1 core with D+ pulled up; a boot on a profile
-    // without USB data (ClockPolicy) or with the USB controller disabled in Settings never starts
+    // Factory/Recovery may hand over a running OTG1 core with D+ pulled up; a boot on the
+    // HSI fallback (ClockPolicy) or with the USB controller disabled in Settings never starts
     // its own. Once, before any USB attach (Registers only: usbPcd is not set up yet).
     UsbCore::powerOff();
 #endif

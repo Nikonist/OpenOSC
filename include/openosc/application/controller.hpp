@@ -62,6 +62,9 @@
 #include "openosc/ui/scope/display_properties.hpp"
 #include "openosc/platform/battery_monitor.hpp"
 #include "openosc/platform/mcu_temperature.hpp"
+#ifndef OPENOSC_GD32H737
+#include "openosc/platform/rail_guard.hpp"
+#endif
 #include "openosc/application/stall_log.hpp"
 #include "openosc/application/screen_lease.hpp"
 #include "openosc/ui/scope/counter_text.hpp"
@@ -261,6 +264,9 @@ private:
     IdlePolicy idle_;
     BatteryMonitor &battery_;
     McuTemperature &mcuTemperature_;
+#ifndef OPENOSC_GD32H737
+    RailGuard railGuard_;
+#endif
     power::LowBatteryPolicy lowBattery_;
     bool dimmed_=false;
     bool shutdownBacklightOff_ = false; // A confirmed REL/Power hold, until a shutdown warning needs the display.
@@ -541,7 +547,9 @@ private:
     [[gnu::noinline]] bool restoreAwgFile();
     [[gnu::noinline]] void finishAwgFile(uint32_t rate, uint32_t now);
     uint32_t logShownAt_ = 0;
+    bool liveJunction() const; // The DMM runs with the MCU's live temperature as its cold junction.
     void serviceMcuTemperature(uint32_t now);
+    void serviceUsbSupply(uint32_t now);
     // The HOLD key in the DMM by the mode (docs/DMM_AUTO_HOLD.md): a manual or the DMM's own HOLD
     // released first; Manual: HOLD now; the others: the cycle armed, or (armed) cancelled.
     void meterHoldKey(uint32_t now);

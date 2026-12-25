@@ -1,7 +1,6 @@
 #pragma once
 #include "openosc/instrument/clock_suspend.hpp"
 #include "openosc/settings/run_mode.hpp"
-#include "openosc/usb/clock_policy.hpp"
 #include <cstdint>
 
 namespace openosc {
@@ -69,7 +68,7 @@ struct RunModeChoice {
 // entered only when that profile runs with every user resumed, and changes made for Remote never
 // overwrite the user's Standalone profile (the setting), which is restored when Remote ends.
 struct RemoteClock {
-    static constexpr uint32_t Mode = usb::ClockPolicy::Mode;
+    static constexpr uint32_t Mode = 0;
     // The target runs with every user resumed.
     static constexpr bool settled(const RunModeSwitch::Result &r) {
         return r.outcome == RunModeSwitch::Outcome::Applied || r.outcome == RunModeSwitch::Outcome::Unchanged;
@@ -81,7 +80,7 @@ struct RemoteClock {
         return !entered(r) && r.outcome != RunModeSwitch::Outcome::Refused &&
                r.outcome != RunModeSwitch::Outcome::Disrupted && r.active != previous && previous < RunModeCount;
     }
-    // A host may ask for any profile in Standalone (280/360 then end its own USB link: ClockPolicy);
+    // A host may ask for any profile in Standalone (the change reattaches the STM32's USB link);
     // in Remote only for the default profile.
     static constexpr bool allowed(uint32_t mode, bool remote) { return !remote || mode == Mode; }
     static constexpr bool persists(bool remote) { return !remote; }
