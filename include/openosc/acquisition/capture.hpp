@@ -39,6 +39,8 @@ public:
     // False means nothing was written to `buffer`: every refusal precedes the first DMA transfer.
     bool start(FrameMetadata metadata, const FrontendSettings &settings,const CaptureBuffer &buffer,bool rolling=false,
                int16_t triggerLevel=0,const TriggerSettings *trigger=nullptr);
+    // Fast triggered captures start gradually from now on (SoftStart), or at once again.
+    void softStart(bool on) { soft_ = on; }
     uint64_t rollingAvailable() const;
     CaptureProgress progress() const;
     bool acquire(FrameLease &lease) { return mailbox_.acquire(lease); }
@@ -111,6 +113,7 @@ private:
     volatile uint64_t cycles_[4]{};
     DmaCycleGuard cycleGuard_;
     bool rolling_=false,gated_=false;
+    bool soft_=false; // softStart().
     volatile bool frozen_=false;
     bool forced_=false; // This capture's gate event was forced (force()).
     bool comparatorEvent_=false;

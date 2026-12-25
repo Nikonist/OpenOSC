@@ -76,7 +76,7 @@ private:
     InstrumentUsb *usb_;
 };
 } // namespace
-RunModeSwitch::Result ApplicationController::changeRunMode(uint32_t mode, uint32_t now, bool persist) {
+RunModeSwitch::Result ApplicationController::changeRunMode(uint32_t mode, uint32_t now) {
     // Operations that time themselves or hold a file across polls finish first.
     if (autoBusy() || shots_.busy() || imageReader_.busy() || recoveryPending_ || shutdown_ != Shutdown::None)
         return {RunModeSwitch::Outcome::Refused, ClockControl::activeMode()};
@@ -85,7 +85,7 @@ RunModeSwitch::Result ApplicationController::changeRunMode(uint32_t mode, uint32
     const auto result = RunModeSwitch::change(steps, mode, link);
     const bool runs = result.outcome == RunModeSwitch::Outcome::Applied || result.outcome == RunModeSwitch::Outcome::Unchanged ||
                       result.outcome == RunModeSwitch::Outcome::ResumeFailed;
-    if (persist && runs && result.active == mode && prefs_.scope.runMode != mode) {
+    if (runs && result.active == mode && prefs_.scope.runMode != mode) {
         prefs_.scope.runMode = mode; // Saved to settings.json at power-off, no restart.
         changed(now);
     }

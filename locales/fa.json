@@ -1909,7 +1909,7 @@
             "full": "آفست ADC بالا، رکوردهای جدید CH1"
         },
         "header_performance": {
-            "full": "داده USB فقط در 200 MHz، بدون ری‌استارت"
+            "full": "بدون ری‌استارت اعمال می‌شود"
         },
         "header_power": {
             "full": "USB / خروجی فعال: مانع خاموشی خودکار"
@@ -4613,15 +4613,6 @@
         "uptime": {
             "full": "روشن {time}",
             "compact": "{time}"
-        },
-        "usb_auto_only": {
-            "full": "خودکار (فقط {mhz} MHz)"
-        },
-        "usb_enabled_only": {
-            "full": "فعال (فقط {mhz} MHz)"
-        },
-        "usb_off_at": {
-            "full": "{mode}، خاموش در {mhz}"
         },
         "usb_off_on_hsi": {
             "full": "{mode}، خاموش با HSI"

@@ -347,8 +347,6 @@
         "shortcut_cursor_settings": "Настройки курсоров",
         "shortcut_measurements": "Измерения",
         "shortcut_acquisition": "Сбор данных",
-        "usb_auto_only": "Авто (только {mhz} MHz)",
-        "usb_enabled_only": "Вкл (только {mhz} MHz)",
         "disabled": "Выключен",
         "enabled": "Включён",
         "auto": "Авто",
@@ -369,12 +367,8 @@
         "measuring": "Измерение...",
         "not_measured": "Не измерено",
         "adc_codes": "{value} ед. АЦП",
-        "usb_off_at": "{mode}, выкл. при {mhz}",
         "usb_off_on_hsi": "{mode}, выкл. на HSI",
-        "header_performance": {
-            "full": "Данные USB только при 200 MHz, без перезапуска",
-            "short": "USB только при 200 MHz"
-        },
+        "header_performance": "Применяется без перезапуска",
         "header_power": {
             "full": "USB и включённый выход блокируют автовыключение",
             "short": "USB/выход блокируют автовыкл."

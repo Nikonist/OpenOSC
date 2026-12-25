@@ -33,10 +33,24 @@
 #include <cstdio>
 
 namespace openosc {
+bool ApplicationController::liveJunction() const {
+    return data_.meterEnabled() && prefs_.meter.temperature.source == dmm::JunctionSource::McuLive;
+}
+// While a computer is there the instrument's load follows what the link needs at the clock that runs
+// (usb::ClockPolicy). Before serviceMcuTemperature: the guard gives ADC2 up to it.
+void ApplicationController::serviceUsbSupply(uint32_t now) {
+    const uint32_t mode = ClockControl::activeMode();
+    const bool host = usb_ && usb_->hostPresent();
+    data_.softCapture(host && usb::ClockPolicy::softCapture(mode));
+#ifdef OPENOSC_GD32H737
+    (void)now;
+#else
+    railGuard_.run(now, host && usb::ClockPolicy::guardsRail(mode) && !liveJunction());
+#endif
+}
 void ApplicationController::serviceMcuTemperature(uint32_t now) {
     auto &meter = data_.meter();
-    const bool enabled = data_.meterEnabled() &&
-                         prefs_.meter.temperature.source == dmm::JunctionSource::McuLive;
+    const bool enabled = liveJunction();
     const auto reading = mcuTemperature_.poll(now, enabled);
     if (meter.liveJunction(reading) && enabled && panel_ == Panel::Meter) {
         meterEditor_.mcuJunction(reading);
@@ -132,7 +146,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         applyBrightness();
         bootNotice(applied);
         BootTiming::mark(BootTiming::View);
-    } else { // Headless: no UI; Remote (and its 200 MHz) only if that profile really runs.
+    } else { // Headless: no UI; Remote only if a profile really runs.
         boot_diagnostics.error = 2; display_.enabled(false); setRemote(true);
     }
     // While a host enumerates the capture keeps quiet (usb::QuietAttach); DataAccess answers for it.
@@ -142,7 +156,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         bool quietCapture(bool quiet) override { return data.quietCapture(quiet); }
     } captureQuiet(data_);
     usb.quietWith(&captureQuiet); // Before any attach, the boot start's first.
-    usb.followClock(ClockControl::activeMode()); // The boot profile: a high one leaves USB data off.
+    usb.followClock(ClockControl::activeMode()); // The boot profile; the HSI fallback leaves USB data off.
     if (usb.allowed() && !usb.start()) boot_diagnostics.error = 3; // Accepted and waiting counts as started.
     boot_diagnostics.stage = 11;
     // A headless start or one whose backend did not come up never confirms the 360 MHz profile.
@@ -157,6 +171,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
         StackGuard::check();   // A stack that reached .bss resets (recorded) instead of running on (issue #8).
         Board::service();
         const uint32_t now = Board::milliseconds();
+        serviceUsbSupply(now);
         serviceMcuTemperature(now);
         data_.timeScopeCounter(view_.waveform().options().counter.timed != 0); // GitHub #173, any theme or menu change.
         data_.poll(now);

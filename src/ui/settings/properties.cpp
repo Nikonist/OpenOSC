@@ -41,7 +41,6 @@ static_assert(unsigned(Action::TooltipAdvisory) - unsigned(Action::TooltipUsage)
 constexpr unsigned AdjustmentMeter = 1, AdjustmentScope = 2, AdjustmentScreenCount = 4;
 static_assert(unsigned(IdleSettings::Wake::Meter) == AdjustmentMeter && unsigned(IdleSettings::Wake::Scope) == AdjustmentScope &&
               unsigned(IdleSettings::Wake::Both) == (AdjustmentMeter | AdjustmentScope) && IdleSettings::WakeCount == AdjustmentScreenCount);
-unsigned long megahertz(uint32_t mode) { return (unsigned long)(RunModes[mode].coreHz / 1000000UL); }
 template <size_t N> unsigned indexOf(uint32_t value, const uint32_t (&choices)[N]) {
     for (unsigned i = 0; i < N; ++i) if (choices[i] == value) return i;
     return N;
@@ -129,7 +128,7 @@ unsigned SettingsProperties::option(unsigned row) const {
     case Action::HoldTime: return prefs_.holdTime;
     case Action::BatteryDisplay: return prefs_.batteryDisplay;
     case Action::BatteryColor: return ColorRows::option(ColorValue::named(prefs_.batteryColor));
-    case Action::RunProfile: return activeRunMode_ < RunModeCount ? activeRunMode_ : prefs_.scope.runMode;
+    case Action::RunProfile: return RunModeMenu::position(activeRunMode_ < RunModeCount ? activeRunMode_ : prefs_.scope.runMode);
     case Action::BufferSize: return indexOf(prefs_.scope.recordPoints, scope::RecordBudget::Steps);
     case Action::BacklightTimeout: return indexOf(prefs_.idle.backlightSeconds, Backlight);
     case Action::BacklightIdleLevel: return indexOf(prefs_.idle.dimPercent, IdleSettings::DimLevels);
@@ -168,7 +167,7 @@ void SettingsProperties::optionName(unsigned row, unsigned index, char *output, 
     case Action::TooltipDone: case Action::TooltipAdvisory: text(index ? TextId::On : TextId::Off); break;
     case Action::HoldTime: { static constexpr const char *holds[] = {"1 s", "1.5 s", "2 s"}; std::snprintf(output, capacity, "%s", holds[index % 3]); break; }
     case Action::RunProfile: {
-        const auto &mode = RunModes[index % RunModeCount];
+        const auto &mode = RunModes[RunModeMenu::mode(index)];
         i18n::format<TextId::RunProfileOption>(output, capacity, i18n::Integer(long(mode.coreHz / 1000000UL)),
                                                i18n::Integer(long(mode.maximumSampleRate() / 1000000UL))); // The capture maximum, MS/s.
         break;
@@ -198,17 +197,9 @@ void SettingsProperties::optionName(unsigned row, unsigned index, char *output, 
              : index ? TextId::InterleaveOnAlone : TextId::Off);
         break;
     case Action::AutoKey: text(AutoKeys[index % unsigned(ScopeKeys::Auto::Count)]); break;
-    case Action::UsbController: { // Enabled and Auto say where they run; Auto, that it needs a computer.
-#ifdef OPENOSC_GD32H737
+    case Action::UsbController:
         text(index == Preferences::UsbAuto ? TextId::Auto : index ? TextId::Enabled : TextId::Disabled);
-#else
-        const i18n::Integer mhz{long(megahertz(usb::ClockPolicy::Mode))};
-        if (index == Preferences::UsbAuto) i18n::format<TextId::UsbAutoOnly>(output, capacity, mhz);
-        else if (index) i18n::format<TextId::UsbEnabledOnly>(output, capacity, mhz);
-        else text(TextId::Disabled);
-#endif
         break;
-    }
     default: PropertyList::optionName(row, index, output, capacity); break;
     }
 }
@@ -268,8 +259,6 @@ void SettingsProperties::value(unsigned row, char *output, size_t capacity) cons
         const char *mode = tr(prefs_.usbController == Preferences::UsbAuto ? TextId::Auto : TextId::Enabled);
         if (!prefs_.usbController) text(TextId::Disabled);
         else if (usb::ClockPolicy::allows(activeRunMode_)) utf8::copy(output, capacity, mode);
-        else if (activeRunMode_ < RunModeCount)
-            i18n::format<TextId::UsbOffAt>(output, capacity, mode, i18n::Integer(long(megahertz(activeRunMode_))));
         else i18n::format<TextId::UsbOffOnHsi>(output, capacity, mode);
         break;
     }
@@ -316,7 +305,7 @@ bool SettingsProperties::choose(unsigned row, unsigned index) {
     case Action::HoldTime: prefs_.holdTime = index; break;
     case Action::BatteryDisplay: prefs_.batteryDisplay = index; break;
     case Action::BatteryColor: prefs_.batteryColor = index ? uint8_t(index - 1) : ColorValue::Inherit; break;
-    case Action::RunProfile: prefs_.scope.runMode = index; break;
+    case Action::RunProfile: prefs_.scope.runMode = RunModeMenu::mode(index); break;
     case Action::BufferSize: prefs_.scope.recordPoints = scope::RecordBudget::Steps[index]; break;
     case Action::BacklightTimeout: prefs_.idle.backlightSeconds = Backlight[index]; break;
     case Action::BacklightIdleLevel: prefs_.idle.dimPercent = IdleSettings::DimLevels[index]; break;

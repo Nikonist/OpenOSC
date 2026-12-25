@@ -477,8 +477,6 @@
         },
         "shortcut_measurements": "Mediciones",
         "shortcut_acquisition": "Adquisición",
-        "usb_auto_only": "Auto (solo {mhz} MHz)",
-        "usb_enabled_only": "Activado (solo {mhz} MHz)",
         "disabled": "Desactivado",
         "enabled": "Activado",
         "auto": "Auto",
@@ -499,12 +497,8 @@
         "measuring": "Midiendo...",
         "not_measured": "No medido",
         "adc_codes": "{value} códigos",
-        "usb_off_at": "{mode}, inactivo a {mhz}",
         "usb_off_on_hsi": "{mode}, inactivo en HSI",
-        "header_performance": {
-            "full": "Datos USB solo a 200 MHz, sin reinicio",
-            "short": "USB solo a 200 MHz"
-        },
+        "header_performance": "Se aplica sin reiniciar",
         "header_power": {
             "full": "USB / salida activa impiden autoapagado",
             "short": "USB/salida impiden autoapagado"

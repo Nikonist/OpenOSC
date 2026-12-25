@@ -279,9 +279,8 @@ int InstrumentBackend::coreMhz(uint32_t mhz) {
     uint32_t mode = 0;
     while (mode < RunModeCount && RunModes[mode].coreHz != mhz * 1000000ULL) ++mode;
     if (mode == RunModeCount) return -224; // Only the profiles of the Settings menu.
-    if (!RemoteClock::allowed(mode, application_.remote_)) return -221; // Remote keeps the USB profile.
     if (application_.bodeOwns()) return -221; // The generator and the capture are the sweep's (the DAC's clock too).
-    switch (application_.changeRunMode(mode, Board::milliseconds(), RemoteClock::persists(application_.remote_)).outcome) {
+    switch (application_.changeRunMode(mode, Board::milliseconds()).outcome) {
     case RunModeSwitch::Outcome::Applied:
     case RunModeSwitch::Outcome::Unchanged: return 0;
     case RunModeSwitch::Outcome::Refused: return -221;    // Busy: nothing changed.

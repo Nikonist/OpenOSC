@@ -42,7 +42,7 @@ struct Preferences {
     uint8_t holdTime = 2;                     // REL power-off hold: HoldTimes index.
     static constexpr uint32_t HoldTimes[] = {1000, 1500, 2000};
     uint32_t holdMs() const { return HoldTimes[holdTime < 3 ? holdTime : 2]; }
-    // Settings > Files & USB > USB controller: 1 enabled (USB data where the clock allows it, 200 MHz),
+    // Settings > Files & USB > USB controller: 1 enabled (USB data at every clock profile),
     // 0 disabled (the OTG controller stays off; Recovery's USB disk is not affected), 2 Auto (GitHub
     // #170: on while a computer is there, usb::AutoPolicy). Older files: enabled.
     static constexpr uint8_t UsbDisabled = 0, UsbEnabled = 1, UsbAuto = 2, UsbControllerCount = 3;

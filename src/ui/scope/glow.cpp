@@ -184,7 +184,8 @@ struct GlowTask {
         if (options.mode == Mode::XY)
             xyGeometry(model.storage().xy, model.xyCount(), options.style, main);
         else
-            traceGeometry(model.storage().traces[self.channel], view.width, options.style, false, model.columnMap(), main, extrema);
+            traceGeometry(model.storage().traces[self.channel], view.width, options.style, false, model.columnMap(),
+                          model.rowMap(self.channel), main, extrema);
         const auto &ink = shape.bounds();
         if (ink.x1 > ink.x2) return;
         const int left = std::max<int>({ink.x1 - Radius, task->clip_area.x1 - plot.x1, 0});

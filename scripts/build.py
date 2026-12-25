@@ -35,11 +35,12 @@ if gd32 and image_kind == "application":
     # Materialize constants in instructions instead of loading literal pools
     # via the data cache during flash instruction fetches. Apply at LTO too.
     env.Append(CCFLAGS=["-mslow-flash-data"], LINKFLAGS=["-mslow-flash-data"])
-    # Resolve the memory routines before the application objects
-    # introduce other references. Keep nano.specs for printf and the rest.
+if image_kind == "application":
+    # The nano library copies and clears memory byte by byte. Resolve these routines before the
+    # application objects introduce other references. Keep nano.specs for printf and the rest.
     env.Append(LINKFLAGS=["-Wl,-u,memcpy,-u,memset,-l:libc.a"])
 
-    def check_gd32_libc(source, target, env):
+    def check_libc(source, target, env):
         # A link order change could silently mix incompatible newlib and
         # nano stdio state. Only pull in the standalone memory routines.
         try:
@@ -52,7 +53,7 @@ if gd32 and image_kind == "application":
             Path(str(target[0])).unlink(missing_ok=True)
             raise
 
-    env.AddPostAction("$BUILD_DIR/${PROGNAME}.elf", check_gd32_libc)
+    env.AddPostAction("$BUILD_DIR/${PROGNAME}.elf", check_libc)
 
 generated = Path(env.subst("$BUILD_DIR")) / "generated"
 try:
