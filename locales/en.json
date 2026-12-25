@@ -58,6 +58,14 @@
             "full": "Segment",
             "note": "Seven-segment display face"
         },
+        "face_panaplex": {
+            "full": "Panaplex",
+            "note": "Name of a gas-discharge display"
+        },
+        "face_nixie": {
+            "full": "Nixie",
+            "note": "Name of a gas-discharge tube"
+        },
         "palette_dark": "Dark",
         "palette_amber": "Amber",
         "palette_paper": "Paper",

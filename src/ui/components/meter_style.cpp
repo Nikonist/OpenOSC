@@ -1,12 +1,13 @@
 #include "openosc/ui/components/meter_style.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/components/elements.hpp"
+#include "openosc/ui/components/tube_digits.hpp"
 #include "openosc/ui/fonts.hpp"
 #include <cstring>
 
 namespace openosc::ui {
 const char *MeterStyles::faceName(unsigned face) { // The typefaces' own names, and the segment display's.
-    static constexpr TextId names[] = {TextId::FaceIbm, TextId::FaceMono, TextId::FaceSegment};
+    static constexpr TextId names[] = {TextId::FaceIbm, TextId::FaceMono, TextId::FaceSegment, TextId::FacePanaplex, TextId::FaceNixie};
     return tr(names[face < Faces ? face : unsigned(Ibm)]);
 }
 const char *MeterStyles::paletteName(unsigned scheme) {
@@ -39,12 +40,15 @@ const lv_font_t *MeterStyles::text(unsigned family, unsigned size) {
 MeterLook MeterStyles::look(unsigned scheme, unsigned face, const MeterAppearance &appearance, const Theme &theme, uint32_t parameters) {
     MeterLook look;
     const auto p = look.palette = palette(scheme, theme);
-    look.face = face < Faces ? face : unsigned(Ibm);
+    const auto reading = appearance[MeterRole::Reading].font; // Default: the legacy face (Digits).
+    look.face = reading != MeterRoleStyle::Inherit ? reading : face < Faces ? face : unsigned(Ibm);
+    // The gas-discharge faces glow amber over the Dark base colours.
+    const uint32_t digits = scheme == Dark && (look.face == Panaplex || look.face == Nixie) ? TubeDigits::Neon : p.ink;
     // What each element was drawn in before overrides existed (the summary's texts inherit ink).
     using R = MeterRole;
     const auto highlight = colorsShell(scheme) ? p.accent : parameters;
     const uint32_t base[MeterAppearance::Roles] = {
-        p.background, p.ink, p.accent, p.accent,     // Background, Reading, Unit, Function
+        p.background, digits, p.accent, p.accent,  // Background, Reading, Unit, Function
         p.ink, p.ink, p.ink, p.needle,               // Arc, Ticks, ScaleNumbers, Needle
         p.muted, p.ink, p.ink, p.ink,                // StatNames, Minimum, Maximum, Average
         p.ink, p.ink, p.accent, p.muted, p.accent,   // Range, Secondary, Mode, Details, Bar
@@ -58,8 +62,6 @@ MeterLook MeterStyles::look(unsigned scheme, unsigned face, const MeterAppearanc
         const auto font = appearance.roles[i].font;
         look.fonts[i] = font == MeterRoleStyle::Inherit ? uint8_t(C::TextIbm) : font; // Text: IBM by default, as before.
     }
-    const auto reading = appearance[R::Reading].font; // Default: the legacy face (Digits).
-    look.face = reading == MeterRoleStyle::Inherit ? look.face : reading;
     look.fonts[unsigned(R::Reading)] = uint8_t(look.face);
     const auto bold = [&](R role) { return appearance[role].style == C::Bold; };
     look.arcWidth = bold(R::Arc) ? 4 : 2;
@@ -72,7 +74,9 @@ ReadingFonts MeterStyles::reading(unsigned face, unsigned size) {
     // 72 and 80: the large reading (Primary without bar graph and statistics).
     static const Sized faces[Faces][4] = {{{80, &openosc_ibm_80}, {72, &openosc_ibm_72}, {64, &openosc_ibm_64}, {52, &openosc_ibm_52}},
                                           {{80, &openosc_mono_80}, {72, &openosc_mono_72}, {64, &openosc_mono_64}, {56, &openosc_numeric_56}},
-                                          {{80, &openosc_segment_80}, {72, &openosc_segment_72}, {64, &openosc_segment_64}, {52, &openosc_segment_52}}};
+                                          {{80, &openosc_segment_80}, {72, &openosc_segment_72}, {64, &openosc_segment_64}, {52, &openosc_segment_52}},
+                                          {{72, &TubeDigits::PanaplexLarge}, {52, &TubeDigits::PanaplexSmall}},
+                                          {{72, &TubeDigits::NixieLarge}, {52, &TubeDigits::NixieSmall}}};
     static const Sized shared[] = {{40, &openosc_numeric_40}, {32, &openosc_numeric_32}, {24, &openosc_ui_24},
                                    {14, &openosc_ui_14}, {12, &openosc_ui_12}};
     ReadingFonts result;

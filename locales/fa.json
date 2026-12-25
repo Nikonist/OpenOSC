@@ -1637,6 +1637,12 @@
         "face_segment": {
             "full": "Segment"
         },
+        "face_panaplex": {
+            "full": "Panaplex"
+        },
+        "face_nixie": {
+            "full": "Nixie"
+        },
         "factory": {
             "full": "کارخانه"
         },

@@ -63,6 +63,8 @@
         "face_ibm": "IBM",
         "face_mono": "Mono",
         "face_segment": "Сегментный",
+        "face_panaplex": "Panaplex",
+        "face_nixie": "Nixie",
         "palette_dark": "Тёмная",
         "palette_amber": "Янтарная",
         "palette_paper": "Бумага",

@@ -45,6 +45,8 @@
         "face_ibm": "IBM",
         "face_mono": "Mono",
         "face_segment": "Segment",
+        "face_panaplex": "Panaplex",
+        "face_nixie": "Nixie",
         "palette_dark": "Donker",
         "palette_amber": "Amber",
         "palette_paper": "Papier",

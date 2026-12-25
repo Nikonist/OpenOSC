@@ -45,6 +45,8 @@
     "face_ibm": {"full": "IBM"},
     "face_mono": {"full": "Mono"},
     "face_segment": {"full": "7세그먼트"},
+    "face_panaplex": {"full": "Panaplex"},
+    "face_nixie": {"full": "Nixie"},
     "palette_dark": "다크",
     "palette_amber": "앰버",
     "palette_paper": "페이퍼",

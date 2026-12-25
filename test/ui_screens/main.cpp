@@ -20,6 +20,7 @@
 #include "openosc/ui/application_view.hpp"
 #include "openosc/ui/components/menu_row.hpp"
 #include "openosc/ui/components/text_fit.hpp"
+#include "openosc/ui/components/tube_digits.hpp"
 #include "openosc/ui/editors/decoder_properties.hpp"
 #include "openosc/ui/editors/generator_editor.hpp"
 #include "openosc/ui/editors/meter_menu.hpp"
@@ -181,7 +182,7 @@ bool clearAboveKeys(lv_display_t *display) {
 }
 void begin(const char *name) {
     screen = name;
-    ui::TextDiagnostics::screen(name);
+    ui::TextDiagnostics::screen(screen.c_str()); // It keeps the pointer.
 }
 void shot(lv_display_t *display) {
     lv_obj_invalidate(lv_screen_active());
@@ -1464,6 +1465,38 @@ int main(int argc, char **argv) {
         if (!statisticsClear || !barClear) {
             std::printf("%s: the DMM's MIN/MAX/AVG or bar is within MinGap of the keys\n", language.c_str());
             ++failed;
+        }
+        // The gas-discharge digits (GitHub #732): the Nixie's indicator takes the minus's place, so the
+        // digits do not move with it, and the screens below get the plain digits back.
+        for (const unsigned face : {unsigned(ui::MeterStyles::Panaplex), unsigned(ui::MeterStyles::Nixie)}) {
+            struct { const char *name; dmm::Kind kind; Quantity quantity; const char *unit; double si; const char *text, *shown; } readings[] = {
+                {"minus", dmm::Kind::Dc, Quantity::Voltage, "V", -12.345, "-12.345", "-12.345"},
+                {"plus", dmm::Kind::Dc, Quantity::Voltage, "V", 12.345, "12.345", "+12.345"},
+                {"ac", dmm::Kind::Ac, Quantity::Voltage, "V", 23.047, "23.047", "~23.047"},
+                {"ohm", dmm::Kind::Resistance, Quantity::Resistance, "kOhm", 15670, "15.670", "15.670"}};
+            const bool nixie = face == ui::MeterStyles::Nixie;
+            auto *label = view.element(ElementId::Reading);
+            for (const bool full : {false, true}) {
+                int left = -1;
+                for (const auto &r : readings) {
+                    dmm::Result tube;
+                    tube.kind = r.kind; tube.range = dmm::RangeMode::Auto; tube.primary = {r.si, r.quantity, DataStatus::Ok};
+                    std::strcpy(tube.mainText, r.text); tube.rawMagnitude = 12345; tube.decimals = 3; std::strcpy(tube.unit, r.unit);
+                    ui::MeterContext context{&statistics};
+                    context.face = face; context.showStatistics = context.showBar = full; context.largeReading = !full;
+                    begin((std::string("dmm-") + (nixie ? "nixie-" : "panaplex-") + r.name + (full ? "-full" : "")).c_str());
+                    view.multimeter(tube, false, DataStatus::Ok, context);
+                    shot(display);
+                    lv_area_t area;
+                    lv_obj_get_coords(label, &area);
+                    const auto *font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+                    if (left < 0) left = area.x1;
+                    if (std::strcmp(lv_label_get_text(label), nixie ? r.shown : r.text) || area.x1 != left || !ui::TubeDigits::glows(font)) {
+                        std::printf("%s %s FAILED: shows \"%s\" from x %d (expected %d)\n", language.c_str(), screen.c_str(), lv_label_get_text(label), int(area.x1), left);
+                        ++failed;
+                    }
+                }
+            }
         }
         view.multimeter(result, false, DataStatus::Ok, &statistics);
         begin("dmm-analog");
