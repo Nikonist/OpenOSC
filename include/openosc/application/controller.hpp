@@ -71,6 +71,7 @@ class InstrumentBackend;
 class InstrumentUsb;
 namespace scpi { class Engine; enum class Menu : uint8_t; }
 struct MenuRequest;
+struct ThemeBrowser;
 class ApplicationController {
 public:
     ApplicationController(LvglDisplay &display, NorFlash &nor, Filesystem &fs, PreferencesFile &preferences,
@@ -560,7 +561,25 @@ private:
     const Theme &activeTheme() const;
     void buildView(const plot::Options *plot = nullptr);
     void rebuildView(); // Changes of look or language keep the live plot settings.
-    void useBuiltinTheme(uint32_t now);
+    // Settings > Display > Appearance > Theme (theme_keys.cpp): the themes of /openosc/UI (ThemeCatalog), the
+    // framed one shown live; F4 keeps what is shown, any other way out leaves the theme in force as it was.
+    void openThemes(uint32_t now);
+    void closeThemes();
+    void leaveThemes(); // Back to Settings on its row.
+    void serviceThemes(uint32_t now);
+    void listThemes(uint32_t now);
+    void showThemes();
+    void themeKeys(uint32_t keys, uint32_t now);
+    bool previewTheme(unsigned row, uint32_t now);
+    void keepTheme(uint32_t now);
+    void reloadThemeFile(uint32_t now);
+    void askDeleteTheme();
+    void deleteTheme(uint32_t now);
+    void saveThemeColors(uint32_t now);
+    unsigned activeThemeRow() const;
+    ThemeBrowser *themeBrowser_ = nullptr;
+    const Theme *themePreview_ = nullptr; // The theme shown by the list (nullptr: the one in force).
+    bool confirmationThemes_ = false;
     void refreshMeterPanel();
     void analyzeKeys(uint32_t keys, uint32_t now);
     // The protocol decoder (docs/SCOPE_PROTOCOL_DECODERS_PLAN.md; decoder_keys.cpp). Its job and
@@ -636,7 +655,7 @@ private:
     bool restoreAuto();
     void serviceInstruments(uint32_t now);
     void queuePlotSave(uint32_t now);
-    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterQc, QcStatistics, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, QcFiles, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion, Recorder, Clone };
+    enum class Panel { None, Display, Trigger, Frequency, Meter, MeterAppearance, MeterHold, MeterQc, QcStatistics, MeterVoltageWarning, MeterCurrentLoop, MeterLog, Sessions, QcFiles, MeterLayout, ScopeLayout, ScopeColors, Analyze, Decoder, Channel, Acquisition, Measurements, Generator, GeneratorLayout, AwgFiles, Confirmation, Images, Captures, Zero, InterleaveMatch, GainMatch, Bode, Companion, Recorder, Clone, Themes };
     Panel panel_ = Panel::None;
     // Menus over SCPI (GitHub #333, remote/menus.cpp): a host reads a menu's row by its token and sets it
     // through the panel's own list and apply path (MenuRows), and runs Analyze's and the Bode panel's
@@ -787,6 +806,7 @@ private:
     void showQcStatistics();
     void qcStatisticsKeys(uint32_t keys, uint32_t now);
     ui::SoftKeys qcStatisticsSoftKeys() const;
+    dmm::Function qcFunction() const;
     ui::MeterQcProperties meterQc() const;
     void openMeterQc(bool fromHold, unsigned row = 0);
     void meterQcKeys(uint32_t keys, uint32_t now);

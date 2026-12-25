@@ -194,6 +194,17 @@ public:
     // The 4-20 mA loop's mapping (GitHub #276), for those that record the mapped value (the CSV log).
     const CurrentLoopSettings &currentLoopSettings() const { return currentLoopSettings_; }
     void configureCurrentLoop(const CurrentLoopSettings &settings) { if (settings.valid()) currentLoopSettings_ = settings; }
+    // The clamp on the V jack (GitHub #741): readings of the voltage functions are its amperes from here
+    // on. In one of them the last reading is converted at once, and what was kept in the old quantity
+    // (HOLD, REL, the statistics and the trend) restarts.
+    void configureClamp(CurrentClamp::Scale scale);
+    // functionOf(), as the function of the reading's own quantity (Functions::reported).
+    Function reported(const Result &reading) const;
+    // What the logs record: a temperature or a clamp's current as shown, else the packet as decoded
+    // (settling readings too).
+    const Result &recorded() const {
+        return shown_.primary.quantity == Quantity::Temperature || shown_.clamp.active() ? shown_ : latest_;
+    }
     // The newest packet that decoded, as received (SYST:DMM:PACK?); 0 bytes before the first.
     size_t packet(const uint8_t *&data) const { data = raw_; return rawBytes_; }
     // Main digits and SCPI: the manual HOLD's reading, else the Delayed/Stable/
@@ -283,6 +294,7 @@ public:
 
 private:
     void resetTemperatureReading(uint64_t nowUs);
+    Result view(const Result &packet) const; // The packet in the quantity the screen shows.
     void trendClock(uint64_t nowUs) {
         // A manual HOLD that ended before this pass (both in one SCPI line) still breaks the trend.
         if (trendHoldSeen_ && !trendPaused_) trendPause(true, nowUs);
@@ -326,6 +338,7 @@ private:
     uint32_t sequence_ = 0;
     bool userHold_ = false, frozen_ = false, awaiting_ = false;
     bool thermocouple_ = false, currentLoop_ = false;
+    CurrentClamp::Scale clamp_ = CurrentClamp::Off;
     CurrentLoopSettings currentLoopSettings_;
     TrendArchive *released_ = nullptr; // Lent memory to give back (releasedTrend).
     uint64_t liveAnchorUs_ = 0, trendAnchorUs_ = 0; // trendClock: the live and trend time of the last change.

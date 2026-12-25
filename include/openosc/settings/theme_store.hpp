@@ -1,6 +1,7 @@
 #pragma once
 #include "openosc/i18n/text.hpp"
 #include "openosc/settings/theme.hpp"
+#include "openosc/settings/theme_colors.hpp"
 #include "openosc/storage/filesystem.hpp"
 
 namespace openosc {
@@ -12,6 +13,9 @@ public:
     // or its visual resources. Repair, if needed, before the next explicit plot save.
     void loadBuiltin() { load(false, false); }
     bool savePlot(const plot::Options& options);
+    // Settings > Display > Appearance > Theme: the colours of the theme kept, written by the next
+    // savePlot(). A theme read without repair is repaired first: that reads the file again.
+    bool useColors(const ThemeColors& colors);
     const Theme& theme() const { return theme_; }
     // The last failure in the language in force when it is read (nullptr: none): a message kept on
     // screen follows a language switch.

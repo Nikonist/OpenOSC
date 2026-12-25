@@ -68,8 +68,11 @@ constexpr Theme makeTheme(LayoutPreset preset) {
     theme.plot.interpolation = plot::Interpolation::Sinc;
     return theme;
 }
-constexpr auto Builtin = makeTheme(LayoutPreset::Cards);
+// Made by the compiler. Built on the instrument for each theme file read, they took the USB supply down
+// for some 60 us while the Scope ran (USB33RDY), and the computer lost the link.
+constexpr Theme Stock[] = {makeTheme(LayoutPreset::Cards), makeTheme(LayoutPreset::Compact), makeTheme(LayoutPreset::Legacy)};
+static_assert(unsigned(LayoutPreset::Cards) == 0 && unsigned(LayoutPreset::Compact) == 1 && unsigned(LayoutPreset::Legacy) == 2);
 }
-Theme Theme::defaults(LayoutPreset preset) { return makeTheme(preset); }
-const Theme &Theme::builtin() { return Builtin; }
+Theme Theme::defaults(LayoutPreset preset) { return Stock[unsigned(preset)]; }
+const Theme &Theme::builtin() { return Stock[0]; }
 }

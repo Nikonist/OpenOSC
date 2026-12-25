@@ -68,6 +68,11 @@ const RangeInfo *Ranges::list(Function f, board::DmmCounts counts, unsigned &cou
 const RangeInfo *Ranges::list(Function f, unsigned &count) { return list(f, board::Current::Features.dmmCounts, count); }
 const RangeInfo *Ranges::current(const Result &result, unsigned *index) {
     unsigned count; const auto *ranges = list(Functions::identify(result), count);
+    if (result.clamp.active()) { // Its unit and decimals are the clamp's.
+        if (result.clamp.range >= count) return nullptr;
+        if (index) *index = result.clamp.range;
+        return ranges + result.clamp.range;
+    }
     unsigned decimals = result.decimals;
     if (decimals == 255 && result.primary.valid()) {
         const char *dot = std::strchr(result.mainText, '.');
@@ -89,6 +94,10 @@ const RangeInfo *Ranges::current(const Result &result, unsigned *index) {
         }
     }
     return nullptr;
+}
+double Ranges::fullScale(const Result &result, unsigned *index) {
+    const auto *range = current(result, index);
+    return range ? range->maximumSi * CurrentClamp::amperesPerVolt(result.clamp.scale) : 0;
 }
 bool Ranges::choose(Function function, double maximumSi, unsigned &index) {
     if (!std::isfinite(maximumSi) || maximumSi <= 0) return false;

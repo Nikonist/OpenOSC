@@ -39,12 +39,13 @@ uint32_t ScopeAppearanceProperties::start() const {
 }
 PropertyKind ScopeAppearanceProperties::kind(unsigned index) const {
     const auto row = at(index);
-    if (row == ResetElement || row == ResetAll) return PropertyKind::Action;
+    if (row == ResetElement || row == ResetAll || row == SaveTheme) return PropertyKind::Action;
     return channelRow(row) ? PropertyKind::Number : PropertyKind::Choice;
 }
 void ScopeAppearanceProperties::name(unsigned index, char *output, size_t capacity) const {
     static constexpr TextId names[] = {TextId::AppearanceScheme, TextId::AppearanceElement, TextId::Count, TextId::Count, TextId::Count,
-                                       TextId::Count, TextId::AppearanceResetElement, TextId::AppearanceResetAll};
+                                       TextId::Count, TextId::AppearanceResetElement, TextId::AppearanceResetAll,
+                                       TextId::ThemeSaveColors};
     const auto row = at(index);
     const char *text = row >= Source && row <= Blue ? ColorRows::name(colorRow(row)) : row < Rows ? tr(names[row]) : "";
     std::snprintf(output, capacity, "%s", text);

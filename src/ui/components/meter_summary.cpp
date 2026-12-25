@@ -266,9 +266,9 @@ void MeterSummary::update(const dmm::Result &result, const dmm::Statistics *stat
     const auto &rangeReading = gauge ? *gauge : result;
     const bool temperature = rangeReading.primary.quantity == Quantity::Temperature;
     if (temperature) changed |= Elements::setText(reference_, tr(TextId::Temperature));
-    else if (const auto *range = dmm::Ranges::current(rangeReading)) {
+    else if (const double fullScale = dmm::Ranges::fullScale(rangeReading); fullScale > 0) {
         char value[32];
-        spaced(range->maximumSi, rangeReading.primary.quantity, value, sizeof value);
+        spaced(fullScale, rangeReading.primary.quantity, value, sizeof value);
         changed |= Elements::setText(reference_, value); // "6.6 V" after AUTO / MANUAL.
     } else changed |= Elements::setText(reference_, "");
     changed |= Elements::setText(range_, temperature ? "" : tr(rangeReading.range == dmm::RangeMode::Auto ? TextId::RangeAuto

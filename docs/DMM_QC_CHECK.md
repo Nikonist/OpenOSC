@@ -4,7 +4,7 @@ Use the multimeter to sort components or check a source against a reference. The
 
 ## Set up a check
 
-1. Select the measurement function in the DMM. Use F1 for voltage, F2 for resistance or capacitance, F3 for current, or F4 for mV, mA or temperature. QC is unavailable for continuity, diode and the 4–20 mA loop.
+1. Select the measurement function in the DMM. Use F1 for voltage, F2 for resistance or capacitance, F3 for current, or F4 for mV, mA or temperature. QC is unavailable for continuity, diode and the 4–20 mA loop. With a [current clamp](DMM_CURRENT_CLAMP.md) scale selected, F1 and F4 check amperes.
 2. Hold the key for the selected function for one second. QC turns on and opens the settings for that function. You can also edit these settings from **Measurement → QC check** while QC is off.
 3. Choose a method. For **Nominal ± tolerance**, measure a reference and select a tolerance from 0.1% to 50%. For **Min and Max**, measure the two limits in either order. Both endpoints are included.
 4. To measure a value, highlight **Nominal**, **Min** or **Max** and press MENU. Watch the live value in the field. Keep the probes on the reference and press MENU again to save it. Another key cancels capture.

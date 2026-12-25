@@ -204,6 +204,31 @@ void ApplicationView::qcStatistics(const ui::QcStatisticsView &view) {
     lv_obj_set_style_text_font(footer, font(12), 0);
     lv_obj_set_style_text_color(footer, lv_color_hex(menuPalette_.secondary), 0);
 }
+void ApplicationView::themesLoading(const char *title, unsigned done, unsigned total) {
+    menuFrame(title, true);
+    char text[64];
+    std::snprintf(text, sizeof text, "%s  %u/%u", tr(TextId::ThemesLoading), done, total);
+    auto *caption = label(menu_, text, 10, 40);
+    lv_obj_set_size(caption, 284, 18);
+    lv_obj_set_style_text_color(caption, lv_color_hex(menuPalette_.text), 0);
+    // The gauge: its frame, and the part read in the accent colour.
+    constexpr int Left = 10, Top = 66, Width = 284, Height = 16;
+    auto *gauge = lv_obj_create(menu_);
+    lv_obj_remove_style_all(gauge);
+    lv_obj_set_pos(gauge, Left, Top);
+    lv_obj_set_size(gauge, Width, Height);
+    lv_obj_set_style_border_width(gauge, 1, 0);
+    lv_obj_set_style_border_color(gauge, lv_color_hex(menuPalette_.frame), 0);
+    const int filled = total ? int((Width - 4) * uint64_t(std::min(done, total)) / total) : 0;
+    if (filled > 0) {
+        auto *bar = lv_obj_create(menu_);
+        lv_obj_remove_style_all(bar);
+        lv_obj_set_pos(bar, Left + 2, Top + 2);
+        lv_obj_set_size(bar, filled, Height - 4);
+        lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(bar, lv_color_hex(menuPalette_.accent), 0);
+    }
+}
 void ApplicationView::frequencyEditor(const ui::FrequencyEditor &editor) {
     menuFrame(editor.samples() ? TextId::SampleRateTitle : TextId::FrequencyTitle, true);
     host_.parameters().select(1);

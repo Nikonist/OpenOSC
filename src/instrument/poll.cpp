@@ -6,10 +6,15 @@
 #include <utility>
 
 namespace openosc {
+bool DataAccess::meterStarting() const {
+    const auto &latest = meter_.latest();
+    return !latest.sequence || latest.timestampUs < dmmActivatedAtUs_ || dmm::Functions::starting(latest);
+}
 void DataAccess::followMeterGenerator() {
     if (!active_ || stopping_ || parallel_ || watchdog_.off() || !meterEnabled()) return;
     const uint16_t bits = generator::controlBits(generator_.offConfirmed());
     if (bits == meterGeneratorBits_) return;
+    if (!bits && meterStarting()) return; // No supply change while the DMM chip starts (#737).
     meterGeneratorBits_ = bits;
     frontend_.multimeter(bits);
     if (!bits) generator_.unpowered();
@@ -95,7 +100,7 @@ void DataAccess::poll(uint32_t now) {
             watchdog_.packet(timeUs_);
             if (meter_.accept(packet, sizeof packet, timeUs_, dmm_.functionPending(meter_.latest()))) {
                 reportMeterStatus(meter_.latest().primary.status);
-                const auto &reading = meter_.live().primary.quantity == Quantity::Temperature ? meter_.live() : meter_.latest();
+                const auto &reading = meter_.recorded();
                 if (logger_.active())
                     logger_.append(reading, meter_.userHeld(), meter_.currentLoop() ? &meter_.currentLoopSettings() : nullptr);
                 session_.observe(reading, meterFunction(), thermocoupleType());
