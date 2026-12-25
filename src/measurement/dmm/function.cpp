@@ -32,12 +32,13 @@ Function Functions::reported(const Result &r, Function function) {
     if (!r.clamp.active()) return function;
     return r.kind == Kind::Ac ? Function::CurrentAc : Function::CurrentDc;
 }
-bool Functions::voltageDbm(const Result &r, double &dbm) {
+bool Functions::voltageDbm(const Result &r, double &dbm, unsigned ohms) {
     const Function f = identify(r);
     if ((f != Function::VoltageAc && f != Function::MillivoltsAc) || r.primary.quantity != Quantity::Voltage || r.peerRelative ||
         !r.primary.valid() || r.primary.si <= 0) return false;
     // 10 log10(V^2 / (R * 1 mW)) = 20 log10(V) - 10 log10(R * 1e-3 W).
-    dbm = 20 * std::log10(r.primary.si) - 10 * std::log10(DbmReferenceOhms * 1e-3);
+    if (!ohms) return false;
+    dbm = 20 * std::log10(r.primary.si) - 10 * std::log10(ohms * 1e-3);
     return true;
 }
 bool Functions::starting(const Result &r) {

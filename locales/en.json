@@ -2643,6 +2643,7 @@
                 "shown",
                 "total"
             ]
-        }
+        },
+        "meter_dbm_reference": {"full": "dBm reference", "note": "DMM menu row: the resistance the dBm reading of AC V and AC mV is taken across (4 to 600 ohms, 50 by default)"}
     }
 }

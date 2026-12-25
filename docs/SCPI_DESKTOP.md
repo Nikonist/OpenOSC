@@ -589,6 +589,15 @@ V and mV functions report amperes:
 Select the input with `CONF:VOLT:DC`, `CONF:VOLT:AC`, `CONF:MVOL:DC` or `CONF:MVOL:AC`. The `CONF:CURR`
 and `CONF:MCUR` commands still select the meter's own current inputs. Send `SYST:DMM:CONT CLAMP,0` to read volts again.
 
+## Multimeter dBm reference
+
+| Command | Units and choices |
+| --- | --- |
+| `SYST:DMM:CONT[?] DBMREF` | `0` 4 Ω, `1` 8 Ω, `2` 16 Ω, `3` 32 Ω, `4` 50 Ω (default), `5` 75 Ω, `6` 600 Ω |
+
+This is **Measurement → [dBm reference](DMM_DBM_REFERENCE.md)**: the load the dBm value of V AC and
+mV AC is taken across. It changes only the dBm value and its `@…Ω` label on the screen.
+
 ## Multimeter temperature
 
 | Command | Units and choices |

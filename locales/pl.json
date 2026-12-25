@@ -2018,6 +2018,7 @@
         "theme_delete_title": "Usuń motyw",
         "msg_theme_deleted": "Motyw usunięty",
         "msg_cannot_delete_theme": "Nie można usunąć motywu",
-        "msg_themes_truncated": "Pokazano {shown} z {total} motywów"
+        "msg_themes_truncated": "Pokazano {shown} z {total} motywów",
+        "meter_dbm_reference": "Odniesienie dBm"
     }
 }

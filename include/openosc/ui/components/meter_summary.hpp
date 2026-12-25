@@ -68,11 +68,11 @@ public:
     // `charge`: the ampere-hour counter's text for the secondary slot when the reading has no secondary
     // value of its own (DC current; null or empty: none). `primaryUnit`: the unit shown beside the
     // main digits (MeterText::unit's form; null or empty: none shown). `showDbm` allows a power
-    // estimate from the displayed AC voltage in this screen's current measurement state.
+    // estimate from the displayed AC voltage in this screen's current measurement state, across `dbmOhms`.
     void update(const dmm::Result &result, const dmm::Statistics *statistics, uint32_t accent,
                 double reference = 0, bool relative = false, bool peerRelative = false, const char *charge = nullptr,
                 const char *primaryUnit = nullptr, const dmm::Result *gauge = nullptr, bool showDbm = false,
-                const char *secondaryRight = nullptr);
+                const char *secondaryRight = nullptr, unsigned dbmOhms = dmm::Functions::DbmReferenceOhms);
     void bar(const dmm::Result &result, DataStatus status, uint32_t accent,
              const dmm::RelativeReading *relative = nullptr, dmm::TemperatureAxis *axis = nullptr,
              const dmm::CurrentLoopSettings *currentLoop = nullptr) {

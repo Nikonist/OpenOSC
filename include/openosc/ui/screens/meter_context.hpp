@@ -42,6 +42,7 @@ struct MeterContext {
     dmm::QcVerdict qcVerdict = dmm::QcVerdict::None;
     const char *qcLabel = nullptr;
     const char *qcLimits = nullptr, *qcCounts = nullptr;
-    const char *qcTag = nullptr; // "QC ±5%" or "QC Min-Max": the pill after LIVE / HOLD on every DMM view (ScreenHost::qc).
+    const char *qcTag = nullptr;
+    unsigned dbmOhms = 50; // The dBm reading's reference (Measurement > dBm reference, GitHub #747). // "QC ±5%" or "QC Min-Max": the pill after LIVE / HOLD on every DMM view (ScreenHost::qc).
 };
 } // namespace openosc::ui

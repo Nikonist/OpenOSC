@@ -149,6 +149,24 @@ void test_tube_face_is_written_for_older_builds() {
     TEST_ASSERT_TRUE(encode(changed()).find("\"tube\"") == std::string::npos); // Other faces: the plain key alone.
 }
 
+// Measurement > dBm reference (GitHub #747): saved as the resistance, absent at 50 Ω; a value not offered reads 50 Ω.
+void test_dbm_reference_round_trip() {
+    TEST_ASSERT_TRUE(encode(changed()).find("dbm_reference_ohms") == std::string::npos);
+    for (unsigned i = 0; i < dmm::Functions::DbmReferenceCount; ++i) {
+        Preferences prefs = changed();
+        prefs.meter.dbmReference = uint8_t(i);
+        const auto json = encode(prefs);
+        const auto read = parse(json);
+        TEST_ASSERT_EQUAL_UINT8(i, read.meter.dbmReference);
+        assertKept(read);
+        if (i == dmm::Functions::DefaultDbmReference) continue;
+        TEST_ASSERT_TRUE(json.find("\"dbm_reference_ohms\": " + std::to_string(dmm::Functions::DbmReferences[i])) != std::string::npos);
+        const auto odd = parse(replaced(json, "\"dbm_reference_ohms\": " + std::to_string(dmm::Functions::DbmReferences[i]), "\"dbm_reference_ohms\": 51"));
+        TEST_ASSERT_EQUAL_UINT8(dmm::Functions::DefaultDbmReference, odd.meter.dbmReference);
+        assertKept(odd);
+    }
+}
+
 // SYST:SET reads and writes a backlight timeout in minutes as itself, never as older builds' 120 s.
 void test_long_backlight_timeout_through_setting_paths() {
     using Status = SettingPaths::Status;
@@ -249,5 +267,6 @@ int main() {
     RUN_TEST(test_wrong_type_still_refuses_the_file);
     RUN_TEST(test_two_line_decoder_round_trip);
     RUN_TEST(test_math_settings_round_trip);
+    RUN_TEST(test_dbm_reference_round_trip);
     return UNITY_END();
 }

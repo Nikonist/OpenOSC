@@ -2093,6 +2093,7 @@
         "theme_delete_title": "Supprimer le thème",
         "msg_theme_deleted": "Thème supprimé",
         "msg_cannot_delete_theme": "Thème non supprimé",
-        "msg_themes_truncated": "{shown} thèmes affichés sur {total}"
+        "msg_themes_truncated": "{shown} thèmes affichés sur {total}",
+        "meter_dbm_reference": "Référence dBm"
     }
 }

@@ -2168,6 +2168,7 @@
         "theme_delete_title": "Видалити тему",
         "msg_theme_deleted": "Тему видалено",
         "msg_cannot_delete_theme": "Тему не видалено",
-        "msg_themes_truncated": "Показано тем: {shown} з {total}"
+        "msg_themes_truncated": "Показано тем: {shown} з {total}",
+        "meter_dbm_reference": "Опора dBm"
     }
 }

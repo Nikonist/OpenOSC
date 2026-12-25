@@ -410,6 +410,7 @@ void ApplicationController::displayData(uint32_t now) {
                                           warning, prefs_.meter.voltageWarningColor, &gauge, currentLoop, prefs_.meter.currentLoop, prefs_.meter.f4, meter.trendArchive()};
             context.qcActive = qc_.enabled;
             context.qcVerdict = qcVerdict_;
+            context.dbmOhms = dmm::Functions::dbmReferenceOhms(prefs_.meter.dbmReference);
             if (qc_.directional && qcVerdict_ != dmm::QcVerdict::None) {
                 double low, high;
                 if (qc_.bounds(low, high))

@@ -7,6 +7,7 @@
 #include "openosc/measurement/dmm/session.hpp"
 #include "openosc/measurement/dmm/terminals.hpp"
 #include "openosc/measurement/dmm/voltage_warning.hpp"
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -154,6 +155,23 @@ void test_the_function_stays_a_voltage_function() {
         }
     }
 }
+// The dBm reading across each reference (GitHub #747): 10 log10(V^2 / (R * 1 mW)).
+void test_dbm_references() {
+    Meter meter(CurrentClamp::Off);
+    const auto r = meter.read({"1.000", "V", Kind::Ac});
+    double dbm = 0;
+    TEST_ASSERT_TRUE(Functions::voltageDbm(r, dbm));                 // 50 Ω by default: 13.01 dBm.
+    TEST_ASSERT_DOUBLE_WITHIN(0.005, 13.0103, dbm);
+    for (unsigned i = 0; i < Functions::DbmReferenceCount; ++i) {
+        const unsigned ohms = Functions::dbmReferenceOhms(i);
+        TEST_ASSERT_TRUE(Functions::voltageDbm(r, dbm, ohms));
+        TEST_ASSERT_DOUBLE_WITHIN(1e-6, 10 * std::log10(1.0 / (ohms * 1e-3)), dbm);
+    }
+    TEST_ASSERT_TRUE(Functions::voltageDbm(r, dbm, 600));             // 0.775 V is 0 dBm at 600 Ω; 1 V is 2.22 dBm.
+    TEST_ASSERT_DOUBLE_WITHIN(0.005, 2.2185, dbm);
+    TEST_ASSERT_EQUAL_UINT(50, Functions::dbmReferenceOhms(Functions::DbmReferenceCount)); // Out of range: the default.
+    TEST_ASSERT_FALSE(Functions::voltageDbm(r, dbm, 0));
+}
 void test_overload_blank_and_other_functions() {
     Meter meter(C100);
     auto r = meter.read({"0L", "V", Kind::Dc});
@@ -268,6 +286,7 @@ int main() {
     RUN_TEST(test_scales_and_their_names);
     RUN_TEST(test_the_digits_keep_the_meters_resolution);
     RUN_TEST(test_the_function_stays_a_voltage_function);
+    RUN_TEST(test_dbm_references);
     RUN_TEST(test_overload_blank_and_other_functions);
     RUN_TEST(test_statistics_relative_and_hold_are_in_amperes);
     RUN_TEST(test_a_change_restarts_what_was_kept);

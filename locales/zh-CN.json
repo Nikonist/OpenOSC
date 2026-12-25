@@ -1914,6 +1914,7 @@
         "theme_delete_title": "删除主题",
         "msg_theme_deleted": "主题已删除",
         "msg_cannot_delete_theme": "无法删除主题",
-        "msg_themes_truncated": "显示 {total} 个主题中的 {shown} 个"
+        "msg_themes_truncated": "显示 {total} 个主题中的 {shown} 个",
+        "meter_dbm_reference": "dBm 参考"
     }
 }

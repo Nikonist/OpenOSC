@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/measurement/dmm/function.hpp"
 #include "openosc/settings/meter_f4.hpp"
 #include "openosc/measurement/meter_function.hpp"
 #include "openosc/measurement/dmm/current_clamp.hpp"
@@ -112,6 +113,9 @@ struct MeterPreferences {
     // How HOLD takes its reading (Measurement > Hold): Manual by default and in files before it. Only
     // the mode and its parameters are kept: a cycle or a snapshot never outlives a restart.
     dmm::HoldSettings hold;
+    // Measurement > dBm reference (GitHub #747): the index of the resistance the dBm reading is taken
+    // across (dmm::Functions::DbmReferences, 50 Ω by default). In the padding after `hold`.
+    uint8_t dbmReference = dmm::Functions::DefaultDbmReference;
     dmm::TemperatureSettings temperature;
     // Measurement > Voltage warning (GitHub #327): the sign over a dangerous voltage, and the reading's
     // colour while it shows: a named colour (ColorCatalog), or ColorValue::Inherit for the reading's own,

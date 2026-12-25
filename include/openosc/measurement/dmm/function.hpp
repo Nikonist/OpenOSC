@@ -22,14 +22,22 @@ public:
     // AC V.F.C. is shown: V AC with the VFC flag (Result::vfc). Not a function of its own: the
     // factory selects, ranges and decodes it as V AC and only marks it.
     static bool vfc(const Result &result) { return result.vfc && identify(result) == Function::VoltageAc; }
-    // dBm of an AC voltage reading (GitHub #392) across the fixed DbmReferenceOhms reference:
-    // 10 log10(V_rms^2 / (DbmReferenceOhms * 1 mW)), taken as 20 log10(V_rms) less the reference's
+    // dBm of an AC voltage reading (GitHub #392) across a reference resistance, `ohms` (50 by default;
+    // Measurement > dBm reference, GitHub #747: DbmReferences):
+    // 10 log10(V_rms^2 / (ohms * 1 mW)), taken as 20 log10(V_rms) less the reference's
     // level so no square can underflow or overflow. Only the absolute shown AC V or mV primary
     // (SI volts, true RMS or not, VFC included); DC, current (a clamp's too), a reading that is not a finite
     // positive value and the DMM's own REL (peerRelative: only the difference) give false, `dbm`
     // unchanged.
     static constexpr unsigned DbmReferenceOhms = 50;
-    static bool voltageDbm(const Result &result, double &dbm);
+    // The references offered: speakers (4, 8, 16 Ω), headphones (32 Ω), RF (50 Ω), video (75 Ω), audio (600 Ω).
+    static constexpr uint16_t DbmReferences[] = {4, 8, 16, 32, 50, 75, 600};
+    static constexpr unsigned DbmReferenceCount = sizeof DbmReferences / sizeof *DbmReferences, DefaultDbmReference = 4;
+    static_assert(DbmReferences[DefaultDbmReference] == DbmReferenceOhms, "50 Ω stays the default");
+    static constexpr unsigned dbmReferenceOhms(unsigned index) {
+        return DbmReferences[index < DbmReferenceCount ? index : DefaultDbmReference];
+    }
+    static bool voltageDbm(const Result &result, double &dbm, unsigned ohms = DbmReferenceOhms);
     // The function has ranges the AUTO/RANGE key steps through (a Ranges table on both models): V, mV,
     // A, mA (DC, AC and 4-20 mA loop), resistance, capacitance. Diode, continuity, temperature and Unknown
     // have none.
