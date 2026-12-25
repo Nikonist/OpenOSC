@@ -36,9 +36,17 @@ struct ScopeQcSettings {
     // End after: never, a time, or a number of checks (the check then ends as REL would end it). With Check
     // every N s a time shorter than two intervals is not offered (stopAllowed), and Time between saves only
     // offers gaps longer than the interval (gapAllowed): the checks are already that far apart.
-    static constexpr uint32_t StopSeconds[] = {0, 600, 3600, 14400, 28800, 86400, 0, 0, 0};
-    static constexpr uint16_t StopChecks[] = {0, 0, 0, 0, 0, 0, 100, 1000, 10000};
-    static constexpr unsigned StopCount = 9;
+    // Kept in settings by value (scope_qc.json end_after_s / end_after_checks), so the list can grow.
+    static constexpr uint32_t StopSeconds[] = {0, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 28800, 86400,
+                                               0, 0, 0, 0, 0, 0};
+    static constexpr uint16_t StopChecks[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 50, 100, 500, 1000, 10000};
+    static constexpr unsigned StopCount = 19;
+    // The index of a time or a number of checks in the list (0, never, for one not in it).
+    static uint8_t stopIndex(uint32_t seconds, uint32_t checks) {
+        for (unsigned k = 1; k < StopCount; ++k)
+            if ((seconds && StopSeconds[k] == seconds) || (checks && StopChecks[k] == checks)) return uint8_t(k);
+        return 0;
+    }
     uint8_t channel = 0;
     Source source = Source::Capture;
     Tolerance tolerance = Tolerance::Divisions;

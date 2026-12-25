@@ -125,7 +125,15 @@ bool ApplicationController::loadScopeQc() {
     s.save = plot::ScopeQcSettings::Save(o["save"] | uint8_t(0));
     s.saveMost = o["save_most"] | uint8_t(1); s.saveGap = o["save_gap"] | uint8_t(1); s.saveWorst = o["save_worst"] | false;
     s.stop = o["stop"] | false; s.log = o["log"] | false; s.highlight = o["highlight"] | true;
-    s.every = o["every"] | uint8_t(0); s.stopAfter = o["stop_after"] | uint8_t(0);
+    s.every = o["every"] | uint8_t(0);
+    if (o.containsKey("end_after_s") || o.containsKey("end_after_checks")) {
+        s.stopAfter = plot::ScopeQcSettings::stopIndex(o["end_after_s"] | uint32_t(0), o["end_after_checks"] | uint32_t(0));
+    } else { // Files before the longer list: its index into the first one (never, 10 min, 1 h, 4 h, 8 h, 24 h, 100, 1000, 10000).
+        static constexpr uint32_t Seconds[] = {0, 600, 3600, 14400, 28800, 86400, 0, 0, 0};
+        static constexpr uint16_t Checks[] = {0, 0, 0, 0, 0, 0, 100, 1000, 10000};
+        const unsigned old = o["stop_after"] | 0u;
+        s.stopAfter = old < 9 ? plot::ScopeQcSettings::stopIndex(Seconds[old], Checks[old]) : 0;
+    }
     s.noSignal = plot::ScopeQcSettings::NoSignal(o["no_signal"] | uint8_t(0)); s.logPasses = o["log_passes"] | true;
     if (s.valid()) { s.normalize(); scopeQc_ = s; }
     const char *file = o["file"] | "";
@@ -144,7 +152,9 @@ bool ApplicationController::storeScopeQc() {
     o["millivolts"] = s.millivolts; o["nanoseconds"] = s.nanoseconds; o["save"] = unsigned(s.save);
     o["save_most"] = s.saveMost; o["save_gap"] = s.saveGap; o["save_worst"] = s.saveWorst;
     o["stop"] = s.stop; o["log"] = s.log; o["highlight"] = s.highlight;
-    o["every"] = s.every; o["stop_after"] = s.stopAfter; o["no_signal"] = unsigned(s.noSignal); o["log_passes"] = s.logPasses;
+    o["every"] = s.every;
+    if (const uint32_t seconds = plot::ScopeQcSettings::StopSeconds[s.stopAfter % plot::ScopeQcSettings::StopCount]) o["end_after_s"] = seconds;
+    if (const uint32_t checks = plot::ScopeQcSettings::StopChecks[s.stopAfter % plot::ScopeQcSettings::StopCount]) o["end_after_checks"] = checks; o["no_signal"] = unsigned(s.noSignal); o["log_passes"] = s.logPasses;
     o["file"] = sqcFile_;
     if (document->overflowed()) return false;
     const size_t bytes = serializeJson(*document, text.data(), text.capacity());

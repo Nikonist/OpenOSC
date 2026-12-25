@@ -159,18 +159,30 @@ void test_periodic_settings() {
     TEST_ASSERT_FALSE(s.valid());
     s.noSignal = ScopeQcSettings::NoSignal::Off;
     s.every = 11;                         // Every 10 min: End after 10 min (one check) and saves 5 min apart are pointless.
-    s.stopAfter = 1; s.saveGap = 3;
-    TEST_ASSERT_FALSE(s.stopAllowed(1));
-    TEST_ASSERT_TRUE(s.stopAllowed(2));   // 1 h: six checks.
-    TEST_ASSERT_TRUE(s.stopAllowed(6));   // 100 checks: always.
+    s.stopAfter = 4; s.saveGap = 3;       // 10 min
+    TEST_ASSERT_FALSE(s.stopAllowed(4));
+    TEST_ASSERT_TRUE(s.stopAllowed(6));   // 30 min: three checks (two intervals are 20 min).
+    TEST_ASSERT_TRUE(s.stopAllowed(7));   // 1 h: six checks.
+    TEST_ASSERT_TRUE(s.stopAllowed(13));  // 10 checks: always.
+    TEST_ASSERT_TRUE(s.stopAllowed(15));  // 100 checks: always.
     TEST_ASSERT_FALSE(s.gapAllowed(3));
     TEST_ASSERT_TRUE(s.gapAllowed(0));
     TEST_ASSERT_EQUAL_UINT32(0, s.stopSeconds());
     s.normalize();
     TEST_ASSERT_EQUAL_UINT8(0, s.stopAfter);
     TEST_ASSERT_EQUAL_UINT8(0, s.saveGap);
+    s.every = 8;                          // Every 60 s: 1 min is one check, 2 min the shortest offered.
+    TEST_ASSERT_FALSE(s.stopAllowed(1));
+    TEST_ASSERT_TRUE(s.stopAllowed(2));
     s.every = 0;
-    TEST_ASSERT_TRUE(s.stopAllowed(1));   // Each capture: every choice.
+    for (unsigned k = 0; k < ScopeQcSettings::StopCount; ++k) TEST_ASSERT_TRUE(s.stopAllowed(k)); // Each capture: every choice.
+    // Kept by value: each choice found again from its time or count; one not in the list is never.
+    for (unsigned k = 1; k < ScopeQcSettings::StopCount; ++k)
+        TEST_ASSERT_EQUAL_UINT8(k, ScopeQcSettings::stopIndex(ScopeQcSettings::StopSeconds[k], ScopeQcSettings::StopChecks[k]));
+    TEST_ASSERT_EQUAL_UINT8(0, ScopeQcSettings::stopIndex(0, 0));
+    TEST_ASSERT_EQUAL_UINT8(0, ScopeQcSettings::stopIndex(1234, 0));
+    TEST_ASSERT_EQUAL_UINT8(2, ScopeQcSettings::stopIndex(120, 0));
+    TEST_ASSERT_EQUAL_UINT8(16, ScopeQcSettings::stopIndex(0, 500));
     for (unsigned k = 0; k < ScopeQcSettings::StopCount; ++k) // One of time or checks, never both.
         TEST_ASSERT_FALSE(ScopeQcSettings::StopSeconds[k] && ScopeQcSettings::StopChecks[k]);
 }

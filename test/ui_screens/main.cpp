@@ -1456,14 +1456,14 @@ int main(int argc, char **argv) {
                 if (each.index(ui::ScopeQcProperties::Row::LogPasses) != each.count()) return 1;
                 periodic.every = 6;                // 20 s: End after 10 min (30 checks) stays, 5 min apart saves too.
                 periodic.noSignal = plot::ScopeQcSettings::NoSignal::Fail;
-                periodic.stopAfter = 2;
+                periodic.stopAfter = 7;            // 1 h
                 periodic.save = plot::ScopeQcSettings::Save::Screenshot;
                 { // 10 min: End after 10 min and every gap go back to Off, and Time between saves is not shown.
                     ui::ScopeQcProperties slow(periodic, true, "");
                     slow.choose(slow.index(ui::ScopeQcProperties::Row::Every), plot::ScopeQcSettings::EveryCount - 1);
-                    if (slow.settings().stopAfter != 2 || slow.index(ui::ScopeQcProperties::Row::SaveGap) != slow.count()) return 1;
+                    if (slow.settings().stopAfter != 7 || slow.index(ui::ScopeQcProperties::Row::SaveGap) != slow.count()) return 1;
                     auto shortEnd = periodic;
-                    shortEnd.stopAfter = 1;      // 10 min
+                    shortEnd.stopAfter = 4;      // 10 min
                     ui::ScopeQcProperties again(shortEnd, true, "");
                     again.choose(again.index(ui::ScopeQcProperties::Row::Every), plot::ScopeQcSettings::EveryCount - 1);
                     if (again.settings().stopAfter != 0) return 1;

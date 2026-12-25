@@ -135,7 +135,7 @@ unsigned ScopeQcProperties::options(unsigned index) const {
     case Row::Tolerance: return Settings::ToleranceCount;
     case Row::Save: return Settings::SaveCount;
     case Row::SaveMost: return Settings::SaveMostCount;
-    case Row::SaveGap: case Row::StopAfter: { uint8_t list[16]; return choices(settings_, row(index), list); }
+    case Row::SaveGap: case Row::StopAfter: { uint8_t list[Settings::StopCount + Settings::SaveGapCount]; return choices(settings_, row(index), list); }
     case Row::Every: return Settings::EveryCount;
     case Row::NoSignal: return Settings::NoSignalCount;
     case Row::Vertical: case Row::Horizontal: return values() ? 0 : Settings::Choices;
@@ -156,10 +156,10 @@ unsigned ScopeQcProperties::option(unsigned index) const {
     case Row::Save: return unsigned(s.save);
     case Row::SaveWorst: return s.saveWorst;
     case Row::SaveMost: return s.saveMost;
-    case Row::SaveGap: { uint8_t list[16]; return position(list, choices(s, Row::SaveGap, list), s.saveGap); }
+    case Row::SaveGap: { uint8_t list[Settings::StopCount + Settings::SaveGapCount]; return position(list, choices(s, Row::SaveGap, list), s.saveGap); }
     case Row::Every: return s.every;
     case Row::NoSignal: return unsigned(s.noSignal);
-    case Row::StopAfter: { uint8_t list[16]; return position(list, choices(s, Row::StopAfter, list), s.stopAfter); }
+    case Row::StopAfter: { uint8_t list[Settings::StopCount + Settings::SaveGapCount]; return position(list, choices(s, Row::StopAfter, list), s.stopAfter); }
     case Row::LogPasses: return s.logPasses;
     case Row::Log: return s.log;
     case Row::Highlight: return s.highlight;
@@ -194,7 +194,7 @@ void ScopeQcProperties::optionName(unsigned index, unsigned option, char *output
         return;
     }
     case Row::SaveGap: {
-        uint8_t list[16];
+        uint8_t list[Settings::StopCount + Settings::SaveGapCount];
         const unsigned n = choices(settings_, Row::SaveGap, list);
         const unsigned seconds = Settings::SaveGapSeconds[option < n ? list[option] : 0];
         if (!seconds) i18n::copy(output, capacity, TextId::Off);
@@ -217,7 +217,7 @@ void ScopeQcProperties::optionName(unsigned index, unsigned option, char *output
     case Row::StopAfter: {
         // With Check every N s, each choice also says what it means in the other unit: "100 (17 min)",
         // "8 h (960)": the checks come one an interval.
-        uint8_t list[16];
+        uint8_t list[Settings::StopCount + Settings::SaveGapCount];
         const unsigned n = choices(settings_, Row::StopAfter, list);
         const unsigned k = option < n ? list[option] : 0;
         const uint32_t seconds = Settings::StopSeconds[k], checks = Settings::StopChecks[k], every = settings_.everySeconds();
@@ -263,10 +263,10 @@ bool ScopeQcProperties::choose(unsigned index, unsigned option) {
     case Row::Save: s.save = Settings::Save(option); return true;
     case Row::SaveWorst: s.saveWorst = option; return true;
     case Row::SaveMost: s.saveMost = uint8_t(option); return true;
-    case Row::SaveGap: { uint8_t list[16]; const unsigned n = choices(s, Row::SaveGap, list); s.saveGap = option < n ? list[option] : 0; return true; }
+    case Row::SaveGap: { uint8_t list[Settings::StopCount + Settings::SaveGapCount]; const unsigned n = choices(s, Row::SaveGap, list); s.saveGap = option < n ? list[option] : 0; return true; }
     case Row::Every: s.every = uint8_t(option); s.normalize(); return true; // An End after or a gap it makes pointless: Off.
     case Row::NoSignal: s.noSignal = Settings::NoSignal(option); return true;
-    case Row::StopAfter: { uint8_t list[16]; const unsigned n = choices(s, Row::StopAfter, list); s.stopAfter = option < n ? list[option] : 0; return true; }
+    case Row::StopAfter: { uint8_t list[Settings::StopCount + Settings::SaveGapCount]; const unsigned n = choices(s, Row::StopAfter, list); s.stopAfter = option < n ? list[option] : 0; return true; }
     case Row::LogPasses: s.logPasses = option; return true;
     case Row::Log: s.log = option; return true;
     case Row::Highlight: s.highlight = option; return true;
