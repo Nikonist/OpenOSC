@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/data/units.hpp"
+#include "openosc/measurement/dmm/current_clamp.hpp"
 #include <cstddef>
 
 namespace openosc::dmm {
@@ -24,6 +25,9 @@ struct Result {
     bool vfc = false;
     uint8_t decimals = 255; // 255: no known decimal-point layout.
     char mainText[16]{}, rawUnit[12]{}, unit[12]{}, secondaryText[20]{};
+    // Active: this is the current of a clamp on the V jack (Session), in amperes. The function stays the
+    // voltage function that measured it (Functions::identify). A decoded packet never has it.
+    ClampReading clamp;
 };
 class Decoder {
 public:

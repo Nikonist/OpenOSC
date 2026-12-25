@@ -35,16 +35,11 @@ constexpr SettingsEntry statusBar[] = {
 };
 // The instruments' looks: a second way into each one's own editor, Back returns here.
 constexpr SettingsEntry appearance[] = {
-    {TextId::SettingsTheme, Action::None, Page::Theme},
+    {TextId::SettingsTheme, Action::Themes}, // The themes of /openosc/UI, shown live (ThemeList).
     {TextId::SettingsScopeLayout, Action::ScopeLayout},
     {TextId::SettingsScopeColors, Action::ScopeColors},
     {TextId::SettingsDmmAppearance, Action::MeterAppearance},
     {TextId::SettingsGeneratorLayout, Action::GeneratorLayout},
-    {TextId::Back, Action::Back},
-};
-constexpr SettingsEntry theme[] = {
-    {TextId::SettingsReloadThemeJson, Action::ReloadTheme},
-    {TextId::SettingsUseBuiltInTheme, Action::BuiltinTheme},
     {TextId::Back, Action::Back},
 };
 constexpr SettingsEntry keysAndTips[] = {
@@ -217,7 +212,6 @@ constexpr SettingsPageDefinition pages[] = {
     page(TextId::PageDisplay, Page::Root, display),
     page(TextId::PageStatusBar, Page::Display, statusBar),
     page(TextId::PageAppearance, Page::Display, appearance),
-    page(TextId::PageTheme, Page::Appearance, theme),
     page(TextId::PageKeysAndTips, Page::Root, keysAndTips),
     page(TextId::PageScopeShortcuts, Page::KeysAndTips, scopeKeys),
     page(TextId::PageTooltips, Page::KeysAndTips, tooltips),

@@ -12,7 +12,7 @@ void RecoveryScreens::fatReport(const fat::Report& r) {
     const char* labels[] = {"FILES / DIRECTORIES:", "ERASED DIRECTORY ENTRIES:", "UNLINKED CLUSTERS:",
                            "CHAIN / ENTRY ERRORS:", "FAT COPY MISMATCHES:", "METADATA FIXES:", "FREE CLUSTERS:"};
     const uint32_t values[] = {r.files, r.erasedEntries, r.lostClusters, r.chainErrors + r.invalidEntries,
-                              r.mirrorErrors, r.directorySizes + r.dirty + r.label + r.info, r.freeClusters};
+                              r.mirrorErrors, r.directorySizes + r.longChains + r.dirty + r.label + r.info, r.freeClusters};
     for (unsigned i = 0; i < sizeof values / sizeof *values; ++i) {
         screen_.text(8, 58 + i * 18, labels[i]); screen_.number(182, 58 + i * 18, values[i]);
     }
@@ -25,6 +25,7 @@ void RecoveryScreens::fatRepairConfirm(const fat::Report& r, bool yes) {
     screen_.text(8, 64, "UNLINKED CLUSTERS:"); screen_.number(122, 64, r.lostClusters);
     screen_.text(8, 84, "UNLINKED DATA WILL BE FREED.", Display::Red);
     screen_.text(8, 104, "KEEP POWER ON UNTIL COMPLETE.");
+    if (r.longChains) { screen_.text(8, 118, "FILES CUT TO RECORDED SIZE:"); screen_.number(182, 118, r.longChains); }
     screen_.present();
 }
 void RecoveryScreens::fatMirrorConfirm(const fat::Report& r, bool yes) {

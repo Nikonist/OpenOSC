@@ -8,13 +8,13 @@
 namespace openosc::ui {
 using Row = MeterQcProperties::Row;
 // The shown order: the method's own rows after the method, the same place in both. Results (the PASS and FAIL
-// counts) only while the check is on: with it off the row said nothing ("QC check: Off").
-unsigned MeterQcProperties::count() const { return settings_.enabled ? 8 : 7; }
+// counts) and Statistics only while the check is on: with it off they said nothing ("QC check: Off").
+unsigned MeterQcProperties::count() const { return settings_.enabled ? 10 : 8; }
 Row MeterQcProperties::row(unsigned index) const {
-    static constexpr Row tolerance[] = {Row::Method, Row::Nominal, Row::Tolerance, Row::Beep, Row::Display, Row::Results, Row::Reset, Row::Files};
-    static constexpr Row limits[] = {Row::Method, Row::Low, Row::High, Row::Beep, Row::Display, Row::Results, Row::Reset, Row::Files};
+    static constexpr Row tolerance[] = {Row::Method, Row::Nominal, Row::Tolerance, Row::Beep, Row::Display, Row::CpkOnScreen, Row::Results, Row::Statistics, Row::Reset, Row::Files};
+    static constexpr Row limits[] = {Row::Method, Row::Low, Row::High, Row::Beep, Row::Display, Row::CpkOnScreen, Row::Results, Row::Statistics, Row::Reset, Row::Files};
     if (index >= count()) return Row::Count;
-    if (!settings_.enabled && index >= 5) ++index; // Past Results.
+    if (!settings_.enabled && index >= 6) index += 2; // Past Results and Statistics.
     return settings_.mode == dmm::QcMode::Limits ? limits[index] : tolerance[index];
 }
 unsigned MeterQcProperties::index(Row wanted) const {
@@ -35,7 +35,7 @@ const char *MeterQcProperties::notice() const {
 }
 PropertyKind MeterQcProperties::kind(unsigned index) const {
     switch (row(index)) {
-    case Row::Beep: return PropertyKind::Toggle;
+    case Row::Beep: case Row::CpkOnScreen: return PropertyKind::Toggle;
     case Row::Display: case Row::Method: case Row::Tolerance: return PropertyKind::Choice;
     case Row::Results: return PropertyKind::Info;
     default: return PropertyKind::Action;
@@ -50,7 +50,9 @@ TextId MeterQcProperties::nameId(unsigned index) const {
     case Row::High: return TextId::QcHigh;
     case Row::Beep: return TextId::QcBeep;
     case Row::Display: return TextId::AnalyzeDisplay;
+    case Row::CpkOnScreen: return TextId::QcCpkOnScreen;
     case Row::Results: return TextId::QcResults;
+    case Row::Statistics: return TextId::QcStatistics;
     case Row::Reset: return TextId::QcReset;
     default: return TextId::QcFiles;
     }
@@ -73,13 +75,13 @@ void MeterQcProperties::value(unsigned index, char *output, size_t capacity) con
     case Row::Results:
         std::snprintf(output, capacity, "%s %lu  %s %lu", tr(TextId::QcPass), (unsigned long)passes_, tr(TextId::QcFail), (unsigned long)fails_);
         break;
-    case Row::Beep: case Row::Display: case Row::Method: case Row::Tolerance: PropertyList::value(index, output, capacity); break;
+    case Row::Beep: case Row::CpkOnScreen: case Row::Display: case Row::Method: case Row::Tolerance: PropertyList::value(index, output, capacity); break;
     default: output[0] = 0; break;
     }
 }
 unsigned MeterQcProperties::options(unsigned index) const {
     switch (row(index)) {
-    case Row::Beep: case Row::Display: return 2;
+    case Row::Beep: case Row::CpkOnScreen: case Row::Display: return 2;
     case Row::Method: return unsigned(dmm::QcMode::Count);
     case Row::Tolerance: return dmm::QcSettings::ToleranceCount;
     default: return 0;
@@ -88,6 +90,7 @@ unsigned MeterQcProperties::options(unsigned index) const {
 unsigned MeterQcProperties::option(unsigned index) const {
     switch (row(index)) {
     case Row::Beep: return settings_.beep;
+    case Row::CpkOnScreen: return settings_.cpkOnScreen;
     case Row::Display: return settings_.directional;
     case Row::Method: return unsigned(settings_.mode);
     case Row::Tolerance:
@@ -116,6 +119,7 @@ bool MeterQcProperties::choose(unsigned index, unsigned choice) {
     switch (row(index)) {
     case Row::Display: settings_.directional = choice != 0; return true;
     case Row::Beep: settings_.beep = choice != 0; return true;
+    case Row::CpkOnScreen: settings_.cpkOnScreen = choice != 0; return true;
     case Row::Method:
         if (choice >= unsigned(dmm::QcMode::Count)) return false;
         settings_.mode = dmm::QcMode(choice);

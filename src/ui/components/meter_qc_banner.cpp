@@ -1,5 +1,7 @@
 #include "openosc/ui/components/meter_qc_banner.hpp"
 #include "openosc/i18n/text.hpp"
+#include "openosc/ui/components/text_fit.hpp"
+#include <algorithm>
 #include <cstring>
 
 namespace openosc::ui {
@@ -43,8 +45,20 @@ void MeterQcBanner::show(const View &view) {
         lv_label_set_text(verdict_, word);
     }
     Elements::textColor(verdict_, color(verdict));
+    // The limits and counts take the band's width past the verdict word (Cpk may follow the counts).
+    const unsigned size = lv_obj_get_style_text_font(verdict_, LV_PART_MAIN) == Elements::font(24) ? 24 : 14;
+    const int x = std::min(160, 8 + int(Elements::textWidth(word, size)) + 12);
+    lv_obj_set_width(verdict_, x - 12); // Its own part of the band: a right-to-left word is drawn at its right end.
+    for (auto *label : {limits_, counts_}) {
+        if (lv_obj_get_x(label) == x) continue;
+        lv_obj_set_x(label, x);
+        lv_obj_set_width(label, Width - 8 - x);
+    }
     if (std::strcmp(lv_label_get_text(limits_), view.limits)) lv_label_set_text(limits_, view.limits);
     if (std::strcmp(lv_label_get_text(counts_), view.counts)) lv_label_set_text(counts_, view.counts);
+    // Long verdict words and four-digit counts with Cpk: the 11 px face when the 12 px one is too wide.
+    const lv_font_t *face = TextFit::width(view.counts, Elements::font(12)) > Width - 8 - x ? Elements::font(11) : Elements::font(12);
+    if (lv_obj_get_style_text_font(counts_, LV_PART_MAIN) != face) lv_obj_set_style_text_font(counts_, face, 0);
     Elements::textColor(limits_, Muted);
     Elements::textColor(counts_, Muted);
 }

@@ -28,6 +28,26 @@ def served(data):
     return mock.patch.object(build_fonts.urllib.request, "urlopen", return_value=response)
 
 
+class Compression(unittest.TestCase):
+    def test_checked_in_faces_follow_the_manifest(self):
+        for source in build_fonts.manifest()["fonts"]:
+            for instance in source["instances"]:
+                text = (build_fonts.OUTPUT / f"{instance['name']}.c").read_text(encoding="utf-8")
+                self.assertEqual(".bitmap_format = 1," in text, instance.get("compress", False), instance["name"])
+                self.assertEqual("--no-compress" not in text.split("*/", 1)[0], instance.get("compress", False), instance["name"])
+
+    def test_look_ahead_follows_the_last_glyph(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "face.c"
+            path.write_text("glyph_bitmap[] = {\n    0x4, 0x80\n};\nother[] = {\n    0x1\n};\n", encoding="utf-8")
+            build_fonts.look_ahead(path)
+            text = path.read_text(encoding="utf-8")
+            self.assertRegex(text, r"0x4, 0x80,\n\n    /\*.*\*/\n    0x0\n\};\nother\[\] = \{\n    0x1\n\};")
+            path.write_text("other[] = {\n    0x1\n};\n", encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                build_fonts.look_ahead(path)
+
+
 class Cache(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

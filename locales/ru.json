@@ -63,6 +63,8 @@
         "face_ibm": "IBM",
         "face_mono": "Mono",
         "face_segment": "Сегментный",
+        "face_panaplex": "Panaplex",
+        "face_nixie": "Nixie",
         "palette_dark": "Тёмная",
         "palette_amber": "Янтарная",
         "palette_paper": "Бумага",
@@ -185,7 +187,6 @@
             "short": "Критические"
         },
         "settings_reload_theme_json": "Перечитать JSON темы",
-        "settings_use_built_in_theme": "Встроенная тема",
         "settings_reload_settings_json": {
             "full": "Перечитать JSON настроек",
             "short": "Перечитать настройки"
@@ -370,8 +371,6 @@
         "adc_codes": "{value} ед. АЦП",
         "usb_off_at": "{mode}, выкл. при {mhz}",
         "usb_off_on_hsi": "{mode}, выкл. на HSI",
-        "theme_built_in": "Тема: встроенная",
-        "theme_custom": "Тема: свой JSON",
         "header_performance": {
             "full": "Данные USB только при 200 MHz, без перезапуска",
             "short": "USB только при 200 MHz"
@@ -1206,6 +1205,7 @@
         "voltage_warning_ac": "Порог AC",
         "voltage_warning_color": "Цвет показаний",
         "voltage_warning_notice": "Знак опасности от порога и выше",
+        "meter_current_clamp": "Токовые клещи",
         "current_loop_row": "Петля 4-20 мА",
         "current_loop_zero_row": "Петля 0-20 мА",
         "current_loop_title": "ПЕТЛЯ 4-20 мА",
@@ -2083,6 +2083,52 @@
             "full": "MATH: нужен период сети на экране",
             "short": "MATH: увеличьте время/дел"
         },
+        "qc_statistics": "Статистика",
+        "qc_parts": "Детали",
+        "qc_mean": "Среднее",
+        "qc_no_parts": "Деталей ещё нет",
+        "qc_all_parts": "Все детали",
+        "qc_last_parts": "Последние {count} деталей",
+        "qc_few_parts": {
+            "full": "Меньше 30 деталей: Cp/Cpk приблизительно",
+            "short": "< 30 деталей: приблизительно"
+        },
+        "qc_cpk_on_screen": "Cpk на DMM",
+        "qc_sigma": "σ",
+        "qc_verdict_good": "Узко и по центру: отлично",
+        "qc_verdict_near_upper": "Разброс в норме, но близко к верхней границе",
+        "qc_verdict_near_lower": "Разброс в норме, но близко к нижней границе",
+        "qc_verdict_fail_upper": "Разброс в норме, слишком близко к верхней границе: будет брак",
+        "qc_verdict_fail_lower": "Разброс в норме, слишком близко к нижней границе: будет брак",
+        "qc_verdict_tight": "Разброс едва укладывается: мало запаса",
+        "qc_verdict_tight_off": "Разброс едва укладывается и смещён: будет брак",
+        "qc_verdict_wide": "Разброс слишком велик: будет брак",
+        "qc_verdict_none": "Пока мало разброса для Cp/Cpk",
+        "qc_readings": "Показания",
+        "qc_no_readings": "Показаний ещё нет",
+        "qc_all_readings": "Все показания",
+        "qc_last_readings": "Последние {count} показаний",
+        "qc_few_readings": {
+            "full": "Меньше 30 показаний: Cp/Cpk приблизительно",
+            "short": "< 30 показаний: приблизительно"
+        },
+        "qc_verdict_fail_upper_readings": "Разброс в норме, слишком близко к верхней границе: показания вне пределов",
+        "qc_verdict_fail_lower_readings": "Разброс в норме, слишком близко к нижней границе: показания вне пределов",
+        "qc_verdict_tight_off_readings": "Разброс едва укладывается и смещён: показания вне пределов",
+        "qc_verdict_wide_readings": "Разброс слишком велик: показания вне пределов",
+        "theme_built_in_row": "Встроенная",
+        "theme_active": "Активна",
+        "msg_not_a_theme": "Не тема",
+        "theme_save_colors": "Сохранить цвета как тему",
+        "msg_theme_saved_as": "Сохранено: {name}",
+        "msg_cannot_save_theme": "Тема не сохранена",
+        "theme_keep": "Оставить",
+        "msg_theme_applied": "Тема применена",
+        "themes_loading": "Загрузка тем",
+        "theme_delete_title": "Удалить тему",
+        "msg_theme_deleted": "Тема удалена",
+        "msg_cannot_delete_theme": "Тема не удалена",
+        "msg_themes_truncated": "Показано тем: {shown} из {total}",
         "settings_clear_qc_logs": "Журналы QC",
         "msg_no_qc_logs": "Нет журналов QC"
     }

@@ -187,11 +187,14 @@ bool Engine::meterSystemCommand(const Command &c) {
     } else if (match("SYSTem:DMM:RANGe:LIST")) {
         // The full scales (SI) of the current function, in RANGE index order: count,max1,max2...
         if (!c.query) { error(-109); return true; }
-        unsigned count = 0; const auto *ranges = dmm::Ranges::list(backend_.meterFunction(), count);
+        // A current clamp: the ranges of the voltage function it is measured in, in the readings' amperes.
+        const auto &result = backend_.meter();
+        const auto function = result.clamp.active() ? dmm::Functions::identify(result) : backend_.meterFunction();
+        unsigned count = 0; const auto *ranges = dmm::Ranges::list(function, count);
         if (!ranges) { reply("0"); return true; }
         char text[ReplyBytes]; size_t used = size_t(std::snprintf(text,sizeof text,"%u",count));
         for (unsigned i = 0; i < count && used < sizeof text; ++i) {
-            char value[56]; Decimal::number(ranges[i].maximumSi,value,sizeof value);
+            char value[56]; Decimal::number(ranges[i].maximumSi * dmm::CurrentClamp::amperesPerVolt(result.clamp.scale),value,sizeof value);
             used += size_t(std::snprintf(text+used,sizeof text-used,",%s",value));
         }
         reply("%s", text);

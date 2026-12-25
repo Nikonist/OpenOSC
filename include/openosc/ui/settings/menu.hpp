@@ -8,11 +8,11 @@ namespace openosc::ui {
 // the path actually taken, so a row that leads to another branch's page (Files & USB > Storage) returns
 // where it was chosen.
 enum class SettingsPage : uint8_t {
-    Root, Display, StatusBar, Appearance, Theme, KeysAndTips, ScopeKeys, Tooltips, KeyGuide, Files, Usb, ClearFiles,
+    Root, Display, StatusBar, Appearance, KeysAndTips, ScopeKeys, Tooltips, KeyGuide, Files, Usb, ClearFiles,
     Device, About, Storage, Memory, Performance, Power, PowerGenerator, BatteryCorrection, Calibration, Gain, Interleave, Count
 };
 enum class SettingsAction : uint8_t {
-    None, Close, Back, Brightness, ReloadPreferences, ReloadTheme, BuiltinTheme, About, Storage, Recovery, UsbRemote,
+    None, Close, Back, Brightness, ReloadPreferences, Themes, About, Storage, Recovery, UsbRemote,
     RunProfile, Restart, BacklightTimeout, BacklightIdleLevel, PowerOffTimeout, RestoreSettings, Images, ClearImages,
     CalibrateZero,ReloadZero,FactoryZero,ShowFps,BatteryDisplay,BufferSize,CalibrateHardwareZero,
     GainChannel,GainRange,GainReference,GainReferenceStep,GainProbe,GainSpan,GainInForce,CalibrateGain,FactoryGain,

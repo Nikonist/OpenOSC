@@ -70,9 +70,11 @@ private:
     void markers();
     void cursors();
     void scales();
+    // `at`: the columns' places in the window on show; the FFT's trace has an axis of its own.
     void trace(const Trace &trace, uint32_t color, uint8_t opacity, unsigned width, Style style,
-               int offset = 0, bool center = false);
-    void queueTrace(const Trace &trace, uint32_t color, uint8_t opacity, unsigned width, Style style, int offset, bool center);
+               int offset = 0, bool center = false, const ColumnMap &at = {});
+    void queueTrace(const Trace &trace, uint32_t color, uint8_t opacity, unsigned width, Style style, int offset, bool center,
+                    const ColumnMap &at);
     void xy(const Point *points, unsigned count, uint32_t color, uint8_t opacity, unsigned width,
             Style style);
     void text(const char *text, int x, int y, uint32_t color, int width = 90, bool solid = false, unsigned size = 12);

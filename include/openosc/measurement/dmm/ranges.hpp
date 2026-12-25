@@ -13,7 +13,10 @@ public:
     // The board's ranges of a function (board::Current), in RANGE order; the other model's for tests.
     static const RangeInfo *list(Function function, unsigned &count);
     static const RangeInfo *list(Function function, board::DmmCounts counts, unsigned &count);
+    // The range the reading was made in. A current clamp's reading: its voltage range.
     static const RangeInfo *current(const Result &result, unsigned *index = nullptr);
+    // That range's full scale in the reading's own quantity (SI); 0 when the range is not known.
+    static double fullScale(const Result &result, unsigned *index = nullptr);
     static bool choose(Function function, double maximumSi, unsigned &index);
     // The AUTO/RANGE keys apply: the function has a range table (Functions::ranged). Diode, continuity
     // and an unknown function (no reading yet) have none: every range command is refused there.

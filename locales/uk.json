@@ -63,6 +63,8 @@
         "face_ibm": "IBM",
         "face_mono": "Mono",
         "face_segment": "Сегментний",
+        "face_panaplex": "Panaplex",
+        "face_nixie": "Nixie",
         "palette_dark": "Темна",
         "palette_amber": "Бурштинова",
         "palette_paper": "Паперова",
@@ -194,7 +196,6 @@
             "short": "Критичні"
         },
         "settings_reload_theme_json": "Перечитати JSON теми",
-        "settings_use_built_in_theme": "Вбудована тема",
         "settings_reload_settings_json": {
             "full": "Перечитати JSON налаштувань",
             "short": "Перечитати налашт."
@@ -400,8 +401,6 @@
         "adc_codes": "{value} од.",
         "usb_off_at": "{mode}, вимк. при {mhz}",
         "usb_off_on_hsi": "{mode}, вимк. на HSI",
-        "theme_built_in": "Тема: вбудована",
-        "theme_custom": "Тема: свій JSON",
         "header_performance": {
             "full": "Дані USB лише при 200 MHz, без перезапуску",
             "short": "USB лише при 200 MHz"
@@ -1248,6 +1247,7 @@
         "voltage_warning_ac": "Поріг AC",
         "voltage_warning_color": "Колір показання",
         "voltage_warning_notice": "Знак небезпеки від порогу і вище",
+        "meter_current_clamp": "Струмові кліщі",
         "current_loop_row": "Петля 4-20 мА",
         "current_loop_zero_row": "Петля 0-20 мА",
         "current_loop_title": "ПЕТЛЯ 4-20 мА",
@@ -2132,6 +2132,52 @@
             "full": "MATH: потрібен період мережі на екрані",
             "short": "MATH: збільште час/под"
         },
+        "qc_statistics": "Статистика",
+        "qc_parts": "Деталі",
+        "qc_mean": "Середнє",
+        "qc_no_parts": "Деталей ще немає",
+        "qc_all_parts": "Усі деталі",
+        "qc_last_parts": "Останні {count} деталей",
+        "qc_few_parts": {
+            "full": "Менше 30 деталей: Cp/Cpk приблизно",
+            "short": "< 30 деталей: приблизно"
+        },
+        "qc_cpk_on_screen": "Cpk на DMM",
+        "qc_sigma": "σ",
+        "qc_verdict_good": "Вузько й по центру: відмінно",
+        "qc_verdict_near_upper": "Розкид у нормі, але близько до верхньої межі",
+        "qc_verdict_near_lower": "Розкид у нормі, але близько до нижньої межі",
+        "qc_verdict_fail_upper": "Розкид у нормі, надто близько до верхньої межі: буде брак",
+        "qc_verdict_fail_lower": "Розкид у нормі, надто близько до нижньої межі: буде брак",
+        "qc_verdict_tight": "Розкид ледве вміщується: мало запасу",
+        "qc_verdict_tight_off": "Розкид ледве вміщується і зміщений: буде брак",
+        "qc_verdict_wide": "Розкид завеликий: буде брак",
+        "qc_verdict_none": "Поки замало розкиду для Cp/Cpk",
+        "qc_readings": "Показання",
+        "qc_no_readings": "Показань ще немає",
+        "qc_all_readings": "Усі показання",
+        "qc_last_readings": "Останні {count} показань",
+        "qc_few_readings": {
+            "full": "Менше 30 показань: Cp/Cpk приблизно",
+            "short": "< 30 показань: приблизно"
+        },
+        "qc_verdict_fail_upper_readings": "Розкид у нормі, надто близько до верхньої межі: показання поза межами",
+        "qc_verdict_fail_lower_readings": "Розкид у нормі, надто близько до нижньої межі: показання поза межами",
+        "qc_verdict_tight_off_readings": "Розкид ледве вміщується і зміщений: показання поза межами",
+        "qc_verdict_wide_readings": "Розкид завеликий: показання поза межами",
+        "theme_built_in_row": "Вбудована",
+        "theme_active": "Активна",
+        "msg_not_a_theme": "Не тема",
+        "theme_save_colors": "Зберегти кольори як тему",
+        "msg_theme_saved_as": "Збережено: {name}",
+        "msg_cannot_save_theme": "Тему не збережено",
+        "theme_keep": "Лишити",
+        "msg_theme_applied": "Тему застосовано",
+        "themes_loading": "Завантаження тем",
+        "theme_delete_title": "Видалити тему",
+        "msg_theme_deleted": "Тему видалено",
+        "msg_cannot_delete_theme": "Тему не видалено",
+        "msg_themes_truncated": "Показано тем: {shown} з {total}",
         "settings_clear_qc_logs": "Журнали QC",
         "msg_no_qc_logs": "Немає журналів QC"
     }
