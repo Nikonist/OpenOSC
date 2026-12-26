@@ -818,11 +818,54 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
     options.mapAlign(false);
     widget.configure(options);
     if (record(11, false) < 4) fail("unaligned slices made no picture");
+    // PAL lines over the tone: its low parts pass for syncs, a line each period (62.5 us measured, not
+    // 64), and the rows fill the plot.
     options.mapRows(plot::MapRows::Pal);
     options.mapAlign(true);
     widget.configure(options);
     const unsigned lines = record(12, false);
-    if (lines < 4 || !similar(0, lines - 1) || std::abs(model.mapRowSeconds() - 64e-6) > 1e-9) fail("PAL lines are not aligned 64 us rows");
+    if (lines != model.waterfall().height() || !similar(0, lines - 1) ||
+        std::abs(model.mapRowSeconds() - 256 / double(m.samplesPerSecond.value()) ) > 1e-7)
+        fail("PAL lines do not fill the plot at the measured period");
+    // A video field off the standard (63.8 us lines at 10 MS/s), with a vertical sync, a vertical white
+    // bar and a black background: the picture fills the rows, the bar stands straight in grey levels.
+    {
+        constexpr unsigned Line = 638, Lines = 340, Points = Line * Lines, VsyncAt = 20;
+        static uint16_t video[Points];
+        for (unsigned y = 0; y < Lines; ++y)
+            for (unsigned x = 0; x < Line; ++x) {
+                int code = -30;
+                const bool vsync = y >= VsyncAt && y < VsyncAt + 3;
+                if (vsync ? (x % (Line / 2)) < Line / 2 - 47 : x < 47) code = -60; // Broad pulses, or the line sync.
+                else if (!vsync && x >= 300 && x < 330) code = 65; // The bar.
+                video[y * Line + x] = uint16_t(uint8_t(int8_t(code))) | uint16_t(uint8_t(int8_t(-30))) << 8;
+            }
+        auto v = m;
+        v.samples = v.ring = Points;
+        v.samplesPerSecond = {10000000, 1};
+        v.sequence = 20;
+        const uint16_t *videoBanks[] = {video, nullptr, nullptr, nullptr};
+        widget.trigger(scope::Channel::Ch1, 12);
+        view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
+        const auto &rows = model.waterfall();
+        bool straight = rows.count() == rows.height(), grey = true;
+        int barAt = -1;
+        for (unsigned y = 0; straight && y < rows.count(); ++y) {
+            const uint8_t *r = rows.row(y);
+            int left = -1;
+            for (unsigned x = 0; x < width; ++x) {
+                if (r[x] >= 60 && left < 0) left = int(x);
+                grey &= r[x] <= 2 || r[x] >= 60 || (left >= 0 && int(x) <= left + 1) || (x && r[x - 1] >= 60);
+            }
+            if (left < 0) continue; // A blank line.
+            if (barAt < 0) barAt = left;
+            straight &= std::abs(left - barAt) <= 1;
+        }
+        if (!straight || barAt < 0) fail("the video bar does not stand straight over the whole plot");
+        if (!grey) fail("video black is not black or the bar not white");
+        if (std::abs(model.mapRowSeconds() - 63.8e-6) > .05e-6 || model.mapVideoLines() < 300)
+            fail("the line period or the field's lines are wrong");
+    }
     options.mapRows(plot::MapRows::Records);
     widget.configure(options);
     if (record(13, false) != 1) fail("records after slices kept the picture");
@@ -1560,6 +1603,44 @@ int main(int argc, char **argv) {
             view.waveform().configure(map);
             view.waveform().trigger(scope::Channel::Ch1, -45);
             view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
+            shot(display);
+        }
+        // A ball-and-paddle game's PAL video off the standard (63.7 us lines), at 12.5 MS/s over 256K points
+        // (a whole field and its vertical sync): the court, the net, two paddles, the ball and the scores.
+        begin("scope-map-pong");
+        {
+            constexpr unsigned Line = 796, Points = 262144;
+            static uint16_t game[Points];
+            for (unsigned i = 0; i < Points; ++i) {
+                const unsigned y = (i / Line + 200) % 312, x = i % Line; // The record starts mid-field.
+                int code = -40;
+                const bool vsync = y < 3;
+                if (vsync ? (x % (Line / 2)) < Line / 2 - 59 : x < 59) code = -100;
+                else if (!vsync && y > 22 && x > 135 && x < 780) {
+                    const int u = int(x) - 135, v = int(y) - 22; // 645 x 290 active.
+                    bool white = v < 6 || v > 284;                                   // The court's top and bottom.
+                    white |= std::abs(u - 322) < 4 && (v / 10) % 2 == 0;                 // The net.
+                    white |= u > 40 && u < 50 && v > 100 && v < 140;                      // The left paddle.
+                    white |= u > 595 && u < 605 && v > 170 && v < 210;                   // The right paddle.
+                    white |= u > 400 && u < 412 && v > 120 && v < 128;                   // The ball.
+                    white |= (u > 230 && u < 260 && v > 20 && v < 60 && (u < 236 || u > 254 || v < 26 || v > 54)); // 0
+                    white |= (u > 400 && u < 406 && v > 20 && v < 60);                   // 1
+                    if (white) code = 90;
+                }
+                game[i] = uint16_t(uint8_t(int8_t(code))) | uint16_t(uint8_t(int8_t(-40))) << 8;
+            }
+            auto g = metadata;
+            g.samples = g.ring = Points;
+            g.samplesPerSecond = {12500000, 1};
+            g.timebaseNs = 0;
+            g.triggerIndex = 0;
+            g.sequence = 7100;
+            for (auto &channel : g.channels) channel.millivoltsPerDivision = 400;
+            const uint16_t *gameBanks[] = {game, nullptr, nullptr, nullptr};
+            auto map = waterfall;
+            map.mapRows(plot::MapRows::Pal);
+            view.waveform().configure(map);
+            view.capture(scope::FrameView(g, gameBanks, Points), false, 0, DataStatus::Ok);
             shot(display);
         }
         waterfall.mapRows(plot::MapRows::Records);

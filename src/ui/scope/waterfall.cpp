@@ -15,6 +15,10 @@ unsigned WaterfallHistory::width() const { return read<uint16_t>(offsetof(Header
 unsigned WaterfallHistory::height() const { return read<uint16_t>(offsetof(Header, height)); }
 unsigned WaterfallHistory::count() const { return read<uint16_t>(offsetof(Header, count)); }
 unsigned WaterfallHistory::head() const { return read<uint16_t>(offsetof(Header, head)); }
+WaterfallHistory::Key WaterfallHistory::key() const {
+    const auto h = read<Header>(0);
+    return {h.timestampUs, h.sequence, h.bins, h.binHz};
+}
 unsigned WaterfallHistory::fit(unsigned width, unsigned height) const {
     if (!header_ || !width || width > UINT16_MAX) return 0;
     return unsigned(std::min<size_t>({height, size_t(header_ - bytes_) / width, UINT16_MAX}));

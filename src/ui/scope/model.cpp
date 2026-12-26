@@ -260,15 +260,202 @@ double Model::mapRowSeconds() const {
     switch (options_.mapRows()) {
     case MapRows::Slices: // One division of the window: the time/div (and the zoom) set a row's length.
         return valid_ && rate > 0 ? double(viewport_.spanQ16) / 65536.0 / rate / PlotFrame::HorizontalDivisions : 0;
-    case MapRows::Pal: return 64e-6;
-    case MapRows::Ntsc: return 1.0 / 15734.264;
+    case MapRows::Pal: case MapRows::Ntsc: {
+        const auto key = waterfall().key();
+        if (mapVideoLines() && rate > 0 && key.binHz > 0) return key.binHz / rate;
+        return options_.mapRows() == MapRows::Pal ? 64e-6 : 1.0 / 15734.264;
+    }
     default: return 0;
+    }
+}
+unsigned Model::mapVideoLines() const {
+    const auto rows = options_.mapRows();
+    if (options_.mode != Mode::Map || (rows != MapRows::Pal && rows != MapRows::Ntsc)) return 0;
+    const auto history = waterfall();
+    const auto key = history.key();
+    return history.count() && (key.bins >> 4 & 3U) == unsigned(rows) ? key.bins >> 8 : 0;
+}
+namespace {
+// Falling crossings of a sync threshold, armed above a higher one (hysteresis), with each pulse's width.
+struct SyncScanner {
+    int32_t fall = 0, rise = 0;
+    bool low = true; // Until the signal rises above `rise` once: a record starting inside a sync gives no edge.
+    uint32_t edge = UINT32_MAX; // None yet: a pulse the record starts inside has no width.
+    enum Event { None, Edge, End };
+    Event feed(uint32_t i, int32_t v) {
+        if (!low && v < fall) { low = true; edge = i; return Edge; }
+        if (low && v > rise) { low = false; return edge == UINT32_MAX ? None : End; }
+        return None;
+    }
+};
+} // namespace
+// A composite video signal's field, as a monochrome television draws it (docs/SCOPE_MAP.md). Pass 1
+// finds the sync tip and the peak; pass 2 the syncs: the line period (the mean of the intervals near the
+// standard's), the black level (the back porch) and the first line after a vertical sync; pass 3 draws
+// each line's active part from its own sync edge, black level black and the peak white, so the picture
+// stands straight whatever the source's line period. The field fills the rows: lines are skipped or
+// repeated to fit.
+void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
+    const auto mode = options_.mapRows();
+    const bool pal = mode == MapRows::Pal;
+    const double rate = metadata_.samplesPerSecond.value(), nominal = rate * (pal ? 64e-6 : 1.0 / 15734.264);
+    const uint32_t samples = metadata_.samples;
+    if (!(rate > 0) || !(nominal >= 16) || double(samples) < 3 * nominal) return;
+    auto history = waterfall();
+    const unsigned width = viewport_.width, capacity = WaterfallHistory::rows(viewport_.height);
+    const auto last = history.key();
+    const unsigned tag = (c + 1) | unsigned(mode) << 4;
+    if (!width || (history.count() && last.timestampUs == metadata_.timestampUs && last.sequence == metadata_.sequence &&
+                   (last.bins & 0xffU) == tag && history.width() == width))
+        return; // This record's picture is drawn.
+    const int32_t zeroQ8 = int32_t(std::lround(metadata_.channels[c].zeroCode * 256));
+    int16_t code;
+    // Pass 1: the sync tip and the peak.
+    int32_t low = INT32_MAX, high = INT32_MIN;
+    {
+        auto cursor = frame.cursor(scope::Channel(c), 0);
+        for (uint32_t i = 0; i < samples && cursor.next(code); ++i) {
+            const int32_t v = int32_t(code) * 256 - zeroQ8;
+            low = std::min(low, v);
+            high = std::max(high, v);
+        }
+    }
+    history.clear();
+    if (high - low < 4 * 256) return; // No signal: an empty Map.
+    SyncScanner scan;
+    scan.fall = low + (high - low) * 15 / 100;
+    scan.rise = low + (high - low) * 25 / 100;
+    // Pass 2: the syncs.
+    const uint32_t narrow = uint32_t(nominal * .15), broad = uint32_t(nominal * .25);
+    const uint32_t porchFrom = uint32_t(nominal * .095), porchTo = uint32_t(nominal * .14);
+    double intervals = 0;
+    uint32_t intervalCount = 0, previous = UINT32_MAX, first = UINT32_MAX, blackCount = 0;
+    int64_t blackSum = 0;
+    uint32_t porchStart = UINT32_MAX, porchEnd = 0;
+    {
+        SyncScanner s = scan;
+        auto cursor = frame.cursor(scope::Channel(c), 0);
+        for (uint32_t i = 0; i < samples && cursor.next(code); ++i) {
+            const int32_t v = int32_t(code) * 256 - zeroQ8;
+            if (i >= porchStart && i < porchEnd) { blackSum += v; ++blackCount; }
+            switch (s.feed(i, v)) {
+            case SyncScanner::Edge:
+                if (previous != UINT32_MAX) {
+                    const double gap = double(i - previous);
+                    if (gap > nominal * .85 && gap < nominal * 1.15) { intervals += gap; ++intervalCount; }
+                }
+                previous = i;
+                break;
+            case SyncScanner::End: // A line sync: its back porch gives the black level.
+                if (i - s.edge <= narrow) {
+                    if (first == UINT32_MAX) first = s.edge;
+                    porchStart = s.edge + porchFrom;
+                    porchEnd = s.edge + porchTo;
+                }
+                break;
+            default: break;
+            }
+        }
+    }
+    const double period = intervalCount >= 8 ? intervals / intervalCount : nominal;
+    const bool locked = intervalCount >= 8;
+    const int32_t black = blackCount ? int32_t(blackSum / int64_t(blackCount)) : scan.rise;
+    const float span = float(std::max<int32_t>(high - black, 256));
+    // Pass 2b: where the field starts: the first line edge, a whole period after the previous edge, that
+    // follows a vertical sync's broad pulses; else the first line edge (or the record's start).
+    uint32_t start = first == UINT32_MAX ? 0 : first;
+    const unsigned field = pal ? 312 : 262;
+    bool vsync = false;
+    if (locked) {
+        SyncScanner s = scan;
+        auto cursor = frame.cursor(scope::Channel(c), 0);
+        bool vertical = false;
+        uint32_t prev = UINT32_MAX;
+        for (uint32_t i = 0; i < samples && cursor.next(code); ++i) {
+            const auto event = s.feed(i, int32_t(code) * 256 - zeroQ8);
+            if (event == SyncScanner::End && i - s.edge >= broad) vertical = true;
+            if (event != SyncScanner::Edge) continue;
+            const double gap = prev == UINT32_MAX ? 0 : double(i - prev);
+            prev = i;
+            if (vertical && gap > period * .85) { start = i; vsync = true; break; }
+        }
+    }
+    // The field's lines: those after its start, then, when the record ends before the field does, its
+    // last lines from before the vertical sync (the previous field's, the same picture for a still
+    // image), from the sync edge nearest where they begin.
+    const double lines = std::floor((double(samples) - start) / period) - 1;
+    if (lines < 1) return;
+    const unsigned after = unsigned(std::min<double>(lines, field));
+    unsigned before = 0;
+    uint32_t second = 0;
+    if (vsync && after < field && first != UINT32_MAX && start > first) {
+        before = unsigned(std::min<double>(field - after, std::floor((double(start) - first) / period)));
+        const double estimate = double(start) - double(before) * period;
+        second = uint32_t(std::max(0.0, estimate));
+        SyncScanner s = scan;
+        const uint32_t from = uint32_t(std::max(0.0, estimate - period / 4)), to = uint32_t(estimate + period / 4);
+        auto cursor = frame.cursor(scope::Channel(c), from);
+        for (uint32_t i = from; i < to && cursor.next(code); ++i)
+            if (s.feed(i, int32_t(code) * 256 - zeroQ8) == SyncScanner::Edge && s.edge > from) { second = s.edge; break; }
+    }
+    const unsigned shown = after + before;
+    // Pass 3: the lines, each from its own sync edge (or at the period when a sync is missing).
+    const WaterfallHistory::Key key{metadata_.timestampUs, metadata_.sequence, tag | shown << 8, period};
+    const double from = period * (pal ? .165 : .15), length = period * (pal ? .97 : .975) - from; // The active picture.
+    double lineStart = start;
+    unsigned line = 0, drawn = UINT32_MAX;
+    const uint8_t *previousRow = nullptr;
+    unsigned base = 0; // The field line the current stretch of the record starts at.
+    for (unsigned row = 0; row < capacity; ++row) {
+        const unsigned target = unsigned(uint64_t(row) * shown / capacity);
+        uint8_t *out = history.append(key, width, capacity);
+        if (!out) break;
+        if (target == drawn && previousRow) { std::memcpy(out, previousRow, width); previousRow = out; continue; }
+        if (target >= after && base == 0 && before) { // The field's last lines: from before its start.
+            base = after;
+            lineStart = second;
+            line = 0;
+        }
+        // Advance to line `target`: the first sync edge from 3/4 to 5/4 of a period on, or one period on.
+        while (base + line < target) {
+            const uint32_t earliest = uint32_t(lineStart + period * .75);
+            const double latest = std::min(double(samples), lineStart + period * 1.25);
+            double next = lineStart + period; // A missing sync: one period on.
+            if (locked) {
+                SyncScanner s = scan; // An edge counts only after the level was above the sync's.
+                auto finder = frame.cursor(scope::Channel(c), earliest);
+                for (uint32_t i = earliest; double(i) < latest && finder.next(code); ++i) {
+                    const auto event = s.feed(i, int32_t(code) * 256 - zeroQ8);
+                    if (event == SyncScanner::Edge) { next = i; break; }
+                }
+            }
+            lineStart = next;
+            ++line;
+        }
+        drawn = target;
+        const double begin = double(lineStart) + from;
+        auto cursor = frame.cursor(scope::Channel(c), uint32_t(begin));
+        uint32_t at = uint32_t(begin);
+        int32_t value = black;
+        for (unsigned x = 0; x < width; ++x) {
+            const uint32_t f = uint32_t(begin + double(x) * length / width);
+            uint32_t l = uint32_t(begin + double(x + 1) * length / width);
+            if (l <= f) l = f + 1;
+            while (at < f && cursor.next(code)) { value = int32_t(code) * 256 - zeroQ8; ++at; }
+            int64_t sum = 0;
+            uint32_t n = 0;
+            while (at < l && at < samples && cursor.next(code)) { value = int32_t(code) * 256 - zeroQ8; sum += value; ++n; ++at; }
+            if (n) value = int32_t(sum / int64_t(n));
+            out[x] = WaterfallHistory::level(float(value - black) / span);
+        }
+        previousRow = out;
     }
 }
 // Slices of one record, drawn together: the rows from the top down, a row per slice (a video field's lines
 // every `step` lines so a field fits the plot), each column the mean of its samples.
 void Model::projectSlices(const scope::FrameView &frame, unsigned c) {
     const auto mode = options_.mapRows();
+    if (mode == MapRows::Pal || mode == MapRows::Ntsc) { projectVideo(frame, c); return; }
     const double rate = metadata_.samplesPerSecond.value(), length = mapRowSeconds() * rate;
     const uint32_t samples = metadata_.samples;
     if (!(rate > 0) || !(length >= 2) || samples < 2 || length > double(samples)) return;
@@ -281,11 +468,7 @@ void Model::projectSlices(const scope::FrameView &frame, unsigned c) {
     history.clear(); // A new picture: every row is this record's.
     const auto zero = [&](unsigned channel) { return int32_t(std::lround(metadata_.channels[channel].zeroCode * 256)); };
     const int32_t zeroQ8 = zero(c);
-    unsigned step = 1;
-    if (mode == MapRows::Pal || mode == MapRows::Ntsc) {
-        const unsigned field = mode == MapRows::Pal ? 312 : 262;
-        step = std::max(1U, (field + capacity - 1) / capacity);
-    }
+    const unsigned step = 1;
     // Alignment: the trigger channel's crossings of the trigger level, on the trigger's edge, armed past a
     // two-code hysteresis.
     const unsigned t = unsigned(triggerChannel_);

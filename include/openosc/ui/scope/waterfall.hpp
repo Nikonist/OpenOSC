@@ -38,6 +38,7 @@ public:
     unsigned count() const;  // Rows written, at most height(): rows 0..count()-1.
     unsigned head() const;   // The row the next record writes: the sweep marker's row.
     bool empty() const { return !count(); }
+    Key key() const; // The newest row's record and axis.
     // Whether `key` adds a row: its record differs from the newest row's, its axis or the geometry
     // differs, or the history is empty.
     bool wants(const Key &key, unsigned width, unsigned height) const;
@@ -88,7 +89,17 @@ constexpr std::array<uint16_t, WaterfallHistory::Levels> waterfallPalette() {
     }
     return colors;
 }
+constexpr std::array<uint16_t, WaterfallHistory::Levels> grayPalette() {
+    std::array<uint16_t, WaterfallHistory::Levels> colors{};
+    for (unsigned level = 0; level < WaterfallHistory::Levels; ++level) {
+        const uint32_t v = level * 255 / (WaterfallHistory::Levels - 1);
+        colors[level] = rgb565(v << 16 | v << 8 | v);
+    }
+    return colors;
+}
 } // namespace detail
+// The Map's video lines (docs/SCOPE_MAP.md): black to white, as a monochrome television shows them.
+inline constexpr auto GrayPalette = detail::grayPalette();
 // The waterfall's colours as RGB565, level 0 (the scale's bottom) to Levels-1: black, blue, cyan,
 // green, yellow, red, white, in equal steps.
 inline constexpr auto WaterfallPalette = detail::waterfallPalette();

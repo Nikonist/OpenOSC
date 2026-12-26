@@ -36,23 +36,28 @@ Each row comes from one record, so the time between rows follows the acquisition
 - **Slices**: one record is cut into slices one division long, one row each, from the left edge of the
   screen onwards. The whole Map is redrawn as one picture for each record. The time/div and the zoom
   set the length of a slice, and a longer record (more points in the Acquisition settings) gives more rows.
-- **PAL lines** and **NTSC lines**: the slices are one video line long (64 µs or 63.6 µs). To fit a
-  whole field on the plot, the Map takes every second line when the plot has fewer rows than a field
-  has lines. Feed the composite video signal to the channel shown and use a sample rate of at least
-  a few MS/s.
+- **PAL lines** and **NTSC lines**: the Map draws a composite video signal as a monochrome television
+  does: one row per video line, its black level black and its peak white. It finds the syncs by
+  itself (the trigger does not matter): it measures the line period from them and starts each row at
+  its own line's sync. A source whose lines are not exactly 64 µs (PAL) or 63.6 µs (NTSC), like many
+  game consoles, still gives straight vertical edges. Each row shows the active part of its line,
+  without the sync and the porches. The field fills all the rows: lines are skipped when the field has
+  more lines than the plot has rows, and repeated when the record holds fewer. When the record holds
+  a whole field after a vertical sync, the picture starts at the field's first line and stays still
+  from record to record. A PAL field takes 20 ms, so at 12.5 MS/s use 256K points or more. Colour is
+  not decoded: a colour signal shows as its brightness.
 
-**Align on trigger** (On by default, shown only for slices) starts each slice at the next crossing of
-the trigger level on the trigger's edge, read on the trigger channel. For video, trigger on the
-falling edge with the level between the sync tip and the black level: each row then starts at its
-line's sync, so the picture stays straight. When no crossing is found near the expected place, the
-slice starts one line or division after the previous one. With alignment off, the slices follow each
-other at fixed steps, which shows how a signal drifts against the slice length.
+**Align on trigger** (On by default, shown only for **Slices**) starts each slice at the next crossing
+of the trigger level on the trigger's edge, read on the trigger channel. When no crossing is found
+near the expected place, the slice starts one division after the previous one. With alignment off,
+the slices follow each other at fixed steps, which shows how a signal drifts against the slice length.
 
-In the slice modes, each column's color is the mean of its samples, the strip shows the number of
-rows and the time each covers (for example `160×64us`), and no sweep line is drawn.
+In the slice modes, each column's color is the mean of its samples and no sweep line is drawn. The
+strip shows the number of rows (for video, the field's lines) and the time each covers, for example
+`312×64.02us`.
 
 From a PC: `DISP:CONT MAPROWS,n` (0 records, 1 slices, 2 PAL lines, 3 NTSC lines) and
-`DISP:CONT MAPALIGN,0|1`. The theme stores them as `"map": {"rows": "pal", "align": false}`, written only
+`DISP:CONT MAPALIGN,0|1` (slices only). The theme stores them as `"map": {"rows": "pal", "align": false}`, written only
 when they differ from the defaults.
 
 ## When the rows are cleared

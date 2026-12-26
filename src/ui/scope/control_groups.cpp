@@ -46,7 +46,7 @@ unsigned mathRows(const Options &o, uint8_t (&out)[5]) {
 unsigned mapPage(const Options &o, uint8_t (&out)[5]) {
     unsigned n = 0;
     out[n++] = Controls::MapKind;
-    if (o.mapRows() != MapRows::Records) out[n++] = Controls::MapAlign;
+    if (o.mapRows() == MapRows::Slices) out[n++] = Controls::MapAlign; // Video lines find their syncs.
     out[n++] = Controls::Clear;
     return n;
 }
