@@ -3,6 +3,8 @@
 On the Scope screen, select **Trigger** with F3 and open its menu with MENU. Choose **Type**, then set
 the source, polarity or slope, levels and time condition. The same menu sets Auto, Normal or Single,
 the holdoff and the pretrigger position. After selecting the Trigger card, a short press of F3 cycles the capture mode.
+After a finished Single, choosing Auto or Normal in the menu starts capturing at once. F3 keeps the
+captured record on screen and prepares the mode for the next RUN.
 
 | Type | Event | Trigger point |
 | --- | --- | --- |
