@@ -96,7 +96,7 @@ bool filteredColumns() {
         return !std::memcmp(raw.columns, storage.traces[trace].columns, 300 * sizeof raw.columns[0]);
     };
     for (const auto layout : {scope::Layout::Linear, scope::Layout::FourBanks})
-        for (const auto [one, two] : {std::pair(K::LowPass, K::HighPass), std::pair(K::Off, K::LowPass), std::pair(K::Notch50, K::Off), std::pair(K::HighPass, K::Notch60)})
+        for (const auto &[one, two] : {std::pair(K::LowPass, K::HighPass), std::pair(K::Off, K::LowPass), std::pair(K::Notch50, K::Off), std::pair(K::HighPass, K::Notch60)})
             for (const auto math : {M::Off, M::Subtract, M::Multiply, M::LowPass})
                 for (const unsigned zoom : {1U, 3U})
                     for (const auto grade : {plot::Grade::Off, plot::Grade::Phosphor}) {
