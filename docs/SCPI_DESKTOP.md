@@ -3,6 +3,36 @@
 These commands work over USBTMC and the virtual COM port. The existing
 `WAV:PRE?` and `WAV:DATA?` commands retain their per-channel interface.
 
+## Channel numbering
+
+SCPI channel numbers identify physical inputs. `CHAN1` is the input 1
+connector and `CHAN2` is the input 2 connector. This applies to `CHANn`
+commands and menus, trigger, waveform, measurement and decoder sources, and
+the `CHANn` fields in replies. CH1 and CH2 in the command descriptions below
+also mean inputs 1 and 2.
+
+**Settings → Keys & tips → Scope shortcuts → Swap CH1/CH2** changes the
+labels, colors and order of the channels in the Scope view. With the option
+on, the screen labels input 1 as CH2 and input 2 as CH1, while SCPI numbering
+stays the same. Clients that label channels the same way as the screen can
+read `SYST:SET? "display.swap_channels"`. A reply of `true` means that
+on-screen CH1 is `CHAN2` and on-screen CH2 is `CHAN1`.
+
+[Menu controls](#menu-controls) take input numbers in row names such as
+`VISIBLE1` and `CH1M1`. The choice names they return are the ones shown on
+screen, so with the swap on, `"CH2"` stands for input 1. The index of a choice
+depends on the `DISP:CONT` row:
+
+| Row | Index with the swap on |
+| --- | --- |
+| `CURSORCHANNEL`, `MATHINPUT` | 0 is input 1, 1 is input 2, as with the swap off. |
+| `COUNTERSOURCE` | 1 is input 1, 2 is input 2, as with the swap off. |
+| `EYECHANNEL` | 0 is input 2, 1 is input 1. |
+| `FFTSOURCE`, both channels on | 1 is input 2, 2 is input 1. |
+
+With one channel on, index 1 of `FFTSOURCE` is that channel. The CH1 and CH2
+elements of `ANAL:COL` set the colors of on-screen CH1 and CH2.
+
 ## Capabilities
 
 `SYST:CAP?` returns a CSV line of `KEY=value` fields. The fields identify the board

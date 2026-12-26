@@ -166,8 +166,9 @@ public:
     void menuContrast(MenuContrast contrast) { menuContrast_ = contrast; }
     MenuContrast menuContrast() const { return menuContrast_; }
     const ui::MenuPalette &menuPalette() const { return menuPalette_; } // Of the menu drawn last (tests).
-    // Settings > Display > Swap CH1/CH2 (plot::ChannelView): the Scope's plot, footer, cards and top
-    // bar trigger tag follow at once, a held record included; nothing is captured or recomputed.
+    // Settings > Keys & tips > Scope shortcuts > Swap CH1/CH2 (plot::ChannelView): the Scope's plot,
+    // footer, cards and top bar trigger tag follow at once, a held record included; nothing is captured
+    // or recomputed.
     void channelView(const plot::ChannelView &view);
     const plot::ChannelView &channelView() const { return host_.channelView(); }
     lv_obj_t *menu() const { return menu_; } // Tests: the menu's box.
