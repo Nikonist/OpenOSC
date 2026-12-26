@@ -127,7 +127,10 @@ records, and **Estimate** shows the most the chosen duration can write.
 
 A session measures the function shown when it starts. V and mV of the same coupling (DC or AC) count as
 the same measurement, as do A and mA, because their values are recorded in SI units. A range change
-keeps the session.
+keeps the session. The false readings the meter can send while it changes the range (zeros, or the old
+digits with the decimal point of the new range) and the unsettled resistance readings after OL stay out
+of it, so an interval with nothing else counts as `no_data`. The screen still shows the readings of a
+range change at once, and the per-packet logger keeps every reading as it came.
 
 - The local **HOLD** and **REL** change only the screen. The session keeps recording the live readings,
   without the REL offset.

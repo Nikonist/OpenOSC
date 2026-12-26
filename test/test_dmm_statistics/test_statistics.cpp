@@ -1,6 +1,7 @@
 // MIN, MAX and AVG over the controller's own packets, as recorded on a ZT703S and a ZT706S with the input
-// left alone: the zeros it sends after a change of the voltage function or range (dmm::VoltageSettle),
-// and the reading with the old range's digits that can come before them.
+// left alone: the zeros it sends after a change of the voltage function or range (dmm::SwitchSettle),
+// and the reading with the old range's digits that can come before them. The trend, the ampere-hours and
+// moving inputs are in test_dmm_range_change.
 #include "openosc/measurement/dmm/packet.hpp"
 #include "openosc/measurement/dmm/session.hpp"
 #include <cstdio>
@@ -161,10 +162,10 @@ void test_a_deferred_reading_ends_with_its_period() {
     TEST_ASSERT_TRUE(held.session.hold(false));
     held.feed(DownInput, .014779);
     held.expect(2, .014779, .01484, .0148095);
-    Meter kept; // Taken before HOLD and not disproved: it is in the period, once.
+    Meter kept; // Taken before HOLD and proved real under it: it is in the period, once.
     deferred(kept);
     TEST_ASSERT_TRUE(kept.session.hold(true));
-    for (unsigned i = 0; i < 3; ++i) kept.feed(DownInput, .001481);
+    for (unsigned i = 0; i < 3; ++i) kept.feed(Down25, .001481);
     kept.expect(2, .001481, .01484, .0081605);
 }
 void test_a_zero_input_counts() { // Zeros that last, and those without a change before them.

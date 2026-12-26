@@ -347,42 +347,96 @@ bool OverloadSettle::skip(const Result &result, bool held) {
     --left_;
     return true;
 }
-bool VoltageSettle::shifted(const Result &packet, const Result &previous) {
-    unsigned from = 0, to = 0;
-    if (!previous.primary.valid() || previous.peerRelative || Functions::identify(previous) != Functions::identify(packet) ||
-        !Ranges::current(previous, &from) || !Ranges::current(packet, &to)) return false;
-    // Neighbours in a voltage table are one decimal apart.
-    if ((from > to ? from - to : to - from) != 1 || std::signbit(previous.primary.si) != std::signbit(packet.primary.si)) return false;
-    const uint32_t before = previous.rawMagnitude, now = packet.rawMagnitude;
-    return before >= ShiftMinimumCounts && (before > now ? before - now : now - before) * ShiftTolerance <= before;
+bool SwitchSettle::shifted(const Result &packet, unsigned from, bool automatic) {
+    // Neighbours in the voltage and current tables are one decimal apart, the higher one the coarser.
+    const bool up = range_ > from;
+    if (!known_ || (up ? range_ - from : from - range_) != 1 || packet.peerRelative ||
+        std::signbit(before_) != std::signbit(packet.primary.si)) return false;
+    const double digits = up ? packet.primary.si / 10 : packet.primary.si * 10;
+    const double quantum = Resolution::of(packet).quantum() * (up ? .1 : 10); // The old range's.
+    if (packet.rawMagnitude < MinimumCounts || std::fabs(before_) < (MinimumCounts - .5) * quantum) return false;
+    const double moved = std::fabs(digits) - std::fabs(before_);
+    if (std::fabs(moved) * Tolerance > std::fabs(before_)) {
+        // AUTO leaves a range because its reading passed the end: the digits have moved there, that way only.
+        unsigned count = 0;
+        const auto *ranges = Ranges::list(Functions::identify(packet), count);
+        const double size = std::fabs(digits);
+        if (!automatic || (moved > 0) != up || (up ? size < NearFullScale * ranges[from].maximumSi : size > ranges[range_].maximumSi)) return false;
+    }
+    deferredSi_ = packet.primary.si;
+    digitsSi_ = digits;
+    return true;
 }
-VoltageSettle::Verdict VoltageSettle::observe(const Result &packet, const Result &previous) {
-    const bool waiting = deferred_;
-    deferred_ = false;
+bool SwitchSettle::disproved(const Result &packet) const {
+    const double now = std::fabs(packet.primary.si), before = std::fabs(before_), digits = std::fabs(digitsSi_), sent = std::fabs(deferredSi_);
+    if (packet.peerRelative) return false;
+    if (packet.primary.si == 0) return true;
+    if (std::signbit(packet.primary.si) != std::signbit(deferredSi_)) return false;
+    // Nearer to the digits' own scale than to the reading as sent, by ratio.
+    if (sent > digits ? now * now >= digits * sent : now * now <= digits * sent) return false;
+    return digits * (1 + 1 / Tolerance) >= std::min(before, now) && digits * (1 - 1 / Tolerance) <= std::max(before, now);
+}
+SwitchSettle::Decision SwitchSettle::observe(const Result &packet) {
+    Decision decision;
+    const auto settle = [&](bool real) { // The deferred reading's fate.
+        if (!deferred_) return;
+        deferred_ = false;
+        decision.release = real;
+        decision.lost = !real;
+        if (real) before_ = deferredSi_;
+    };
     const auto function = Functions::identify(packet);
-    if (function == Function::Unknown) return Verdict::Count;
+    if (function == Function::Unknown) { settle(true); return decision; }
     unsigned index = None;
     Ranges::current(packet, &index);
+    const unsigned from = range_;
     const bool switched = function_ != None && unsigned(function) != function_;
     const bool ranged = !switched && index != None && range_ != None && index != range_;
     if (switched || index != None) range_ = uint8_t(index);
     function_ = uint8_t(function);
-    if (Functions::quantity(function) != Quantity::Voltage) { left_ = 0; return Verdict::Count; }
-    // Under the controller's REL a zero is the reference itself.
-    const bool zero = packet.primary.valid() && packet.primary.si == 0 && !packet.peerRelative;
-    const bool confirmed = waiting && zero && index != None && !switched && !ranged;
-    if (switched || ranged || confirmed) left_ = Skipped;
-    if (!left_ || !packet.primary.valid()) return Verdict::Count; // OL and dashes are no number: the zeros may follow.
-    if (!zero) {
-        left_ = 0;
-        deferred_ = ranged && !packet.peerRelative && shifted(packet, previous);
-        return deferred_ ? Verdict::Defer : Verdict::Count;
+    const auto quantity = Functions::quantity(function);
+    const bool stepped = ranged && (quantity == Quantity::Voltage || quantity == Quantity::Current);
+    if (switched || ranged) {
+        settle(true); // Nothing in its range has spoken against it.
+        if (switched) known_ = false;
+        if (switched || opening_) zeros_ = 0; // Else one limit for the zeros in a row, however often the range changes.
+        opening_ = switched;
+        waiting_ = switched ? quantity == Quantity::Voltage : stepped;
     }
-    --left_;
-    return confirmed ? Verdict::SkipBoth : Verdict::Skip;
+    if (!packet.primary.valid()) { // No number: the zeros may follow, nothing compares across it.
+        settle(true);
+        known_ = false;
+        return decision;
+    }
+    const bool automatic = automatic_ || packet.range == RangeMode::Auto;
+    automatic_ = packet.range == RangeMode::Auto;
+    if (stepped && packet.primary.si != 0 && shifted(packet, from, automatic)) {
+        waiting_ = false;
+        deferred_ = true;
+        decision.verdict = Verdict::Defer;
+        return decision;
+    }
+    if (deferred_) settle(index == None || !disproved(packet));
+    // Under the controller's REL a zero is the reference itself.
+    if (packet.primary.si == 0 && !packet.peerRelative) {
+        const bool agrees = known_ && std::fabs(before_) < Resolution::of(packet).quantum();
+        if ((waiting_ || decision.lost) && zeros_ < Skipped && !agrees) {
+            ++zeros_;
+            waiting_ = true;
+            decision.verdict = opening_ ? Verdict::Skip : Verdict::Withhold;
+            return decision;
+        }
+    }
+    waiting_ = false;
+    zeros_ = 0;
+    before_ = packet.primary.si;
+    known_ = !packet.peerRelative;
+    return decision;
 }
-bool Session::accumulate(const Result &reading) {
-    return stats_.push(reading.primary, DisplayPrefix::exponent(Resolution::of(reading).quantum()));
+void Session::accumulate(const Result &reading, bool counts) {
+    if (counts && !stats_.push(reading.primary, DisplayPrefix::exponent(Resolution::of(reading).quantum()))) return;
+    history_.push(reading.primary.si, trendTime(reading.timestampUs));
+    if (kept_) kept_->history.push(reading.primary.si, trendTime(reading.timestampUs));
 }
 void Session::reselect() {
     resetStatistics(); // The charge stays: only a confirmed packet of another function resets it.
@@ -393,7 +447,7 @@ void Session::reselect() {
 Function Session::awaited() const { return awaiting_ ? awaited_ : Function::Unknown; }
 void Session::restart(Function function, uint64_t untilUs) {
     reselect();
-    if (!charge_.counting(function)) charge_.interrupt(); // Another function is awaited: no interval across the change.
+    if (!charge_.counting(function)) interruptCharge(); // Another function is awaited: no interval across the change.
     awaited_ = function;
     awaitUntilUs_ = untilUs;
     awaiting_ = true;
@@ -401,19 +455,24 @@ void Session::restart(Function function, uint64_t untilUs) {
 bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, bool functionPending) {
     Result candidate;
     if (!Decoder::decode(packet, bytes, candidate)) {
-        charge_.interrupt(); // A reading was lost: no interval across it.
+        interruptCharge(); // A reading was lost: no interval across it.
         return false; // Nothing else changes.
     }
     candidate.timestampUs = timestampUs;
     candidate.sequence = ++sequence_;
     rawBytes_ = uint8_t(bytes < sizeof raw_ ? bytes : sizeof raw_);
     std::memcpy(raw_, packet, rawBytes_);
-    auto verdict = voltageSettle_.observe(candidate, latest_);
-    if (thermocouple_) verdict = VoltageSettle::Verdict::Count;
+    using Verdict = SwitchSettle::Verdict;
+    const auto decision = switchSettle_.observe(candidate);
+    const auto verdict = decision.verdict;
+    const bool settled = verdict == Verdict::Count || verdict == Verdict::Skip;
+    settled_ = false;
+    // The deferred reading, still the one shown, was taken before this packet: it goes before any change below.
+    proved_ = decision.release;
+    if (proved_ && !deferredCut_) charge_.observe(shown_, shown_.timestampUs, true);
+    if (proved_ && !deferredPast_) accumulate(shown_, true);
+    if (decision.lost || verdict == Verdict::Withhold) interruptCharge(); // It was no current: no interval across it.
     latest_ = candidate;
-    // The deferred reading was taken before this packet, so it joins the period before any change below.
-    if (deferred_ && verdict != VoltageSettle::Verdict::SkipBoth) accumulate(shown_);
-    deferred_ = false;
     trendClock(timestampUs); // The DMM's own HOLD starts or ends with this packet.
     // Keep the wire result for DMM command confirmation. The rest of the session works in the
     // displayed quantity: HOLD, REL, statistics and history see the temperature of a thermocouple and
@@ -431,12 +490,19 @@ bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, 
     const bool settles = (known && function == awaited_) || timestampUs >= awaitUntilUs_;
     // The charge reads the packet itself: the manual HOLD, the hold modes and the local REL only change
     // what is shown. A selection not yet confirmed is not integrated.
-    charge_.observe(candidate, timestampUs, !awaiting_ || settles);
+    const bool confirmed = !awaiting_ || settles;
+    if (settled) charge_.observe(candidate, timestampUs, confirmed);
+    if (verdict == Verdict::Defer) {
+        deferredPast_ = true; // Until it is known to be one of the period.
+        deferredCut_ = false;
+        if (!confirmed) interruptCharge();
+    }
     // After a resistance overload, settling readings are skipped: nothing below sees them (display, hold
     // mode, statistics, trend). Under HOLD the settling waits, as the factory decodes nothing then.
     if (functionChanged) settle_.clear();
     if (settle_.skip(candidate, userHold_ || candidate.packetHold)) return true;
-    shown_ = candidate;
+    shown_ = candidate; // At once, whatever the verdict: only what accumulates waits for settled readings.
+    settled_ = settled;
     detector_.observe(candidate, {relative_.active() && !functionChanged, candidate.packetHold,
                                   functionPending || (awaiting_ && !settles)});
     if (held()) {
@@ -466,12 +532,9 @@ bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, 
     }
     if (!candidate.primary.valid()) return true;
     if (trendQuantity_ != candidate.primary.quantity) { resetTrend(); trendQuantity_ = candidate.primary.quantity; }
-    // What VoltageSettle keeps out of the statistics is shown and drawn like any reading.
-    deferred_ = verdict == VoltageSettle::Verdict::Defer;
-    if (verdict != VoltageSettle::Verdict::Count || accumulate(candidate)) {
-        history_.push(candidate.primary.si, trendTime(timestampUs));
-        if (kept_) kept_->history.push(candidate.primary.si, trendTime(timestampUs));
-    }
+    if (verdict == Verdict::Defer) deferredPast_ = false;
+    // A thermocouple's starting zero is its junction's temperature.
+    if (settled) accumulate(candidate, verdict == Verdict::Count || thermocouple_);
     return true;
 }
 bool Session::hold(bool enabled) {
