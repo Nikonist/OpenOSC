@@ -15,6 +15,7 @@ void ApplicationController::scopeEditorKeys(uint32_t keys, uint32_t now) {
         showScopeMenu(); // What is in force.
         return;
     }
+    if (cutoffKeypadOpen_) { cutoffKeys(keys, now); return; } // Channel > Filter > Cutoff.
     if (scopeMenuKeys(keys, now)) return; // F1 Measure, F2 Probe.
     // F2 Probe's list (a host's write may have closed it already: then the Probe row stays).
     const bool probe = probeShortcut_ && navigator_.mode() == ui::PropertyNavigator::Mode::Choice;
@@ -27,6 +28,7 @@ void ApplicationController::scopeEditorKeys(uint32_t keys, uint32_t now) {
         return;
     }
     const auto key = fieldKeys(keys, menu, now);
+    if (key == FieldKey::Action && menu.map(navigator_.row()) == ui::ChannelEditor::Cutoff) { openCutoffKeypad(); return; }
     if (key == FieldKey::Open) { // Trace or Digital adjustments: its page from its first row.
         scopePage_ = uint8_t(ui::ChannelMenu::opens(menu.map(navigator_.row())));
         navigator_.reset();
@@ -46,6 +48,8 @@ void ApplicationController::scopeEditorKeys(uint32_t keys, uint32_t now) {
 // Nothing restarts when only the edited channel (a selection) changed. False: refused (said), nothing changed.
 bool ApplicationController::applyScopeEditor(const ui::ScopeEditor &editor, uint32_t now, const MenuRequest *remote) {
     const auto &before = view_.waveform().options();
+    // Channel > Filter: the panel's editor alone carries the filters (CHAN<n>:CONT does not name them).
+    const bool changedFilters = &editor == &channelEditor_ && channelEditor_.filters() != view_.waveform().filters();
     bool changedPlot = false;
     for (unsigned c = 0; c < 2; ++c) {
         const auto &a = before.channels[c], &b = editor.plot().channels[c];
@@ -60,8 +64,37 @@ bool ApplicationController::applyScopeEditor(const ui::ScopeEditor &editor, uint
         return false;
     }
     if (changedPlot) { view_.waveform().configure(editor.plot()); queuePlotSave(now); }
+    if (changedFilters) { view_.waveform().filters(channelEditor_.filters()); queuePlotSave(now); }
     dataRefresh_ = true;
     return true;
+}
+// Channel > Filter > Cutoff: the keypad on the selected channel's cutoff in force.
+void ApplicationController::openCutoffKeypad() {
+    cutoffKeypad_.begin(channelEditor_.filter().cutoffHz());
+    cutoffKeypadOpen_ = true;
+    showCutoffKeypad();
+}
+void ApplicationController::showCutoffKeypad() {
+    char title[64];
+    i18n::format<TextId::ChannelFilterCutoffTitle>(title, sizeof title, i18n::Integer(long(view_.channelView().number(channelEditor_.channel()))));
+    view_.cutoffKeypad(title, cutoffKeypad_);
+}
+// Enter takes the cutoff (out of range: said, the keypad stays); F4 leaves it as it was. Back on the Cutoff row.
+void ApplicationController::cutoffKeys(uint32_t keys, uint32_t now) {
+    using Outcome = ui::CutoffKeypad::Outcome;
+    switch (cutoffKeypad_.keys(keys)) {
+    case Outcome::Changed: showCutoffKeypad(); return;
+    case Outcome::Invalid: view_.notify(Tooltip::Unavailable, tr(TextId::ChannelFilterRange), now); return;
+    case Outcome::Back: cutoffKeypadOpen_ = false; showScopeMenu(); return;
+    case Outcome::Done: {
+        cutoffKeypadOpen_ = false;
+        channelMenu(ui::ChannelMenu::Page(scopePage_)); // The editor's filters as in force.
+        if (!channelEditor_.cutoff(cutoffKeypad_.hz())) { view_.notify(Tooltip::Unavailable, tr(TextId::ChannelFilterRange), now); showScopeMenu(); return; }
+        commitScopeEditor(channelEditor_, now);
+        return;
+    }
+    case Outcome::None: return;
+    }
 }
 // A held record can still show an input already switched off for the next RUN.
 void ApplicationController::toggleScopeCoupling(uint32_t now) {

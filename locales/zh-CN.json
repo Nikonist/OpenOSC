@@ -1914,6 +1914,19 @@
         "theme_delete_title": "删除主题",
         "msg_theme_deleted": "主题已删除",
         "msg_cannot_delete_theme": "无法删除主题",
-        "msg_themes_truncated": "显示 {total} 个主题中的 {shown} 个"
+        "msg_themes_truncated": "显示 {total} 个主题中的 {shown} 个",
+        "channel_filter": "滤波器（仅波形）",
+        "controls_filter_details": "显示滤波信息",
+        "channel_filter_cutoff_title": "CH{channel} 截止频率",
+        "channel_filter_range": "截止频率：10 Hz 至 50 MHz",
+        "keypad_enter": "确定",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} 滤波：截止频率高于采样率一半",
+            "short": "CH{channel} 滤波：截止过高"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} 陷波：屏幕上需一个市电周期",
+            "short": "CH{channel} 陷波：请增大时基"
+        }
     }
 }

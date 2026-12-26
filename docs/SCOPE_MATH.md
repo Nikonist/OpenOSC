@@ -45,6 +45,43 @@ for voltage traces. Product, ratio, integral and derivative use 1–2–5 steps 
 | MATH: cutoff too high | Lower the cutoff or increase the sample rate by shortening the time per division. |
 | MATH: lengthen the time/div | Show at least one mains period, 20 ms at 50 Hz or 16.7 ms at 60 Hz. |
 
+## Channel filters
+
+The same low-pass, high-pass and notch filters can be applied to CH1 or CH2 directly, without MATH.
+Open the **Channel** menu, select the channel in the **Channel** row, then choose **Filter (trace only)**:
+**Off**, **Low-pass**, **High-pass**, **Notch 50 Hz** or **Notch 60 Hz**. Each channel keeps its own
+filter.
+
+For a low-pass or high-pass filter, a **Cutoff** row appears under **Filter**. Press MENU on it to open
+the keypad:
+
+| | | | |
+|---|---|---|---|
+| 7 | 8 | 9 | Hz |
+| 4 | 5 | 6 | kHz |
+| 1 | 2 | 3 | MHz |
+| 0 | . | ← | Enter |
+
+Move with the arrow keys and press MENU to press the framed key. The keypad opens on the cutoff in
+force; the first digit replaces it. **←** or F2 deletes the last character, a unit key or F1 (each
+press cycles Hz, kHz and MHz) chooses the unit, and **Enter** or F3 takes the frequency and closes the
+keypad. F4 goes back without changing the cutoff. The cutoff runs
+from 10 Hz to 50 MHz, kept to four significant digits, and must still be below half the sample rate.
+
+While a filter is on, its channel's tag appears at the bottom left of the plot, for example
+**CH1 Low-pass 5kHz**. If the filter cannot apply to the current view, the trace is drawn unfiltered
+and the tag says why: **CH1 filter: cutoff too high** or **CH1 notch: lengthen the time/div**.
+Turn **Analyze → Display → Show filter details** off to hide these tags; the filters stay on.
+
+The filter changes the drawn trace and what is read from it: the screen readouts and measurements of
+the visible trace, and interpolation when zoomed in. It does not change the trigger, which uses the
+input signal, MATH, which uses the unfiltered inputs, the FFT, X-Y, the eye diagram, saved records or
+the waveform clone. A filtered channel draws its trace instead of a Phosphor density. The filters
+are saved with the theme's plot settings as `filters`, for example
+`"filters": {"ch1": {"type": "lowpass", "cutoff_hz": 5000}}`, with `"details": false` when
+Show filter details is off. They are not available through
+`CHAN1:CONT` or `CHAN2:CONT`.
+
 ## Remote control and settings
 
 Use zero-based menu indices with `DISP:CONT`. To apply the 1 kHz low-pass filter to CH1, enable CH1
@@ -61,8 +98,11 @@ DISP:CONT? MATH
 `math` and any non-default filter settings in `math_filter` with `input`, `cutoff_hz` and `points`.
 Older settings use CH1, 1 kHz and 16 samples by default.
 
-The [options](../include/openosc/ui/scope/options.hpp) keep the original storage size.
+The [options](../include/openosc/ui/scope/options.hpp) keep the original storage size, and the channel
+filters use seven bytes of the theme's existing padding (three per channel and Show filter details) ([channel_filter.hpp](../include/openosc/ui/scope/channel_filter.hpp)).
+MATH and the channel filters share one filter implementation in [Source](../src/ui/scope/source.cpp).
 [Source](../src/ui/scope/source.cpp) prepares each projection and caches eight outputs for interpolation.
 The notch fit uses every visible sample and computes the basis inner products once per projection.
-See [signal tests](../test/test_math_advanced/test_math_advanced.cpp) and
+See [signal tests](../test/test_math_advanced/test_math_advanced.cpp),
+[channel filter tests](../test/test_channel_filter/test_channel_filter.cpp) and
 [screen tests](../test/ui_screens/main.cpp).

@@ -1934,6 +1934,19 @@
         "theme_delete_title": "Elimina tema",
         "msg_theme_deleted": "Tema eliminato",
         "msg_cannot_delete_theme": "Impossibile eliminare il tema",
-        "msg_themes_truncated": "Mostrati {shown} temi su {total}"
+        "msg_themes_truncated": "Mostrati {shown} temi su {total}",
+        "channel_filter": "Filtro (solo traccia)",
+        "controls_filter_details": "Mostra dettagli filtro",
+        "channel_filter_cutoff_title": "CH{channel} frequenza di taglio",
+        "channel_filter_range": "Taglio: da 10 Hz a 50 MHz",
+        "keypad_enter": "Invio",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} filtro: taglio oltre metà campionamento",
+            "short": "CH{channel} filtro: taglio troppo alto"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} notch: serve un periodo di rete a schermo",
+            "short": "CH{channel} notch: aumenta tempo/div"
+        }
     }
 }

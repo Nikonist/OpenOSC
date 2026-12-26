@@ -2643,6 +2643,36 @@
                 "shown",
                 "total"
             ]
+        },
+        "controls_filter_details": {
+            "full": "Show filter details",
+            "note": "Analyze > Display toggle: each filtered channel's tag (Channel > Filter) on the plot"
+        },
+        "channel_filter": {
+            "full": "Filter (trace only)",
+            "note": "Channel row: a filter (low-pass, high-pass, mains notch) on this channel's trace"
+        },
+        "channel_filter_cutoff_title": {
+            "full": "CH{channel} cutoff frequency",
+            "note": "Keypad title: the cutoff frequency of channel {channel}'s filter"
+        },
+        "channel_filter_range": {
+            "full": "Cutoff: 10 Hz to 50 MHz",
+            "note": "Toast: the cutoff typed is outside the range the filter takes"
+        },
+        "keypad_enter": {
+            "full": "Enter",
+            "note": "Keypad key: takes the number typed"
+        },
+        "plot_filter_cutoff": {
+            "full": "CH{channel} filter: cutoff above half the sample rate",
+            "short": "CH{channel} filter: cutoff too high",
+            "note": "On the plot: channel {channel}'s filter cutoff is at or above half the sample rate: the trace is unfiltered"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} notch: needs one mains period on screen",
+            "short": "CH{channel} notch: lengthen the time/div",
+            "note": "On the plot: channel {channel}'s notch needs one mains period on screen: the trace is unfiltered"
         }
     }
 }

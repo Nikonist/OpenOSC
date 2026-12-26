@@ -99,6 +99,7 @@ bool ThemeParser::parse(const char* json, size_t bytes, Theme& output) {
     if (!candidateSlot || !referenceSlot) return false;
     Theme &candidate = candidateSlot.make([layout] { return Theme::defaults(layout); });
     if(root.containsKey("plot")&&(!root["plot"].is<JsonObjectConst>()||!PlotJson::parse(root["plot"],candidate.plot)))return false;
+    if (root.containsKey("filters") && !PlotJson::parseFilters(root["filters"], candidate.filters)) return false;
     const auto colors = root["colors"];
     if (!colors.isNull() && !colors.is<JsonObjectConst>()) return false;
     // Old generated files wrote all twelve palette entries, including the stock MATH in CH2's sky (#184).

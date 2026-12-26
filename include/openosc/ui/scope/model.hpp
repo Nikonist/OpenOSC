@@ -9,6 +9,7 @@
 #include "openosc/ui/scope/waterfall.hpp"
 #include "openosc/ui/scope/eye.hpp"
 #include "openosc/acquisition/analysis.hpp"
+#include "openosc/ui/scope/channel_filter.hpp"
 
 namespace openosc::plot {
 class Source;
@@ -100,6 +101,12 @@ public:
     unsigned mathScaleStep() const { return mathScaleStep_; }
     const char *mathUnit() const { return mathUnit_; }
     MathIssue mathIssue() const { return mathIssue_; }
+    // Channel > Filter (ChannelFilters, Source::prepareFilters): a change re-projects the record and clears
+    // the trails. filterIssue: why a channel's filter did not apply to the last projection (None: it did,
+    // or it has none).
+    bool filters(const ChannelFilters &filters);
+    const ChannelFilters &filters() const { return filters_; }
+    MathIssue filterIssue(unsigned channel) const { return channel < 2 ? filterIssues_[channel] : MathIssue::None; }
     bool captureReference(unsigned channel);
     void clearReference() { reference_ = false; }
     void clearHistory();
@@ -182,7 +189,7 @@ private:
     void resetAdaptive() { for (auto &choice : adaptive_) choice.reset(); }
     void adapt(const int32_t (&excursion)[2], bool fresh, uint32_t now);
     // bands: the robust estimate of each channel, from the columns when aggregated; completed here.
-    void screenSeries(const scope::FrameView &frame, const Source &source, scope::BandEstimate (&bands)[2]);
+    void screenSeries(const scope::FrameView &frame, Source &source, scope::BandEstimate (&bands)[2]);
     bool projectXY(const scope::FrameView &frame);
     // Folds a new record (or the shown one into an empty eye) into the eye diagram.
     bool projectEye(const scope::FrameView &frame, bool fresh, uint32_t now);
@@ -201,6 +208,8 @@ private:
     int16_t referenceOffset_ = 0;
     uint8_t mathScaleStep_ = 0;
     MathIssue mathIssue_ = MathIssue::None;
+    ChannelFilters filters_;
+    MathIssue filterIssues_[2]{};
     const char *mathUnit_ = "V";
     uint8_t projectedDivisions_ = PlotFrame::DefaultVerticalDivisions;
     bool spectrumDirty_ = true;
