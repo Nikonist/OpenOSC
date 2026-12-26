@@ -1404,6 +1404,7 @@
     "trigger_pretrigger": "Pretrigger",
     "trigger_center": "Trigger zentrieren",
     "trigger_noise_reject": "Störunterdrückung",
+    "trigger_holdoff": "Holdoff",
     "trigger_low_level": "Unterer Pegel",
     "trigger_time": "Zeit",
     "trigger_lower_limit": "Untere Grenze",

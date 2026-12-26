@@ -989,6 +989,7 @@
         "trigger_pretrigger": "Предзапуск",
         "trigger_center": "Запуск по центру",
         "trigger_noise_reject": "Подавление шума",
+        "trigger_holdoff": "Удержание",
         "trigger_low_level": "Нижний уровень",
         "trigger_time": "Время",
         "trigger_lower_limit": "Нижняя граница",

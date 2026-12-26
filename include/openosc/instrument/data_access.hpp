@@ -534,7 +534,12 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     // The newest capture sequence that cannot step it: the last counted, or the last started at an
     // arm (its record is from before; restartTriggerEvents).
     uint32_t triggerFloor_ = 0;
-    void restartTriggerEvents() { triggerFloor_ = sequence_; }
+    void restartTriggerEvents() { triggerFloor_ = sequence_; capture_.restartHoldoff(); } // Its first trigger is not held off.
+    // The trigger's holdoff outlasts the next capture's own needs: the only record memory keeps the
+    // shown record until then, so HOLD has it. A force waits for nothing.
+    bool holdoffKeepsShown();
+    double recordMs() const; // Of the record the last capture was planned for.
+    static constexpr uint32_t HoldoffLeadMs = 100; // The start, the settling and a busy main loop.
     uint32_t acceptedAt_ = 0;       // When it was accepted (FrameHosts::HoldMs).
     FrameHosts frameHosts_;
     bool hostOwed(uint32_t now) const; // The record on show is accepted and still owed to a USB host.

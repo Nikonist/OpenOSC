@@ -831,6 +831,7 @@
     "trigger_pretrigger": "프리트리거",
     "trigger_center": "트리거 가운데",
     "trigger_noise_reject": "노이즈 제거",
+    "trigger_holdoff": "홀드오프",
     "trigger_low_level": "낮은 레벨",
     "trigger_time": "시간",
     "trigger_lower_limit": "하한",

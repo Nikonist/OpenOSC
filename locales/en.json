@@ -1060,6 +1060,10 @@
         "trigger_pretrigger": "Pretrigger",
         "trigger_center": "Center trigger",
         "trigger_noise_reject": "Noise reject",
+        "trigger_holdoff": {
+            "full": "Holdoff",
+            "note": "Trigger menu row: the shortest time from an accepted trigger to the next one, Off or a time"
+        },
         "trigger_low_level": "Low level",
         "trigger_time": "Time",
         "trigger_lower_limit": "Lower limit",

@@ -4502,6 +4502,9 @@
         "trigger_high_level": {
             "full": "سطح بالا"
         },
+        "trigger_holdoff": {
+            "full": "مکث پس از تریگر"
+        },
         "trigger_less_than": {
             "full": "کمتر از"
         },

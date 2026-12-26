@@ -17,6 +17,7 @@ ScopeRequest InstrumentState::scope(const Preferences &p) {
     request.trigger.condition = scope::TriggerCondition(p.scope.triggerCondition);
     request.trigger.level2 = int16_t(p.scope.triggerLevel2);
     request.trigger.minimumNs = p.scope.triggerMinimumNs; request.trigger.maximumNs = p.scope.triggerMaximumNs;
+    request.trigger.holdoffUs = p.scope.triggerHoldoffUs;
     request.trigger.videoStandard = scope::VideoStandard(p.scope.triggerVideoStandard());
     request.trigger.videoEvent = scope::VideoEvent(p.scope.triggerVideoEvent());
     request.trigger.videoLine = p.scope.triggerVideoLine;
@@ -42,6 +43,7 @@ void InstrumentState::capture(const ScopeRequest &r, Preferences &p) {
     p.scope.triggerType = unsigned(r.trigger.type); p.scope.triggerCondition = unsigned(r.trigger.condition);
     p.scope.triggerLevel2 = r.trigger.level2;
     p.scope.triggerMinimumNs = r.trigger.minimumNs; p.scope.triggerMaximumNs = r.trigger.maximumNs;
+    p.scope.triggerHoldoffUs = r.trigger.holdoffUs;
     p.scope.triggerVideoMode(uint8_t(r.trigger.videoStandard), uint8_t(r.trigger.videoEvent));
     p.scope.triggerVideoLine = r.trigger.videoLine;
     for (unsigned c = 0; c < 2; ++c) {

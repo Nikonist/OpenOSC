@@ -937,6 +937,7 @@
         "trigger_pretrigger": "Pretrigger",
         "trigger_center": "Vycentrovať Trigger",
         "trigger_noise_reject": "Potlačenie šumu",
+        "trigger_holdoff": "Holdoff",
         "trigger_low_level": "Nízka úroveň",
         "trigger_time": "Čas",
         "trigger_lower_limit": "Dolný limit",

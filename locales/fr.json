@@ -919,6 +919,7 @@
         "trigger_pretrigger": "Prédéclench.",
         "trigger_center": "Centrer déclench.",
         "trigger_noise_reject": "Rejet du bruit",
+        "trigger_holdoff": "Inhibition",
         "trigger_low_level": "Niveau bas",
         "trigger_time": "Temps",
         "trigger_lower_limit": "Limite basse",

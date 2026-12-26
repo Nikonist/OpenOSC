@@ -1022,6 +1022,7 @@
         "trigger_pretrigger": "Передтригер",
         "trigger_center": "Тригер по центру",
         "trigger_noise_reject": "Шумозаглушення",
+        "trigger_holdoff": "Утримання",
         "trigger_low_level": "Нижній рівень",
         "trigger_time": "Час",
         "trigger_lower_limit": "Нижня межа",

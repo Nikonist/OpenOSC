@@ -376,7 +376,8 @@ currently unavailable reads `NAN` without adding an error to the queue.
 | `ACQ:STAT?` | `TRIG:STAT?`, `TRIG:SWE?`, `ACQ:SRAT?`, `ACQ:INT:STAT?`, `ACQ:PROG?`, `CHAN1:FCNT?`, `CHAN2:FCNT?`, `MEAS:FCNT:QUAL?`, `SYST:REM?` |
 | `ACQ:SETT?` | `TIM:SCAL?`, `TIM:OFFS?`, `TRIG:EDGE:SOUR?`, `TRIG:EDGE:SLOP?`, `TRIG:EDGE:LEV?`, `TRIG:EDGE:NREJ?`, `TRIG:POS?`, `ACQ:MDEP?`, `ACQ:ROLL?`, `ACQ:INT?`, then `DISP?`, `COUP?`, `PROB?`, `SCAL?`, `OFFS?` for CHAN1 and again for CHAN2, then `TRIG:MODE?`, `TRIG:WHEN?`, `TRIG:TIME:LOW?`, `TRIG:TIME:UPP?`, `TRIG:LEV:LOW?`, `TRIG:LEV:HIGH?` |
 
-Read video settings separately with `TRIG:VID:STAN?`, `TRIG:VID:SYNC?` and `TRIG:VID:LINE?`.
+Read video settings separately with `TRIG:VID:STAN?`, `TRIG:VID:SYNC?` and `TRIG:VID:LINE?`, and the
+trigger holdoff with `TRIG:HOLD?`.
 
 ## Scope, DMM and generator together
 

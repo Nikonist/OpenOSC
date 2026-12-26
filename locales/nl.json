@@ -886,6 +886,7 @@
         "trigger_pretrigger": "Pretrigger",
         "trigger_center": "Trigger centreren",
         "trigger_noise_reject": "Ruisonderdrukking",
+        "trigger_holdoff": "Holdoff",
         "trigger_low_level": "Laag niveau",
         "trigger_time": "Tijd",
         "trigger_lower_limit": "Ondergrens",

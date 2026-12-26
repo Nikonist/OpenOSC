@@ -1,6 +1,7 @@
 #pragma once
 #include "openosc/acquisition/analysis.hpp"
 #include "openosc/acquisition/frontend.hpp"
+#include "openosc/acquisition/probe_attenuation.hpp"
 #include "openosc/acquisition/record_depths.hpp"
 
 namespace openosc {
@@ -10,7 +11,9 @@ struct ScopeRequest {
     uint64_t timebaseNs = 1000000;
     // Record memory: total 8-bit points of the enabled channels (RecordBudget), not per channel.
     uint32_t recordPoints = scope::RecordBudget::Default;
-    uint32_t probeNumerator[2] = {1, 1}, probeDenominator[2] = {1, 1};
+    // Ratios of ProbeAttenuation's range. 16 bits keep a request at 80 bytes: the Bode session has two in
+    // ITCM, which is nearly full.
+    uint16_t probeNumerator[2] = {1, 1}, probeDenominator[2] = {1, 1};
     bool rollAuto=true;
     bool longerRecord = true;
     // A qualified trigger needs a bounded record with the history around its candidate.
@@ -44,4 +47,5 @@ struct ScopeRequest {
         return true;
     }
 };
+static_assert(scope::ProbeAttenuation::MaximumNumerator <= UINT16_MAX, "A request holds every probe ratio");
 } // namespace openosc

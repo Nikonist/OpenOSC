@@ -901,6 +901,7 @@
         "trigger_pretrigger": "Pretrigger",
         "trigger_center": "Wyśrodkuj wyzwalanie",
         "trigger_noise_reject": "Tłumienie szumu",
+        "trigger_holdoff": "Podtrzymanie",
         "trigger_low_level": "Poziom niski",
         "trigger_time": "Czas",
         "trigger_lower_limit": "Dolny limit",

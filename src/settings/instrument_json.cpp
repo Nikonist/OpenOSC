@@ -570,7 +570,7 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
             !choice(trigger, "edge", s.triggerEdge, edges) || !choice(trigger, "mode", s.triggerMode, triggerModes) ||
             !choice(trigger, "type", s.triggerType, triggerTypes) || !choice(trigger, "condition", s.triggerCondition, triggerConditions) ||
             !number(trigger, "level_2_codes", s.triggerLevel2) || !number(trigger, "minimum_ns", s.triggerMinimumNs) ||
-            !number(trigger, "maximum_ns", s.triggerMaximumNs) ||
+            !number(trigger, "maximum_ns", s.triggerMaximumNs) || !number(trigger, "holdoff_us", s.triggerHoldoffUs) ||
             !choice(trigger, "video_standard", videoStandard, videoStandards) ||
             !choice(trigger, "video_event", videoEvent, videoEvents) || !number(trigger, "video_line", s.triggerVideoLine))
             return false;
@@ -635,6 +635,7 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
     trigger["type"] = triggerTypes[s.triggerType]; trigger["condition"] = triggerConditions[s.triggerCondition];
     trigger["level_2_codes"] = s.triggerLevel2;
     trigger["minimum_ns"] = s.triggerMinimumNs; trigger["maximum_ns"] = s.triggerMaximumNs;
+    if (s.triggerHoldoffUs) trigger["holdoff_us"] = s.triggerHoldoffUs; // Off is not written.
     if (s.triggerVideo || s.triggerVideoLine != 1) { // Written only when changed from the defaults.
         trigger["video_standard"] = videoStandards[s.triggerVideoStandard()]; trigger["video_event"] = videoEvents[s.triggerVideoEvent() % 5];
         trigger["video_line"] = s.triggerVideoLine;

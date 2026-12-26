@@ -48,6 +48,11 @@ struct TriggerSettings {
     uint32_t minimumNs = 1000, maximumNs = 10000;
     static unsigned videoLines(VideoStandard s) { return s == VideoStandard::Ntsc ? 525 : 625; }
     static constexpr uint32_t MinimumNs = 1, MaximumNs = 1000000000;
+    // Holdoff (GitHub #377): the shortest time from an accepted trigger to the next, 0 off. It keeps
+    // the trigger at the start of a pulse train longer than the record. A capture takes milliseconds
+    // to start again by itself, so a holdoff under MinimumHoldoffUs would change nothing.
+    uint32_t holdoffUs = 0;
+    static constexpr uint32_t MinimumHoldoffUs = 100, MaximumHoldoffUs = 10000000;
     // The lowest rate at which the Video trigger tells its pulses apart: a width measured in whole points
     // is within one period of the true one, and with the standards' tolerances (equalizing up to 2.45 us,
     // line sync 4.5-4.9 us, broad from 26.9 us) the classes then stay inside their bounds. Below it no
@@ -85,13 +90,15 @@ struct TriggerSettings {
     // The code a rising (falling) edge must have come from at or below (above): the level itself
     // without reject, else RejectCodes beyond it, within the ADC's codes.
     int armLevel() const;
-    // The same search: every field a found index depends on (not the mode's or pretrigger's use of it).
+    // The same search: every field a found index depends on (not the mode's, holdoff's or pretrigger's use of it).
     bool sameSearch(const TriggerSettings &o) const {
         return channel == o.channel && edge == o.edge && level == o.level && reject == o.reject && type == o.type &&
                condition == o.condition && level2 == o.level2 && minimumNs == o.minimumNs && maximumNs == o.maximumNs &&
                videoStandard == o.videoStandard && videoEvent == o.videoEvent && videoLine == o.videoLine;
     }
-    bool operator==(const TriggerSettings &o) const { return sameSearch(o) && mode == o.mode && position == o.position; }
+    bool operator==(const TriggerSettings &o) const {
+        return sameSearch(o) && mode == o.mode && position == o.position && holdoffUs == o.holdoffUs;
+    }
     bool operator!=(const TriggerSettings &o) const { return !(*this == o); }
 };
 // Edges of one channel of a record: sample i-1 on or below (above) the level, sample i above

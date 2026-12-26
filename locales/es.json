@@ -1266,6 +1266,7 @@
             "full": "Rechazo de ruido",
             "short": "Rechazo ruido"
         },
+        "trigger_holdoff": "Retención",
         "trigger_low_level": "Nivel bajo",
         "trigger_time": "Tiempo",
         "trigger_lower_limit": {

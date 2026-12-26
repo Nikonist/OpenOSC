@@ -853,6 +853,7 @@
         "trigger_pretrigger": "Pretrigger",
         "trigger_center": "Centra trigger",
         "trigger_noise_reject": "Reiezione rumore",
+        "trigger_holdoff": "Holdoff",
         "trigger_low_level": "Livello basso",
         "trigger_time": "Tempo",
         "trigger_lower_limit": "Limite inferiore",

@@ -850,6 +850,7 @@
         "trigger_pretrigger": "预触发",
         "trigger_center": "触发居中",
         "trigger_noise_reject": "噪声抑制",
+        "trigger_holdoff": "触发释抑",
         "trigger_low_level": "低电平",
         "trigger_time": "时间",
         "trigger_lower_limit": "下限",

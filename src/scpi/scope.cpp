@@ -185,6 +185,12 @@ bool Engine::scopeCommand(const Command &c) {
             const double ns = std::round(value * 1e9);
             if (!(ns >= scope::TriggerSettings::MinimumNs && ns <= scope::TriggerSettings::MaximumNs)) error(-222);
             else { limit = uint32_t(ns); apply(request); } } }
+    } else if (match("TRIGger:HOLDoff")) { // Seconds; 0 off.
+        if (c.query) number(request.trigger.holdoffUs / 1e6);
+        else { double value; if (argument(c, value, Header::Unit::Time)) {
+            const double us = std::round(value * 1e6);
+            if (value && !(us >= scope::TriggerSettings::MinimumHoldoffUs && us <= scope::TriggerSettings::MaximumHoldoffUs)) error(-222);
+            else { request.trigger.holdoffUs = uint32_t(us); apply(request); } } }
     } else if (match("TRIGger:LEVel:HIGH") || match("TRIGger:LEVel:LOW")) { // The band of RUNT and SLOPe.
         const bool high = match("TRIGger:LEVel:HIGH");
         const bool primaryHigh = request.trigger.level >= request.trigger.level2;

@@ -26,6 +26,7 @@ struct ScopePreferences {
     // The qualified triggers (GitHub #133, TriggerSettings): files without them read an edge trigger
     // with these defaults. Keep ADC codes, fractions and small choices at their natural widths.
     uint32_t triggerMinimumNs = scope::TriggerSettings{}.minimumNs, triggerMaximumNs = scope::TriggerSettings{}.maximumNs;
+    uint32_t triggerHoldoffUs = 0; // TriggerSettings::holdoffUs (GitHub #377); files without it: off.
     uint16_t triggerPosition = 250;
     int8_t triggerLevel = 0, triggerLevel2 = scope::TriggerSettings{}.level2;
     uint8_t triggerSource = 0, triggerEdge = 0, triggerMode = 0;
@@ -34,8 +35,7 @@ struct ScopePreferences {
     uint16_t triggerVideoLine = 1; // The Video trigger's line (GitHub #82), in the padding before `measurements`.
     scope::ReadoutSelection measurements;
     uint32_t runMode = 0; // Index into RunModes.
-    uint32_t rollAuto=1;
-    uint32_t longerRecord = 1;
+    uint8_t rollAuto = 1, longerRecord = 1; // Flags of one byte: the holdoff took the room, Preferences keeps its size.
     // InterleaveMode: Off/On/Auto. Defaults: ZT706S Auto (its factory rule), ZT703S Off (Auto: MKR's rule).
     uint32_t interleave = board::Current::Features.adcInterleave ? 2 : 0;
     // A service choice (FactoryRecordPolicy: 0 auto, 1 long, 2 compact, 3 mkr) for reading the factory record

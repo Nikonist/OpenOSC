@@ -1300,6 +1300,12 @@ int main(int argc, char **argv) {
         trigger.calibration(metadata);
         view.properties(trigger, 0);
         shot(display);
+        begin("scope-trigger-holdoff");
+        auto held = trigger.settings();
+        held.holdoffUs = 1200;
+        trigger.begin(held);
+        view.properties(trigger, trigger.row(ui::TriggerEditor::Holdoff));
+        shot(display);
         const auto panel = [&](const char *name, const ui::PropertyList &list) {
             for (unsigned row = 0; row < list.count(); row += 5) {
                 const auto label = std::string(name) + "-" + std::to_string(row / 5 + 1);

@@ -144,6 +144,7 @@ bool BodeSweep::start(const BodeSettings &settings, const BodeGrid &grid, const 
     request_.frontend.coupling[0] = request_.frontend.coupling[1] = Coupling::Ac;
     request_.trigger.mode = TriggerMode::Auto;
     request_.trigger.channel = Channel::Ch1;
+    request_.trigger.holdoffUs = 0; // It would only slow the sweep.
     request_.rollAuto = false;
     // The smallest record (two channels of 32768): BodeTone reads the newest 32768 points, which must hold
     // the ten cycles timebaseFor() puts on the record; at 512K one of 262144 would leave about 1.25 of
