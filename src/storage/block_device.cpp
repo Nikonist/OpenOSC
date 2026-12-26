@@ -46,20 +46,19 @@ bool BlockDevice::initialize() {
 }
 bool BlockDevice::prepareFormat() {
     if (owner_ != MediaOwner::Local || !sync()) return false;
-    if (!journal_.supported()) { readOnly_ = false; return true; }
+    readOnly_ = false;
+    if (!journal_.supported()) return true;
     // The user already confirmed formatting. Invalidate the old journal before changing the BPB.
-    blocked_ = !journal_.prepareFormat();
-    if (blocked_) return false;
-    cacheValid_ = false;
+    // Without a usable marker sector the same volume gets two FAT copies and no journal.
+    protectedFormat_ = journal_.prepareFormat();
+    blocked_ = cacheValid_ = false;
     visibleBytes_ = BlockJournal::StockDiskBytes;
     sectorSize_ = BlockJournal::BlockBytes;
-    readOnly_ = false;
-    protectedFormat_ = true;
     return true;
 }
 bool BlockDevice::completeFormat() {
     if (!protectedFormat_) return sync();
-    if (owner_ != MediaOwner::Local || !sync() || !journal_.enable()) return false;
+    if (owner_ != MediaOwner::Local || !sync() || (!journal_.enable() && !journal_.discard())) return false;
     protectedFormat_ = false;
     return true;
 }

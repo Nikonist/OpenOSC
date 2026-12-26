@@ -1,3 +1,4 @@
+#include "openosc/platform/board.hpp"
 #include "openosc/platform/watchdog.hpp"
 #include "openosc/storage/block_journal.hpp"
 #include "openosc/storage/nor_flash.hpp"
@@ -221,9 +222,13 @@ bool BlockJournal::clearMetadata(uint32_t address) {
     return true;
 }
 
-bool BlockJournal::prepareFormat() {
-    if (!clearMetadata(MarkerAddress)) return false;
+bool BlockJournal::discard() {
     active_ = pending_ = rescan_ = false;
+    return clearMetadata(MarkerAddress);
+}
+
+bool BlockJournal::prepareFormat() {
+    if (!discard()) return false;
     VolumeMarker marker{FormatMagic, 1, 0, 0};
     marker.crc = recordCrc(marker);
     if (!nor_.programPage(MarkerAddress, reinterpret_cast<const uint8_t*>(&marker), sizeof marker))
@@ -240,19 +245,21 @@ bool BlockJournal::enable() {
     if (!readVolume(volume)) return false;
     if (!volume.root) return fail("UNSUPPORTED JOURNAL VOLUME");
     for (uint32_t slot = 0; slot < SlotCount; ++slot) {
-        Record header;
-        if (!nor_.read(slotAddress(slot), &header, sizeof header)) return fail("CANNOT READ JOURNAL SLOT");
-        if (header.magic != 0xffffffffU && !clearMetadata(slotAddress(slot))) return false;
+        uint32_t magic;
+        if (!nor_.read(slotAddress(slot), &magic, sizeof magic)) return fail("CANNOT READ JOURNAL SLOT");
+        if (magic != 0xffffffffU) clearMetadata(slotAddress(slot));
     }
+    volume_ = volume;
+    // A slot that cannot be erased may keep a valid record of the previous format: supersede it before
+    // the marker makes the ring count.
+    if (!scan() || (record_.magic && !append(0, nullptr, 0))) return false;
     VolumeMarker marker{VolumeMagic, 1, volume.fingerprint, 0};
     marker.crc = recordCrc(marker);
     if (!nor_.programPage(MarkerAddress + CompleteOffset, reinterpret_cast<const uint8_t*>(&marker), sizeof marker))
         return fail("CANNOT ENABLE JOURNAL");
-    volume_ = volume;
-    rootSequence_ = 0;
-    record_ = {};
-    slot_ = SlotCount - 1;
+    pending_ = rescan_ = false;
     active_ = true;
+    error_ = nullptr;
     return true;
 }
 
@@ -319,8 +326,9 @@ bool BlockJournal::finish(const uint8_t* data) {
     if (!nor_.writeSector(record_.target, data, true)) return fail("CANNOT APPLY JOURNAL DATA");
     Complete done{DoneMagic, record_.sequence, record_.crc, 0};
     done.crc = recordCrc(done);
-    if (!nor_.programPage(slotAddress(slot_) + CompleteOffset, reinterpret_cast<const uint8_t*>(&done), sizeof done))
-        return fail("CANNOT COMPLETE JOURNAL RECORD");
+    // The block is in place. When its slot cannot take the mark, an empty newer record ends the replay.
+    if (!nor_.programPage(slotAddress(slot_) + CompleteOffset, reinterpret_cast<const uint8_t*>(&done), sizeof done)
+        && !append(0, nullptr, record_.bootState)) return fail("CANNOT COMPLETE JOURNAL RECORD");
     Watchdog::progress();
     pending_ = rescan_ = false;
     error_ = nullptr;
@@ -339,14 +347,27 @@ bool BlockJournal::write(uint32_t target, const uint8_t* data) {
         error_ = nullptr;
         return true;
     }
-    const auto next = (slot_ + 1) % SlotCount;
-    rescan_ = true;
-    if (!clearMetadata(slotAddress(next)) || !nor_.writeSector(slotAddress(next) + BlockBytes, data, true))
-        return fail("CANNOT PREPARE JOURNAL RECORD");
-    Record record{RecordMagic, record_.sequence + 1, target, Crc32::compute(data, BlockBytes), record_.bootState, 0};
-    if (!publish(next, record)) return false;
+    if (!append(target, data, record_.bootState)) return false;
     pending_ = true;
     return finish(data);
+}
+
+// Publish a record, with the block it describes, in the next slot that verifies. The search passes over
+// worn slots, never reaches the newest record and ends early on a chip that answers with timeouts.
+// Every try takes a new sequence: a record that was stored but failed its readback stays older than the
+// one that follows it.
+bool BlockJournal::append(uint32_t target, const uint8_t* data, uint32_t bootState) {
+    rescan_ = true;
+    const uint32_t start = Board::milliseconds(), last = slot_, sequence = record_.sequence;
+    const uint32_t dataCrc = data ? Crc32::compute(data, BlockBytes) : 0;
+    for (uint32_t step = 1; step < SlotCount; ++step) {
+        const auto slot = (last + step) % SlotCount;
+        Record record{RecordMagic, sequence + step, target, dataCrc, bootState, 0};
+        if (clearMetadata(slotAddress(slot)) && (!data || nor_.writeSector(slotAddress(slot) + BlockBytes, data, true))
+            && publish(slot, record)) return true;
+        if (uint32_t(Board::milliseconds() - start) >= SlotSearchMs) break;
+    }
+    return fail("NO USABLE JOURNAL SLOT");
 }
 
 bool BlockJournal::publish(uint32_t slot, Record& record) {
@@ -380,12 +401,7 @@ bool BlockJournal::writeBoot(const uint8_t* data) {
 }
 
 bool BlockJournal::saveBootState(uint32_t state) {
-    if (state != record_.bootState) {
-        const auto next = (slot_ + 1) % SlotCount;
-        rescan_ = true;
-        Record record{RecordMagic, record_.sequence + 1, 0, 0, state, 0};
-        if (!clearMetadata(slotAddress(next)) || !publish(next, record)) return false;
-    }
+    if (state != record_.bootState && !append(0, nullptr, state)) return false;
     rescan_ = false;
     error_ = nullptr;
     return true;
