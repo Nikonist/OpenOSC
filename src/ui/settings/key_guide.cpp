@@ -10,15 +10,16 @@ struct Action { T id; const char *raw = nullptr; };
 constexpr const char *Labels[] = {"F1", "F2", "F3", "F4", "MODE", "MENU", "HOLD/SAVE", "REL", "AUTO/RANGE"};
 static_assert(sizeof Labels / sizeof *Labels == unsigned(Key::Count));
 // Each mode's keys, tapped then held, where the saved shortcuts do not decide (Scope's F1-F4 holds, AUTO).
-// The F keys held do nothing in the DMM and the generator (KeyGestures' long press goes unused there);
+// The F keys held do nothing in the generator (KeyGestures' long press goes unused there); in the DMM the
+// key of the function in use turns the QC check on or off (ApplicationController::meterQcHold);
 // MENU held is Settings, HOLD/SAVE held a screenshot and REL held the power-off everywhere (onKeys).
 constexpr Action Scope[KeyGuide::HoldMode] = {
     {T::KeyGuideScale}, {T::Count}, {T::CardPosition}, {T::Count}, {T::CardTrigger}, {T::Count},
     {T::CardAnalyze}, {T::Count}, {T::WakeMeter}, {T::SettingsGenerator}, {T::KeyGuideCardMenu}, {T::SettingsPath},
     {T::Count, "RUN / HOLD"}, {T::KeyGuideScreenshot}, {T::KeyGuideNextReadings}, {T::ConfirmPowerOff}, {T::Count}, {T::Count}};
 constexpr Action Meter[KeyGuide::HoldMode] = {
-    {T::Count, "V DC / AC"}, {T::NoneValue}, {T::KeyGuideDmmResistance}, {T::NoneValue}, {T::Count, "A DC / AC"}, {T::NoneValue},
-    {T::KeyGuideDmmLow}, {T::NoneValue}, {T::WakeScope}, {T::SettingsGenerator}, {T::MeterMeasurement}, {T::SettingsPath},
+    {T::Count, "V DC / AC"}, {T::QcTitle}, {T::KeyGuideDmmResistance}, {T::QcTitle}, {T::Count, "A DC / AC"}, {T::QcTitle},
+    {T::KeyGuideDmmLow}, {T::QcTitle}, {T::WakeScope}, {T::SettingsGenerator}, {T::MeterMeasurement}, {T::SettingsPath},
     {T::KeyGuideHoldReading}, {T::KeyGuideScreenshot}, {T::KeyGuideRelStop}, {T::ConfirmPowerOff}, {T::MeterRangeRow}, {T::RangeAuto}};
 constexpr Action Generator[KeyGuide::HoldMode] = {
     {T::Wave}, {T::NoneValue}, {T::Frequency}, {T::NoneValue}, {T::CardParameters}, {T::NoneValue},

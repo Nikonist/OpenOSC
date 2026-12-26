@@ -244,6 +244,32 @@ bool trendOverloads() {
         history.span(dmm::History::DefaultSpan - 1) && check(true) &&
         history.span(dmm::History::DefaultSpan + 1) && check(false);
 }
+// QC check's rows in both methods: Beep only where the board has tones (GitHub #752), Results and Statistics
+// only while the check is on, every other row always, each found again by its index.
+bool qcRows(dmm::QcSettings settings) {
+    using Row = ui::MeterQcProperties::Row;
+    for (const auto mode : {dmm::QcMode::Tolerance, dmm::QcMode::Limits}) {
+        settings.mode = mode;
+        const bool limits = mode == dmm::QcMode::Limits;
+        const ui::MeterQcProperties list(settings);
+        unsigned index = 0;
+        for (const Row row : {Row::Method, limits ? Row::Low : Row::Nominal, limits ? Row::High : Row::Tolerance, Row::Beep, Row::Display,
+                              Row::CpkOnScreen, Row::Results, Row::Statistics, Row::Reset, Row::Files}) {
+            if (row == Row::Beep && !board::Current::Features.diodeTones) continue;
+            if ((row == Row::Results || row == Row::Statistics) && !settings.enabled) continue;
+            if (list.row(index) != row || list.index(row) != index) {
+                std::printf("QC check FAILED: row %u, method %u, check %s\n", index, unsigned(mode), settings.enabled ? "on" : "off");
+                return false;
+            }
+            ++index;
+        }
+        if (list.count() != index || list.row(index) != Row::Count) {
+            std::printf("QC check FAILED: %u rows, expected %u\n", list.count(), index);
+            return false;
+        }
+    }
+    return true;
+}
 // The DMM's Base colors on the shell (GitHub #342): the top bar (its background as styled and as
 // drawn, the FPS counter) and the F1-F4 cards on show.
 uint32_t rgb(lv_color_t c) { return lv_color_to_int(c) & 0xffffff; }
@@ -1667,12 +1693,10 @@ int main(int argc, char **argv) {
                 }
                 dmm::QcSettings on;
                 on.enabled = true; on.function = dmm::Function::Resistance; on.nominal = 1000; on.nominalSet = true;
-                const ui::MeterQcProperties menu(on);
-                if (menu.count() != 10 || menu.row(5) != ui::MeterQcProperties::Row::CpkOnScreen || menu.row(7) != ui::MeterQcProperties::Row::Statistics) return 1;
                 dmm::QcSettings off = on;
-                off.enabled = false; // Cpk on DMM is there with the check off too; Results and Statistics are not.
-                const ui::MeterQcProperties offMenu(off);
-                if (offMenu.count() != 8 || offMenu.row(5) != ui::MeterQcProperties::Row::CpkOnScreen || offMenu.row(6) != ui::MeterQcProperties::Row::Reset) return 1;
+                off.enabled = false;
+                if (!qcRows(on) || !qcRows(off)) return 1;
+                const ui::MeterQcProperties menu(on), offMenu(off);
                 panel("qc-menu-statistics", menu);
                 panel("qc-menu-off", offMenu);
                 fresh();
@@ -1757,6 +1781,23 @@ int main(int argc, char **argv) {
                 shot(display);
                 editor.focus(0);
             }
+            if (board::Current::Features.diodeTones) { // No Wireless Module buzzer: said beside the Beep switch, which still works.
+                using Row = ui::MeterQcProperties::Row;
+                ui::MeterQcProperties silent(settings);
+                silent.tonesSilent(true);
+                const unsigned beep = silent.index(Row::Beep);
+                const auto expected = std::string(tr(TextId::QcBeep)) + ": " + tr(TextId::MeterTonesNoModule);
+                begin("dmm-qc-beep-silent");
+                view.properties(silent, beep);
+                shot(display);
+                auto *name = findLabel(view.menu(), expected.c_str());
+                const bool said = name && visible(name) && silent.kind(beep) == ui::PropertyKind::Toggle;
+                if (!said || !silent.choose(beep, 0) || silent.settings().beep || silent.nameId(beep) != TextId::QcBeep ||
+                    !silent.choose(beep, 1) || !silent.settings().beep) {
+                    std::printf("%s %s FAILED: expected a working switch named %s\n", language.c_str(), screen.c_str(), expected.c_str());
+                    return 1;
+                }
+            }
             ui::MeterQcProperties live(settings);
             live.counts(12, 3).capture(ui::MeterQcProperties::Row::Nominal, true, 1003.5);
             begin("dmm-qc-capture");
@@ -1770,8 +1811,8 @@ int main(int argc, char **argv) {
             shot(display);
             settings.enabled = false;
             ui::MeterQcProperties off(settings);
-            begin("dmm-qc-menu-off");
-            view.properties(off, navigator);
+            begin("dmm-qc-menu-off"); // Its last page: the first is the same with the check on.
+            view.properties(off, off.index(ui::MeterQcProperties::Row::Files));
             shot(display);
             begin("dmm-qc-files");
             ui::ImageList list;
@@ -1788,8 +1829,13 @@ int main(int argc, char **argv) {
             list.visible = 4; list.total = 14; list.first = 0; list.selected = 1; list.location = "";
             view.sessions(list, "QC00007.CSV");
             shot(display);
+            view.measurement(state); // The list closed: the DMM again.
         }
         begin("dmm-high-voltage-analog"); // The default: the sign only.
+        if (view.overlayActive()) { // It would stand in for this and the DMM screens after it (GitHub #750).
+            std::printf("%s %s FAILED: a menu is still open over the DMM\n", language.c_str(), screen.c_str());
+            return 1;
+        }
         warningContext.warningColor = MeterPreferences::DefaultWarningColor;
         warningContext.display = 3;
         view.multimeter(mains, false, DataStatus::Ok, warningContext);

@@ -1,4 +1,5 @@
 #include "openosc/ui/editors/meter_qc_properties.hpp"
+#include "openosc/board/current.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/i18n/utf8.hpp"
 #include "openosc/measurement/meter_function.hpp"
@@ -7,19 +8,37 @@
 
 namespace openosc::ui {
 using Row = MeterQcProperties::Row;
-// The shown order: the method's own rows after the method, the same place in both. Results (the PASS and FAIL
-// counts) and Statistics only while the check is on: with it off they said nothing ("QC check: Off").
-unsigned MeterQcProperties::count() const { return settings_.enabled ? 10 : 8; }
-Row MeterQcProperties::row(unsigned index) const {
-    static constexpr Row tolerance[] = {Row::Method, Row::Nominal, Row::Tolerance, Row::Beep, Row::Display, Row::CpkOnScreen, Row::Results, Row::Statistics, Row::Reset, Row::Files};
-    static constexpr Row limits[] = {Row::Method, Row::Low, Row::High, Row::Beep, Row::Display, Row::CpkOnScreen, Row::Results, Row::Statistics, Row::Reset, Row::Files};
-    if (index >= count()) return Row::Count;
-    if (!settings_.enabled && index >= 6) index += 2; // Past Results and Statistics.
-    return settings_.mode == dmm::QcMode::Limits ? limits[index] : tolerance[index];
+// The rows show in the order of Row: the method's own rows after the method, the same place in both. Results (the
+// PASS and FAIL counts) and Statistics only while the check is on: with it off they said nothing ("QC check: Off").
+// Beep only where the board has tones.
+bool MeterQcProperties::shown(Row row) const {
+    switch (row) {
+    case Row::Nominal: case Row::Tolerance: return settings_.mode != dmm::QcMode::Limits;
+    case Row::Low: case Row::High: return settings_.mode == dmm::QcMode::Limits;
+    case Row::Beep: return board::Current::Features.diodeTones;
+    case Row::Results: case Row::Statistics: return settings_.enabled;
+    default: return true;
+    }
 }
-unsigned MeterQcProperties::index(Row wanted) const {
-    for (unsigned i = 0; i < count(); ++i) if (row(i) == wanted) return i;
-    return 0;
+unsigned MeterQcProperties::count() const {
+    unsigned rows = 0;
+    for (unsigned i = 0; i < unsigned(Row::Count); ++i) rows += shown(Row(i));
+    return rows;
+}
+Row MeterQcProperties::row(unsigned index) const {
+    unsigned before = 0;
+    for (unsigned i = 0; i < unsigned(Row::Count); ++i) {
+        if (!shown(Row(i))) continue;
+        if (before == index) return Row(i);
+        ++before;
+    }
+    return Row::Count;
+}
+unsigned MeterQcProperties::index(Row wanted) const { // 0 for a row that is not shown.
+    if (wanted == Row::Count || !shown(wanted)) return 0;
+    unsigned before = 0;
+    for (unsigned i = 0; i < unsigned(wanted); ++i) before += shown(Row(i));
+    return before;
 }
 // "QC check", with the function the limits are for once there is one ("QC check: Resistance").
 const char *MeterQcProperties::title() const {
@@ -48,7 +67,7 @@ TextId MeterQcProperties::nameId(unsigned index) const {
     case Row::Tolerance: return TextId::QcTolerance;
     case Row::Low: return TextId::QcLow;
     case Row::High: return TextId::QcHigh;
-    case Row::Beep: return TextId::QcBeep;
+    case Row::Beep: return settings_.beep && tonesSilent_ ? TextId::Count : TextId::QcBeep; // Count: name() builds it.
     case Row::Display: return TextId::AnalyzeDisplay;
     case Row::CpkOnScreen: return TextId::QcCpkOnScreen;
     case Row::Results: return TextId::QcResults;
@@ -56,6 +75,11 @@ TextId MeterQcProperties::nameId(unsigned index) const {
     case Row::Reset: return TextId::QcReset;
     default: return TextId::QcFiles;
     }
+}
+// "Beep: No module": in the name, since a switch stands in the value's place (PropertyRows).
+void MeterQcProperties::name(unsigned index, char *output, size_t capacity) const {
+    if (nameId(index) != TextId::Count) PropertyList::name(index, output, capacity);
+    else std::snprintf(output, capacity, "%s: %s", tr(TextId::QcBeep), tr(TextId::MeterTonesNoModule));
 }
 void MeterQcProperties::value(unsigned index, char *output, size_t capacity) const {
     if (!capacity) return;

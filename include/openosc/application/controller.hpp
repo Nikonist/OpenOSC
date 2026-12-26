@@ -474,7 +474,7 @@ private:
     void meterSoftKeys(ui::SoftKeys &keys) const; // F1 Log and F2 Digits on the first page.
     // The first page is open with no field being edited (Settings: F3 and its caption there).
     bool atMeterMenuRoot() const;
-    bool diodeTonesSilent() const; // ZT703S: no Wireless Module buzzer to play Diode tones now.
+    bool diodeTonesSilent() const; // ZT703S: no Wireless Module buzzer to play Diode tones or the QC check's Beep now.
     // Settings > Display > Appearance > DMM appearance and Settings > Keys & tips > DMM function keys:
     // the group's own page; its Back returns to Settings (returnToSettings).
     void openMeterAppearanceFromSettings();
