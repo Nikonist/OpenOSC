@@ -39,7 +39,11 @@ using P = Preferences;
 template <ScopeKeys::Function Key> constexpr Setting hold(const char *path, const char *absent = nullptr) {
     return {path, Kind::Name, 0, absent, nullptr,
             [](P &t, const P &f) { t.scope.keys.holds[Key] = f.scope.keys.holds[Key]; },
-            [](P &v, unsigned i) { return indexed(v.scope.keys.holds[Key], i, ScopeKeys::shortcutCount()); }};
+            [](P &v, unsigned i) {
+                if (i >= ScopeKeys::shortcutCount()) return false;
+                v.scope.keys.holds[Key] = ScopeKeys::shortcutAt(i);
+                return true;
+            }};
 }
 // The Settings pages' rows that take a value, in the menu's order: Language, Display (and its Scope
 // shortcuts and Tooltips), Files & USB, Device > Performance and Power.

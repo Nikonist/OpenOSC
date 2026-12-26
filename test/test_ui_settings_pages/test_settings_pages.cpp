@@ -760,6 +760,40 @@ void test_scope_hold_assignments() {
         for (unsigned key = ScopeKeys::F2; key < ScopeKeys::FunctionCount; ++key)
             TEST_ASSERT_EQUAL(int(ScopeKeys::Defaults[key]), int(decoded.scope.keys.destination(key)));
     }
+    // #578: Decoder is a destination of any of the four keys. It is last in the list, so the numbers of the earlier
+    // ones stay; Interleave keeps its own where the board has the control and is left out elsewhere.
+    TEST_ASSERT_EQUAL_UINT(ScopeKeys::InterleaveControl ? 12 : 11, ScopeKeys::shortcutCount());
+    for (unsigned index = 0; index < ScopeKeys::shortcutCount(); ++index) {
+        TEST_ASSERT_TRUE(rows.choose(ScopeKeys::F4, index));
+        TEST_ASSERT_EQUAL_UINT(index, rows.option(ScopeKeys::F4));
+        TEST_ASSERT_TRUE(ScopeKeys::available(rows.preferences().scope.keys.destination(ScopeKeys::F4)));
+        char name[96], option[96];
+        rows.value(ScopeKeys::F4, name, sizeof name);
+        rows.optionName(ScopeKeys::F4, index, option, sizeof option);
+        TEST_ASSERT_EQUAL_STRING(name, option);
+    }
+    for (unsigned key = 0; key < ScopeKeys::FunctionCount; ++key) {
+        Preferences chosen;
+        ui::SettingsProperties choices(menu, chosen, chosen.scope.runMode);
+        TEST_ASSERT_TRUE(choices.choose(key, ScopeKeys::shortcutCount() - 1));
+        TEST_ASSERT_EQUAL(int(Shortcut::Decoder), int(choices.preferences().scope.keys.destination(key)));
+        char name[96], guide[96], saved[32];
+        choices.value(key, name, sizeof name);
+        ui::KeyGuide::value(2 * key + 1, MeasurementMode::Oscilloscope, choices.preferences().scope.keys, guide, sizeof guide);
+        TEST_ASSERT_EQUAL_STRING("Decoder", name);
+        TEST_ASSERT_EQUAL_STRING(name, guide);
+        const auto size = PreferencesJson::encodeFile(choices.preferences(), json, sizeof json);
+        TEST_ASSERT_TRUE(size);
+        const char *assignment = std::strstr(json, "\"keys\"");
+        std::snprintf(saved, sizeof saved, "\"f%u_hold\"", key + 1);
+        TEST_ASSERT_NOT_NULL(assignment);
+        TEST_ASSERT_NOT_NULL(assignment = std::strstr(assignment, saved));
+        TEST_ASSERT_NOT_NULL(assignment = std::strchr(assignment, ':'));
+        assignment += 1 + std::strspn(assignment + 1, " ");
+        TEST_ASSERT_EQUAL_INT(0, std::strncmp(assignment, "\"decoder\"", 9));
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, size, decoded));
+        TEST_ASSERT_TRUE(decoded.scope.keys == choices.preferences().scope.keys);
+    }
     const char bad[] = R"({"schema":1,"scope":{"keys":{"f1_hold":"unknown","f2_hold":"coupling","f3_hold":true,"f4_hold":"probe"}}})";
     TEST_ASSERT_TRUE(PreferencesJson::parse(bad, sizeof bad - 1, decoded));
     TEST_ASSERT_EQUAL(int(Shortcut::Probe), int(decoded.scope.keys.destination(ScopeKeys::F1)));

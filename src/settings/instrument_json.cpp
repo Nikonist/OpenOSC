@@ -60,7 +60,7 @@ constexpr const char *autoKeys[] = {"quick", "classic"};
 constexpr const char *holdNames[] = {"f1_hold", "f2_hold", "f3_hold", "f4_hold"};
 constexpr const char *shortcuts[] = {"probe", "coupling", "home_view", "reset_zoom_pan", "trigger_midpoint",
                                      "cursor_settings", "measurements", "acquisition", "record_memory", "recorder",
-                                     "interleave_ch1"};
+                                     "interleave_ch1", "decoder"};
 static_assert(sizeof autoKeys / sizeof *autoKeys == unsigned(ScopeKeys::Auto::Count) &&
               sizeof holdNames / sizeof *holdNames == ScopeKeys::FunctionCount &&
               sizeof shortcuts / sizeof *shortcuts == unsigned(ScopeKeys::Shortcut::Count));

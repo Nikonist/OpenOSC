@@ -538,6 +538,7 @@ void ApplicationController::runShortcut(ScopeKeys::Shortcut destination, uint32_
         openAcquisition(destination == Shortcut::RecordMemory ? ui::AcquisitionEditor::Memory : ui::AcquisitionEditor::Timebase);
         return;
     case Shortcut::Recorder: openRecorder(now); return; // As HOLD + MODE, with the same refusals.
+    case Shortcut::Decoder: openDecoder(0); return; // On Protocol, as from Analyze.
     case Shortcut::Interleave: // Settings > Device > Performance, where the board has that control.
         state_.settingsOpen = true;
         settingsMenu_.open(ui::SettingsPage::Performance, ui::SettingsAction::Interleave);
