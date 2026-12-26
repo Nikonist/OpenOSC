@@ -276,7 +276,7 @@ unsigned Model::mapVideoLines() const {
     if (options_.mode != Mode::Map || (rows != MapRows::Pal && rows != MapRows::Ntsc)) return 0;
     const auto history = waterfall();
     const auto key = history.key();
-    return history.count() && (key.bins >> 4 & 3U) == unsigned(rows) ? key.bins >> 8 : 0;
+    return history.count() && (key.bins >> 4 & 3U) == unsigned(rows) ? key.bins >> 8 & 0xffffU : 0; // Bit 24: SECAM.
 }
 namespace {
 // Falling crossings of a sync threshold, armed above a higher one (hysteresis), with each pulse's width.
@@ -426,7 +426,6 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     constexpr double Pi = 3.14159265358979323846;
     const double carrier = pal ? 4433618.75 : 3579545.45, omega = 2 * Pi * carrier / rate;
     const bool colour = options_.mapColour() && rate >= 4 * carrier && rate <= 160e6;
-    const WaterfallHistory::Key key{metadata_.timestampUs, metadata_.sequence, tag | (colour ? 0x80U : 0) | shown << 8, period};
     // The mean, and twice the means of the samples times the carrier's sine and cosine (its components),
     // over `count` samples from `first`: the phase is the record's, the same for every line. Weighted by a
     // Hann window two carrier cycles long, whose first null falls on the carrier: no carrier ripple in
@@ -467,6 +466,62 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     const unsigned burstCount = unsigned(std::lround(7 * cycle)), window = unsigned(std::lround(2 * cycle));
     const double burstAt = (pal ? 5.9e-6 : 5.6e-6) * rate;
     const double from = period * (pal ? .165 : .15), length = period * (pal ? .97 : .975) - from; // The active picture.
+    // The carrier's frequency around `count` samples from `first` (from its phase's turn between two
+    // windows `gap` whole samples apart), and its size; SECAM's colour is a frequency (docs/SCOPE_MAP.md).
+    const unsigned gap = std::max(2U, unsigned(std::lround(rate / carrier / 2)));
+    const auto frequency = [&](double first, unsigned count, float &size) {
+        float ignored;
+        std::complex<float> a, b;
+        const double at = std::floor(first - gap / 2.0);
+        demodulate(at, count, ignored, a);
+        demodulate(at + gap, count, ignored, b);
+        size = std::abs(a) / span;
+        return carrier + double(std::arg(b * std::conj(a))) * rate / (2 * Pi * gap);
+    };
+    // SECAM (625 lines only): the carriers in the back porches take turns, 4.250 MHz (Db) and 4.406 MHz
+    // (Dr), from line to line; PAL's burst stays at 4.434. Ten lines from the field's start decide.
+    constexpr double SecamDb = 4250000, SecamDr = 4406250, SecamMiddle = (SecamDb + SecamDr) / 2;
+    bool secam = false;
+    if (colour && pal) {
+        unsigned turns = 0, carriers = 0;
+        double previous = 0;
+        for (unsigned k = 0; k < 10; ++k) {
+            float size;
+            const double f = frequency(double(start) + (k + 2) * period + burstAt, burstCount, size);
+            const bool present = size > .02F && f > 4.05e6 && f < 4.6e6;
+            carriers += present;
+            if (k && present && previous && std::abs(f - previous) > 80e3) ++turns;
+            previous = present ? f : 0;
+        }
+        secam = carriers >= 8 && turns >= 6;
+    }
+    const WaterfallHistory::Key key{metadata_.timestampUs, metadata_.sequence,
+                                    tag | (colour ? 0x80U : 0) | shown << 8 | (secam ? 1U << 24 : 0), period};
+    // SECAM's colour differences along a line: the frequency against the line's own carrier (Db
+    // +-230 kHz a unit of D'b = 1.505 (B-Y), Dr +-280 kHz a unit of D'r = -1.902 (R-Y)), through the
+    // receiver's de-emphasis (85 and 255 kHz, the transmitter's boost undone). `blue`: a Db line.
+    static float secamThis[plot::MaximumWidth], secamAbove[plot::MaximumWidth];
+    const unsigned luma = unsigned(std::lround(3 * rate / carrier)); // Its nulls sit near both carriers.
+    const auto secamLine = [&](double lineAt, float *out, bool &blue) {
+        float size;
+        blue = frequency(lineAt + burstAt, burstCount, size) < SecamMiddle;
+        const double f0 = blue ? SecamDb : SecamDr, deviation = blue ? 230e3 : 280e3, scale = blue ? 1 / 1.505 : -1 / 1.902;
+        const double begin = lineAt + from, dt = length / width / rate;
+        const double k = 2 / dt, w1 = 2 * Pi * 85e3, w2 = 2 * Pi * 255e3;
+        const double b0 = 1 + k / w2, b1 = 1 - k / w2, a0 = 1 + k / w1, a1 = 1 - k / w1;
+        double x1 = 0, y1 = 0;
+        for (unsigned x = 0; x < width; ++x) {
+            const double centre = begin + (x + .5) * length / width;
+            float amplitude;
+            const double d = (frequency(centre - window / 2.0, window, amplitude) - f0) / deviation;
+            const double clipped = amplitude > .01F ? std::max(-1.5, std::min(1.5, d)) : 0;
+            if (!x) x1 = y1 = clipped;
+            const double y = (b0 * clipped + b1 * x1 - a1 * y1) / a0;
+            x1 = clipped;
+            y1 = y;
+            out[x] = float(y * scale);
+        }
+    };
     double lineStart = start;
     unsigned line = 0, drawn = UINT32_MAX;
     const uint8_t *previousRow = nullptr;
@@ -502,6 +557,29 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
         }
         drawn = target;
         const double begin = double(lineStart) + from;
+        if (colour && secam) {
+            // This line's colour difference and the previous line's other one (a SECAM receiver's delay
+            // line), the brightness between both carriers' nulls.
+            bool blue, aboveBlue;
+            secamLine(double(lineStart), secamThis, blue);
+            secamLine(double(lineStart) - period, secamAbove, aboveBlue);
+            for (unsigned x = 0; x < width; ++x) {
+                const double centre = begin + (x + .5) * length / width;
+                float mean;
+                std::complex<float> ignored;
+                demodulate(centre - luma / 2.0, luma, mean, ignored);
+                const float y = (mean - float(black)) / span;
+                const float bY = blue ? secamThis[x] : aboveBlue ? secamAbove[x] : 0;
+                const float rY = !blue ? secamThis[x] : !aboveBlue ? secamAbove[x] : 0;
+                const float r = y + rY, b = y + bY, g = (y - .299F * r - .114F * b) / .587F;
+                const auto channel = [](float value, unsigned top) {
+                    return unsigned(std::lround(std::min(1.F, std::max(0.F, value)) * float(top)));
+                };
+                out[x] = uint8_t(channel(r, 7) << 5 | channel(g, 7) << 2 | channel(b, 3));
+            }
+            previousRow = out;
+            continue;
+        }
         if (colour) {
             // The bursts of this line and its neighbours. The carrier drifts against the scope's clock by
             // `drift` a line (the source's crystal is not the scope's): the neighbours' mean, moved to this

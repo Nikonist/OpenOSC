@@ -131,7 +131,11 @@ void Painter::map() {
         if (video && video < field) std::snprintf(lines, sizeof lines, "%u/%u", video, field);
         else std::snprintf(lines, sizeof lines, "%u", shown);
         if (row > 0 && Format::quantity(row, "s", each, sizeof each, video ? 4 : 3))
-            std::snprintf(span, sizeof span, "%s%s\xc3\x97%s", video && options.mapColour() && !(model_.waterfall().key().bins & 0x80U) ? "B/W " : "",
+            std::snprintf(span, sizeof span, "%s%s\xc3\x97%s",
+                          !video || !options.mapColour()               ? ""
+                          : !(model_.waterfall().key().bins & 0x80U)   ? "B/W "
+                          : model_.waterfall().key().bins & 1U << 24 ? "SECAM "
+                                                                       : "",
                           lines, each);
         else span[0] = 0;
     } else if (seconds > 0) Format::quantity(seconds, "s/div", span, sizeof span); else span[0] = 0;

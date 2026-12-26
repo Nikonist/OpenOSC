@@ -937,6 +937,48 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
         check("PAL");
         encode(false, 31);
         check("fixed burst");
+        // SECAM: the same bars, each line's colour difference as a frequency (Db 4.250 MHz +-230 kHz a unit
+        // of 1.505 (B-Y), Dr 4.40625 MHz +-280 kHz a unit of -1.902 (R-Y)), the lines taking turns, the
+        // carrier in the back porch and the picture, its phase continuous.
+        {
+            const double twoPi = 2 * 3.14159265358979;
+            double phase = .3;
+            for (unsigned i = 0; i < Points; ++i) {
+                const unsigned y = i / Line, x = i % Line;
+                const bool blue = y & 1, vsync = y >= 10 && y < 13;
+                double level = 0, d = 0;
+                bool carrier = false;
+                if (vsync ? (x % (Line / 2)) < Line / 2 - 118 : x < 118) level = -30.0 / 70;
+                else if (!vsync && x >= 140) {
+                    carrier = true;
+                    const double f = double(x) / Line;
+                    double r = 0, g = 0, b = 0;
+                    if (f > .25 && f < .38) r = 1;
+                    else if (f > .43 && f < .56) g = 1;
+                    else if (f > .61 && f < .74) b = 1;
+                    else if (f > .79 && f < .92) r = g = 1;
+                    if (f > .165) {
+                        level = .299 * r + .587 * g + .114 * b;
+                        d = blue ? 1.505 * (b - level) : -1.902 * (r - level);
+                    }
+                }
+                const double freq = blue ? 4250000 + 230e3 * d : 4406250 + 280e3 * d;
+                phase += twoPi * freq / 25e6;
+                if (carrier) level += .115 * std::sin(phase);
+                const int code = int(std::lround(-30 + 70 * level));
+                video[i] = uint16_t(uint8_t(int8_t(code))) | uint16_t(uint8_t(int8_t(-30))) << 8;
+            }
+            auto v = m;
+            v.samples = v.ring = Points;
+            v.samplesPerSecond = {25000000, 1};
+            v.sequence = 35;
+            const uint16_t *videoBanks[] = {video, nullptr, nullptr, nullptr};
+            view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
+            if (!(model.waterfall().key().bins & 1U << 24)) fail("SECAM not recognised");
+            check("SECAM");
+        }
+        encode(true, 36);
+        if (model.waterfall().key().bins & 1U << 24) fail("PAL taken for SECAM");
         auto v = encode(true, 32);
         v.samplesPerSecond = {12500000, 1};
         v.sequence = 33;
