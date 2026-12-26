@@ -47,6 +47,10 @@ The ESP-IDF 5.5 build uses 4 MiB of available flash. The development output dire
 Module ZIPs, and their checksums in `build/releases/vX.Y.Z/`. To stage just the two ZIPs and update
 their checksums, pass `--esp32-only --release-dir <directory>`.
 
+To build for one board, add `--esp32-target esp32c3` or `--esp32-target esp32s3` to `--esp32-only`.
+It works with `--panel` too. With `--release-dir`, only that board's ZIP is replaced. The other files
+in the release stay as they are, and `SHA256SUMS` lists them all.
+
 Extract the desired `.bin` from the ZIP for your board. The ESP32-S3 files use the `esp32s3` and
 `ESP32-S3` names in place of `esp32c3` and `ESP32-C3`.
 
