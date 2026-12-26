@@ -45,9 +45,7 @@ void RecoveryController::drawConfirm() {
     case Action::PowerOff:
         views_.confirm("POWER OFF?", "ALL DISK OPERATIONS ARE COMPLETE", yes_); break;
     case Action::CheckFat:
-        if (mirrorRestore_) views_.fatMirrorConfirm(fatCheck_.report(), yes_);
-        else views_.fatRepairConfirm(fatCheck_.report(), yes_);
-        break;
+        views_.fatConfirm(fatCheck_.report(), yes_); break;
     case Action::Format: views_.fatFormatConfirm(yes_); break;
     case Action::Calibration: case Action::Count: break;
     }

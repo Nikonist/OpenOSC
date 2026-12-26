@@ -56,6 +56,7 @@ private:
     void recordEdges(const RecordGaps &gaps);     // Their dashed edges, over the grid.
     void recordGapLabels(const RecordGaps &gaps);
     void traces();
+    void filterTags(); // Channel > Filter over the bottom left (traces.cpp).
     void glow(unsigned channel);
     void density(unsigned channel); // A graded channel's density plane, from its own palette (GitHub #85).
     bool densityShown(unsigned channel) const; // Graded with levels to draw: no trace, no glow over it.
@@ -96,6 +97,7 @@ private:
     uint8_t bottomInset_;
     int counterHeight_, noteHeight_;
     SpectrumLabels spectrumLabels_{}; // The FFT view's labels, set by spectrum() before its cursors().
+    int filterTop_ = INT16_MAX; // The highest channel filter tag, set by traces() before cursors(); none: below any plot.
 };
 class Path {
 public:

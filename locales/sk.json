@@ -2132,6 +2132,17 @@
         "msg_theme_deleted": "Téma odstránená",
         "msg_cannot_delete_theme": "Tému nemožno odstrániť",
         "msg_themes_truncated": "Zobrazených {shown} z {total} tém",
+        "channel_filter": "Filter",
+        "channel_filter_hint": "Mení priebeh a jeho merania na obrazovke. Trigger, FFT, MATH a uložené záznamy ostávajú bez filtra.",
+        "controls_filter_details": "Zobraziť detaily filtra",
+        "channel_filter_cutoff_title": "CH{channel} medzná frekvencia",
+        "channel_filter_range": "Medzná: 10 Hz až 50 MHz",
+        "keypad_enter": "Potvrdiť",
+        "plot_filter_cutoff": "CH{channel} bez filtra: nízke vzorkovanie",
+        "plot_filter_period": {
+            "full": "CH{channel} bez filtra: treba periódu siete na obrazovke",
+            "short": "CH{channel} bez filtra: zväčšite čas/dielik"
+        },
         "controls_map": "Mapa",
         "controls_map_rows": "Riadky mapy",
         "controls_map_align": "Zarovnať na spúšť",

@@ -1915,6 +1915,17 @@
         "msg_theme_deleted": "主题已删除",
         "msg_cannot_delete_theme": "无法删除主题",
         "msg_themes_truncated": "显示 {total} 个主题中的 {shown} 个",
+        "channel_filter": "滤波器",
+        "channel_filter_hint": "仅改变显示的波形及其屏幕测量。触发、FFT、MATH 和保存的记录不滤波。",
+        "controls_filter_details": "显示滤波信息",
+        "channel_filter_cutoff_title": "CH{channel} 截止频率",
+        "channel_filter_range": "截止频率：10 Hz 至 50 MHz",
+        "keypad_enter": "确定",
+        "plot_filter_cutoff": "CH{channel} 未滤波：采样率过低",
+        "plot_filter_period": {
+            "full": "CH{channel} 未滤波：屏幕上需一个市电周期",
+            "short": "CH{channel} 未滤波：请增大时基"
+        },
         "controls_map": "映射图",
         "controls_map_rows": "映射图行",
         "controls_map_align": "按触发对齐",

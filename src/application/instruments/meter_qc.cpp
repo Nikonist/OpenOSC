@@ -35,7 +35,7 @@ dmm::Function ApplicationController::qcFunction() const {
     return meter.latest().sequence ? meter.reported(meter.recorded()) : dmm::Function::Unknown;
 }
 ui::MeterQcProperties ApplicationController::meterQc() const {
-    return ui::MeterQcProperties(qc_, prefs_.meter.temperature.fahrenheit).counts(qcPasses_, qcFails_);
+    return ui::MeterQcProperties(qc_, prefs_.meter.temperature.fahrenheit).counts(qcPasses_, qcFails_).tonesSilent(diodeTonesSilent());
 }
 void ApplicationController::openMeterQc(bool fromHold, unsigned row) {
     if (!qc_.enabled) selectQcProfile(qcFunction());
@@ -269,6 +269,10 @@ void ApplicationController::serviceMeterQc(uint32_t now) {
             qcEditor_ = meterQc().capture(qcEditor_.row(navigator_.row()), valid, si);
             qcEditor_.focus(navigator_.row()); view_.properties(qcEditor_, navigator_);
         }
+    }
+    if (panel_ == Panel::MeterQc && uiReady_ && qcEditor_.tonesSilent() != diodeTonesSilent()) { // The module came or went.
+        qcEditor_.tonesSilent(diodeTonesSilent());
+        view_.properties(qcEditor_, navigator_);
     }
     auto verdict = dmm::QcVerdict::None;
     const auto &meter = data_.meter();

@@ -25,6 +25,9 @@ public:
     void setFrame(const scope::FrameView &frame);
     bool configure(const plot::Options &options);
     const plot::Options &options() const { return model_.options(); }
+    // Channel > Filter (Theme::filters): repaints, a held record re-projected, when they change.
+    void filters(const plot::ChannelFilters &filters);
+    const plot::ChannelFilters &filters() const { return model_.filters(); }
     const plot::Model &model() const { return model_; }
     bool needsFrame() const { return model_.needsFrame(); }
     void clear();

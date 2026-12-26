@@ -2169,6 +2169,20 @@
         "msg_theme_deleted": "Тему видалено",
         "msg_cannot_delete_theme": "Тему не видалено",
         "msg_themes_truncated": "Показано тем: {shown} з {total}",
+        "channel_filter": "Фільтр",
+        "channel_filter_hint": "Змінює промінь і його екранні вимірювання. Тригер, FFT, MATH і збережені записи лишаються без фільтра.",
+        "controls_filter_details": "Подробиці фільтра",
+        "channel_filter_cutoff_title": "CH{channel} частота зрізу",
+        "channel_filter_range": "Зріз: від 10 Гц до 50 МГц",
+        "keypad_enter": "Ввід",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} без фільтра: мала частота вибірки",
+            "short": "CH{channel} без фільтра: мала fs"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} без фільтра: потрібен період мережі на екрані",
+            "short": "CH{channel} без фільтра: збільште час/под"
+        },
         "controls_map": "Мапа",
         "controls_map_rows": "Рядки мапи",
         "controls_map_align": "За тригером",

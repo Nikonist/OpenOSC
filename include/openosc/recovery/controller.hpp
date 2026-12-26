@@ -67,7 +67,6 @@ private:
     bool yes_ = false, hex_ = true, overwrite_ = false;
     bool updated_ = false; // The start offer follows the update just installed.
     FRESULT deleteResult_ = FR_OK;
-    bool mirrorRestore_ = false; // The FAT confirmation is the mirror restore's (Checker::restoreMirror).
     char detail_[64]{};       // A composed message line (views_.message keeps no copy).
     char imagePath_[FF_MAX_LFN + 10]{};
     char installName_[RecoveryRequest::NameBytes]{}; // installOnStart's file, until installRequested() takes it.

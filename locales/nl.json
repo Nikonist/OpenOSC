@@ -1974,6 +1974,17 @@
         "msg_theme_deleted": "Thema verwijderd",
         "msg_cannot_delete_theme": "Thema niet verwijderd",
         "msg_themes_truncated": "{shown} van {total} thema's getoond",
+        "channel_filter": "Filter",
+        "channel_filter_hint": "Wijzigt het spoor en de schermmetingen. Trigger, FFT, MATH en opgeslagen opnamen blijven ongefilterd.",
+        "controls_filter_details": "Filterdetails tonen",
+        "channel_filter_cutoff_title": "CH{channel} kantelfrequentie",
+        "channel_filter_range": "Kantelfrequentie: 10 Hz tot 50 MHz",
+        "keypad_enter": "Invoeren",
+        "plot_filter_cutoff": "CH{channel} ongefilterd: samplefrequentie te laag",
+        "plot_filter_period": {
+            "full": "CH{channel} ongefilterd: notch vraagt één netperiode",
+            "short": "CH{channel} ongefilterd: verhoog tijd/div"
+        },
         "controls_map": "Kaart",
         "controls_map_rows": "Kaartrijen",
         "controls_map_align": "Uitlijnen op trigger",

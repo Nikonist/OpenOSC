@@ -24,6 +24,7 @@
 #include "openosc/ui/application_view.hpp"
 #include "openosc/ui/lvgl_display.hpp"
 #include "openosc/ui/editors/trigger_editor.hpp"
+#include "openosc/ui/editors/cutoff_keypad.hpp"
 #include "openosc/ui/editors/meter_properties.hpp"
 #include "openosc/ui/editors/meter_menu.hpp"
 #include "openosc/ui/editors/meter_appearance_properties.hpp"
@@ -362,6 +363,12 @@ private:
     // F2 Probe's choices: their end (taken or F4) returns to the page and row F2 was pressed on.
     ScopeReturn probeReturn_;
     bool probeShortcut_ = false;
+    // Channel > Filter > Cutoff: the keypad over the Channel panel (MENU on Cutoff), until Enter or F4.
+    bool cutoffKeypadOpen_ = false;
+    ui::CutoffKeypad cutoffKeypad_;
+    void openCutoffKeypad();
+    void cutoffKeys(uint32_t keys, uint32_t now);
+    void showCutoffKeypad();
     void enterCursors(uint32_t now);
     void focusCursors(); // The Cursor card on its first line drawn, nothing changed or saved (GitHub #125).
     void showTrigger(const scope::FrameMetadata *shown);
@@ -474,7 +481,7 @@ private:
     void meterSoftKeys(ui::SoftKeys &keys) const; // F1 Log and F2 Digits on the first page.
     // The first page is open with no field being edited (Settings: F3 and its caption there).
     bool atMeterMenuRoot() const;
-    bool diodeTonesSilent() const; // ZT703S: no Wireless Module buzzer to play Diode tones now.
+    bool diodeTonesSilent() const; // ZT703S: no Wireless Module buzzer to play Diode tones or the QC check's Beep now.
     // Settings > Display > Appearance > DMM appearance and Settings > Keys & tips > DMM function keys:
     // the group's own page; its Back returns to Settings (returnToSettings).
     void openMeterAppearanceFromSettings();

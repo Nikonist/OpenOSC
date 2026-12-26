@@ -2094,6 +2094,20 @@
         "msg_theme_deleted": "Thème supprimé",
         "msg_cannot_delete_theme": "Thème non supprimé",
         "msg_themes_truncated": "{shown} thèmes affichés sur {total}",
+        "channel_filter": "Filtre",
+        "channel_filter_hint": "Modifie le tracé et ses mesures à l'écran. Déclenchement, FFT, MATH et enregistrements restent non filtrés.",
+        "controls_filter_details": "Afficher les détails du filtre",
+        "channel_filter_cutoff_title": "CH{channel} fréquence de coupure",
+        "channel_filter_range": "Coupure : de 10 Hz à 50 MHz",
+        "keypad_enter": "Valider",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} non filtré : échantillonnage insuffisant",
+            "short": "CH{channel} non filtré : fe trop basse"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} non filtré : une période secteur requise",
+            "short": "CH{channel} non filtré : augmentez temps/div"
+        },
         "controls_map": "Carte",
         "controls_map_rows": "Lignes carte",
         "controls_map_align": "Aligner sur décl.",

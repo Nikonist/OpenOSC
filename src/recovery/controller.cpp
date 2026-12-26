@@ -63,7 +63,8 @@ void RecoveryController::showMain() {
         const bool ready = fs_.unmount();
         if (ready && disk_.owner() == MediaOwner::Local && !disk_.readOnly()) fatCheck_.inspectForStartup(false);
         status = !ready || !usb_.start() ? "USB DISK START FAILED"
-               : disk_.readOnly() ? "USB READ ONLY. CHECK FAT" : "USB DISK AVAILABLE";
+               : disk_.readOnly(MediaOwner::Host) ? "USB READ ONLY. CHECK FAT"
+               : disk_.readOnly() ? "USB WRITABLE FOR REPAIR ON PC" : "USB DISK AVAILABLE";
     }
     state_ = State::Main;
     views_.menu(selected_, nor_.geometry().jedecId, nor_.geometry().capacity,
@@ -105,6 +106,8 @@ bool RecoveryController::releaseHost() {
         message("USB ERROR", "CANNOT RELEASE THE DISK");
         return false;
     }
+    // Only a clean check after the computer's repair allows local writes again.
+    if (disk_.endHostRepair()) fatCheck_.inspectForStartup(false);
     return true;
 }
 void RecoveryController::begin(Action action) {

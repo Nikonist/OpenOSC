@@ -24,8 +24,10 @@ void ApplicationController::beginScopeMenu() {
     scopePage_ = 0;
     scopeFromSettings_ = false;
     probeShortcut_ = false;
+    cutoffKeypadOpen_ = false;
 }
 ui::ChannelMenu ApplicationController::channelMenu(ui::ChannelMenu::Page page) {
+    channelEditor_.filters(view_.waveform().filters()); // Channel > Filter as in force (a theme may have changed it).
     return ui::ChannelMenu(channelEditor_, page, &navigator_, data_.scopeHeld());
 }
 void ApplicationController::pushScopeReturn() {
@@ -79,7 +81,10 @@ bool ApplicationController::showScopeMenu() {
         view_.properties(ui::AnalyzeMenu(actions, AnalyzePage(scopePage_)), navigator_);
         return true;
     }
-    case Panel::Channel: view_.properties(channelMenu(ChannelPage(scopePage_)), navigator_); return true;
+    case Panel::Channel:
+        if (cutoffKeypadOpen_) showCutoffKeypad();
+        else view_.properties(channelMenu(ChannelPage(scopePage_)), navigator_);
+        return true;
     case Panel::Trigger: view_.properties(triggerEditor_, navigator_); return true;
     case Panel::Measurements: view_.properties(ui::MeasurementsMenu(measurementEditor_), navigator_); return true;
     case Panel::Acquisition: // Interleave CH1 as in force (Settings, SYST:INTerleave or a refusal may have changed it).
@@ -141,7 +146,7 @@ bool ApplicationController::scopeMenuBack() {
     return true;
 }
 bool ApplicationController::atScopeMenuRoot() const {
-    if (state_.settingsOpen || navigator_.mode() != ui::PropertyNavigator::Mode::Browse) return false;
+    if (state_.settingsOpen || navigator_.mode() != ui::PropertyNavigator::Mode::Browse || cutoffKeypadOpen_) return false;
     if (panel_ == Panel::Trigger) return triggerEditor_.page() == ui::TriggerEditor::Page::Root;
     return (panel_ == Panel::Analyze || panel_ == Panel::Channel) && !scopePage_;
 }
@@ -174,6 +179,7 @@ void ApplicationController::openScopeLooks(bool colors) {
     }
 }
 void ApplicationController::preparePlotControls() {
+    plotControls_.filters = view_.waveform().filters();
     for (unsigned c = 0; c < 2; ++c) plotControls_.enabled[c] = channelShown(c);
     plotControls_.view = view_.channelView(); // Swap CH1/CH2: the rows name inputs as the plot does.
     plotControls_.options = view_.waveform().options();
@@ -245,6 +251,13 @@ bool ApplicationController::scopeMenuKeys(uint32_t keys, uint32_t now) {
     }
 }
 void ApplicationController::scopeSoftKeys(ui::SoftKeys &keys) const {
+    if (cutoffKeypadOpen_ && panel_ == Panel::Channel) { // The keypad: F1 Unit (the one in force), F2 Delete, F3 Enter, F4 Back.
+        keys = ui::SoftKeys::list(false);
+        keys.keys[0] = {TextId::MsgUnit, ui::CutoffKeypad::unitName(cutoffKeypad_.unit()), true};
+        keys.keys[1] = {TextId::MsgDelete, "", true};
+        keys.keys[2] = {TextId::KeypadEnter, "", true};
+        return;
+    }
     if (navigator_.mode() != ui::PropertyNavigator::Mode::Browse) return;
     const bool menu = panel_ == Panel::Channel || panel_ == Panel::Trigger || panel_ == Panel::Analyze;
     if (menu) keys.keys[0] = {TextId::ScopeKeyMeasure, "", true};

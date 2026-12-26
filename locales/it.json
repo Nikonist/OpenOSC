@@ -1935,6 +1935,17 @@
         "msg_theme_deleted": "Tema eliminato",
         "msg_cannot_delete_theme": "Impossibile eliminare il tema",
         "msg_themes_truncated": "Mostrati {shown} temi su {total}",
+        "channel_filter": "Filtro",
+        "channel_filter_hint": "Cambia la traccia e le sue misure a schermo. Trigger, FFT, MATH e record salvati usano l'ingresso non filtrato.",
+        "controls_filter_details": "Mostra dettagli filtro",
+        "channel_filter_cutoff_title": "CH{channel} frequenza di taglio",
+        "channel_filter_range": "Taglio: da 10 Hz a 50 MHz",
+        "keypad_enter": "Invio",
+        "plot_filter_cutoff": "CH{channel} non filtrato: campionamento basso",
+        "plot_filter_period": {
+            "full": "CH{channel} non filtrato: serve un periodo di rete a schermo",
+            "short": "CH{channel} non filtrato: aumenta tempo/div"
+        },
         "controls_map": "Mappa",
         "controls_map_rows": "Righe mappa",
         "controls_map_align": "Allinea al trigger",

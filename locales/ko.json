@@ -1857,6 +1857,17 @@
         "msg_theme_deleted": "테마 삭제됨",
         "msg_cannot_delete_theme": "테마를 삭제할 수 없음",
         "msg_themes_truncated": "테마 {total}개 중 {shown}개 표시",
+        "channel_filter": "필터",
+        "channel_filter_hint": "트레이스와 화면 측정만 변경. 트리거, FFT, MATH, 저장 기록은 필터 없이 유지.",
+        "controls_filter_details": "필터 정보 표시",
+        "channel_filter_cutoff_title": "CH{channel} 차단 주파수",
+        "channel_filter_range": "차단 주파수: 10 Hz ~ 50 MHz",
+        "keypad_enter": "입력",
+        "plot_filter_cutoff": "CH{channel} 필터 미적용: 샘플 속도 너무 낮음",
+        "plot_filter_period": {
+            "full": "CH{channel} 필터 미적용: 화면에 전원 한 주기 필요",
+            "short": "CH{channel} 필터 미적용: 시간/div 늘리기"
+        },
         "controls_map": "맵",
         "controls_map_rows": "맵 행",
         "controls_map_align": "트리거 정렬",

@@ -167,6 +167,7 @@ void ScreenHost::build(lv_obj_t *parent, const Theme &theme) {
     waveform_.inlineScales(theme.layout == LayoutPreset::Legacy);
     waveform_.colors(theme);
     waveform_.configure(theme.plot);
+    waveform_.filters(theme.filters);
     waveform_.clear();
 }
 void ScreenHost::activate(MeasurementMode mode) {

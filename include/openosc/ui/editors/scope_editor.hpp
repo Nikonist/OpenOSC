@@ -4,6 +4,7 @@
 #include "openosc/ui/editors/property_navigator.hpp"
 #include "openosc/ui/scope/options.hpp"
 #include "openosc/ui/scope/channel_view.hpp"
+#include "openosc/ui/scope/channel_filter.hpp"
 
 namespace openosc::ui {
 class ScopeEditor : public PropertyList {
@@ -27,10 +28,15 @@ public:
     // Trace brightness (GitHub #86), Density and its colour (GitHub #85) are the view's, as Invert;
     // DensityDetail selects a duration for Colors or a colour for Mono. CHAN<n>:CONT reaches the rows
     // before Fields; the view's Visible, digital gain and digital offset follow for the Channel menu
-    // (DISP:CONT names them).
+    // (DISP:CONT names them). Filter and its Cutoff (low-pass, high-pass) are the view's Channel > Filter
+    // (plot::ChannelFilters, kept with the theme); Cutoff opens the frequency keypad (ui::CutoffKeypad).
     enum Row : unsigned { Channel, Enabled, Coupling, Probe, Scale, Zero, Invert, TraceBrightness, Density, DensityDetail, Fields,
-                          Visible = Fields, DigitalGain, DigitalOffset, Rows };
+                          Visible = Fields, DigitalGain, DigitalOffset, Filter, Cutoff, Rows };
     void channelView(plot::ChannelView view) { view_ = view; }
+    void filters(const plot::ChannelFilters &filters) { filters_ = filters; }
+    const plot::ChannelFilters &filters() const { return filters_; }
+    const plot::ChannelFilter &filter() const { return filters_.channels[channel_]; }
+    bool cutoff(double hz) { return filters_.channels[channel_].cutoffHz(hz); } // False: outside 10 Hz .. 50 MHz.
     // True when a short MENU applied a channel shortcut. Other rows use normal navigation.
     bool cycle(unsigned row);
     const char *title() const override { return tr(TextId::ChannelTitle); }
@@ -52,6 +58,7 @@ public:
     bool valueSwatch(unsigned row, uint32_t &rgb) const override { return optionSwatch(row, option(row), rgb); }
 private:
     plot::ChannelView view_;
+    plot::ChannelFilters filters_;
 };
 class AcquisitionEditor final : public ScopeEditor {
 public:
@@ -77,8 +84,9 @@ private:
 };
 // CHANNEL as the keys show it (GitHub #201 menu map): the input's own fields first, then Trace (what
 // the view draws) and Digital adjustments (the view's scaling of the record), each a page. With the
-// panel's navigator, Analog zero and Digital offset say over the rows what they change while selected:
-// the input's zero in hardware for the next captures (held: after RUN), or only the drawn trace.
+// panel's navigator, Analog zero, Digital offset and Filter say over the rows what they change while
+// selected: the input's zero in hardware for the next captures (held: after RUN), only the drawn trace, or
+// the trace and its Screen measurements.
 class ChannelMenu final : public MappedList {
 public:
     enum class Page : uint8_t { Root, Trace, Digital, Count };
@@ -91,6 +99,7 @@ public:
         if (!navigator_ || navigator_->row() >= count()) return nullptr;
         const unsigned row = map(navigator_->row());
         if (row == ChannelEditor::Zero) return tr(held_ ? TextId::ScopeAnalogZeroHintHeld : TextId::ScopeAnalogZeroHint);
+        if (row == ChannelEditor::Filter || row == ChannelEditor::Cutoff) return tr(TextId::ChannelFilterHint);
         return row == ChannelEditor::DigitalOffset ? tr(TextId::ScopeDigitalOffsetHint) : nullptr;
     }
     Page page() const { return page_; }
@@ -109,16 +118,21 @@ public:
     const char *title() const override {
         return page_ == Page::Root ? source().title() : tr(page_ == Page::Trace ? TextId::ControlsTrace : TextId::ScopeDigitalAdjustments);
     }
+    // The root's Cutoff row only with a low-pass or high-pass: under Filter, before the pages.
     unsigned count() const override {
-        return page_ == Page::Root ? 9 : page_ == Page::Digital ? 2 : editor_.plot().channels[editor_.channel()].graded() ? 4 : 3;
+        return page_ == Page::Root ? (editor_.filter().passes() ? 11 : 10)
+             : page_ == Page::Digital ? 2 : editor_.plot().channels[editor_.channel()].graded() ? 4 : 3;
     }
     unsigned map(unsigned row) const override {
         using R = ChannelEditor;
-        static constexpr unsigned root[] = {R::Channel, R::Enabled, R::Coupling, R::Probe, R::Scale, R::Zero, R::Invert, TracePage, DigitalPage};
+        static constexpr unsigned root[] = {R::Channel, R::Enabled, R::Coupling, R::Probe, R::Scale, R::Zero, R::Invert, R::Filter, R::Cutoff,
+                                            TracePage, DigitalPage};
         static constexpr unsigned trace[] = {R::Visible, R::TraceBrightness, R::Density, R::DensityDetail};
         static constexpr unsigned digital[] = {R::DigitalGain, R::DigitalOffset};
         if (row >= count()) return R::Rows;
-        return page_ == Page::Root ? root[row] : page_ == Page::Trace ? trace[row] : digital[row];
+        constexpr unsigned FilterRow = 7; // root[FilterRow] == R::Filter.
+        if (page_ == Page::Root) return row > FilterRow && !editor_.filter().passes() ? root[row + 1] : root[row];
+        return page_ == Page::Trace ? trace[row] : digital[row];
     }
     PropertyKind kind(unsigned row) const override { return isPage(row) ? PropertyKind::Page : MappedList::kind(row); }
     TextId nameId(unsigned row) const override {

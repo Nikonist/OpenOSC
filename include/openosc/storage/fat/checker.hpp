@@ -3,6 +3,9 @@
 #include "openosc/update/crc32.hpp"
 
 namespace openosc::fat {
+// What can be done about a report: nothing to do, repair() here, restoreMirror() first, or a repair on a
+// computer because the damage is ambiguous.
+enum class Remedy : uint8_t { None, Repair, RestoreMirror, Computer };
 struct Report {
     uint32_t files = 0, directories = 0, erasedEntries = 0, directorySizes = 0;
     uint32_t lostClusters = 0, freeClusters = 0, badClusters = 0;
@@ -21,6 +24,10 @@ struct Report {
     bool blocked() const { return chainErrors || invalidEntries || mirrorErrors; }
     bool needsExplicitRepair() const { return blocked() || erasedEntries || directorySizes || lostClusters || longChains || info; }
     uint32_t fixes() const { return erasedEntries + directorySizes + lostClusters + longChains + dirty + label + info; }
+    Remedy remedy() const {
+        if (blocked()) return mirrorRestorable ? Remedy::RestoreMirror : Remedy::Computer;
+        return fixes() ? Remedy::Repair : Remedy::None;
+    }
 };
 class Observer {
 public:

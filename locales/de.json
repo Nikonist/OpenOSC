@@ -2041,6 +2041,17 @@
         "msg_theme_deleted": "Design gelöscht",
         "msg_cannot_delete_theme": "Design nicht löschbar",
         "msg_themes_truncated": "{shown} von {total} Designs angezeigt",
+        "channel_filter": "Filter",
+        "channel_filter_hint": "Ändert Kurve und Bildschirm-Messungen. Trigger, FFT, MATH und Aufzeichnungen bleiben ungefiltert.",
+        "controls_filter_details": "Filterdetails anzeigen",
+        "channel_filter_cutoff_title": "CH{channel} Grenzfrequenz",
+        "channel_filter_range": "Grenzfrequenz: 10 Hz bis 50 MHz",
+        "keypad_enter": "Eingabe",
+        "plot_filter_cutoff": "CH{channel} ungefiltert: Abtastrate zu niedrig",
+        "plot_filter_period": {
+            "full": "CH{channel} ungefiltert: Kerbfilter braucht eine Netzperiode",
+            "short": "CH{channel} ungefiltert: Zeit/Div vergrößern"
+        },
         "controls_map": "Karte",
         "controls_map_rows": "Map-Zeilen",
         "controls_map_align": "Auf Trigger ausr.",

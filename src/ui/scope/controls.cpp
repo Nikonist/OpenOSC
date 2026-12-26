@@ -154,6 +154,9 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
     case GeneratorDetails:
         options.showGeneratorDetails = !options.showGeneratorDetails;
         break;
+    case FilterDetails:
+        filters.details(!filters.details());
+        break;
     case DelayReadout:
         options.delayLabel = DelayLabel((unsigned(options.delayLabel) + choices(row) + direction) % choices(row));
         break;

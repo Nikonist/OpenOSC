@@ -212,4 +212,27 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
     output = o;
     return true;
 }
+// Channel > Filter (PlotJson::encodeFilters). A channel left out keeps no filter.
+bool PlotJson::parseFilters(JsonVariantConst value, plot::ChannelFilters &output) {
+    if (!value.is<JsonObjectConst>()) return false;
+    plot::ChannelFilters filters;
+    static constexpr const char *keys[] = {"ch1", "ch2"};
+    for (unsigned c = 0; c < 2; ++c) {
+        const auto item = value[keys[c]];
+        if (item.isNull()) continue;
+        if (!item.is<JsonObjectConst>() || !item["type"].is<const char *>()) return false;
+        unsigned kind = 0;
+        while (kind < unsigned(plot::FilterKind::Count) && std::strcmp(item["type"].as<const char *>(), FilterNames[kind])) ++kind;
+        if (kind == unsigned(plot::FilterKind::Count)) return false;
+        auto &f = filters.channels[c];
+        f.kind(plot::FilterKind(kind));
+        const auto cutoff = item["cutoff_hz"];
+        if (!cutoff.isNull() && (!cutoff.is<double>() || !f.cutoffHz(cutoff.as<double>()))) return false;
+    }
+    const auto details = value["details"];
+    if (!details.isNull() && !details.is<bool>()) return false;
+    filters.details(details.isNull() || details.as<bool>());
+    output = filters;
+    return true;
+}
 } // namespace openosc

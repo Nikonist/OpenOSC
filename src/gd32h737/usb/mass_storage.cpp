@@ -228,11 +228,11 @@ void MassStorage::command() {
         return sendData(inquiry, std::min<uint32_t>(sizeof inquiry, c[3] << 8 | c[4]));
     }
     case 0x1A: { // MODE SENSE(6)
-        const uint8_t data[4] = {3, 0, uint8_t(ready() && disk_->readOnly() ? 0x80 : 0), 0};
+        const uint8_t data[4] = {3, 0, uint8_t(ready() && disk_->readOnly(MediaOwner::Host) ? 0x80 : 0), 0};
         return sendData(data, std::min<uint32_t>(sizeof data, c[4]));
     }
     case 0x5A: { // MODE SENSE(10)
-        const uint8_t data[8] = {0, 6, 0, uint8_t(ready() && disk_->readOnly() ? 0x80 : 0), 0, 0, 0, 0};
+        const uint8_t data[8] = {0, 6, 0, uint8_t(ready() && disk_->readOnly(MediaOwner::Host) ? 0x80 : 0), 0, 0, 0, 0};
         return sendData(data, std::min<uint32_t>(sizeof data, c[7] << 8 | c[8]));
     }
     case 0x1B: { // START STOP UNIT
@@ -281,7 +281,7 @@ void MassStorage::command() {
             return sendStatus(PhaseError);
         }
         if (!transferCheck(big32(c + 2), blocks)) return;
-        if (disk_->readOnly()) return fail(DataProtect, WriteProtected);
+        if (disk_->readOnly(MediaOwner::Host)) return fail(DataProtect, WriteProtected);
         good();
         if (!blocks) return sendStatus(Passed);
         return receiveChunk();

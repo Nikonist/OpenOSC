@@ -141,16 +141,28 @@ bool VolumeGuard::checkpoint() {
     if (bank_ >= 0 && old.rootSequence == m.rootSequence && old.sequence == m.sequence
         && old.fingerprint == m.fingerprint && old.fonts == m.fonts && old.count == m.count
         && !std::memcmp(m.entries, old.entries, m.count * sizeof(Entry))) return true;
+    // The tree has passed its check and the journal protects every write without the banks. A chip that
+    // cannot store a checkpoint loses the automatic repair only: the drive stays writable (#744).
+    store();
+    return true;
+}
+
+bool VolumeGuard::store() {
     if (!sealed_) {
+        // A format erases the seal and leaves the banks: discard their manifests before sealing them again.
         for (unsigned i = 0; i < 2; ++i) {
             const auto address = BlockJournal::bank(i);
             uint32_t magic;
             if (!disk_.nor_.read(address, &magic, sizeof magic)) return false;
-            if (magic != 0xffffffffU && !journal_.clearMetadata(address)) return false;
+            if (magic == Magic && !journal_.clearMetadata(address)) return false;
         }
         if (!disk_.nor_.programPage(SealAddress, reinterpret_cast<const uint8_t*>(&Seal), sizeof Seal)) return false;
     }
-    return save(bank_ == 0 ? 1 : 0);
+    const unsigned next = bank_ == 0 ? 1 : 0;
+    if (save(next)) return true;
+    // A worn sector rules out its bank. The other one then holds the only generation, updated in place.
+    Watchdog::expect(BothBanksMs);
+    return save(1 - next);
 }
 
 // Discussion #665: a cut erase of a root block can set bits in the OPENOSC folder's short name.

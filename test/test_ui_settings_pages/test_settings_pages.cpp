@@ -923,6 +923,21 @@ void test_voltage_warning_settings_round_trip() {
     }
 }
 
+// The key guide's F1-F4 held: the QC check in the DMM (GitHub #751), nothing in the generator.
+void test_key_guide_function_key_holds() {
+    for (unsigned l = 0; l < i18n::languageCount(); ++l) {
+        i18n::select(uint8_t(l));
+        for (unsigned key = 0; key < ScopeKeys::FunctionCount; ++key) {
+            char guide[96];
+            ui::KeyGuide::value(2 * key + 1, MeasurementMode::Multimeter, {}, guide, sizeof guide);
+            TEST_ASSERT_EQUAL_STRING(tr(TextId::QcTitle), guide);
+            ui::KeyGuide::value(2 * key + 1, MeasurementMode::Generator, {}, guide, sizeof guide);
+            TEST_ASSERT_EQUAL_STRING(tr(TextId::NoneValue), guide);
+        }
+    }
+    i18n::select(0);
+}
+
 // Measurement > Alerts > Diode tones (GitHub #49, ZT703S): off by default and then absent from the file; on
 // round-trips; a wrong type keeps it off and the rest of the file loads.
 void test_diode_tones_settings_round_trip() {
@@ -979,6 +994,7 @@ int main() {
     RUN_TEST(test_scope_invert_scale_keys_setting_round_trip);
     RUN_TEST(test_scope_scale_steps_setting_round_trip);
     RUN_TEST(test_scope_hold_assignments);
+    RUN_TEST(test_key_guide_function_key_holds);
     RUN_TEST(test_scope_auto_offset_setting_round_trip);
     RUN_TEST(test_power_generator_reference_setting_round_trip);
     RUN_TEST(test_backlight_timeout_minutes_round_trip);
