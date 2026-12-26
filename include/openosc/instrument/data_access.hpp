@@ -27,6 +27,7 @@
 #include "openosc/measurement/dmm/meter_commands.hpp"
 #include "openosc/measurement/dmm/exit_voltage.hpp"
 #include "openosc/measurement/dmm/ranges.hpp"
+#include "openosc/measurement/dmm/sensor_switch.hpp"
 #include "openosc/calibration/zero_operation.hpp"
 #include "openosc/calibration/zero_file.hpp"
 #include "openosc/calibration/zero_selection.hpp"
@@ -153,6 +154,9 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     // controller does is read from its packets. SCPI and the restore select a function instead.
     bool sendDmmGroup(dmm::CommandGroup group);
     bool selectDmmFunction(dmm::Function function);
+    // The temperature's settings. A thermocouple and an RTD (GitHub #641) read different DMM functions: while a
+    // temperature is shown the DMM follows a change of sensor, once a command under way has ended.
+    void configureMeterTemperature(const dmm::TemperatureSettings &settings);
     // AUTO/RANGE (pressDmmRange, setDmmAuto, setDmmRange, stepDmmRange) only where the function shown
     // has ranges (dmm::Ranges::selectable): elsewhere refused at once, nothing sent, nothing busy.
     bool dmmRanged() const { return !meter_.thermocouple() && dmm::Ranges::selectable(dmm::Functions::identify(meter_.latest())); }
@@ -185,7 +189,7 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     bool serialMeter(bool enabled);
     const board::DmmSerialOutput &meterSerial() const { return serial_; }
     bool dmmBusy() const { return dmm_.busy(); }
-    bool dmmFunctionPending() const { return dmm_.functionPending(meter_.latest()); }
+    bool dmmFunctionPending() const { return sensorSwitch_.pending() || dmm_.functionPending(meter_.latest()); }
     // DMM chip restarts that brought it back (dmm::LinkWatchdog); its function is then lost.
     uint32_t dmmRestarts() const { return watchdog_.restarts(); }
     uint32_t dmmReselects() const { return watchdog_.reselects(); } // Powered again in its default function, silently.
@@ -564,7 +568,9 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     DmmSessionRecorder session_;
 #endif
     dmm::Function meterFunction() const; // The logs' function of a reading (thermocouple: Temperature, current clamp: DC or AC current).
-    dmm::ThermocoupleType thermocoupleType() const; // The curve of a thermocouple reading; Count otherwise.
+    dmm::ThermocoupleType thermocoupleType() const; // The curve of a thermocouple reading; Count otherwise (an RTD too).
+    dmm::TemperatureSensor temperatureSensor() const; // The sensor of a temperature reading; Thermocouple otherwise.
+    void serviceTemperatureSensor();
     scope::FrameLease heldFrame_;
     scope::HeldTrigger heldTrigger_;
     scope::InterleaveTracker interleave_; // ZT706S: CH1's frequency, range correction and gain (InterleaveTracker).
@@ -608,6 +614,7 @@ class DataAccess : private calibration::ZeroInstrument, private generator::BusCl
     bool captureRestartOwed_ = false;
     bool initialized_ = false, active_ = false, stopping_ = false, scopeHeld_ = false, singleDone_ = false, captureFailed_ = false,
          recordPending_ = false;
+    dmm::SensorSwitch sensorSwitch_;
     ScopeRecorder::Format recordFormat_ = ScopeRecorder::Format::Raw;
     uint32_t sequence_ = 0, previousTick_ = 0, receiveErrors_ = 0, receiveOverflows_ = 0;
     uint64_t timeUs_ = 0;

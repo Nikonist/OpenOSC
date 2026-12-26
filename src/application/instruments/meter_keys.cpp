@@ -137,7 +137,9 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
         if (!meterFunctionChosen(data_.selectDmmFunction(next), origin, now)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
         return;
     }
-    if (!meterFunctionChosen(data_.sendDmmGroup(group), origin, now))
+    // An RTD's temperature already reads resistance: the raw key would step past it (GitHub #641).
+    const bool shownByRtd = current == F::Temperature && group == dmm::Functions::group(dmm::Functions::identify(meter.latest()));
+    if (!meterFunctionChosen(shownByRtd ? data_.selectDmmFunction(F::Resistance) : data_.sendDmmGroup(group), origin, now))
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
 }
 bool ApplicationController::selectSavedMeterFunction() {
@@ -186,10 +188,10 @@ void ApplicationController::serviceMeterFunctionPopup(uint32_t now) {
     if (!meterFunctionPopup_.confirm(data_.dmmSelectionStatus(), data_.dmmFunctionPending(), mode,
                                      data_.meter().latest().sequence, now)) return;
     char value[48];
-    const auto name = mode.function == dmm::Function::CurrentLoop
-        ? (prefs_.meter.currentLoop.zeroBased() ? TextId::CurrentLoopZeroRow : TextId::CurrentLoopRow)
-        : MeterFunctions[unsigned(mode.function)].name;
-    std::snprintf(value, sizeof value, "%s%s", tr(name), mode.vfc ? " VFC" : "");
+    const char *name = mode.function == dmm::Function::CurrentLoop
+        ? tr(prefs_.meter.currentLoop.zeroBased() ? TextId::CurrentLoopZeroRow : TextId::CurrentLoopRow)
+        : ui::MeterText::functionName(mode.function, prefs_.meter.temperature.sensor);
+    std::snprintf(value, sizeof value, "%s%s", name, mode.vfc ? " VFC" : "");
     view_.showAdjustment(tr(TextId::MeterMeasurement), value, now);
 }
 // AUTO/RANGE qualified press (~50 ms): the factory's 20 20 (703S 08044274, 706S 08044BE4) opens the
@@ -463,7 +465,8 @@ bool ApplicationController::meterChanged(unsigned row, uint32_t now) {
     case Row::Colors:
         if (meterEditor_.palette() == prefs_.meter.shownPalette()) return true;
         prefs_.meter.custom(); prefs_.meter.palette=meterEditor_.palette(); break;
-    case Row::ThermocoupleType: case Row::JunctionSource: case Row::ColdJunction: case Row::TemperatureUnit:
+    case Row::TemperatureSensor: case Row::ThermocoupleType: case Row::JunctionSource: case Row::ColdJunction:
+    case Row::LeadResistance: case Row::TemperatureUnit:
         meterTemperatureSettings(meterEditor_.temperature(), now);
         meterEditor_ = meterProperties();
         notifyJunctionWindow(now);

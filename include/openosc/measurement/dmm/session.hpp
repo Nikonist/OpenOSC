@@ -174,6 +174,9 @@ private:
 //   drops it, and so does a number back near the old reading when the digits, on their own scale, lie
 //   between the two. Anything else makes it a real one, which goes before that packet with its own time.
 // Voltage functions: the zeros that open one only stay out of the statistics.
+// `rtd`: the resistance is an RTD's temperature (GitHub #641), whose range steps are judged the same way: ten
+// times off is still a temperature on most sensors, and one would stay in MIN or MAX. The recordings have no
+// resistance steps, and plain resistance is counted as before.
 class SwitchSettle {
 public:
     static constexpr unsigned Skipped = 3;
@@ -184,7 +187,7 @@ public:
         Verdict verdict = Verdict::Count;  // This packet's.
         bool release = false, lost = false; // The deferred reading before it is real, or is none of the input.
     };
-    Decision observe(const Result &packet);
+    Decision observe(const Result &packet, bool rtd = false);
     void forget() { *this = {}; }
 private:
     // The digits agree within 1/Tolerance (1.3 % at most in the records) and are enough to compare.
@@ -219,7 +222,7 @@ public:
     bool settled() const { return settled_; }
     bool released() const { return proved_; }
     const TemperatureSettings &temperatureSettings() const { return temperatureSettings_; }
-    bool thermocouple() const { return thermocouple_; }
+    bool thermocouple() const { return thermocouple_; } // The temperature view, whichever sensor the settings name.
     void startupJunction(std::optional<int16_t> reading) { startupJunction_ = reading; }
     bool liveJunction(std::optional<int16_t> reading) {
         if (liveJunction_ == reading) return false;

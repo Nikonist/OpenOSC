@@ -280,11 +280,11 @@ void DmmCsvLogger::cancel(bool keep) {
 }
 
 bool DmmSessionRecorder::begin(const dmm::LogSettings &settings, const dmm::Result &latest, dmm::Function function,
-                               uint64_t nowUs, const char *board, dmm::ThermocoupleType thermocouple) {
+                               uint64_t nowUs, const char *board, dmm::ThermocoupleType thermocouple, dmm::TemperatureSensor sensor) {
     if (active_) return false;
     dmm::LogContext context;
     if (!settings.valid() || !settings.fits()) { status_ = DataStatus::InvalidArgument; return false; }
-    if (!latest.sequence || !dmm::LogContext::of(latest, function, context, thermocouple)) { status_ = DataStatus::NoData; return false; }
+    if (!latest.sequence || !dmm::LogContext::of(latest, function, context, thermocouple, sensor)) { status_ = DataStatus::NoData; return false; }
     char line[dmm::SessionCsv::LineBytes * 2];
     const size_t header = dmm::SessionCsv::metadata(settings, context, board, line, sizeof line);
     if (!header) { status_ = DataStatus::InvalidArgument; return false; }
@@ -318,9 +318,10 @@ void DmmSessionRecorder::settle() {
     if (bytes && !write(line, bytes)) return;
     finishing_ = true;
 }
-void DmmSessionRecorder::observe(const dmm::Result &result, dmm::Function function, dmm::ThermocoupleType thermocouple) {
+void DmmSessionRecorder::observe(const dmm::Result &result, dmm::Function function, dmm::ThermocoupleType thermocouple,
+                                 dmm::TemperatureSensor sensor) {
     if (!recording()) return;
-    log_.observe(result, function, *this, thermocouple);
+    log_.observe(result, function, *this, thermocouple, sensor);
     settle();
 }
 void DmmSessionRecorder::stop(uint64_t nowUs, dmm::LogEnd end) {

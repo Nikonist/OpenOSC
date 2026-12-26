@@ -57,7 +57,8 @@ constexpr Token MeterTokens[] = {
     {"RANGE", MeterRow::Range}, {"DISPLAY", MeterRow::Display}, {"COLORS", MeterRow::Colors}, {"DIGITS", MeterRow::Digits},
     {"STATISTICS", MeterRow::Statistics}, {"BARGRAPH", MeterRow::BarGraph}, {"BARUNIT", MeterRow::BarUnit},
     {"RELATIVE", MeterRow::Relative}, {"RESETSTATISTICS", MeterRow::ResetStatistics}, {"LOGGING", MeterRow::Logging},
-    {"THERMOCOUPLE", MeterRow::ThermocoupleType}, {"JUNCTION", MeterRow::JunctionSource}, {"COLDJUNCTION", MeterRow::ColdJunction},
+    {"TEMPSENSOR", MeterRow::TemperatureSensor}, {"THERMOCOUPLE", MeterRow::ThermocoupleType}, {"JUNCTION", MeterRow::JunctionSource},
+    {"COLDJUNCTION", MeterRow::ColdJunction}, {"LEADRESISTANCE", MeterRow::LeadResistance},
     {"TEMPUNIT", MeterRow::TemperatureUnit}, {"CLAMP", MeterRow::CurrentClamp},
     {"DBMREF", MeterRow::DbmReference}, {"DBMCUSTOM", MeterRow::DbmCustom}, {"SERIAL", MeterRow::SerialOutput}};
 using LogRow = ui::MeterLogProperties::Row;

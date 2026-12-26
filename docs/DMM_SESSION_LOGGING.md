@@ -143,7 +143,8 @@ range change at once, and the per-packet logger keeps every reading as it came.
 - A temperature session keeps the thermocouple type it started with. If the type changes during the
   session, from the menu or with `SYST:DMM:TEMP:TYPE`, the readings after the change are recorded as
   `other_function` without a value, because they follow another curve. Set the type back to continue the
-  session, or stop it and start a new one.
+  session, or stop it and start a new one. The same applies to the sensor (a thermocouple or a platinum
+  RTD, `SYST:DMM:TEMP:SENS`).
 
 ## Statuses
 
@@ -153,7 +154,7 @@ range change at once, and the per-packet logger keeps every reading as it came.
 | `overload` | OL readings only (rows with values count their OL readings in `overloads`). |
 | `no_reading` | Blank, dashes or an unreadable display. |
 | `held` | The meter's own HOLD froze the reading. |
-| `other_function` | Another function or quantity, another thermocouple type, or the meter's own REL changed. |
+| `other_function` | Another function or quantity, another thermocouple type or sensor, or the meter's own REL changed. |
 | `no_data` | No packet at all. |
 
 When a row without values received several kinds of readings, its status is the first of `overload`,
@@ -183,6 +184,11 @@ A temperature session adds the thermocouple type it started with, a letter from 
 The `function` key stays `temperature_k` for every type; the curve is in `thermocouple=`. Other
 functions, and a temperature the meter reports itself, have no `thermocouple=` key. A file from an
 earlier firmware has none either: it was recorded with type K.
+
+A temperature session from a platinum RTD names its sensor instead, `pt100`, `pt200`, `pt500`,
+`pt1000` or `pt2000`, and has no `thermocouple=` key:
+`# function=temperature_k,quantity=temperature,unit=degC,dmm_relative=0,board=ZT703S,sensor=pt1000`.
+A file without `sensor=` was recorded with a thermocouple.
 
 | Column | Meaning |
 | --- | --- |

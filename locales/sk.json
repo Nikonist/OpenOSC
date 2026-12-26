@@ -1084,6 +1084,8 @@
         "meter_reset_statistics": "Vynulovať štatistiku",
         "meter_csv_logging": "CSV záznam",
         "meter_session_log": "Záznam relácie",
+        "meter_temperature_sensor": "Snímač",
+        "meter_lead_resistance": "Odpor vodičov",
         "meter_thermocouple_type": "Typ termočlánku",
         "meter_junction_source": {
             "full": "Zdroj studeného konca",

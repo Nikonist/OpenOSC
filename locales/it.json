@@ -981,6 +981,8 @@
         "meter_reset_statistics": "Azzera statistiche",
         "meter_csv_logging": "Registrazione CSV",
         "meter_session_log": "Log sessione",
+        "meter_temperature_sensor": "Sensore",
+        "meter_lead_resistance": "Resistenza cavi",
         "meter_thermocouple_type": "Tipo termocoppia",
         "meter_junction_source": "Sorgente giunzione",
         "meter_manual_junction": "Giunzione manuale",

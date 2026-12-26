@@ -35,7 +35,7 @@ dmm::Function ApplicationController::qcFunction() const {
     return meter.latest().sequence ? meter.reported(meter.recorded()) : dmm::Function::Unknown;
 }
 ui::MeterQcProperties ApplicationController::meterQc() const {
-    return ui::MeterQcProperties(qc_, prefs_.meter.temperature.fahrenheit).counts(qcPasses_, qcFails_).tonesSilent(diodeTonesSilent());
+    return ui::MeterQcProperties(qc_, prefs_.meter.temperature.fahrenheit, prefs_.meter.temperature.sensor).counts(qcPasses_, qcFails_).tonesSilent(diodeTonesSilent());
 }
 void ApplicationController::openMeterQc(bool fromHold, unsigned row) {
     if (!qc_.enabled) selectQcProfile(qcFunction());
@@ -79,7 +79,7 @@ bool ApplicationController::meterQcHold(uint32_t holds, uint32_t now) {
     qcSequence_ = data_.meter().live().sequence;
     dataRefresh_ = true;
     char text[96];
-    i18n::format<TextId::MsgQcOn>(text, sizeof text, tr(MeterFunctions[unsigned(f)].name));
+    i18n::format<TextId::MsgQcOn>(text, sizeof text, ui::MeterText::functionName(f, prefs_.meter.temperature.sensor));
     view_.notify(Tooltip::Done, text, now);
     openMeterQc(true);
     return true;
@@ -192,7 +192,7 @@ void ApplicationController::qcPrepare(const dmm::Result &reading) {
     if (qc_.function == dmm::Function::Unknown) {
         std::snprintf(qcLimits_, sizeof qcLimits_, "%s", tr(TextId::QcNoLimits));
     } else if (dmm::Functions::reported(reading) != qc_.function) {
-        i18n::format<TextId::QcOtherFunction>(qcLimits_, sizeof qcLimits_, tr(MeterFunctions[unsigned(qc_.function)].name));
+        i18n::format<TextId::QcOtherFunction>(qcLimits_, sizeof qcLimits_, ui::MeterText::functionName(qc_.function, prefs_.meter.temperature.sensor));
     } else {
         double lower = 0, upper = 0;
         char low[24], high[24];

@@ -956,6 +956,8 @@
     "meter_reset_statistics": "통계 초기화",
     "meter_csv_logging": "CSV 기록",
     "meter_session_log": "세션 기록",
+    "meter_temperature_sensor": "프로브",
+    "meter_lead_resistance": "리드 저항",
     "meter_thermocouple_type": "열전대 종류",
     "meter_junction_source": "접점 소스",
     "meter_manual_junction": "수동 접점",

@@ -2418,6 +2418,17 @@ int main(int argc, char **argv) {
         view.notify(Tooltip::Usage, warning, lv_tick_get());
         shot(display);
         view.service(lv_tick_get() + 10000);
+        // A platinum RTD (GitHub #641): the sensor and its lead resistance, without the thermocouple's rows.
+        auto rtd = automatic;
+        rtd.sensor = dmm::TemperatureSensor::Pt1000;
+        rtd.leadCentiOhms = 35;
+        meter.temperature(rtd);
+        begin("dmm-rtd-sensor");
+        view.properties(meterMenu, meterMenu.row(ui::MeterProperties::TemperatureSensor));
+        shot(display);
+        begin("dmm-rtd-lead");
+        view.properties(meterMenu, meterMenu.row(ui::MeterProperties::LeadResistance));
+        shot(display);
         // The generator and its Wave panel.
         fresh();
         begin("generator");

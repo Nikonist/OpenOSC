@@ -1472,6 +1472,8 @@
             "full": "Registro de sesión",
             "short": "Registro sesión"
         },
+        "meter_temperature_sensor": "Sensor",
+        "meter_lead_resistance": "Resistencia de cables",
         "meter_thermocouple_type": "Tipo de termopar",
         "meter_junction_source": {
             "full": "Fuente de unión fría",

@@ -39,6 +39,9 @@ constexpr const char *triggerConditions[] = {"any", "less", "greater", "inside",
 constexpr const char *junctionSources[] = {"manual", "startup", "live"};
 constexpr const char *thermocoupleTypes[] = {"b", "e", "j", "k", "n", "r", "s", "t"};
 static_assert(sizeof thermocoupleTypes / sizeof *thermocoupleTypes == unsigned(dmm::ThermocoupleType::Count), "a key per thermocouple type");
+// GitHub #641: "thermocouple" is the key absent.
+constexpr const char *temperatureSensors[] = {"thermocouple", "pt100", "pt200", "pt500", "pt1000", "pt2000"};
+static_assert(sizeof temperatureSensors / sizeof *temperatureSensors == unsigned(dmm::TemperatureSensor::Count), "a key per sensor");
 constexpr const char *factoryRecordFormats[] = {"auto", "long", "compact", "mkr"}; // FactoryRecordPolicy.
 constexpr const char *displays[] = {"primary", "statistics", "trend", "analog"};
 constexpr const char *faces[] = {"ibm", "mono", "segment"}, *palettes[] = {"dark", "amber", "paper"};
@@ -588,6 +591,12 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
             settings.fahrenheit = fahrenheit != 0;
             settings.source = dmm::JunctionSource(source);
             settings.type = dmm::ThermocoupleType(type);
+            // The RTD (GitHub #641), absent in older files: an unknown sensor or lead resistance is
+            // dropped (a thermocouple, no lead), the rest still loads.
+            uint32_t sensor = unsigned(dmm::TemperatureSensor::Thermocouple);
+            if (choice(temperature, "sensor", sensor, temperatureSensors)) settings.sensor = dmm::TemperatureSensor(sensor);
+            uint8_t lead = 0;
+            if (number(temperature, "lead_centi_ohm", lead)) settings.leadCentiOhms = lead;
             output.meter.temperature = settings;
         }
     }
@@ -754,6 +763,8 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
             object["source"] = junctionSources[unsigned(temperature.source)];
         if (temperature.type != dmm::ThermocoupleType::K)
             object["type"] = thermocoupleTypes[unsigned(temperature.type)];
+        if (temperature.rtd()) object["sensor"] = temperatureSensors[unsigned(temperature.sensor)];
+        if (temperature.leadCentiOhms) object["lead_centi_ohm"] = temperature.leadCentiOhms;
     }
 }
 void InstrumentJson::writeFunction(JsonObject meter, const char *key, const char *exactKey, unsigned function) {

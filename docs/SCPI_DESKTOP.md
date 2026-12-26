@@ -636,6 +636,8 @@ Writing the value `DBMCUSTOM` already holds changes nothing. Send `SYST:DMM:CONT
 
 | Command | Units and choices |
 | --- | --- |
+| `SYST:DMM:TEMP:SENS[?]` | Sensor: `TC` (thermocouple), `PT100`, `PT200`, `PT500`, `PT1000` or `PT2000` |
+| `SYST:DMM:TEMP:LEAD[?]` | RTD lead resistance in ohms, 0 to 2.55 in steps of 0.01 |
 | `SYST:DMM:TEMP:TYPE[?]` | Thermocouple type: `B`, `E`, `J`, `K`, `N`, `R`, `S` or `T` |
 | `SYST:DMM:TEMP:CJUN[?]` | Manual cold junction in °C, -50 to 100 in steps of 0.1, or `NONE` |
 | `SYST:DMM:TEMP:UNIT[?]` | `C` or `F` on the screen; readings over SCPI are always in °C |
@@ -655,6 +657,33 @@ The measuring junction has its own range. Type B covers approximately 250 to 182
 and the type N and T curves start at approximately -250 °C. Inputs beyond the fitted
 voltage range report overload. Firmware releases with only type K use the K curve
 when loading a settings file from a newer release.
+
+### Platinum RTDs
+
+With `SENS` set to a platinum sensor, the temperature function reads the probe as resistance
+instead of millivolts. The DMM switches to Ω when temperature is selected, or when the sensor
+changes between a thermocouple and an RTD while temperature is shown. The reading follows the
+IEC 60751 curve (α = 0.00385) from -200 to 850 °C. Pt100, Pt200, Pt500, Pt1000 and Pt2000 differ
+only in R0, their resistance at 0 °C. An RTD needs no cold junction, so `CJUN` and `TYPE` keep
+their values but have no effect while one is selected.
+
+After `SENS`, send `CONF:TEMP` and `*OPC?` to wait until the DMM reads the new sensor. If the DMM is in
+a manual Ω range when an RTD is selected, the firmware asks for AUTO once.
+
+The DMM measures two wires, so the test leads' resistance adds to the probe's. `LEAD` is taken off
+each reading before the conversion. With a Pt100, every 0.39 Ω of leads reads about 1 °C high;
+a Pt1000 is ten times less sensitive to them. To find the value, short the leads and read the
+resistance in the lowest range. One fixed value covers the leads: it does not follow their temperature,
+and a longer cable above 2.55 Ω cannot be compensated in full.
+
+An open or shorted probe, or any other resistance outside the curve, reports overload. A reading that
+the DMM rounded past an end of the curve, by half of its last digit at most, reports -200 or 850 °C.
+The meter's own REL gives no temperature, as it does for a thermocouple. The lowest Ω range shows
+0.01 Ω and the next one 0.1 Ω, which is about 0.3 °C with a Pt100. The meter's own resistance error and
+the warming of the probe by the test current stay in the reading.
+
+The same settings are the `TEMPSENSOR` and `LEADRESISTANCE` rows of `SYST:DMM:CONT`; the latter is in
+hundredths of an ohm, 0 to 255.
 
 ## Files
 

@@ -308,7 +308,8 @@ bool DataAccess::selectDmmFunction(dmm::Function function) { // Also while off: 
     const uint32_t waitMs = dmmActivatedAtUs_ > timeUs_ ? uint32_t(std::min<uint64_t>((dmmActivatedAtUs_ - timeUs_) / 1000, dmm::FunctionSelector::PowerOnWaitMs)) : 0;
     const bool thermocouple = function == dmm::Function::Temperature;
     const bool currentLoop = function == dmm::Function::CurrentLoop;
-    const auto physical = thermocouple ? dmm::Function::MillivoltsDc
+    const bool rtd = thermocouple && meter_.temperatureSettings().rtd();
+    const auto physical = rtd ? dmm::Function::Resistance : thermocouple ? dmm::Function::MillivoltsDc
                         : currentLoop ? dmm::Function::MilliampsDc : function;
     if (!active_ || !meterEnabled() ||
         (thermocouple && !meter_.temperatureSettings().configured()) ||
@@ -317,7 +318,19 @@ bool DataAccess::selectDmmFunction(dmm::Function function) { // Also while off: 
     meter_.currentLoop(currentLoop, timeUs_);
     // Accepted (a refusal above changes nothing): the statistics period starts with this function.
     meter_.restart(function, timeUs_ + (uint64_t(dmm::FunctionSelector::DeadlineMs) + waitMs) * 1000);
+    sensorSwitch_.selected(rtd);
     return true;
+}
+void DataAccess::configureMeterTemperature(const dmm::TemperatureSettings &settings) {
+    if (settings.valid() && settings.rtd() != meter_.temperatureSettings().rtd()) sensorSwitch_.changed();
+    meter_.configureTemperature(settings, timeUs_);
+    serviceTemperatureSensor();
+}
+void DataAccess::serviceTemperatureSensor() {
+    using Action = dmm::SensorSwitch::Action;
+    const auto action = sensorSwitch_.poll(meter_.thermocouple(), dmm_.busy(), dmm_.selectionStatus(), meter_.latest());
+    if (action == Action::Select) selectDmmFunction(dmm::Function::Temperature);
+    if (action == Action::Auto) requestDmmKey(dmm::KeyCommand::Action::Auto);
 }
 bool DataAccess::pressDmmRange() {
     if (!active_ || !meterEnabled() || watchdog_.off() || meter_.thermocouple() ||
@@ -415,10 +428,13 @@ dmm::Function DataAccess::meterFunction() const {
 }
 bool DataAccess::startMeterSession(const dmm::LogSettings &settings) {
     if (!active_ || stopping_ || !meterEnabled()) return false;
-    return session_.begin(settings, meter_.recorded(), meterFunction(), timeUs_, board::Current::Name, thermocoupleType());
+    return session_.begin(settings, meter_.recorded(), meterFunction(), timeUs_, board::Current::Name, thermocoupleType(), temperatureSensor());
 }
 dmm::ThermocoupleType DataAccess::thermocoupleType() const {
-    return meter_.thermocouple() ? meter_.temperatureSettings().type : dmm::ThermocoupleType::Count;
+    return meter_.thermocouple() ? meter_.temperatureSettings().curve() : dmm::ThermocoupleType::Count;
+}
+dmm::TemperatureSensor DataAccess::temperatureSensor() const {
+    return meter_.thermocouple() ? meter_.temperatureSettings().sensor : dmm::TemperatureSensor::Thermocouple;
 }
 void DataAccess::serviceDmmClose(uint32_t now) {
     if (!exitToVoltage_.active()) dmm_.service(uart_, meter_.latest(), now);

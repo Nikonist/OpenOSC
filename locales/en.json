@@ -1248,6 +1248,8 @@
         "meter_reset_statistics": "Reset statistics",
         "meter_csv_logging": "CSV logging",
         "meter_session_log": "Session log",
+        "meter_temperature_sensor": "Sensor",
+        "meter_lead_resistance": "Lead resistance",
         "meter_thermocouple_type": "Thermocouple type",
         "meter_junction_source": "Junction source",
         "meter_manual_junction": "Manual junction",

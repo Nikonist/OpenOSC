@@ -2,7 +2,7 @@
 #include "openosc/board/current.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/i18n/utf8.hpp"
-#include "openosc/measurement/meter_function.hpp"
+#include "openosc/ui/format/meter.hpp"
 #include "openosc/ui/format/qc_text.hpp"
 #include <cstdio>
 
@@ -43,7 +43,7 @@ unsigned MeterQcProperties::index(Row wanted) const { // 0 for a row that is not
 // "QC check", with the function the limits are for once there is one ("QC check: Resistance").
 const char *MeterQcProperties::title() const {
     if (settings_.function == dmm::Function::Unknown || unsigned(settings_.function) >= MeterFunctionCount) return tr(TextId::QcTitle);
-    std::snprintf(title_, sizeof title_, "%s: %s", tr(TextId::QcTitle), tr(MeterFunctions[unsigned(settings_.function)].name));
+    std::snprintf(title_, sizeof title_, "%s: %s", tr(TextId::QcTitle), MeterText::functionName(settings_.function, sensor_));
     return title_;
 }
 const char *MeterQcProperties::notice() const {

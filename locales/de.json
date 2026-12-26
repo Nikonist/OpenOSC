@@ -1528,6 +1528,8 @@
     "meter_reset_statistics": "Statistik zurücksetzen",
     "meter_csv_logging": "CSV-Aufzeichnung",
     "meter_session_log": "Sitzungsprotokoll",
+    "meter_temperature_sensor": "Sensor",
+    "meter_lead_resistance": "Leitungswiderstand",
     "meter_thermocouple_type": "Thermoelementtyp",
     "meter_junction_source": {
       "full": "Quelle der Vergleichsstelle",

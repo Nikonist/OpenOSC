@@ -1165,6 +1165,8 @@
         "meter_reset_statistics": "Скинути статистику",
         "meter_csv_logging": "Запис CSV",
         "meter_session_log": "Журнал сеансу",
+        "meter_temperature_sensor": "Датчик",
+        "meter_lead_resistance": "Опір щупів",
         "meter_thermocouple_type": "Тип термопари",
         "meter_junction_source": {
             "full": "Джерело холодного спаю",

@@ -1035,6 +1035,8 @@
         "meter_reset_statistics": "Resetuj statystyki",
         "meter_csv_logging": "Zapis CSV",
         "meter_session_log": "Rejestr sesji",
+        "meter_temperature_sensor": "Czujnik",
+        "meter_lead_resistance": "Rezystancja przewodów",
         "meter_thermocouple_type": "Typ termopary",
         "meter_junction_source": "Źródło spoiny",
         "meter_manual_junction": "Spoina ręczna",

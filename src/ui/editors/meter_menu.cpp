@@ -15,7 +15,8 @@ constexpr uint8_t Root[] = {R::Range, R::Hold, R::Relative, R::Display, group(P:
 constexpr uint8_t Logging[] = {R::SessionLog, MeterMenu::SavedSessions, MeterMenu::CsvFiles, R::SerialOutput};
 constexpr uint8_t Statistics[] = {R::Statistics, R::ResetStatistics};
 constexpr uint8_t Alerts[] = {R::VoltageWarning, R::DiodeTones};
-constexpr uint8_t Temperature[] = {R::ThermocoupleType, R::JunctionSource, R::ColdJunction, R::TemperatureUnit};
+constexpr uint8_t Temperature[] = {R::TemperatureSensor, R::ThermocoupleType, R::JunctionSource, R::ColdJunction, R::LeadResistance,
+                                   R::TemperatureUnit};
 constexpr uint8_t Appearance[] = {R::Colors, R::Digits, R::Appearance, R::ReadingSize, R::Layout, R::BarGraph, R::BarUnit};
 constexpr uint8_t FunctionKeys[] = {R::RememberFunction, R::F2Priority, R::F4Temperature, R::F4CurrentLoop};
 template <size_t N> constexpr Layout page(TextId title, const uint8_t (&entries)[N]) { return {title, entries, uint8_t(N)}; }
@@ -38,6 +39,10 @@ unsigned MeterMenu::entry(unsigned row) const {
         if (shown < Group && shown >= rows) continue;
         if (shown == group(P::Temperature) && !visible_.temperature) continue;
         if (shown == R::CurrentLoop && !visible_.currentLoop) continue;
+        // The sensor's own rows: a thermocouple's type and cold junction, or an RTD's lead resistance.
+        const bool rtd = meter_.temperature().rtd();
+        if ((shown == R::ThermocoupleType || shown == R::JunctionSource || shown == R::ColdJunction) && rtd) continue;
+        if (shown == R::LeadResistance && !rtd) continue;
         if (!row--) return shown;
     }
     return None;

@@ -106,13 +106,14 @@ void DataAccess::poll(uint32_t now) {
                 if (logger_.active())
                     logger_.append(reading, meter_.userHeld(), meter_.currentLoop() ? &meter_.currentLoopSettings() : nullptr);
                 // The session log summarises readings, so it takes the settled ones; the log above has every packet.
-                if (meter_.released()) session_.observe(previous, previousFunction, thermocoupleType());
-                if (meter_.settled()) session_.observe(reading, meterFunction(), thermocoupleType());
+                if (meter_.released()) session_.observe(previous, previousFunction, thermocoupleType(), temperatureSensor());
+                if (meter_.settled()) session_.observe(reading, meterFunction(), thermocoupleType(), temperatureSensor());
             }
         }
         meter_.service(timeUs_); // The hold mode's countdown and freshness, with or without packets.
         serviceDmmWatchdog(now);
         dmm_.service(uart_, meter_.latest(), now);
+        serviceTemperatureSensor();
     }
     if (dmmClosing_) serviceDmmClose(now); // Finish the pending key pair before stopping the UART.
     else if (exitToVoltage_.active()) serviceExitToVoltage(now);

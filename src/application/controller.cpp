@@ -34,7 +34,8 @@
 
 namespace openosc {
 bool ApplicationController::liveJunction() const {
-    return data_.meterEnabled() && prefs_.meter.temperature.source == dmm::JunctionSource::McuLive;
+    const auto &temperature = prefs_.meter.temperature;
+    return data_.meterEnabled() && !temperature.rtd() && temperature.source == dmm::JunctionSource::McuLive;
 }
 // While a computer is there the instrument's load follows what the link needs at the clock that runs
 // (usb::ClockPolicy). Before serviceMcuTemperature: the guard gives ADC2 up to it.

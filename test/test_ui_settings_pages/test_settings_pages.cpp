@@ -934,6 +934,53 @@ void test_thermocouple_settings_keep_the_selected_curve() {
     }
 }
 
+// GitHub #641: the RTD sensor and lead resistance are kept, absent at their defaults (a file older
+// builds read as before), and a damaged one is dropped while the rest of the file still loads.
+void test_rtd_settings_round_trip() {
+    using dmm::TemperatureSensor;
+    Preferences settings, decoded;
+    static char json[PreferencesJson::MaxBytes + 1];
+    settings.meter.temperature = {};
+    size_t bytes = PreferencesJson::encode(settings, json, sizeof json);
+    TEST_ASSERT_GREATER_THAN_UINT(0, bytes);
+    TEST_ASSERT_NULL(std::strstr(json, "\"sensor\""));
+    TEST_ASSERT_NULL(std::strstr(json, "\"lead_centi_ohm\""));
+    settings.meter.temperature.fahrenheit = true; // An object to write in: the defaults write none.
+    constexpr const char *keys[] = {"", "\"pt100\"", "\"pt200\"", "\"pt500\"", "\"pt1000\"", "\"pt2000\""};
+    for (unsigned sensor = 0; sensor < unsigned(TemperatureSensor::Count); ++sensor) {
+        settings.meter.temperature.sensor = TemperatureSensor(sensor);
+        settings.meter.temperature.leadCentiOhms = uint8_t(sensor * 51);
+        bytes = PreferencesJson::encode(settings, json, sizeof json);
+        TEST_ASSERT_GREATER_THAN_UINT(0, bytes);
+        const char *temperature = std::strstr(json, "\"temperature\":");
+        TEST_ASSERT_NOT_NULL(temperature);
+        const char *key = std::strstr(temperature, "\"sensor\"");
+        TEST_ASSERT_EQUAL(sensor != 0, key != nullptr);
+        if (key) TEST_ASSERT_NOT_NULL(std::strstr(key, keys[sensor]));
+        TEST_ASSERT_EQUAL(sensor != 0, std::strstr(temperature, "\"lead_centi_ohm\"") != nullptr);
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, bytes, decoded));
+        TEST_ASSERT_TRUE(decoded.meter.temperature == settings.meter.temperature);
+    }
+    for (const char *damage : {"\"sensor\":\"pt50\"", "\"sensor\":3", "\"lead_centi_ohm\":256", "\"lead_centi_ohm\":-1",
+                               "\"lead_centi_ohm\":\"10\""}) {
+        const int length = std::snprintf(json, sizeof json,
+            "{\"schema\":1,\"display\":{\"brightness\":41},\"multimeter\":{\"temperature\":"
+            "{\"junction_deci_c\":-120,\"fahrenheit\":true,\"type\":\"j\",%s}}}", damage);
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, length, decoded));
+        TEST_ASSERT_EQUAL_UINT(41, decoded.brightness);
+        const auto &temperature = decoded.meter.temperature;
+        TEST_ASSERT_TRUE(temperature.fahrenheit);
+        TEST_ASSERT_EQUAL_INT(-120, temperature.junctionDeciC);
+        TEST_ASSERT_EQUAL_UINT8(unsigned(dmm::ThermocoupleType::J), unsigned(temperature.type));
+        TEST_ASSERT_EQUAL_UINT8(unsigned(TemperatureSensor::Thermocouple), unsigned(temperature.sensor));
+        TEST_ASSERT_EQUAL_UINT8(0, temperature.leadCentiOhms);
+    }
+    const char older[] = R"({"schema":1,"multimeter":{"temperature":{"junction_deci_c":250,"sensor":"pt1000","lead_centi_ohm":35}}})";
+    TEST_ASSERT_TRUE(PreferencesJson::parse(older, sizeof older - 1, decoded));
+    TEST_ASSERT_EQUAL_UINT8(unsigned(TemperatureSensor::Pt1000), unsigned(decoded.meter.temperature.sensor));
+    TEST_ASSERT_EQUAL_UINT8(35, decoded.meter.temperature.leadCentiOhms);
+}
+
 void test_voltage_warning_settings_round_trip() {
     static char json[PreferencesJson::MaxBytes + 1];
     Preferences settings, decoded;
@@ -1067,6 +1114,7 @@ int main() {
     RUN_TEST(test_power_generator_reference_setting_round_trip);
     RUN_TEST(test_backlight_timeout_minutes_round_trip);
     RUN_TEST(test_thermocouple_settings_keep_the_selected_curve);
+    RUN_TEST(test_rtd_settings_round_trip);
     RUN_TEST(test_voltage_warning_settings_round_trip);
     RUN_TEST(test_diode_tones_settings_round_trip);
     return UNITY_END();

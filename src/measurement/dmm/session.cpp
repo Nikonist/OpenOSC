@@ -1,6 +1,7 @@
 #include "openosc/measurement/dmm/session.hpp"
 #include "openosc/measurement/dmm/function.hpp"
 #include "openosc/measurement/dmm/ranges.hpp"
+#include "openosc/measurement/dmm/resolution.hpp"
 #include "openosc/data/decimal.hpp"
 #include <algorithm>
 #include <cmath>
@@ -22,12 +23,21 @@ Result asTemperature(const Result &packet, const TemperatureSettings &settings, 
     std::strcpy(result.unit, unit);
     std::strcpy(result.rawUnit, unit);
     std::strcpy(result.mainText, "--");
-    const bool source = !thermocouple || (Functions::identify(packet) == Function::MillivoltsDc && !packet.peerRelative);
+    // The sensor's own reading (mV DC for a thermocouple, resistance for an RTD), absolute: the DMM's
+    // REL shows only a difference, which no curve converts.
+    const Function wire = settings.rtd() ? Function::Resistance : Function::MillivoltsDc;
+    const bool source = !thermocouple || (Functions::identify(packet) == wire && !packet.peerRelative);
     if (!source) return result;
     result.primary.status = packet.primary.status;
     if (!packet.primary.valid()) return result;
     double celsius = packet.primary.si;
-    if (thermocouple) {
+    if (thermocouple && settings.rtd()) { // GitHub #641: the leads' resistance off, then IEC 60751.
+        if (!Rtd::convertReading(packet.primary.si, Resolution::of(packet).quantum(), settings.leadOhms(),
+                                 Rtd::nominalOhms(settings.sensor), celsius)) {
+            result.primary.status = DataStatus::Overload;
+            return result;
+        }
+    } else if (thermocouple) {
         const bool manual = settings.source == JunctionSource::Manual;
         if (!manual && !mcuJunction) {
             result.primary.status = DataStatus::NoReading;
@@ -104,9 +114,8 @@ void Session::resetTemperatureReading(uint64_t nowUs) {
 }
 void Session::configureTemperature(TemperatureSettings settings, uint64_t nowUs) {
     if (!settings.valid()) return;
-    const bool compensationChanged = settings.source != temperatureSettings_.source || settings.type != temperatureSettings_.type ||
-        (settings.source == JunctionSource::Manual && settings.junctionDeciC != temperatureSettings_.junctionDeciC);
-    const bool changed = settings.fahrenheit != temperatureSettings_.fahrenheit || (thermocouple_ && compensationChanged);
+    const bool changed = settings.fahrenheit != temperatureSettings_.fahrenheit ||
+        (thermocouple_ && !settings.sameReading(temperatureSettings_));
     temperatureSettings_ = settings;
     if (thermocouple_ && !settings.configured()) thermocouple(false, nowUs);
     else if (changed && (thermocouple_ || shown_.primary.quantity == Quantity::Temperature)) resetTemperatureReading(nowUs);
@@ -376,7 +385,7 @@ bool SwitchSettle::disproved(const Result &packet) const {
     if (sent > digits ? now * now >= digits * sent : now * now <= digits * sent) return false;
     return digits * (1 + 1 / Tolerance) >= std::min(before, now) && digits * (1 - 1 / Tolerance) <= std::max(before, now);
 }
-SwitchSettle::Decision SwitchSettle::observe(const Result &packet) {
+SwitchSettle::Decision SwitchSettle::observe(const Result &packet, bool rtd) {
     Decision decision;
     const auto settle = [&](bool real) { // The deferred reading's fate.
         if (!deferred_) return;
@@ -395,7 +404,7 @@ SwitchSettle::Decision SwitchSettle::observe(const Result &packet) {
     if (switched || index != None) range_ = uint8_t(index);
     function_ = uint8_t(function);
     const auto quantity = Functions::quantity(function);
-    const bool stepped = ranged && (quantity == Quantity::Voltage || quantity == Quantity::Current);
+    const bool stepped = ranged && (quantity == Quantity::Voltage || quantity == Quantity::Current || (rtd && quantity == Quantity::Resistance));
     if (switched || ranged) {
         settle(true); // Nothing in its range has spoken against it.
         if (switched) known_ = false;
@@ -463,7 +472,7 @@ bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, 
     rawBytes_ = uint8_t(bytes < sizeof raw_ ? bytes : sizeof raw_);
     std::memcpy(raw_, packet, rawBytes_);
     using Verdict = SwitchSettle::Verdict;
-    const auto decision = switchSettle_.observe(candidate);
+    const auto decision = switchSettle_.observe(candidate, thermocouple_ && temperatureSettings_.rtd());
     const auto verdict = decision.verdict;
     const bool settled = verdict == Verdict::Count || verdict == Verdict::Skip;
     settled_ = false;
@@ -498,11 +507,13 @@ bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, 
         if (!confirmed) interruptCharge();
     }
     // After a resistance overload, settling readings are skipped: nothing below sees them (display, hold
-    // mode, statistics, trend). Under HOLD the settling waits, as the factory decodes nothing then.
+    // mode, statistics, trend). Under HOLD the settling waits, as the factory decodes nothing then. An RTD's
+    // temperature is shown at once all the same: its settling readings only stay out of what accumulates.
     if (functionChanged) settle_.clear();
-    if (settle_.skip(candidate, userHold_ || candidate.packetHold)) return true;
+    const bool settling = settle_.skip(latest_, userHold_ || candidate.packetHold);
+    if (settling && !thermocouple_) return true;
     shown_ = candidate; // At once, whatever the verdict: only what accumulates waits for settled readings.
-    settled_ = settled;
+    settled_ = settled && !settling;
     detector_.observe(candidate, {relative_.active() && !functionChanged, candidate.packetHold,
                                   functionPending || (awaiting_ && !settles)});
     if (held()) {
@@ -534,7 +545,7 @@ bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, 
     if (trendQuantity_ != candidate.primary.quantity) { resetTrend(); trendQuantity_ = candidate.primary.quantity; }
     if (verdict == Verdict::Defer) deferredPast_ = false;
     // A thermocouple's starting zero is its junction's temperature.
-    if (settled) accumulate(candidate, verdict == Verdict::Count || thermocouple_);
+    if (settled_) accumulate(candidate, verdict == Verdict::Count || thermocouple_);
     return true;
 }
 bool Session::hold(bool enabled) {

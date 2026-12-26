@@ -2,6 +2,7 @@
 #include "openosc/measurement/dmm/function.hpp"
 #include "openosc/measurement/dmm/log_settings.hpp"
 #include "openosc/measurement/dmm/result.hpp"
+#include "openosc/measurement/dmm/rtd.hpp"
 #include "openosc/measurement/dmm/thermocouple.hpp"
 #include <cstddef>
 #include <cstdint>
@@ -37,14 +38,20 @@ struct LogContext {
     bool current = false, peerRelative = false;
     // The thermocouple type the session started with (its curve): only for Temperature, else Count.
     ThermocoupleType thermocouple = ThermocoupleType::Count;
+    // The probe it started with (GitHub #641): an RTD is its own curve; only for Temperature.
+    TemperatureSensor sensor = TemperatureSensor::Thermocouple;
     bool valid() const { return function != Function::Unknown && quantity != Quantity::Unknown; }
     static Quantity quantityOf(Function function);
     static Function family(Function function); // mV -> V, mA -> A (each coupling kept).
     // The reading's function decides (thermocouple: the caller's Temperature); false without one.
-    // The thermocouple type is the meter's setting; it only matters for Temperature (another type is another curve).
-    static bool of(const Result &result, Function function, LogContext &out, ThermocoupleType thermocouple = ThermocoupleType::Count);
-    bool same(const Result &result, Function function, ThermocoupleType thermocouple = ThermocoupleType::Count) const;
-    LogStatus classify(const Result &result, Function function, ThermocoupleType thermocouple = ThermocoupleType::Count) const;
+    // The thermocouple type and the sensor are the meter's settings; they only matter for Temperature
+    // (another type or sensor is another curve).
+    static bool of(const Result &result, Function function, LogContext &out, ThermocoupleType thermocouple = ThermocoupleType::Count,
+                   TemperatureSensor sensor = TemperatureSensor::Thermocouple);
+    bool same(const Result &result, Function function, ThermocoupleType thermocouple = ThermocoupleType::Count,
+              TemperatureSensor sensor = TemperatureSensor::Thermocouple) const;
+    LogStatus classify(const Result &result, Function function, ThermocoupleType thermocouple = ThermocoupleType::Count,
+                       TemperatureSensor sensor = TemperatureSensor::Thermocouple) const;
     static const char *siUnit(Quantity quantity); // "V", "A", "Ohm", "F", "Hz", "degC".
 };
 // A row of the session file. Times are microseconds since the session start.
@@ -108,7 +115,8 @@ public:
     static constexpr uint64_t SilenceUs = 2000000;
     bool begin(const LogSettings &settings, const LogContext &context, uint64_t startUs);
     // A decoded reading at its own timestamp (the time it arrived). Older than the last one: ignored.
-    void observe(const Result &result, Function function, Sink &sink, ThermocoupleType thermocouple = ThermocoupleType::Count);
+    void observe(const Result &result, Function function, Sink &sink, ThermocoupleType thermocouple = ThermocoupleType::Count,
+                 TemperatureSensor sensor = TemperatureSensor::Thermocouple);
     // Time passes: intervals end, a silent DMM, the duration. Ends the session at its duration.
     void service(uint64_t nowUs, Sink &sink);
     // Ends the session now (manual, mode change, shutdown): the open record is written up to nowUs.
