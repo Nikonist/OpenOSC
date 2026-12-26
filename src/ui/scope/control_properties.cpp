@@ -83,6 +83,7 @@ TextId Controls::nameId(unsigned row) const {
     case EyeHistory: return T::ControlsHistory;
     case MapKind: return T::ControlsMapRows;
     case MapAlign: return T::ControlsMapAlign;
+    case VideoLines: return T::ControlsVideoLines;
     case MapColour: return T::ControlsMapColour;
     default: return T::Count; // MATH and the channel's rows: name().
     }
@@ -107,7 +108,7 @@ unsigned Controls::choices(unsigned row) const {
     case FftScale: return scope::SpectrumScales;
     case FftThd: return 1 + scope::SpectrumDistortions; // Off, then each readout.
     case FftSource: return 1U + enabled[0] + enabled[1];
-    case View: return unsigned(Mode::Map) + 1;
+    case View: return unsigned(Mode::Video) + 1;
     case EyeChannel: return 2;
     case EyeClockSource: return unsigned(EyeClock::Count);
     case EyeBitRate: return EyeOptions::RateCount;
@@ -116,7 +117,7 @@ unsigned Controls::choices(unsigned row) const {
     case EyeMask: return unsigned(plot::EyeMask::Count);
     case EyeFrame: return EyeOptions::MaximumFrameBits - EyeOptions::MinimumFrameBits + 1;
     case EyeHistory: return EyeOptions::Histories;
-    case MapKind: return unsigned(plot::MapRows::Count);
+    case MapKind: case VideoLines: return 2;
     case DelayReadout: return unsigned(DelayLabel::Count);
     case GridStyle: case Average: case FftWindow: case FftAverages: return 4;
     case MathTrace: return unsigned(Math::Count);
@@ -185,7 +186,8 @@ unsigned Controls::choice(unsigned row) const {
     case EyeMask: return unsigned(o.eye().mask);
     case EyeFrame: return o.eye().frameBits - unsigned(EyeOptions::MinimumFrameBits);
     case EyeHistory: return o.eye().history;
-    case MapKind: return unsigned(o.mapRows());
+    case MapKind: return o.mapKind() == MapRows::Slices;
+    case VideoLines: return o.videoLines() == MapRows::Ntsc;
     case MapAlign: return o.mapAlign();
     case MapColour: return o.mapColour();
     default: return 0;
@@ -220,6 +222,7 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
         if (i == unsigned(Mode::Waterfall)) i18n::copy(text, capacity, T::ControlsWaterfall);
         else if (i == unsigned(Mode::Eye)) i18n::copy(text, capacity, T::ControlsEye);
         else if (i == unsigned(Mode::Map)) i18n::copy(text, capacity, T::ControlsMap);
+        else if (i == unsigned(Mode::Video)) i18n::copy(text, capacity, T::ControlsVideo);
         else pick(views, 4);
         break;
     case EyeChannel: std::snprintf(text, capacity, "CH%u", i + 1); break; // On-screen numbers.
@@ -257,8 +260,13 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
         else std::snprintf(text, capacity, "%u s", EyeOptions::halfLifeMs(uint8_t(i)) / 1000U);
         break;
     case MapKind: {
-        static constexpr T rows[] = {T::ControlsMapRecords, T::ControlsMapSlices, T::ControlsMapPal, T::ControlsMapNtsc};
-        take(rows, 4);
+        static constexpr T rows[] = {T::ControlsMapRecords, T::ControlsMapSlices};
+        take(rows, 2);
+        break;
+    }
+    case VideoLines: {
+        static constexpr T lines[] = {T::ControlsVideoPalSecam, T::ControlsMapNtsc};
+        take(lines, 2);
         break;
     }
     case TraceStyle: take(styles, 3); break;

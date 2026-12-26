@@ -2166,8 +2166,12 @@
         "controls_map_align": "Zarovnať na spúšť",
         "controls_map_records": "Záznamy",
         "controls_map_slices": "Rezy",
-        "controls_map_pal": "Riadky PAL",
         "controls_map_ntsc": "Riadky NTSC",
-        "controls_map_colour": "Farba"
+        "controls_map_colour": "Farba",
+        "controls_video": "Video",
+        "controls_map_settings": "Nastavenia mapy",
+        "controls_video_settings": "Nastavenia videa",
+        "controls_video_lines": "Riadky",
+        "controls_video_pal_secam": "Riadky PAL/SECAM"
     }
 }

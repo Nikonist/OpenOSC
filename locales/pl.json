@@ -2050,8 +2050,12 @@
         "controls_map_align": "Wyrównaj do wyzw.",
         "controls_map_records": "Rekordy",
         "controls_map_slices": "Wycinki",
-        "controls_map_pal": "Linie PAL",
         "controls_map_ntsc": "Linie NTSC",
-        "controls_map_colour": "Kolor"
+        "controls_map_colour": "Kolor",
+        "controls_video": "Wideo",
+        "controls_map_settings": "Ustawienia mapy",
+        "controls_video_settings": "Ustawienia wideo",
+        "controls_video_lines": "Linie",
+        "controls_video_pal_secam": "Linie PAL/SECAM"
     }
 }

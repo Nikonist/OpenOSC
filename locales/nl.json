@@ -2005,8 +2005,12 @@
         "controls_map_align": "Uitlijnen op trigger",
         "controls_map_records": "Opnamen",
         "controls_map_slices": "Plakken",
-        "controls_map_pal": "PAL-lijnen",
         "controls_map_ntsc": "NTSC-lijnen",
-        "controls_map_colour": "Kleur"
+        "controls_map_colour": "Kleur",
+        "controls_video": "Video",
+        "controls_map_settings": "Kaartinstellingen",
+        "controls_video_settings": "Video-instellingen",
+        "controls_video_lines": "Lijnen",
+        "controls_video_pal_secam": "PAL/SECAM-lijnen"
     }
 }

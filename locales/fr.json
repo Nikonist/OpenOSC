@@ -2130,8 +2130,12 @@
         "controls_map_align": "Aligner sur décl.",
         "controls_map_records": "Acquisitions",
         "controls_map_slices": "Tranches",
-        "controls_map_pal": "Lignes PAL",
         "controls_map_ntsc": "Lignes NTSC",
-        "controls_map_colour": "Couleur"
+        "controls_map_colour": "Couleur",
+        "controls_video": "Vidéo",
+        "controls_map_settings": "Réglages carte",
+        "controls_video_settings": "Réglages vidéo",
+        "controls_video_lines": "Lignes",
+        "controls_video_pal_secam": "Lignes PAL/SECAM"
     }
 }

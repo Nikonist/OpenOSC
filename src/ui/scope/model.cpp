@@ -50,7 +50,7 @@ bool Model::configure(const Options &options) {
     // persistence leave them (GitHub #571). Another view clears them with the trails.
     if (options_.mode == Mode::Waterfall && options.mode == Mode::Waterfall) {
         if (!options_.sameWaterfall(options)) clearHistory();
-    } else if (options_.mode == Mode::Map && options.mode == Mode::Map) {
+    } else if (options_.mapView() && options.mode == options_.mode) {
         if (!options_.sameMap(options)) clearHistory(); // Persistence, FFT or trace looks keep the rows.
     } else if (options_.mode == Mode::Eye && options.mode == Mode::Eye) {
         if (!options_.sameEye(options)) clearHistory(); // Panning or another FFT keeps what the eye has counted.
@@ -128,8 +128,8 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
                  m.samplesPerSecond.numerator != metadata_.samplesPerSecond.numerator ||
                  m.samplesPerSecond.denominator != metadata_.samplesPerSecond.denominator;
     // The waterfall and the Map keep rows of earlier records: a change of what a colour means clears them.
-    const bool waterfallView = options_.mode == Mode::Waterfall || options_.mode == Mode::Map;
-    const unsigned rowsChannel = options_.mode == Mode::Map ? unsigned(m.channels[0].enabled ? 0 : 1) : unsigned(options_.spectrum.channel);
+    const bool waterfallView = options_.mode == Mode::Waterfall || options_.mapView();
+    const unsigned rowsChannel = options_.mapView() ? unsigned(m.channels[0].enabled ? 0 : 1) : unsigned(options_.spectrum.channel);
     bool waterfallContext = context || m.layout != metadata_.layout;
     for (unsigned c = 0; c < 2; ++c) {
         const auto &a = m.channels[c];
@@ -216,7 +216,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     else if (options_.mode == Mode::Eye) success = projectEye(frame, fresh, now);
     else if (storage_.persistence.phosphor()) success = projectPhosphor(frame, fresh, now, cache);
     else if (!options_.spectrumOnly()) success = projectTime(frame, fresh, now, cache);
-    if (success && options_.mode == Mode::Map) projectMap(frame);
+    if (success && options_.mapView()) projectMap(frame);
     if (options_.showsSpectrum())
         success = success && projectSpectrum(frame, spectrumDirty_, fresh && !context && !waterfallContext);
     if (!success) {
@@ -227,7 +227,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     // Fresh records only: a repaint or a held view never counts again (GitHub #85). The eye diagram's
     // counts fill the persistence bitmap: a Y-T trail kept in the settings must not draw into them.
     if ((options_.persistenceMs || storage_.persistence.accumulates()) && fresh &&
-        !options_.spectrumOnly() && options_.mode != Mode::Eye && options_.mode != Mode::Map) accumulate(now);
+        !options_.spectrumOnly() && options_.mode != Mode::Eye && !options_.mapView()) accumulate(now);
     if (fresh) ++statistics_.frames;
     dirty_ = false;
     ++statistics_.projections;
@@ -273,7 +273,7 @@ double Model::mapRowSeconds() const {
 }
 unsigned Model::mapVideoLines() const {
     const auto rows = options_.mapRows();
-    if (options_.mode != Mode::Map || (rows != MapRows::Pal && rows != MapRows::Ntsc)) return 0;
+    if (options_.mode != Mode::Video || (rows != MapRows::Pal && rows != MapRows::Ntsc)) return 0;
     const auto history = waterfall();
     const auto key = history.key();
     return history.count() && (key.bins >> 4 & 3U) == unsigned(rows) ? key.bins >> 8 & 0xffffU : 0; // Bit 24: SECAM.

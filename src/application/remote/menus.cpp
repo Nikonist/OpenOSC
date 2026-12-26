@@ -37,7 +37,7 @@ constexpr Token DisplayTokens[] = {
     {"EYETHRESHOLD", Controls::EyeThreshold}, {"EYEWINDOW", Controls::EyeWindow}, {"EYEMASK", Controls::EyeMask},
     {"EYEFRAME", Controls::EyeFrame}, {"EYEHISTORY", Controls::EyeHistory},
     {"MAPROWS", Controls::MapKind}, {"MAPALIGN", Controls::MapAlign},
-    {"MAPCOLOUR", Controls::MapColour}};
+    {"VIDEOLINES", Controls::VideoLines}, {"VIDEOCOLOUR", Controls::MapColour}};
 // A channel's own rows: the token and the input's number (VISIBLE2: CH2's input, also with Swap CH1/CH2).
 constexpr Token DisplayChannelTokens[] = {
     {"VISIBLE", Controls::Visible}, {"INVERT", Controls::Invert}, {"GAIN", Controls::Gain}, {"POSITION", Controls::Position},

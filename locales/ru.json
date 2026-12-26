@@ -2160,8 +2160,12 @@
         "controls_map_align": "По триггеру",
         "controls_map_records": "Записи",
         "controls_map_slices": "Срезы",
-        "controls_map_pal": "Строки PAL",
         "controls_map_ntsc": "Строки NTSC",
-        "controls_map_colour": "Цвет"
+        "controls_map_colour": "Цвет",
+        "controls_video": "Видео",
+        "controls_map_settings": "Настройки карты",
+        "controls_video_settings": "Настройки видео",
+        "controls_video_lines": "Строки",
+        "controls_video_pal_secam": "Строки PAL/SECAM"
     }
 }

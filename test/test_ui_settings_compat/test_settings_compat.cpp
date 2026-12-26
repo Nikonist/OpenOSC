@@ -261,28 +261,34 @@ void test_math_settings_round_trip() {
     }
 }
 
-// The Map's rows (docs/SCOPE_MAP.md): written only when not the defaults, read back; a bad value refuses.
+// The Map's and the Video view's settings (docs/SCOPE_MAP.md): each object written only when not its
+// defaults, both read back in either view; a bad value refuses.
 void test_map_rows_round_trip() {
     StaticJsonDocument<16384> doc;
-    for (unsigned rows = 0; rows < unsigned(plot::MapRows::Count); ++rows)
-        for (unsigned flags = 0; flags < 4; ++flags) {
-            const bool align = !(flags & 1), colour = flags & 2;
+    for (const auto mode : {plot::Mode::Map, plot::Mode::Video})
+        for (unsigned flags = 0; flags < 16; ++flags) {
+            const bool slices = flags & 1, ntsc = flags & 2, align = !(flags & 4), colour = flags & 8;
             plot::Options saved, loaded;
-            saved.mode = plot::Mode::Map;
-            saved.mapRows(plot::MapRows(rows));
+            saved.mode = mode;
+            saved.mapRows(slices ? plot::MapRows::Slices : plot::MapRows::Records);
+            saved.mapRows(ntsc ? plot::MapRows::Ntsc : plot::MapRows::Pal);
             saved.mapAlign(align);
             saved.mapColour(colour);
             PlotJson::encode(doc.to<JsonObject>(), saved);
-            TEST_ASSERT_EQUAL(rows || !align || colour, doc.as<JsonObjectConst>().containsKey("map"));
+            TEST_ASSERT_EQUAL(slices || !align, doc.as<JsonObjectConst>().containsKey("map"));
+            TEST_ASSERT_EQUAL(ntsc || colour, doc.as<JsonObjectConst>().containsKey("video"));
             TEST_ASSERT_TRUE(PlotJson::parse(doc.as<JsonObjectConst>(), loaded));
-            TEST_ASSERT_TRUE(loaded.mode == plot::Mode::Map && loaded.mapRows() == saved.mapRows() && loaded.mapAlign() == align &&
-                             loaded.mapColour() == colour);
+            TEST_ASSERT_TRUE(loaded.mode == mode && loaded.mapKind() == saved.mapKind() && loaded.videoLines() == saved.videoLines() &&
+                             loaded.mapAlign() == align && loaded.mapColour() == colour);
+            TEST_ASSERT_TRUE(loaded.mapRows() == (mode == plot::Mode::Video ? saved.videoLines() : saved.mapKind()));
             TEST_ASSERT_TRUE(loaded.valid());
         }
     plot::Options loaded;
-    doc.to<JsonObject>().createNestedObject("map")["rows"] = "frames";
+    doc.to<JsonObject>().createNestedObject("map")["rows"] = "pal";
     TEST_ASSERT_FALSE(PlotJson::parse(doc.as<JsonObjectConst>(), loaded));
     doc.to<JsonObject>().createNestedObject("map")["align"] = 1;
+    TEST_ASSERT_FALSE(PlotJson::parse(doc.as<JsonObjectConst>(), loaded));
+    doc.to<JsonObject>().createNestedObject("video")["lines"] = "secam";
     TEST_ASSERT_FALSE(PlotJson::parse(doc.as<JsonObjectConst>(), loaded));
 }
 

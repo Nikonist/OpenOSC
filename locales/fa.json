@@ -5203,8 +5203,12 @@
         "controls_map_align": "هم‌ترازی با تریگر",
         "controls_map_records": "رکوردها",
         "controls_map_slices": "برش‌ها",
-        "controls_map_pal": "خطوط PAL",
         "controls_map_ntsc": "خطوط NTSC",
-        "controls_map_colour": "رنگ"
+        "controls_map_colour": "رنگ",
+        "controls_video": "ویدیو",
+        "controls_map_settings": "تنظیمات نقشه",
+        "controls_video_settings": "تنظیمات ویدیو",
+        "controls_video_lines": "خطوط",
+        "controls_video_pal_secam": "خطوط PAL/SECAM"
     }
 }

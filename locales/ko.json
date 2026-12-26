@@ -1888,8 +1888,12 @@
         "controls_map_align": "트리거 정렬",
         "controls_map_records": "레코드",
         "controls_map_slices": "슬라이스",
-        "controls_map_pal": "PAL 라인",
         "controls_map_ntsc": "NTSC 라인",
-        "controls_map_colour": "컬러"
+        "controls_map_colour": "컬러",
+        "controls_video": "비디오",
+        "controls_map_settings": "맵 설정",
+        "controls_video_settings": "비디오 설정",
+        "controls_video_lines": "라인",
+        "controls_video_pal_secam": "PAL/SECAM 라인"
     }
 }

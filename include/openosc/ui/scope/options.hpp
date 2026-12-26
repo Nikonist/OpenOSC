@@ -9,7 +9,8 @@ constexpr uint16_t InfinitePersistence=65535;
 // Waterfall (GitHub #571): the FFT's history, one row per record. Eye: the eye diagram (EyeOptions,
 // docs/EYE_DIAGRAM.md). The values are stored and listed in this order: a new view goes last.
 // Map (docs/SCOPE_MAP.md): each record one row of colours, the level of a channel across the time axis.
-enum class Mode : uint8_t { Time, XY, Spectrum, SpectrumOverlay, Waterfall, Eye, Map };
+// Video: a composite video signal's field as a television draws it (PAL/SECAM or NTSC lines).
+enum class Mode : uint8_t { Time, XY, Spectrum, SpectrumOverlay, Waterfall, Eye, Map, Video };
 enum class Style : uint8_t { Vectors, Points, Envelope };
 enum class Grid : uint8_t { Full, Major, Axes, None };
 enum class DelayLabel : uint8_t { Off, Auto, Always, Count };
@@ -111,17 +112,18 @@ struct CounterOptions {
     // `timed`: Options keeps its size.
     static constexpr uint8_t AutoDecimals = 0, MinimumDecimals = 2, MaximumDecimals = 6;
     uint8_t decimals = AutoDecimals;
-    // The Map's rows (Options::mapRows(), mapAlign(), docs/SCOPE_MAP.md), kept in this struct's last padding
-    // byte so Options keeps its size (the theme slots in SRAM4 hold it): bits 0-1 MapRows, bit 2 alignment off,
-    // bit 3 colour decoding for the video lines.
+    // The Map's and the Video view's settings (Options::mapRows(), mapAlign(), mapColour(), docs/SCOPE_MAP.md),
+    // kept in this struct's last padding byte so Options keeps its size (the theme slots in SRAM4 hold it):
+    // bit 0 the Map's slices, bit 1 the Video view's NTSC lines, bit 2 alignment off, bit 3 colour.
     uint8_t mapPacked = 0;
     bool valid() const {
         return source <= 2 && (average == 1 || average == 3 || average == 10) && ppm >= -1000 && ppm <= 1000 && estimate <= 1 && timed <= 1 &&
                (decimals == AutoDecimals || (decimals >= MinimumDecimals && decimals <= MaximumDecimals));
     }
 };
-// What a row of the Map is (docs/SCOPE_MAP.md): a record; or slices of one record, each as long as one
-// division of the window or one PAL (64 us) or NTSC (63.6 us) video line, drawn together as one picture.
+// What a row is (docs/SCOPE_MAP.md): in the Map, a record or a one-division slice of one record; in the
+// Video view, one PAL/SECAM (64 us) or NTSC (63.6 us) line of one record. Slices and lines are drawn
+// together as one picture.
 enum class MapRows : uint8_t { Records, Slices, Pal, Ntsc, Count };
 struct MathView {
     static constexpr unsigned TraceIndex = 2;
@@ -269,20 +271,29 @@ struct Options {
         eyePacked0 = p.a; eyePacked1 = p.b; eyePacked2 = p.c;
     }
     bool eyeValid() const { EyeOptions e; return EyeOptions::unpack({eyePacked0, eyePacked1, eyePacked2}, e); }
-    MapRows mapRows() const { return MapRows(counter.mapPacked & 3U); }
-    void mapRows(MapRows rows) { counter.mapPacked = uint8_t((counter.mapPacked & ~3U) | (unsigned(rows) & 3U)); }
-    // Slices start at the trigger level's crossings on the trigger's edge (each line's sync), else at fixed steps.
+    bool mapView() const { return mode == Mode::Map || mode == Mode::Video; } // Rows of colours (docs/SCOPE_MAP.md).
+    // The rows of the view shown: the Map's (records or slices) or the Video view's (PAL/SECAM or NTSC lines).
+    MapRows mapRows() const { return mode == Mode::Video ? videoLines() : mapKind(); }
+    MapRows mapKind() const { return counter.mapPacked & 1U ? MapRows::Slices : MapRows::Records; }
+    MapRows videoLines() const { return counter.mapPacked & 2U ? MapRows::Ntsc : MapRows::Pal; }
+    // Records or Slices set the Map's setting, Pal or Ntsc the Video view's.
+    void mapRows(MapRows rows) {
+        if (rows == MapRows::Pal || rows == MapRows::Ntsc) counter.mapPacked = uint8_t(rows == MapRows::Ntsc ? counter.mapPacked | 2U : counter.mapPacked & ~2U);
+        else counter.mapPacked = uint8_t(rows == MapRows::Slices ? counter.mapPacked | 1U : counter.mapPacked & ~1U);
+    }
+    // Slices start at the trigger level's crossings on the trigger's edge, else at fixed steps.
     bool mapAlign() const { return !(counter.mapPacked & 4U); }
     void mapAlign(bool on) { counter.mapPacked = uint8_t(on ? counter.mapPacked & ~4U : counter.mapPacked | 4U); }
-    bool mapSlices() const { return mode == Mode::Map && mapRows() != MapRows::Records; }
-    // Video lines decode the colour carrier (PAL or NTSC) into colours; off: grey levels.
+    // A picture from slices of one record: the Map's slices, or the Video view's lines.
+    bool mapSlices() const { return mode == Mode::Video || (mode == Mode::Map && mapKind() == MapRows::Slices); }
+    // The Video view decodes the colour carrier (PAL, SECAM or NTSC) into colours; off: grey levels.
     bool mapColour() const { return counter.mapPacked & 8U; }
     void mapColour(bool on) { counter.mapPacked = uint8_t(on ? counter.mapPacked | 8U : counter.mapPacked & ~8U); }
     bool usesSquareGrid() const { return squareGrid; }
     bool showsSpectrum() const { return mode == Mode::Spectrum || mode == Mode::SpectrumOverlay || mode == Mode::Waterfall; }
     bool timeView() const { return mode == Mode::Time || mode == Mode::SpectrumOverlay; } // Traces over a time axis.
-    // A record placed over a time axis (the trigger and the pan place it): the trace views and the Map.
-    bool timeAxis() const { return timeView() || mode == Mode::Map; }
+    // A record placed over a time axis (the trigger and the pan place it): the trace views, the Map and Video.
+    bool timeAxis() const { return timeView() || mapView(); }
     // A view of the FFT alone: no time traces, markers or time-domain history.
     bool spectrumOnly() const { return mode == Mode::Spectrum || mode == Mode::Waterfall; }
     bool showsMath() const { return math != Math::Off && timeView(); }

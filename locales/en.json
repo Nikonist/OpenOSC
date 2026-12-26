@@ -2722,7 +2722,7 @@
         },
         "controls_map_rows": {
             "full": "Map rows",
-            "note": "Scope Map view, History page: what one row of the Map is (records, slices, video lines)"
+            "note": "Map settings page: what one row of the Map is (records or slices)"
         },
         "controls_map_align": {
             "full": "Align on trigger",
@@ -2736,14 +2736,15 @@
             "full": "Slices",
             "note": "Map rows choice: one record cut into slices one division long, one row each"
         },
-        "controls_map_pal": {
-            "full": "PAL lines",
-            "note": "Map rows choice: one record cut into PAL video lines (64 us), one row each"
-        },
         "controls_map_ntsc": {
             "full": "NTSC lines",
             "note": "Map rows choice: one record cut into NTSC video lines (63.6 us), one row each"
         },
-        "controls_map_colour": {"full": "Colour", "note": "Scope Map view, PAL/NTSC lines: decode the colour carrier into colours (off: grey levels)"}
+        "controls_map_colour": {"full": "Colour", "note": "Video settings page: decode the colour carrier (PAL, SECAM, NTSC) into colours (off: grey levels)"},
+        "controls_video": {"full": "Video", "note": "Scope view: a composite video signal's field as a television draws it"},
+        "controls_map_settings": {"full": "Map settings", "note": "Display page of the Map view: records or slices"},
+        "controls_video_settings": {"full": "Video settings", "note": "Display page of the Video view: PAL/SECAM or NTSC lines and colour"},
+        "controls_video_lines": {"full": "Lines", "note": "Video settings row: the video standard's lines (PAL/SECAM or NTSC)"},
+        "controls_video_pal_secam": {"full": "PAL/SECAM lines", "note": "Video lines choice: 625-line PAL or SECAM (64 us lines)"}
     }
 }

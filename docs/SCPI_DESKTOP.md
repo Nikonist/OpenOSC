@@ -252,9 +252,10 @@ shows two unit intervals. Read a selection with `DISP:CONT? EYECLOCK`. The diagr
 captured samples and does not change the waveform returned by `WAV:DATA?`.
 
 Send `DISP:CONT VIEW,6` to open the [Map](SCOPE_MAP.md) view, which draws each record as a row
-of colors. `DISP:CONT MAPROWS,n` selects its rows (0 records, 1 slices, 2 PAL lines, 3 NTSC lines) and
-`DISP:CONT MAPALIGN,0|1` the slices' alignment on the trigger. `DISP:CONT MAPCOLOUR,0|1` decodes the colour
-of PAL (or SECAM) and NTSC lines.
+of colors, and `DISP:CONT VIEW,7` for the Video view, which draws a composite video signal as a
+television does. `DISP:CONT MAPROWS,0|1` selects the Map's rows (records, slices) and
+`DISP:CONT MAPALIGN,0|1` the slices' alignment on the trigger. `DISP:CONT VIDEOLINES,0|1` selects the
+Video view's lines (PAL/SECAM, NTSC) and `DISP:CONT VIDEOCOLOUR,0|1` its colour decoding.
 
 The Bode flags use the same bits as the CSV.
 The gain is valid when `flags & 0x3F7` is zero. Phase additionally requires

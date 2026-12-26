@@ -104,7 +104,8 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
         options.eye(eye);
         break;
     }
-    case MapKind: options.mapRows(plot::MapRows((unsigned(options.mapRows()) + 4 + direction) % 4)); break;
+    case MapKind: options.mapRows(options.mapKind() == plot::MapRows::Slices ? plot::MapRows::Records : plot::MapRows::Slices); break;
+    case VideoLines: options.mapRows(options.videoLines() == plot::MapRows::Ntsc ? plot::MapRows::Pal : plot::MapRows::Ntsc); break;
     case MapAlign: options.mapAlign(!options.mapAlign()); break;
     case MapColour: options.mapColour(!options.mapColour()); break;
     case FftWindow: options.spectrum.window=scope::SpectrumWindow((unsigned(options.spectrum.window)+4+direction)%4); break;

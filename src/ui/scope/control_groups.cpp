@@ -18,12 +18,14 @@ constexpr uint8_t rows[][9] = {
     {Controls::CounterSource, Controls::CounterAverage, Controls::CounterDecimals, Controls::CounterPpm, Controls::CounterEstimate,
      Controls::CounterTimed},
     {Controls::EyeChannel, Controls::EyeClockSource, Controls::EyeBitRate, Controls::EyeThreshold, Controls::EyeWindow,
-     Controls::EyeMask, Controls::EyeFrame, Controls::EyeHistory, Controls::Clear}
+     Controls::EyeMask, Controls::EyeFrame, Controls::EyeHistory, Controls::Clear},
+    {Controls::MapKind, Controls::Clear}, // Map settings (mapPage: Align for slices).
+    {Controls::VideoLines, Controls::MapColour, Controls::Clear}
 };
-constexpr unsigned counts[] = {6, 6, 4, 5, 5, 7, 8, 4, 6, 9}; // MATH: its rows by operation (mathRows).
+constexpr unsigned counts[] = {6, 6, 4, 5, 5, 7, 8, 4, 6, 9, 2, 3}; // MATH and Map: their rows by setting (mathRows, mapPage).
 constexpr TextId names[] = {TextId::ControlsView, TextId::ControlsTrace, TextId::ControlsGrid, TextId::Count, TextId::ScopeZoomAndPan,
                             TextId::AnalyzeSpectrumSettings, TextId::ShortcutCursorSettings, TextId::ControlsHistory, TextId::ControlsCounter,
-                            TextId::EyeSettings};
+                            TextId::EyeSettings, TextId::ControlsMapSettings, TextId::ControlsVideoSettings};
 static_assert(sizeof counts / sizeof *counts == unsigned(Controls::Group::Count) && sizeof names / sizeof *names == unsigned(Controls::Group::Count));
 }
 TextId Controls::groupId(unsigned g) { return g < unsigned(Group::Count) ? names[g] : TextId::Count; }
@@ -41,26 +43,23 @@ unsigned mathRows(const Options &o, uint8_t (&out)[5]) {
     out[n++] = Controls::MathCoupling;
     return n;
 }
-// History's page in the Map: its rows (Align only for slices) and Clear; persistence and the reference
-// do not take part in it.
+// Map settings: Records or Slices, Align only for slices, Clear.
 unsigned mapPage(const Options &o, uint8_t (&out)[5]) {
     unsigned n = 0;
     out[n++] = Controls::MapKind;
-    if (o.mapRows() == MapRows::Slices) out[n++] = Controls::MapAlign; // Video lines find their syncs.
-    if (o.mapRows() == MapRows::Pal || o.mapRows() == MapRows::Ntsc) out[n++] = Controls::MapColour;
+    if (o.mapKind() == MapRows::Slices) out[n++] = Controls::MapAlign;
     out[n++] = Controls::Clear;
     return n;
 }
-bool mapHistory(const Controls &c) { return c.group == Controls::Group::History && c.options.mode == Mode::Map; }
 } // namespace
 unsigned Controls::count() const {
     if (group == Group::Math) { uint8_t r[5]; return mathRows(options, r); }
-    if (mapHistory(*this)) { uint8_t r[5]; return mapPage(options, r); }
+    if (group == Group::MapSettings) { uint8_t r[5]; return mapPage(options, r); }
     return counts[unsigned(group)];
 }
 unsigned Controls::row(unsigned index) const {
     if (group == Group::Math) { uint8_t r[5]; const unsigned n = mathRows(options, r); return index < n ? r[index] : unsigned(Section); }
-    if (mapHistory(*this)) { uint8_t r[5]; const unsigned n = mapPage(options, r); return index < n ? r[index] : unsigned(Section); }
+    if (group == Group::MapSettings) { uint8_t r[5]; const unsigned n = mapPage(options, r); return index < n ? r[index] : unsigned(Section); }
     return index < count() ? rows[unsigned(group)][index] : unsigned(Section);
 }
 unsigned Controls::index(unsigned selected) const {
@@ -71,7 +70,7 @@ unsigned Controls::index(unsigned selected) const {
 void Controls::open(unsigned selected) {
     if (selected==Section) return;
     listing = false;
-    if (selected==MapKind || selected==MapAlign || selected==MapColour) { group=Group::History; return; }
+    if (selected==MapAlign) { group=Group::MapSettings; return; } // Not in the static rows (slices only).
     for (unsigned g=0; g<unsigned(Group::Count); ++g)
         for (unsigned i=0; i<counts[g]; ++i) if (rows[g][i]==selected) { group=Group(g); return; }
 }

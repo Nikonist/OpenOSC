@@ -7,7 +7,7 @@
 
 namespace openosc::plot {
 bool Options::valid() const {
-    if (unsigned(mode) > unsigned(Mode::Map) || !eyeValid() || unsigned(style) > 2 || unsigned(grid) > 3 ||
+    if (unsigned(mode) > unsigned(Mode::Video) || !eyeValid() || unsigned(style) > 2 || unsigned(grid) > 3 ||
         math >= Math::Count || mathInput > 1 || mathCutoff() >= MathFilter::CutoffCount || mathPoints() >= MathFilter::PointsCount ||
         !spectrum.valid() || !counter.valid() || (counter.mapPacked & ~15U) ||
         unsigned(reduction)>2 || unsigned(interpolation)>2 || delayLabel >= DelayLabel::Count || !zoom || !zoomOut ||
@@ -59,7 +59,7 @@ bool Options::sameEye(const Options &b) const {
     return true;
 }
 bool Options::sameMap(const Options &b) const {
-    if (mode != Mode::Map || b.mode != Mode::Map || counter.mapPacked != b.counter.mapPacked || zoom != b.zoom || zoomOut != b.zoomOut || panPpb != b.panPpb ||
+    if (!mapView() || mode != b.mode || counter.mapPacked != b.counter.mapPacked || zoom != b.zoom || zoomOut != b.zoomOut || panPpb != b.panPpb ||
         heldTimebaseNs != b.heldTimebaseNs || lockTrigger != b.lockTrigger || centerHeldTrigger != b.centerHeldTrigger ||
         usesSquareGrid() != b.usesSquareGrid())
         return false;

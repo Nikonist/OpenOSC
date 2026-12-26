@@ -2206,8 +2206,12 @@
         "controls_map_align": "За тригером",
         "controls_map_records": "Записи",
         "controls_map_slices": "Зрізи",
-        "controls_map_pal": "Рядки PAL",
         "controls_map_ntsc": "Рядки NTSC",
-        "controls_map_colour": "Колір"
+        "controls_map_colour": "Колір",
+        "controls_video": "Відео",
+        "controls_map_settings": "Налаштування мапи",
+        "controls_video_settings": "Налаштування відео",
+        "controls_video_lines": "Рядки",
+        "controls_video_pal_secam": "Рядки PAL/SECAM"
     }
 }

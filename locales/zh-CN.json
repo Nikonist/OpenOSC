@@ -1946,8 +1946,12 @@
         "controls_map_align": "按触发对齐",
         "controls_map_records": "记录",
         "controls_map_slices": "切片",
-        "controls_map_pal": "PAL 行",
         "controls_map_ntsc": "NTSC 行",
-        "controls_map_colour": "彩色"
+        "controls_map_colour": "彩色",
+        "controls_video": "视频",
+        "controls_map_settings": "映射图设置",
+        "controls_video_settings": "视频设置",
+        "controls_video_lines": "行",
+        "controls_video_pal_secam": "PAL/SECAM 行"
     }
 }

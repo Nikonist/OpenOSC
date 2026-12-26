@@ -173,7 +173,7 @@ void test_the_view_is_stored_after_yt_fft_and_keeps_rows_for_trace_settings() {
     TEST_ASSERT_TRUE(o.valid());
     TEST_ASSERT_TRUE(o.showsSpectrum() && o.spectrumOnly() && !o.showsMath());
     Options stored = o;
-    stored.mode = Mode(unsigned(Mode::Map) + 1); // The Map is the last view now.
+    stored.mode = Mode(unsigned(Mode::Video) + 1); // Video is the last view now.
     TEST_ASSERT_FALSE(stored.valid());
     TEST_ASSERT_EQUAL_UINT(4, unsigned(Mode::Waterfall)); // Stored and listed after Y-T+FFT.
     Options kept = o;
@@ -217,21 +217,26 @@ void test_the_map_is_the_last_view_and_keeps_rows_for_looks() {
     TEST_ASSERT_TRUE(differs([](Options &c) { c.channels[0].positionPermille = 100; }));
     TEST_ASSERT_TRUE(differs([](Options &c) { c.channels[0].invert = true; }));
     TEST_ASSERT_TRUE(differs([](Options &c) { c.mode = Mode::Time; }));
+    TEST_ASSERT_TRUE(differs([](Options &c) { c.mode = Mode::Video; }));
     // Its rows: records by default, aligned; another kind of row or alignment clears; the byte keeps Options' size.
-    TEST_ASSERT_TRUE(o.mapRows() == MapRows::Records && o.mapAlign() && !o.mapSlices());
-    TEST_ASSERT_TRUE(differs([](Options &c) { c.mapRows(MapRows::Pal); }));
+    TEST_ASSERT_TRUE(o.mapRows() == MapRows::Records && o.mapAlign() && !o.mapSlices() && o.mapView());
+    TEST_ASSERT_TRUE(differs([](Options &c) { c.mapRows(MapRows::Slices); }));
     TEST_ASSERT_TRUE(differs([](Options &c) { c.mapAlign(false); }));
-    Options sliced = o;
-    sliced.mapRows(MapRows::Ntsc);
-    sliced.mapAlign(false);
-    TEST_ASSERT_TRUE(sliced.valid() && sliced.mapSlices() && sliced.mapRows() == MapRows::Ntsc && !sliced.mapAlign());
-    sliced.mapAlign(true);
-    TEST_ASSERT_TRUE(sliced.mapAlign() && sliced.mapRows() == MapRows::Ntsc);
-    sliced.mapColour(true);
-    TEST_ASSERT_TRUE(sliced.valid() && sliced.mapColour() && sliced.mapAlign() && sliced.mapRows() == MapRows::Ntsc);
+    // The Video view: its own lines (PAL/SECAM by default) and colour, kept apart from the Map's rows.
+    Options video = o;
+    video.mode = Mode::Video;
+    TEST_ASSERT_EQUAL_UINT(7, unsigned(Mode::Video));
+    TEST_ASSERT_TRUE(video.valid() && video.mapView() && video.timeAxis() && video.mapSlices() && video.mapRows() == MapRows::Pal);
+    video.mapRows(MapRows::Ntsc);
+    video.mapRows(MapRows::Slices); // The Map's setting: the Video view's lines stay.
+    TEST_ASSERT_TRUE(video.mapRows() == MapRows::Ntsc && video.mapKind() == MapRows::Slices);
+    video.mode = Mode::Map;
+    TEST_ASSERT_TRUE(video.mapRows() == MapRows::Slices && video.mapSlices());
+    video.mapColour(true);
+    TEST_ASSERT_TRUE(video.valid() && video.mapColour() && video.videoLines() == MapRows::Ntsc);
     TEST_ASSERT_TRUE(differs([](Options &c) { c.mapColour(true); }));
-    sliced.counter.mapPacked = 16;
-    TEST_ASSERT_FALSE(sliced.valid());
+    video.counter.mapPacked = 16;
+    TEST_ASSERT_FALSE(video.valid());
     TEST_ASSERT_EQUAL_UINT(8, sizeof(CounterOptions));
 }
 

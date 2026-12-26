@@ -41,7 +41,7 @@ void Painter::draw() {
             text(tr(TextId::NoData), std::max<int>(2, (lv_area_get_width(&area_) - 60) / 2),
                  lv_area_get_height(&area_) / 2 - 6, palette_.readout);
         else if (mode == Mode::Waterfall) waterfall();
-        else if (mode == Mode::Map) map();
+        else if (mode == Mode::Map || mode == Mode::Video) map();
         else if (mode == Mode::Eye) eye();
         else if (spectrumOnly) spectrum();
         else traces();
@@ -49,7 +49,7 @@ void Painter::draw() {
         // would read as if it ended there, so it keeps only the tint and the edge.
         if (mode == Mode::Time) recordGapLabels(gaps);
     }
-    if (ready && !spectrumOnly && mode != Mode::Eye && mode != Mode::Map) { // The eye has its own marks (eye_drawing.cpp).
+    if (ready && !spectrumOnly && mode != Mode::Eye && mode != Mode::Map && mode != Mode::Video) { // The eye has its own marks (eye_drawing.cpp).
         // Include the side margins when painting the markers and their guides.
         if (!empty(margins)) { layer_->_clip_area = margins; markers(); }
         if (plot) {

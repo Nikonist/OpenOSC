@@ -4,8 +4,8 @@
 
 namespace openosc {
 void PlotJson::encode(JsonObject root, const plot::Options &o) {
-    static constexpr const char *modes[] = {"yt", "xy", "fft", "yt_fft", "waterfall", "eye", "map"}, *styles[] = {"vectors", "points", "envelope"};
-    static_assert(sizeof modes / sizeof *modes == unsigned(plot::Mode::Map) + 1, "Every view has its name");
+    static constexpr const char *modes[] = {"yt", "xy", "fft", "yt_fft", "waterfall", "eye", "map", "video"}, *styles[] = {"vectors", "points", "envelope"};
+    static_assert(sizeof modes / sizeof *modes == unsigned(plot::Mode::Video) + 1, "Every view has its name");
     static constexpr const char *grids[] = {"full", "major", "axes", "none"};
     root["mode"] = modes[unsigned(o.mode)];
     root["style"] = styles[unsigned(o.style)];
@@ -79,12 +79,16 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
         if (e.frameBits != d.frameBits) eye["frame_bits"] = e.frameBits;
         if (e.history != d.history) eye["history"] = e.history;
     }
-    if (o.counter.mapPacked) { // The Map's rows: only when not the defaults (records, aligned).
-        static constexpr const char *rows[] = {"records", "slices", "pal", "ntsc"};
+    // The Map's and the Video view's settings: only when not the defaults (records, aligned; PAL/SECAM, grey).
+    if (o.mapKind() == plot::MapRows::Slices || !o.mapAlign()) {
         auto map = root.createNestedObject("map");
-        if (o.mapRows() != plot::MapRows::Records) map["rows"] = rows[unsigned(o.mapRows()) & 3U];
+        if (o.mapKind() == plot::MapRows::Slices) map["rows"] = "slices";
         if (!o.mapAlign()) map["align"] = false;
-        if (o.mapColour()) map["colour"] = true;
+    }
+    if (o.videoLines() == plot::MapRows::Ntsc || o.mapColour()) {
+        auto video = root.createNestedObject("video");
+        if (o.videoLines() == plot::MapRows::Ntsc) video["lines"] = "ntsc";
+        if (o.mapColour()) video["colour"] = true;
     }
     auto counter=root.createNestedObject("counter");
     counter["source"]=o.counter.source; counter["average"]=o.counter.average; counter["ppm"]=o.counter.ppm;

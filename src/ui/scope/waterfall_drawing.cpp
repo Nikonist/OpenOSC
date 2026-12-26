@@ -54,7 +54,7 @@ void Painter::rows() {
     if (history.count() && layer_->color_format == LV_COLOR_FORMAT_RGB565) {
         WaterfallTask task(history, unsigned(width));
         const auto kind = model_.options().mapRows();
-        if (model_.options().mode == Mode::Map && (kind == MapRows::Pal || kind == MapRows::Ntsc)) {
+        if (model_.options().mode == Mode::Video && (kind == MapRows::Pal || kind == MapRows::Ntsc)) {
             const bool colour = model_.mapVideoLines() && (history.key().bins & 0x80U);
             task.colors = colour ? Rgb332Palette.data() : GrayPalette.data();
             if (colour) task.mask = 0xff;

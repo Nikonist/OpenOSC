@@ -71,9 +71,10 @@ public:
         EyeMask,
         EyeFrame,
         EyeHistory,
-        // The Map (docs/SCOPE_MAP.md): what a row is (MapRows) and the slices' alignment; History's page in that view.
+        // Map settings and Video settings (docs/SCOPE_MAP.md): records or slices and the slices' alignment; the lines and colour.
         MapKind,
         MapAlign,
+        VideoLines, // The Video view's PAL/SECAM or NTSC lines.
         MapColour,
         Section,
         Count
@@ -82,7 +83,7 @@ public:
     // Display's pages (GitHub #201 menu map), then Measurements > Frequency counter, then the eye diagram. Channel holds the
     // view and the per-channel rows a host reaches (DISP:CONT); the keys edit those in Display's first
     // row and in the Channel menu, so no list opens it.
-    enum class Group { Channel, Trace, Grid, Math, Zoom, Fft, Cursors, History, Counter, Eye, Count };
+    enum class Group { Channel, Trace, Grid, Math, Zoom, Fft, Cursors, History, Counter, Eye, MapSettings, VideoSettings, Count };
     Group group = Group::Trace;
     bool listing = true; // Display's own list (DisplayProperties); false: the group's own rows.
     // The rows of the group (Section past the last).

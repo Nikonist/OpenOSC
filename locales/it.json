@@ -1966,8 +1966,12 @@
         "controls_map_align": "Allinea al trigger",
         "controls_map_records": "Acquisizioni",
         "controls_map_slices": "Sezioni",
-        "controls_map_pal": "Linee PAL",
         "controls_map_ntsc": "Linee NTSC",
-        "controls_map_colour": "Colore"
+        "controls_map_colour": "Colore",
+        "controls_video": "Video",
+        "controls_map_settings": "Impostazioni mappa",
+        "controls_video_settings": "Impostazioni video",
+        "controls_video_lines": "Linee",
+        "controls_video_pal_secam": "Linee PAL/SECAM"
     }
 }

@@ -639,12 +639,13 @@ bool waterfallView(ApplicationView &view, lv_display_t *display, const Theme &th
     if (!model.storage().persistence.hasPixels()) fail("Y-T drew no trail");
     plot::Controls controls;
     controls.options = options;
-    controls.adjust(plot::Controls::View, -1); // Y-T steps back to the last view (Map), then Eye, then the waterfall.
+    controls.adjust(plot::Controls::View, -1); // Y-T steps back to the last view (Video), Map, Eye, then the waterfall.
+    controls.adjust(plot::Controls::View, -1);
     controls.adjust(plot::Controls::View, -1);
     controls.adjust(plot::Controls::View, -1);
     char name[32];
     controls.choiceName(plot::Controls::View, controls.choice(plot::Controls::View), name, sizeof name);
-    if (controls.options.mode != plot::Mode::Waterfall || controls.choices(plot::Controls::View) != 7 ||
+    if (controls.options.mode != plot::Mode::Waterfall || controls.choices(plot::Controls::View) != 8 ||
         std::strcmp(name, tr(TextId::ControlsWaterfall)) != 0)
         fail("View does not list Waterfall before Eye");
     options = controls.options;
@@ -737,11 +738,30 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
     record(1, false);
     plot::Controls controls;
     controls.options = options;
-    controls.adjust(plot::Controls::View, -1); // Y-T steps back to the last view: the Map.
+    controls.adjust(plot::Controls::View, -1); // Y-T steps back to the last view, Video, then the Map.
     char name[32];
     controls.choiceName(plot::Controls::View, controls.choice(plot::Controls::View), name, sizeof name);
+    if (controls.options.mode != plot::Mode::Video || std::strcmp(name, tr(TextId::ControlsVideo)) != 0)
+        fail("View does not end with Video");
+    controls.adjust(plot::Controls::View, -1);
+    controls.choiceName(plot::Controls::View, controls.choice(plot::Controls::View), name, sizeof name);
     if (controls.options.mode != plot::Mode::Map || std::strcmp(name, tr(TextId::ControlsMap)) != 0)
-        fail("View does not end with Map");
+        fail("View does not list Map before Video");
+    // Display: Map settings and Video settings before History, whose rows stay its own.
+    {
+        using E = ui::DisplayProperties::Entry;
+        controls.group = plot::Controls::Group::History;
+        const bool history = controls.count() == 4 && controls.row(0) == plot::Controls::Persistence;
+        controls.group = plot::Controls::Group::MapSettings;
+        const bool mapPage = controls.count() == 2 && controls.row(0) == plot::Controls::MapKind;
+        controls.group = plot::Controls::Group::VideoSettings;
+        const bool videoPage = controls.count() == 3 && controls.row(0) == plot::Controls::VideoLines && controls.row(1) == plot::Controls::MapColour;
+        controls.group = plot::Controls::Group::Trace;
+        if (!history || !mapPage || !videoPage || unsigned(E::MapSettings) + 1 != unsigned(E::VideoSettings) ||
+            unsigned(E::VideoSettings) + 1 != unsigned(E::History) ||
+            ui::DisplayProperties::group(E::MapSettings) != plot::Controls::Group::MapSettings)
+            fail("Display's Map settings, Video settings or History rows are wrong");
+    }
     options = controls.options;
     options.cursors.time = options.cursors.voltage = true;
     widget.configure(options);
@@ -821,8 +841,9 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
     options.mapAlign(false);
     widget.configure(options);
     if (record(11, false) < 4) fail("unaligned slices made no picture");
-    // PAL lines over the tone: its low parts pass for syncs, a line each period (62.5 us measured, not
-    // 64), and the rows fill the plot.
+    // The Video view's PAL/SECAM lines over the tone: its low parts pass for syncs, a line each period
+    // (62.5 us measured, not 64), and the rows fill the plot.
+    options.mode = plot::Mode::Video;
     options.mapRows(plot::MapRows::Pal);
     options.mapAlign(true);
     widget.configure(options);
@@ -988,9 +1009,10 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
         options.mapColour(false);
         widget.configure(options);
     }
+    options.mode = plot::Mode::Map;
     options.mapRows(plot::MapRows::Records);
     widget.configure(options);
-    if (record(13, false) != 1) fail("records after slices kept the picture");
+    if (record(13, false) != 1) fail("records after the video picture kept it");
     options.mode = plot::Mode::Time;
     widget.configure(options);
     const auto &bitmap = model.storage().persistence;
@@ -1294,7 +1316,8 @@ bool eyeView(ApplicationView &view, lv_display_t *display, const Theme &theme, c
     };
     plot::Controls controls;
     controls.options = widget.options();
-    controls.adjust(plot::Controls::View, -1); // Y-T steps back to the Map, then the eye.
+    controls.adjust(plot::Controls::View, -1); // Y-T steps back to Video, the Map, then the eye.
+    controls.adjust(plot::Controls::View, -1);
     controls.adjust(plot::Controls::View, -1);
     char name[32];
     controls.choiceName(plot::Controls::View, controls.choice(plot::Controls::View), name, sizeof name);
@@ -1840,6 +1863,7 @@ int main(int argc, char **argv) {
             for (auto &channel : v.channels) channel.millivoltsPerDivision = 160;
             const uint16_t *videoBanks[] = {video, nullptr, nullptr, nullptr};
             auto map = waterfall;
+            map.mode = plot::Mode::Video;
             map.mapRows(plot::MapRows::Pal);
             map.channels[0].positionPermille = 500;
             map.channels[0].gainPercent = 100;
@@ -1881,6 +1905,7 @@ int main(int argc, char **argv) {
             for (auto &channel : g.channels) channel.millivoltsPerDivision = 400;
             const uint16_t *gameBanks[] = {game, nullptr, nullptr, nullptr};
             auto map = waterfall;
+            map.mode = plot::Mode::Video;
             map.mapRows(plot::MapRows::Pal);
             view.waveform().configure(map);
             view.capture(scope::FrameView(g, gameBanks, Points), false, 0, DataStatus::Ok);
@@ -1926,6 +1951,7 @@ int main(int argc, char **argv) {
             g.channels[1].enabled = false; // One channel: all 512K points of the record memory, as on the meter.
             const uint16_t *gameBanks[] = {game, nullptr, nullptr, nullptr};
             auto map = waterfall;
+            map.mode = plot::Mode::Video;
             map.mapRows(plot::MapRows::Pal);
             map.mapColour(true);
             view.waveform().configure(map);
@@ -1960,7 +1986,8 @@ int main(int argc, char **argv) {
                 for (const bool colour : {false, true}) {
                     begin(colour ? "scope-map-raw-colour" : "scope-map-raw");
                     auto map = waterfall;
-                    map.mapRows(plot::MapRows::Pal);
+                    map.mode = plot::Mode::Video;
+            map.mapRows(plot::MapRows::Pal);
                     map.mapColour(colour);
                     m.sequence = 9000 + colour;
                     view.waveform().configure(map);
@@ -2017,6 +2044,17 @@ int main(int argc, char **argv) {
             eyeControls.options = view.waveform().options();
             eyeControls.open(plot::Controls::EyeClockSource);
             panel("display-eye", ui::DisplayProperties(eyeControls));
+        }
+        {
+            // Display's own list with Map settings and Video settings before History, then each page.
+            plot::Controls displayControls;
+            displayControls.options = view.waveform().options();
+            panel("display-list", ui::DisplayProperties(displayControls));
+            displayControls.options.mapRows(plot::MapRows::Slices);
+            displayControls.open(plot::Controls::MapKind);
+            panel("display-map-settings", ui::DisplayProperties(displayControls));
+            displayControls.open(plot::Controls::VideoLines);
+            panel("display-video-settings", ui::DisplayProperties(displayControls));
         }
         // Advanced MATH (docs/SCOPE_MATH.md): a noisy 1 kHz sine on CH1 cleaned by the low-pass; CH1 x CH2;
         // units on the scale card, unavailable filters, and operation-specific rows.

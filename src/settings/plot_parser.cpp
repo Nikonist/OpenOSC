@@ -67,8 +67,8 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
     o.squareGrid = false;        // GitHub #223: written only when on; a plot without it has the 10 x 8 grid.
     o.counter.decimals = plot::CounterOptions::AutoDecimals; // GitHub #229: written only when not Auto.
     for (auto &c : o.channels) c.densityDuration = 0; // Older plots use Auto.
-    static constexpr const char *modes[] = {"yt", "xy", "fft", "yt_fft", "waterfall", "eye", "map"}, *styles[] = {"vectors", "points", "envelope"};
-    static_assert(sizeof modes / sizeof *modes == unsigned(plot::Mode::Map) + 1, "Every view has its name");
+    static constexpr const char *modes[] = {"yt", "xy", "fft", "yt_fft", "waterfall", "eye", "map", "video"}, *styles[] = {"vectors", "points", "envelope"};
+    static_assert(sizeof modes / sizeof *modes == unsigned(plot::Mode::Video) + 1, "Every view has its name");
     static constexpr const char *grids[] = {"full", "major", "axes", "none"};
     static constexpr const char *reductions[]={"peak","mean","auto"}, *interpolations[]={"linear","sinc","spline"};
     if (!choice(object, "mode", o.mode, modes) || !choice(object, "style", o.style, styles) ||
@@ -155,24 +155,34 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
             !integer(input,"estimate",o.counter.estimate) || !integer(input,"timed",o.counter.timed) ||
             !integer(input,"decimals",o.counter.decimals)) return false; // #172, #173: absent reads 0; #229: 0 (Auto) or 2..6 (valid()).
     }
-    if (object.containsKey("map")) { // Absent before the Map's rows, and for their defaults.
+    // The Map's and the Video view's settings: absent for their defaults (records, aligned; PAL/SECAM, grey).
+    const auto flag = [](JsonObjectConst input, const char *key, bool &value) {
+        if (!input.containsKey(key)) return true;
+        if (!input[key].is<bool>()) return false;
+        value = input[key].as<bool>();
+        return true;
+    };
+    if (object.containsKey("map")) {
         if (!object["map"].is<JsonObjectConst>()) return false;
         const auto input = object["map"].as<JsonObjectConst>();
-        static constexpr const char *rows[] = {"records", "slices", "pal", "ntsc"};
+        static constexpr const char *rows[] = {"records", "slices"};
         plot::MapRows mapRows = plot::MapRows::Records;
-        if (!choice(input, "rows", mapRows, rows)) return false;
         bool align = true;
-        if (input.containsKey("align")) {
-            if (!input["align"].is<bool>()) return false;
-            align = input["align"].as<bool>();
-        }
-        bool colour = false;
-        if (input.containsKey("colour")) {
-            if (!input["colour"].is<bool>()) return false;
-            colour = input["colour"].as<bool>();
-        }
+        if (!choice(input, "rows", mapRows, rows) || !flag(input, "align", align)) return false;
         o.mapRows(mapRows);
         o.mapAlign(align);
+    }
+    if (object.containsKey("video")) {
+        if (!object["video"].is<JsonObjectConst>()) return false;
+        const auto input = object["video"].as<JsonObjectConst>();
+        bool ntsc = false, colour = false;
+        if (input.containsKey("lines")) {
+            const char *lines = input["lines"].as<const char *>();
+            if (!lines || (std::strcmp(lines, "pal_secam") && std::strcmp(lines, "ntsc"))) return false;
+            ntsc = !std::strcmp(lines, "ntsc");
+        }
+        if (!flag(input, "colour", colour)) return false;
+        o.mapRows(ntsc ? plot::MapRows::Ntsc : plot::MapRows::Pal);
         o.mapColour(colour);
     }
     if (object.containsKey("channels")) {
