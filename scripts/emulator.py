@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Desktop emulator for the ZT703S and ZT706S multimeter and scope screens on Linux with X11.
-Builds with gcc, g++ and the libX11 development headers, including for headless use.
+"""Desktop emulator for the ZT703S and ZT706S multimeter and scope screens on Linux or macOS with X11.
+Builds with gcc, g++ (Apple Clang on macOS) and the libX11 development headers, including for headless use.
+On macOS the window needs XQuartz, which also has libX11. With pkg-config, libX11 can come from Homebrew or MacPorts.
 It uses the firmware's views and the same source lists as scripts/test_ui_screens.py.
 The multimeter has the ranges and the bar graph scale of the board. Each board has its own build directory.
 The preview does not display or validate the device's external BMP icons.
@@ -24,6 +25,7 @@ import hashlib
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 
@@ -33,6 +35,7 @@ import cmsis_dsp  # noqa: E402
 import ui_sources  # noqa: E402
 
 BUILD = ROOT / "build/emulator"
+XQUARTZ = Path("/opt/X11")
 DEFAULT_BOARD = "703"
 FLAGS = ["-O1", "-g", "-DLV_CONF_INCLUDE_SIMPLE=1", "-DOPENOSC_TEXT_DIAGNOSTICS=1",
          "-Itest/support", "-Ivendor/lvgl", "-Iinclude", "-Ivendor/arduinojson/src", f"-I{cmsis_dsp.INCLUDE}",
@@ -49,6 +52,28 @@ THEME = ["src/settings/theme_parser.cpp", "src/settings/theme_json.cpp", "src/se
 def build_directory(board):
     """The views differ by OPENOSC_BOARD, so each board keeps its own objects, binary and screenshots."""
     return BUILD if board == DEFAULT_BOARD else BUILD.with_name(f"{BUILD.name}-{board}")
+
+
+def flag_words(text):
+    """The flags pkg-config printed. A space in a path is escaped if the .pc file quotes the path, and bare if not."""
+    words = []
+    for word in shlex.split(text):
+        if words and not word.startswith("-") and words[-1].startswith(("-I", "-L")):
+            words[-1] += f" {word}"
+        else:
+            words.append(word)
+    return words
+
+
+def x11_flags():
+    """The compile and the link flags of libX11: from pkg-config, else XQuartz's own folder, else the default paths."""
+    try:
+        return tuple(flag_words(subprocess.run(["pkg-config", option, "x11"], capture_output=True, text=True,
+                                               check=True).stdout) for option in ("--cflags", "--libs"))
+    except (OSError, subprocess.CalledProcessError):
+        if XQUARTZ.is_dir():
+            return [f"-I{XQUARTZ}/include"], [f"-L{XQUARTZ}/lib", "-lX11"]
+        return [], ["-lX11"]
 
 
 @cache
@@ -98,7 +123,8 @@ def main(argv=None):
     if args.dump_theme and args.theme:
         parser.error("--dump-theme writes the stock theme and cannot be combined with --theme")
     build = build_directory(args.board)
-    cc, cxx = ([*command, f"-DOPENOSC_BOARD={args.board}"] for command in (CC, CXX))
+    x11_compile, x11_link = x11_flags()
+    cc, cxx = ([*command, f"-DOPENOSC_BOARD={args.board}"] for command in (CC, [*CXX, *x11_compile]))
     c_sources = ui_sources.lvgl(ROOT) + list(cmsis_dsp.SOURCES)
     cpp_sources = ([ROOT / "tools/emulator/main.cpp"] + ui_sources.ui(ROOT) + ui_sources.COMMON + ui_sources.RESULTS
                    + [s for s in THEME if s not in ui_sources.COMMON] + ui_sources.BOARDS[args.board])
@@ -113,7 +139,7 @@ def main(argv=None):
             list(pool.map(compile_object, (job for _, job in plans if job)))
         objects = [output for output, _ in plans]
         linked = binary.with_suffix(".tmp")
-        subprocess.run([*cxx, *map(str, objects), "-lX11", "-lm", "-o", str(linked)], cwd=ROOT, check=True)
+        subprocess.run([*cxx, *map(str, objects), *x11_link, "-lm", "-o", str(linked)], cwd=ROOT, check=True)
         linked.replace(binary)
     shots = build / "shots"
     shots.mkdir(parents=True, exist_ok=True)

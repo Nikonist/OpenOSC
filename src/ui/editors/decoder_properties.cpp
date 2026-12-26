@@ -418,7 +418,7 @@ void DecoderProperties::optionName(unsigned i, unsigned index, char *output, siz
         else if (const uint32_t floor = Protocols::autoHysteresisFloorMv(settings_.protocol, settings_.threshold(settings_.channel))) {
             char volts[16]; // RS-232's floor, in thousandths of the channel's unit.
             std::snprintf(volts, sizeof volts, "%lu.%lu", static_cast<unsigned long>(floor / 1000), static_cast<unsigned long>(floor % 1000 / 100));
-            const i18n::Integer percent(long(Protocols::AutoHysteresisPercent));
+            const i18n::Integer percent{long(Protocols::AutoHysteresisPercent)};
             if (amperes()) i18n::format<T::DecoderAutoFloorAmperes>(output, capacity, percent, volts);
             else i18n::format<T::DecoderAutoFloor>(output, capacity, percent, volts);
         } else i18n::format<T::DecoderAutoSwing>(output, capacity, i18n::Integer(long(Protocols::AutoHysteresisPercent)));

@@ -43,8 +43,9 @@ file that is not a valid theme is marked **Not a theme** and is never applied.
 
 ## Previewing on a computer
 
-`scripts/emulator.py` builds the firmware's multimeter and Scope screens for Linux with X11 and shows them in a
-window. It needs gcc, g++ and the libX11 development headers.
+`scripts/emulator.py` builds the firmware's multimeter and Scope screens for Linux or macOS and shows them in an X11
+window. On Linux it needs gcc, g++ and the libX11 development headers. On macOS it needs the Xcode command line tools
+and [XQuartz](https://www.xquartz.org).
 
 ```sh
 python3 scripts/emulator.py --dump-theme my.json   # write the stock theme.json to start from

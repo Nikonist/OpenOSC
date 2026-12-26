@@ -26,6 +26,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <memory>
 #include <random>
 #include <string>
@@ -50,6 +51,13 @@ uint64_t nowUs() {
     using namespace std::chrono;
     static const auto start = steady_clock::now();
     return uint64_t(duration_cast<microseconds>(steady_clock::now() - start).count());
+}
+
+// When a file was last written, in nanoseconds: saves within one second count. 0 when that is unknown.
+int64_t modified(const std::string &path) {
+    std::error_code error;
+    const auto time = std::filesystem::last_write_time(path, error).time_since_epoch();
+    return error ? 0 : int64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(time).count());
 }
 
 // ---- PNG writer: stored (uncompressed) deflate blocks, so no zlib is needed. ----
@@ -165,7 +173,7 @@ struct Emulator {
     uint32_t sequence = 0;
     // theme.json.
     std::string themePath, shotDirectory = ".";
-    int64_t themeTime = 0; // st_mtim in ns: saves within one second count.
+    int64_t themeTime = 0; // modified() of the file last read.
     uint64_t lastThemePoll = 0;
 
     Emulator() {
@@ -227,11 +235,9 @@ struct Emulator {
         const uint64_t now = nowUs();
         if (now - lastThemePoll < 400000) return;
         lastThemePoll = now;
-        struct stat info{};
-        if (stat(themePath.c_str(), &info)) return;
-        const int64_t modified = int64_t(info.st_mtim.tv_sec) * 1000000000 + info.st_mtim.tv_nsec;
-        if (modified == themeTime) return;
-        themeTime = modified;
+        const int64_t time = modified(themePath);
+        if (!time || time == themeTime) return;
+        themeTime = time;
         loadTheme(true);
     }
 
@@ -504,8 +510,7 @@ int main(int argc, char **argv) {
     emulator.rebuild();
     if (themePath) {
         emulator.themePath = themePath;
-        struct stat info{};
-        if (!stat(themePath, &info)) emulator.themeTime = int64_t(info.st_mtim.tv_sec) * 1000000000 + info.st_mtim.tv_nsec;
+        emulator.themeTime = modified(themePath);
         if (!emulator.loadTheme(!shot) && shot) return 2;
     }
     return shot ? headless(emulator, display, script, shot) : window(emulator, display);
