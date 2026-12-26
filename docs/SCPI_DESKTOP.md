@@ -182,6 +182,12 @@ the measured band. A clipped capture or an unsuitable tone gives `--`. With no
 resolved tone, these modes show the band's RMS level as `N` in dBV or dBu on those
 scales and in dBFS otherwise. This includes any unresolved signals.
 
+While THD, THD+N or SINAD has a value, small triangles over the FFT trace mark the
+harmonics it includes, from H2 up to H5. THD+N and SINAD mark only those inside the
+measured band. The markers are hidden while the harmonics are too close together on
+the screen: zoom in on the FFT to see them. One without a free place among the labels
+is left out.
+
 The theme saves `plot.fft.thd` when enabled and adds `plot.fft.distortion` for
 THD+N or SINAD. Older firmware reads these modes as THD.
 

@@ -171,6 +171,8 @@ public:
     }
     scope::SpectrumThd measureSpectrumThd(bool withNoise=true) const;
     double spectrumFrequency(unsigned permille) const;
+    // The shown FFT trace's column of a bin, between bins too; outside the plot for one off the zoomed span.
+    double spectrumColumn(double bin) const { return (bin-firstBin_)/binSpan_*(viewport_.width-1); }
     // The FFT waterfall's rows (GitHub #571) in the persistence bitmap, which that view borrows.
     // Model keeps no state of its own for them (its size is the stack budget's).
     WaterfallHistory waterfall() const { return {storage_.persistence.bytes(), storage_.persistence.byteCount()}; }

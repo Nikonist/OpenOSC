@@ -918,6 +918,76 @@ struct EyeRecord {
 // (a Single adds its own); the plot drawn from the eye's palette; the footer's eye pages; Clear and
 // another threshold start again, the mask keeps the eye; the bitmap it borrowed is zero again in Y-T;
 // the View list ends with it and its page has its rows.
+// The FFT's harmonic markers (GitHub #709) as drawn: a tone with H2 to H5 every 3.2 kHz up to 16 kHz, in the full
+// FFT and in the split Y-T+FFT with the filters' tags and the cursors' readouts, zoomed and panned.
+bool harmonicMarkers(ApplicationView &view, lv_display_t *display, const Theme &theme, scope::FrameMetadata m) {
+    constexpr unsigned Samples = 4096;
+    static uint16_t tone[Samples], quiet[Samples];
+    for (unsigned i = 0; i < Samples; ++i) {
+        const double phase = i * 2 * 3.141592653589793 / 32;
+        tone[i] = uint8_t(std::lround(80 * std::sin(phase) + 8 * std::sin(2 * phase) + 4 * std::sin(3 * phase) +
+                                      2 * std::sin(4 * phase) + std::sin(5 * phase)));
+        quiet[i] = i % 7 == 0;
+    }
+    m.samplesPerSecond = {102400, 1};
+    bool ok = true;
+    const uint16_t ink = lv_color_to_u16(lv_color_hex(theme.foreground));
+    for (const bool split : {false, true}) {
+        view.build(theme);
+        view.measurement(ApplicationState{});
+        view.decoder(split, decoding::View::Split);
+        auto &wave = view.waveform();
+        const auto &model = wave.model();
+        auto options = wave.options();
+        options.mode = split ? plot::Mode::SpectrumOverlay : plot::Mode::Spectrum;
+        options.spectrum.thd = options.spectrum.fullRate = true;
+        options.cursors.time = split;
+        // The marked harmonics, by their columns; any other marker fails.
+        const auto expect = [&](const char *what, const uint16_t *samples, std::initializer_list<unsigned> harmonics) {
+            const uint16_t *banks[] = {samples, nullptr, nullptr, nullptr};
+            wave.configure(options);
+            plot::ChannelFilters filters;
+            filters.channels[0].kind(split ? plot::FilterKind::LowPass : plot::FilterKind::Off);
+            wave.filters(filters);
+            ++m.sequence;
+            view.capture(scope::FrameView(m, banks, Samples), true, 0, DataStatus::Ok);
+            if (!std::strcmp(what, "gap")) const_cast<plot::Trace &>(model.storage().fft).columns[int(model.spectrumColumn(192))] = {};
+            lv_obj_invalidate(lv_screen_active());
+            lv_refr_now(display);
+            const auto plot = wave.plotArea();
+            const auto inked = [&](int x, int y) { return front[y * 320 + x] == ink; };
+            std::string found, wanted;
+            for (int x = plot.x1 + 3; x <= plot.x2 - 3; ++x)
+                for (int y = plot.y1; y + 2 <= plot.y2; ++y) { // Smoothed: 4 and 2 whole pixels left in its first two rows.
+                    bool marker = true;
+                    for (int i = -3; i <= 2; ++i) marker &= inked(x + i, y) == (i >= -2 && i <= 1) && inked(x + i, y + 1) == (i == -1 || !i);
+                    if (marker) { found += std::to_string(x - plot.x1) + " "; break; }
+                }
+            for (const unsigned h : harmonics) wanted += std::to_string(int(model.spectrumColumn(64 * h))) + " ";
+            if (found != wanted) {
+                std::printf("Harmonic markers FAILED: %s, %s, at %sfor %s\n", split ? "Y-T+FFT" : "FFT", what, found.c_str(), wanted.c_str());
+                ok = false;
+            }
+            if (screenshots) bmp(directory + "/harmonics-" + (split ? "ytfft-" : "fft-") + what + ".bmp");
+        };
+        expect("thd", tone, {2, 3, 4, 5});
+        expect("gap", tone, {2, 4, 5});
+        expect("noise", quiet, {});
+        options.spectrum.distortion = uint8_t(scope::SpectrumDistortion::ThdN);
+        m.samplesPerSecond = {204800, 1}; // H4 is at 25.6 kHz, past the band.
+        expect("band", tone, {2, 3});
+        m.samplesPerSecond = {102400, 1};
+        options.zoom = 4;
+        options.panPpb = 250000000; // Bins 192 to 448 of 1025.
+        expect("zoom", tone, {4, 5});
+        options.zoom = 1;
+        options.spectrum.thd = false;
+        expect("off", tone, {});
+    }
+    view.decoder(false, decoding::View::Split);
+    if (ok) std::puts("FFT harmonic markers: H2 to H5 on the trace, the measured band, zoom and pan, a gap, no reading");
+    return ok;
+}
 bool eyeView(ApplicationView &view, lv_display_t *display, const Theme &theme, const EyeRecord &record) {
     bool ok = true;
     const auto fail = [&](const char *what) { std::printf("Eye FAILED: %s\n", what); ok = false; };
@@ -1181,6 +1251,7 @@ int main(int argc, char **argv) {
         }
     }
     if (!waterfallView(view, display, theme, metadata, banks, Samples)) return 1;
+    if (!harmonicMarkers(view, display, theme, metadata)) return 1;
     // The eye diagram's records: NRZ at 10 Mb/s (280 MS/s), SPI with its clock on CH2 (140 MS/s each), UART frames.
     const EyeRecord eyeNrz(eyeSignal(10e6, 280e6, 9e-9, 0.35e-9, 1.5, 65536, 1), nullptr, 280000000);
     const auto spiData = eyeSignal(8e6, 140e6, 12e-9, 0.6e-9, 1.5, 65536, 2);

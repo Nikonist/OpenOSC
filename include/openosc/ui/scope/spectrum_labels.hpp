@@ -45,6 +45,32 @@ struct SpectrumLabels {
         }
         return l;
     }
+    // A harmonic's marker (GitHub #709): a triangle pointing down at the trace, its tip at (x, y).
+    static constexpr int MarkerHalf = 3, MarkerHeight = 4, NoMarker = -1;
+    // The tip's row for a trace at y: just over the trace and clear of these labels and the `others`, above
+    // those in its way or, without the room, under them. Its rows are below the top line, which the counter
+    // and the REF mark use too, and before `end`. NoMarker where they leave no place.
+    template <unsigned N>
+    constexpr int markerY(int x, int y, int end, const LabelBox (&others)[N]) const {
+        const int first = std::max(noteRows, 17) + MarkerHeight;
+        if (end <= first) return NoMarker;
+        const auto clear = [&](int tip, bool up) {
+            const auto pass = [&](const LabelBox &box) {
+                if (!box.empty() && x + MarkerHalf >= box.x && x - MarkerHalf < box.x + box.width &&
+                    tip >= box.y && tip - MarkerHeight < box.y + LabelBox::Height)
+                    tip = up ? box.y - 1 : box.y + LabelBox::Height + MarkerHeight;
+            };
+            for (int before = tip + 1; before != tip;) {
+                before = tip;
+                for (const auto *box : {&caption, &low, &high, &top, &thd, &bottom}) pass(*box);
+                for (const auto &box : others) pass(box);
+            }
+            return tip;
+        };
+        const int asked = std::clamp(y - 2, first, end - 1), above = clear(asked, true);
+        const int tip = above >= first ? above : clear(asked, false);
+        return tip < end ? tip : NoMarker;
+    }
     struct Place { int x, y; };
     constexpr int frequencyY(int x, int y, int width) const {
         const int original = y;
