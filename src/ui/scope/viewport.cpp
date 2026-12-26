@@ -23,9 +23,9 @@ bool Viewport::calculate(const scope::FrameMetadata &m, const Options &o, unsign
     // from the record as it would be cut at its pretrigger point: pan, the lock and the zoom-out
     // bounds place it as an unshifted record, its missing part outside the record (RecordGaps). Any
     // other view (unlocked, X-Y, FFT) keeps the real record's origin and the trigger's own fraction.
-    const bool anchored = o.lockTrigger && m.triggered && (o.mode == Mode::Time || o.mode == Mode::SpectrumOverlay);
+    const bool anchored = o.lockTrigger && m.triggered && o.timeAxis();
     // Center trigger on a held record: its trigger, or an untriggered one's pretrigger point (#65).
-    const bool centered = o.centerHeldTrigger && o.lockTrigger && (o.mode == Mode::Time || o.mode == Mode::SpectrumOverlay) &&
+    const bool centered = o.centerHeldTrigger && o.lockTrigger && o.timeAxis() &&
                           !m.rolling && (m.triggered || m.pretriggerKnown);
     const int64_t origin = anchored ? int64_t(m.triggerShift) * 65536 : 0;
     startQ16 = origin + panOffset(int64_t(record), o.panPpb);
@@ -42,14 +42,14 @@ bool Viewport::calculate(const scope::FrameMetadata &m, const Options &o, unsign
     // any span (issue #89: a centred window put it up to half a point left). A record without one is
     // centred. X-Y and FFT retain their own origin; explicit free positioning is unchanged.
     else if (!m.rolling && !m.triggered && o.lockTrigger &&
-             (o.mode == Mode::Time || o.mode == Mode::SpectrumOverlay))
+             o.timeAxis())
         startQ16 += centered ? int64_t(m.pretrigger) * 65536 - int64_t(spanQ16 / 2)
                   : m.pretriggerKnown ? int64_t(m.pretrigger) * 65536 - int64_t(place(m, m.pretrigger))
                   : (int64_t(record) - int64_t(spanQ16)) / 2;
     // An explicitly centered held trigger can leave part of the viewport outside the record.
     if (o.zoomOut > 1 && !centered) startQ16 = std::clamp<int64_t>(startQ16, origin, origin + int64_t(record - spanQ16));
     gridRemainder = -1;
-    if (m.hasRollPhase() && aggregates() && (o.mode == Mode::Time || o.mode == Mode::SpectrumOverlay)) rollGrid(m);
+    if (m.hasRollPhase() && aggregates() && o.timeAxis()) rollGrid(m);
     return true;
 }
 // Columns are cells of one grid over the continuous Roll history: cell k starts at the absolute Q16
@@ -89,7 +89,7 @@ bool Viewport::sampleLimited(const scope::FrameMetadata &m, const Options &o) co
     return spanQ16 == OneIntervalQ16 && o.zoom && rawSpanQ16(m, o) < OneIntervalQ16;
 }
 bool Viewport::phased(const scope::FrameMetadata &m, const Options &o) const {
-    return o.lockTrigger && m.triggered && (o.mode == Mode::Time || o.mode == Mode::SpectrumOverlay) && !aggregates();
+    return o.lockTrigger && m.triggered && o.timeAxis() && !aggregates();
 }
 uint64_t Viewport::pretrigger(const scope::FrameMetadata &m, bool anchored) const {
     if (m.samples < 2) return 0;

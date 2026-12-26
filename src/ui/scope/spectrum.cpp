@@ -65,7 +65,7 @@ bool Model::projectSpectrum(const scope::FrameView &frame, bool recalculate, boo
     return true;
 }
 WaterfallHistory::Change Model::takeWaterfallRows() {
-    if (options_.mode!=Mode::Waterfall) return {true,0,0};
+    if (options_.mode!=Mode::Waterfall && options_.mode!=Mode::Map) return {true,0,0};
     return waterfall().take();
 }
 scope::SpectrumThd Model::measureSpectrumThd(bool withNoise) const {

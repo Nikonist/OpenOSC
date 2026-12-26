@@ -5150,6 +5150,7 @@
         "theme_delete_title": "حذف تم",
         "msg_theme_deleted": "تم حذف شد",
         "msg_cannot_delete_theme": "حذف تم ممکن نیست",
-        "msg_themes_truncated": "نمایش {shown} از {total} پوسته"
+        "msg_themes_truncated": "نمایش {shown} از {total} پوسته",
+        "controls_map": "نقشه"
     }
 }

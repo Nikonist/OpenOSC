@@ -192,7 +192,8 @@ void ScopeScreen::cards() {
     else
         bar.item(3, TextId::CardAnalyze, widget.options().mode == plot::Mode::XY ? TextRef("XY")
                  : widget.options().mode == plot::Mode::Waterfall ? TextRef(TextId::ControlsWaterfall)
-                 : widget.options().mode == plot::Mode::Eye ? TextRef(TextId::ControlsEye) : spectrum ? TextRef("FFT")
+                 : widget.options().mode == plot::Mode::Eye ? TextRef(TextId::ControlsEye)
+                 : widget.options().mode == plot::Mode::Map ? TextRef(TextId::ControlsMap) : spectrum ? TextRef("FFT")
                  : widget.options().mode == plot::Mode::SpectrumOverlay ? TextRef("Y-T+FFT") : TextRef(TextId::AnalyzeDisplay));
     // Selected, each card takes the colour of what it acts on (issue #21): F1 Scale and F2 Position
     // the selected channel's, F3 Trigger the source channel's, F4 Analyze/Cursor neutral.

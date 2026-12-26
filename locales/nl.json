@@ -1973,6 +1973,7 @@
         "theme_delete_title": "Thema verwijderen",
         "msg_theme_deleted": "Thema verwijderd",
         "msg_cannot_delete_theme": "Thema niet verwijderd",
-        "msg_themes_truncated": "{shown} van {total} thema's getoond"
+        "msg_themes_truncated": "{shown} van {total} thema's getoond",
+        "controls_map": "Kaart"
     }
 }

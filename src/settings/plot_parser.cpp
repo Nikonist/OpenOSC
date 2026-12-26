@@ -67,8 +67,8 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
     o.squareGrid = false;        // GitHub #223: written only when on; a plot without it has the 10 x 8 grid.
     o.counter.decimals = plot::CounterOptions::AutoDecimals; // GitHub #229: written only when not Auto.
     for (auto &c : o.channels) c.densityDuration = 0; // Older plots use Auto.
-    static constexpr const char *modes[] = {"yt", "xy", "fft", "yt_fft", "waterfall", "eye"}, *styles[] = {"vectors", "points", "envelope"};
-    static_assert(sizeof modes / sizeof *modes == unsigned(plot::Mode::Eye) + 1, "Every view has its name");
+    static constexpr const char *modes[] = {"yt", "xy", "fft", "yt_fft", "waterfall", "eye", "map"}, *styles[] = {"vectors", "points", "envelope"};
+    static_assert(sizeof modes / sizeof *modes == unsigned(plot::Mode::Map) + 1, "Every view has its name");
     static constexpr const char *grids[] = {"full", "major", "axes", "none"};
     static constexpr const char *reductions[]={"peak","mean","auto"}, *interpolations[]={"linear","sinc","spline"};
     if (!choice(object, "mode", o.mode, modes) || !choice(object, "style", o.style, styles) ||

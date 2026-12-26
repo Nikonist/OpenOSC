@@ -8,7 +8,8 @@ constexpr int16_t Missing = -32768;
 constexpr uint16_t InfinitePersistence=65535;
 // Waterfall (GitHub #571): the FFT's history, one row per record. Eye: the eye diagram (EyeOptions,
 // docs/EYE_DIAGRAM.md). The values are stored and listed in this order: a new view goes last.
-enum class Mode : uint8_t { Time, XY, Spectrum, SpectrumOverlay, Waterfall, Eye };
+// Map (docs/SCOPE_MAP.md): each record one row of colours, the level of a channel across the time axis.
+enum class Mode : uint8_t { Time, XY, Spectrum, SpectrumOverlay, Waterfall, Eye, Map };
 enum class Style : uint8_t { Vectors, Points, Envelope };
 enum class Grid : uint8_t { Full, Major, Axes, None };
 enum class DelayLabel : uint8_t { Off, Auto, Always, Count };
@@ -263,6 +264,8 @@ struct Options {
     bool usesSquareGrid() const { return squareGrid; }
     bool showsSpectrum() const { return mode == Mode::Spectrum || mode == Mode::SpectrumOverlay || mode == Mode::Waterfall; }
     bool timeView() const { return mode == Mode::Time || mode == Mode::SpectrumOverlay; } // Traces over a time axis.
+    // A record placed over a time axis (the trigger and the pan place it): the trace views and the Map.
+    bool timeAxis() const { return timeView() || mode == Mode::Map; }
     // A view of the FFT alone: no time traces, markers or time-domain history.
     bool spectrumOnly() const { return mode == Mode::Spectrum || mode == Mode::Waterfall; }
     bool showsMath() const { return math != Math::Off && timeView(); }
@@ -284,6 +287,9 @@ struct Options {
     // position, inversion and held scale, the plot's grid). Zoom, pan, the held time/div, the FFT, the
     // trace looks and the persistence do not take part in it.
     bool sameEye(const Options &other) const;
+    // The Map's rows stay valid: the same time axis and the same placement of a level on screen (a
+    // channel's gain, position, inversion and held scale; the zoom, pan, held time/div and grid).
+    bool sameMap(const Options &other) const;
     // What HOLD may change to explore one record; a new capture starts from `saved` again.
     void restoreHeldView(const Options &saved);
 };

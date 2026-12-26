@@ -96,7 +96,7 @@ void WaveformWidget::trigger(scope::Channel channel, double codes) {
     // The controller passes the level with every frame. The FFT views draw no trigger marker, so only
     // a change repaints them, and a waterfall row repaints its band alone (GitHub #571).
     const bool moved = model_.triggerChannel() != channelBefore || model_.triggerLevel() != levelBefore;
-    if (object_ && (moved || !model_.options().spectrumOnly()))
+    if (object_ && (moved || !(model_.options().spectrumOnly() || model_.options().mode == plot::Mode::Map)))
         lv_obj_invalidate(object_);
 }
 bool WaveformWidget::cursorLines(const plot::CursorOptions &cursors) {

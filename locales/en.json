@@ -2643,6 +2643,7 @@
                 "shown",
                 "total"
             ]
-        }
+        },
+        "controls_map": {"full": "Map", "note": "Scope view: each record drawn as one row of colours, the level of a channel across the time axis (DSO203 MAP mode)"}
     }
 }

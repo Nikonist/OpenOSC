@@ -103,7 +103,7 @@ unsigned Controls::choices(unsigned row) const {
     case FftScale: return scope::SpectrumScales;
     case FftThd: return 1 + scope::SpectrumDistortions; // Off, then each readout.
     case FftSource: return 1U + enabled[0] + enabled[1];
-    case View: return unsigned(Mode::Eye) + 1;
+    case View: return unsigned(Mode::Map) + 1;
     case EyeChannel: return 2;
     case EyeClockSource: return unsigned(EyeClock::Count);
     case EyeBitRate: return EyeOptions::RateCount;
@@ -210,6 +210,7 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
     case View: // The waterfall's and the eye's names are translated: the older views keep theirs in every language.
         if (i == unsigned(Mode::Waterfall)) i18n::copy(text, capacity, T::ControlsWaterfall);
         else if (i == unsigned(Mode::Eye)) i18n::copy(text, capacity, T::ControlsEye);
+        else if (i == unsigned(Mode::Map)) i18n::copy(text, capacity, T::ControlsMap);
         else pick(views, 4);
         break;
     case EyeChannel: std::snprintf(text, capacity, "CH%u", i + 1); break; // On-screen numbers.

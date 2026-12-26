@@ -173,7 +173,7 @@ void test_the_view_is_stored_after_yt_fft_and_keeps_rows_for_trace_settings() {
     TEST_ASSERT_TRUE(o.valid());
     TEST_ASSERT_TRUE(o.showsSpectrum() && o.spectrumOnly() && !o.showsMath());
     Options stored = o;
-    stored.mode = Mode(unsigned(Mode::Eye) + 1); // The eye diagram is the last view now.
+    stored.mode = Mode(unsigned(Mode::Map) + 1); // The Map is the last view now.
     TEST_ASSERT_FALSE(stored.valid());
     TEST_ASSERT_EQUAL_UINT(4, unsigned(Mode::Waterfall)); // Stored and listed after Y-T+FFT.
     Options kept = o;
@@ -195,8 +195,33 @@ void test_the_view_is_stored_after_yt_fft_and_keeps_rows_for_trace_settings() {
     TEST_ASSERT_TRUE(differs([](Options &c) { c.mode = Mode::Spectrum; }));
 }
 
+// The Map (docs/SCOPE_MAP.md): the last view, a time axis without traces, cursors or an FFT; its rows
+// follow the time axis and the placement of a level, not the persistence, the FFT or the trace looks.
+void test_the_map_is_the_last_view_and_keeps_rows_for_looks() {
+    Options o;
+    o.mode = Mode::Map;
+    TEST_ASSERT_TRUE(o.valid());
+    TEST_ASSERT_EQUAL_UINT(6, unsigned(Mode::Map));
+    TEST_ASSERT_TRUE(o.timeAxis() && !o.timeView() && !o.showsSpectrum() && !o.spectrumOnly());
+    TEST_ASSERT_TRUE(o.sameMap(Options(o)));
+    Options looks = o;
+    looks.persistenceMs = 1000;
+    looks.spectrum.averages = 16;
+    looks.channels[0].width = 2;
+    TEST_ASSERT_TRUE(o.sameMap(looks));
+    const auto differs = [&](void (*change)(Options &)) { Options c = o; change(c); return !o.sameMap(c); };
+    TEST_ASSERT_TRUE(differs([](Options &c) { c.zoom = 2; }));
+    TEST_ASSERT_TRUE(differs([](Options &c) { c.panPpb = 1; }));
+    TEST_ASSERT_TRUE(differs([](Options &c) { c.squareGrid = true; }));
+    TEST_ASSERT_TRUE(differs([](Options &c) { c.channels[0].gainPercent = 200; }));
+    TEST_ASSERT_TRUE(differs([](Options &c) { c.channels[0].positionPermille = 100; }));
+    TEST_ASSERT_TRUE(differs([](Options &c) { c.channels[0].invert = true; }));
+    TEST_ASSERT_TRUE(differs([](Options &c) { c.mode = Mode::Time; }));
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_the_map_is_the_last_view_and_keeps_rows_for_looks);
     RUN_TEST(test_zero_bytes_are_an_empty_history);
     RUN_TEST(test_header_in_an_unaligned_or_short_span);
     RUN_TEST(test_one_row_a_record_none_for_a_repaint);

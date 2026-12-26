@@ -8,6 +8,7 @@
 #include "openosc/ui/scope/format.hpp"
 #include "src/draw/lv_draw_private.h"
 #include <algorithm>
+#include <cstdio>
 
 namespace openosc::plot {
 namespace {
@@ -44,7 +45,7 @@ struct WaterfallTask {
 };
 } // namespace
 
-void Painter::waterfall() {
+void Painter::rows() {
     const auto history = model_.waterfall();
     const int width = model_.viewport().width, height = model_.viewport().height;
     const int rows = int(WaterfallHistory::rows(unsigned(height)));
@@ -58,6 +59,11 @@ void Painter::waterfall() {
         const int marker = int(history.head());
         if (marker < rows) line(0, marker, width - 1, marker, palette_.readout);
     }
+}
+void Painter::waterfall() {
+    rows();
+    const int width = model_.viewport().width, height = model_.viewport().height;
+    const int rows = int(WaterfallHistory::rows(unsigned(height)));
     if (!model_.spectrum().valid) { unavailable(); return; }
     if (rows == height || layer_->_clip_area.y2 < area_.y1 + rows) return;
     fill({area_.x1, area_.y1 + rows, area_.x2, area_.y2}, palette_.background);
@@ -80,5 +86,35 @@ void Painter::waterfall() {
     const int room = width - lw - hw - 16;
     if (const int w = spectrumCaption("", caption, sizeof caption, room, size))
         text(caption, std::clamp((width - w) / 2, lw + 8, width - hw - 8 - w), y, palette_.channel(options.spectrum.channel), w, true, size);
+}
+// The Map: the rows, then the strip with the channel shown at the left, the time across the plot at
+// the right and a tick at each division (the trigger's column gets a taller one).
+void Painter::map() {
+    rows();
+    const unsigned c = model_.mapChannel();
+    if (c > 1) { unavailable(); return; }
+    const int width = model_.viewport().width, height = model_.viewport().height;
+    const int rows = int(WaterfallHistory::rows(unsigned(height)));
+    if (rows == height || layer_->_clip_area.y2 < area_.y1 + rows) return;
+    fill({area_.x1, area_.y1 + rows, area_.x2, area_.y2}, palette_.background);
+    const auto &options = model_.options();
+    if (options.grid != Grid::None && options.gridBrightness) {
+        const uint32_t tick = ColorShade::toward(palette_.grid, palette_.background, options.gridBrightness);
+        for (int i = 0; i <= PlotFrame::HorizontalDivisions; ++i) {
+            const int x = i * (width - 1) / PlotFrame::HorizontalDivisions;
+            line(x, rows, x, rows + 2, tick);
+        }
+    }
+    const int trigger = model_.triggerX();
+    if (model_.metadata().triggered && trigger >= 0 && trigger < width) line(trigger, rows, trigger, rows + 4, palette_.readout);
+    char name[8], span[24];
+    std::snprintf(name, sizeof name, "CH%u", c + 1);
+    const double rate = model_.metadata().samplesPerSecond.value();
+    const double seconds = rate > 0 ? double(model_.viewport().spanQ16) / 65536.0 / rate / PlotFrame::HorizontalDivisions : 0;
+    if (seconds > 0) Format::quantity(seconds, "s/div", span, sizeof span); else span[0] = 0;
+    const int nw = ui::Elements::textWidth(name) + 2, sw = ui::Elements::textWidth(span) + 2, y = rows + 2;
+    if (nw + sw + 8 > width) return;
+    text(name, 2, y, palette_.channel(c), nw, true);
+    if (span[0]) text(span, width - sw - 2, y, palette_.readout, sw, true);
 }
 } // namespace openosc::plot

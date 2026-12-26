@@ -161,7 +161,10 @@ public:
     // The FFT waterfall's rows (GitHub #571) in the persistence bitmap, which that view borrows.
     // Model keeps no state of its own for them (its size is the stack budget's).
     WaterfallHistory waterfall() const { return {storage_.persistence.bytes(), storage_.persistence.byteCount()}; }
-    // The waterfall's rows changed since the last call (whole in another view), for the repaint.
+    // The Map's rows (Mode::Map, docs/SCOPE_MAP.md) are a WaterfallHistory in the same bytes, whose levels
+    // are screen heights; the channel it shows: CH1, or CH2 when CH1 is off (none: 2).
+    unsigned mapChannel() const;
+    // The waterfall's or the Map's rows changed since the last call (whole in another view), for the repaint.
     WaterfallHistory::Change takeWaterfallRows();
     // The eye diagram (Mode::Eye, docs/EYE_DIAGRAM.md) in the persistence bitmap, which that view borrows
     // as the waterfall does; Model keeps no state of its own for it.
@@ -186,6 +189,7 @@ private:
     bool projectXY(const scope::FrameView &frame);
     // Folds a new record (or the shown one into an empty eye) into the eye diagram.
     bool projectEye(const scope::FrameView &frame, bool fresh, uint32_t now);
+    void projectMap(); // A row of the Map from the projected columns (after projectTime).
     // continuing: a new frame in the shown spectrum's context, which joins its mean (FFT averages).
     bool projectSpectrum(const scope::FrameView &frame, bool recalculate, bool continuing);
     void accumulate(uint32_t now);

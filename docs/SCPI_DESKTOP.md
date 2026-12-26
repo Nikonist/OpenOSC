@@ -213,6 +213,9 @@ indices. For example, `DISP:CONT EYECLOCK,0` selects clock recovery and `DISP:CO
 shows two unit intervals. Read a selection with `DISP:CONT? EYECLOCK`. The diagram uses the
 captured samples and does not change the waveform returned by `WAV:DATA?`.
 
+Send `DISP:CONT VIEW,6` to open the [Map](SCOPE_MAP.md) view, which draws each record as a row
+of colors.
+
 The Bode flags use the same bits as the CSV.
 The gain is valid when `flags & 0x3F7` is zero. Phase additionally requires
 `flags & 0x08` to be zero. Bit `0x400` marks an average with fewer valid records

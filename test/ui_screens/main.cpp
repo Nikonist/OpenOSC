@@ -499,11 +499,12 @@ bool waterfallView(ApplicationView &view, lv_display_t *display, const Theme &th
     if (!model.storage().persistence.hasPixels()) fail("Y-T drew no trail");
     plot::Controls controls;
     controls.options = options;
-    controls.adjust(plot::Controls::View, -1); // Y-T steps back to the last view (Eye), then the one before.
+    controls.adjust(plot::Controls::View, -1); // Y-T steps back to the last view (Map), then Eye, then the waterfall.
+    controls.adjust(plot::Controls::View, -1);
     controls.adjust(plot::Controls::View, -1);
     char name[32];
     controls.choiceName(plot::Controls::View, controls.choice(plot::Controls::View), name, sizeof name);
-    if (controls.options.mode != plot::Mode::Waterfall || controls.choices(plot::Controls::View) != 6 ||
+    if (controls.options.mode != plot::Mode::Waterfall || controls.choices(plot::Controls::View) != 7 ||
         std::strcmp(name, tr(TextId::ControlsWaterfall)) != 0)
         fail("View does not list Waterfall before Eye");
     options = controls.options;
@@ -569,6 +570,101 @@ bool waterfallView(ApplicationView &view, lv_display_t *display, const Theme &th
     if (std::any_of(bitmap.bytes(), bitmap.bytes() + bitmap.byteCount(), [](uint8_t b) { return b != 0; }))
         fail("Y-T inherited waterfall bytes");
     if (ok) std::puts("Waterfall: a row a record, band repaints, palette, clears on its own settings and axis, HOLD, Y-T trails clean");
+    return ok;
+}
+
+// The Map (docs/SCOPE_MAP.md) through the real Scope view: the last view, named; one row a record and
+// none for a repaint; each column's level is where CH1's trace stands; its colours come from the palette
+// with the sweep marker under the newest row; persistence keeps the rows, a channel's scale or the zoom clears
+// them; CH2 when CH1 is off; no cursors; Y-T trails clean afterwards.
+bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, scope::FrameMetadata m,
+             const uint16_t *const *banks, unsigned samples) {
+    bool ok = true;
+    const auto fail = [&](const char *what) { std::printf("Map FAILED: %s\n", what); ok = false; };
+    view.build(theme);
+    view.measurement(ApplicationState{});
+    auto &widget = view.waveform();
+    const auto &model = widget.model();
+    const auto record = [&](uint32_t sequence, bool held) {
+        m.sequence = sequence;
+        widget.trigger(scope::Channel::Ch1, 12);
+        view.capture(scope::FrameView(m, banks, samples), held, 0, DataStatus::Ok);
+        return model.waterfall().count();
+    };
+    auto options = widget.options();
+    options.persistenceMs = plot::InfinitePersistence;
+    widget.configure(options);
+    record(1, false);
+    plot::Controls controls;
+    controls.options = options;
+    controls.adjust(plot::Controls::View, -1); // Y-T steps back to the last view: the Map.
+    char name[32];
+    controls.choiceName(plot::Controls::View, controls.choice(plot::Controls::View), name, sizeof name);
+    if (controls.options.mode != plot::Mode::Map || std::strcmp(name, tr(TextId::ControlsMap)) != 0)
+        fail("View does not end with Map");
+    options = controls.options;
+    options.cursors.time = options.cursors.voltage = true;
+    widget.configure(options);
+    if (record(1, false) != 1 || model.mapChannel() != 0) fail("the shown record did not make CH1's first row");
+    if (record(2, false) != 2 || record(2, false) != 2) fail("a record added no row, or a repaint added one");
+    if (model.cursors().timeValid || model.cursors().voltsValid) fail("the Map shows cursors");
+    // Each column's level: the middle of the trace's span there, from the plot's bottom to its top.
+    const unsigned width = model.viewport().width, height = model.viewport().height;
+    const uint8_t *row = model.waterfall().row(1);
+    const auto &trace = model.storage().traces[0];
+    bool levels = row != nullptr;
+    unsigned low = 255, high = 0;
+    for (unsigned x = 0; row && x < width; ++x) {
+        const auto &c = trace.columns[x];
+        int a = plot::Missing, b = plot::Missing;
+        for (const int16_t y : {c.first, c.a, c.b, c.last})
+            if (y != plot::Missing) { a = a == plot::Missing ? y : std::min<int>(a, y); b = b == plot::Missing ? y : std::max<int>(b, y); }
+        const uint8_t want = a == plot::Missing ? 0 : plot::WaterfallHistory::level(1 - (float(a + b) / 2) / float(height - 1));
+        levels &= row[x] == want;
+        low = std::min<unsigned>(low, row[x]);
+        high = std::max<unsigned>(high, row[x]);
+    }
+    if (!levels) fail("a column's level is not where the trace stands");
+    if (high - low < 8) { std::printf("Map levels %u..%u\n", low, high); fail("the tone's highs and lows have the same colour"); }
+    lv_obj_invalidate(lv_screen_active());
+    lv_refr_now(display);
+    const auto plot = widget.plotArea();
+    bool palette = true;
+    const uint8_t *first = model.waterfall().row(0);
+    for (unsigned x = 0; first && x < width; ++x)
+        palette &= front[plot.y1 * 320 + plot.x1 + int(x)] == plot::WaterfallPalette[first[x]];
+    if (!first || !palette) fail("the first row is not drawn from the palette");
+    const auto readout = widget.palette().readout;
+    const uint16_t ink = uint16_t(((readout >> 8) & 0xf800) | ((readout >> 5) & 0x07e0) | ((readout >> 3) & 0x001f));
+    if (front[(plot.y1 + int(model.waterfall().head())) * 320 + plot.x1 + int(width / 2)] != ink) fail("no sweep marker under the newest row");
+    // Persistence and a trace's width keep the rows; CH1's position or the zoom clear them.
+    options.persistenceMs = 0;
+    options.channels[0].width = 2;
+    widget.configure(options);
+    if (record(3, false) != 3) fail("persistence or the trace width cleared the rows");
+    options.channels[0].positionPermille += 100;
+    widget.configure(options);
+    if (record(3, false) != 1) fail("CH1's position kept rows of another placement");
+    options.zoom = 2;
+    widget.configure(options);
+    if (record(3, false) != 1) fail("the zoom kept rows of another time axis");
+    // A new sample rate is another time axis.
+    record(4, false);
+    m.samplesPerSecond = {m.samplesPerSecond.numerator * 2, m.samplesPerSecond.denominator};
+    if (record(5, false) != 1) fail("another sample rate kept the rows");
+    // HOLD: nothing for a held repaint, a row for Single.
+    if (record(6, false) != 2 || record(6, true) != 2 || record(7, true) != 3) fail("HOLD added a row or Single did not");
+    // CH1 off: the Map shows CH2.
+    m.channels[0].enabled = false;
+    if (record(8, false) != 1 || model.mapChannel() != 1) fail("CH1 off did not move the Map to CH2");
+    m.channels[0].enabled = true;
+    record(9, false);
+    options.mode = plot::Mode::Time;
+    widget.configure(options);
+    const auto &bitmap = model.storage().persistence;
+    if (std::any_of(bitmap.bytes(), bitmap.bytes() + bitmap.byteCount(), [](uint8_t b) { return b != 0; }))
+        fail("Y-T inherited Map bytes");
+    if (ok) std::puts("Map: last view, a row a record, levels follow the trace, palette and marker, clears on its axis, HOLD, CH2, Y-T clean");
     return ok;
 }
 
@@ -796,10 +892,11 @@ bool eyeView(ApplicationView &view, lv_display_t *display, const Theme &theme, c
     };
     plot::Controls controls;
     controls.options = widget.options();
+    controls.adjust(plot::Controls::View, -1); // Y-T steps back to the Map, then the eye.
     controls.adjust(plot::Controls::View, -1);
     char name[32];
     controls.choiceName(plot::Controls::View, controls.choice(plot::Controls::View), name, sizeof name);
-    if (controls.options.mode != plot::Mode::Eye || std::strcmp(name, tr(TextId::ControlsEye)) != 0) fail("View does not list Eye last");
+    if (controls.options.mode != plot::Mode::Eye || std::strcmp(name, tr(TextId::ControlsEye)) != 0) fail("View does not list Eye before Map");
     auto options = controls.options;
     widget.configure(options);
     if (capture(1, false) != 1 || capture(1, false) != 1 || capture(2, false) != 2) fail("a record folded no or twice");
@@ -1043,6 +1140,7 @@ int main(int argc, char **argv) {
         }
     }
     if (!waterfallView(view, display, theme, metadata, banks, Samples)) return 1;
+    if (!mapView(view, display, theme, metadata, banks, Samples)) return 1;
     // The eye diagram's records: NRZ at 10 Mb/s (280 MS/s), SPI with its clock on CH2 (140 MS/s each), UART frames.
     const EyeRecord eyeNrz(eyeSignal(10e6, 280e6, 9e-9, 0.35e-9, 1.5, 65536, 1), nullptr, 280000000);
     const auto spiData = eyeSignal(8e6, 140e6, 12e-9, 0.6e-9, 1.5, 65536, 2);
@@ -1247,6 +1345,11 @@ int main(int argc, char **argv) {
         waterfall.mode = plot::Mode::Waterfall;
         view.waveform().configure(waterfall);
         auto rows = metadata;
+        for (unsigned i = 0; i < 40; ++i, ++rows.sequence) view.capture(scope::FrameView(rows, banks, Samples), false, 0, DataStatus::Ok);
+        shot(display);
+        begin("scope-map");
+        waterfall.mode = plot::Mode::Map;
+        view.waveform().configure(waterfall);
         for (unsigned i = 0; i < 40; ++i, ++rows.sequence) view.capture(scope::FrameView(rows, banks, Samples), false, 0, DataStatus::Ok);
         shot(display);
         // The eye diagram: NRZ with the recovered clock and a mask; SPI clocked by CH2; UART frames against

@@ -49,6 +49,8 @@ bool Model::configure(const Options &options) {
     // persistence leave them (GitHub #571). Another view clears them with the trails.
     if (options_.mode == Mode::Waterfall && options.mode == Mode::Waterfall) {
         if (!options_.sameWaterfall(options)) clearHistory();
+    } else if (options_.mode == Mode::Map && options.mode == Mode::Map) {
+        if (!options_.sameMap(options)) clearHistory(); // Persistence, FFT or trace looks keep the rows.
     } else if (options_.mode == Mode::Eye && options.mode == Mode::Eye) {
         if (!options_.sameEye(options)) clearHistory(); // Panning or another FFT keeps what the eye has counted.
     } else {
@@ -112,7 +114,9 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
                  m.interleaveOffset != metadata_.interleaveOffset || m.interleaveMatch != metadata_.interleaveMatch ||
                  m.samplesPerSecond.numerator != metadata_.samplesPerSecond.numerator ||
                  m.samplesPerSecond.denominator != metadata_.samplesPerSecond.denominator;
-    const bool waterfallView = options_.mode == Mode::Waterfall;
+    // The waterfall and the Map keep rows of earlier records: a change of what a colour means clears them.
+    const bool waterfallView = options_.mode == Mode::Waterfall || options_.mode == Mode::Map;
+    const unsigned rowsChannel = options_.mode == Mode::Map ? unsigned(m.channels[0].enabled ? 0 : 1) : unsigned(options_.spectrum.channel);
     bool waterfallContext = context || m.layout != metadata_.layout;
     for (unsigned c = 0; c < 2; ++c) {
         const auto &a = m.channels[c];
@@ -122,7 +126,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
                 a.probeDenominator != b.probeDenominator || a.voltsPerCode != b.voltsPerCode ||
                 a.zeroCode != b.zeroCode || a.analogPosition != b.analogPosition || a.coupling != b.coupling;
         context |= channelContext;
-        if (c == options_.spectrum.channel) waterfallContext |= channelContext || a.calibrationCrc != b.calibrationCrc;
+        if (c == rowsChannel) waterfallContext |= channelContext || a.calibrationCrc != b.calibrationCrc;
     }
     waterfallContext &= waterfallView;
     bool reset = context || width != viewport_.width || height != viewport_.height;
@@ -197,6 +201,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     else if (options_.mode == Mode::Eye) success = projectEye(frame, fresh, now);
     else if (storage_.persistence.phosphor()) success = projectPhosphor(frame, fresh, now, cache);
     else if (!options_.spectrumOnly()) success = projectTime(frame, fresh, now, cache);
+    if (success && options_.mode == Mode::Map) projectMap();
     if (options_.showsSpectrum())
         success = success && projectSpectrum(frame, spectrumDirty_, fresh && !context && !waterfallContext);
     if (!success) {
@@ -207,7 +212,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     // Fresh records only: a repaint or a held view never counts again (GitHub #85). The eye diagram's
     // counts fill the persistence bitmap: a Y-T trail kept in the settings must not draw into them.
     if ((options_.persistenceMs || storage_.persistence.accumulates()) && fresh &&
-        !options_.spectrumOnly() && options_.mode != Mode::Eye) accumulate(now);
+        !options_.spectrumOnly() && options_.mode != Mode::Eye && options_.mode != Mode::Map) accumulate(now);
     if (fresh) ++statistics_.frames;
     dirty_ = false;
     ++statistics_.projections;
@@ -232,6 +237,35 @@ bool Model::projectEye(const scope::FrameView &frame, bool fresh, uint32_t now) 
     history.add(frame, options_.eye(), axes_, viewport_.width, viewport_.height, spectrum_.real, now);
     eyeRoll_ = m.hasRollPhase() ? EyeRoll{m.rollPhase, m.rollPhase + m.samples} : EyeRoll{};
     return true;
+}
+unsigned Model::mapChannel() const {
+    for (unsigned c = 0; c < 2; ++c)
+        if (storage_.traces[c].enabled) return c;
+    return 2;
+}
+void Model::projectMap() {
+    // One row a record: the shown record's into an empty Map, a new record's after it. Each column's
+    // level is where the trace stands in it, between its extremes, as a height of the plot from the
+    // bottom (0) to the top (1): the colours follow the trace's own position and scale.
+    const unsigned c = mapChannel();
+    if (c > 1) return;
+    auto history = waterfall();
+    const WaterfallHistory::Key key{metadata_.timestampUs, metadata_.sequence, c + 1, double(viewport_.spanQ16)};
+    const unsigned rows = WaterfallHistory::rows(viewport_.height);
+    uint8_t *row = nullptr;
+    if (!history.wants(key, viewport_.width, rows) || !(row = history.append(key, viewport_.width, rows))) return;
+    const auto &trace = storage_.traces[c];
+    const float bottom = float(viewport_.height - 1);
+    for (unsigned x = 0; x < viewport_.width; ++x) {
+        const Column &column = trace.columns[x];
+        int low = Missing, high = Missing;
+        for (const int16_t y : {column.first, column.a, column.b, column.last}) {
+            if (y == Missing) continue;
+            low = low == Missing ? y : std::min<int>(low, y);
+            high = high == Missing ? y : std::max<int>(high, y);
+        }
+        row[x] = low == Missing || bottom <= 0 ? 0 : WaterfallHistory::level(1 - (float(low + high) / 2) / bottom);
+    }
 }
 bool Model::agePersistence(uint32_t now) {
     if (options_.mode == Mode::Eye) return !held_ && eye().age(now, options_.eye().history);

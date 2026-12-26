@@ -2967,6 +2967,7 @@
         "theme_delete_title": "Eliminar tema",
         "msg_theme_deleted": "Tema eliminado",
         "msg_cannot_delete_theme": "No se puede eliminar el tema",
-        "msg_themes_truncated": "Se muestran {shown} de {total} temas"
+        "msg_themes_truncated": "Se muestran {shown} de {total} temas",
+        "controls_map": "Mapa"
     }
 }

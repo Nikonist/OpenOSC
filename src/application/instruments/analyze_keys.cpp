@@ -286,7 +286,7 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
         view_.waveform().cursorLines(cursors); queuePlotSave(now);
         syncCursorFocus();
         if (cursors.time || cursors.voltage) {
-            if (shown.mode == plot::Mode::XY || shown.mode == plot::Mode::Waterfall || shown.mode == plot::Mode::Eye) view_.notify(Tooltip::Unavailable, tr(TextId::MsgCursorsNeedAYTOrFft), now);
+            if (shown.mode == plot::Mode::XY || shown.mode == plot::Mode::Waterfall || shown.mode == plot::Mode::Eye || shown.mode == plot::Mode::Map) view_.notify(Tooltip::Unavailable, tr(TextId::MsgCursorsNeedAYTOrFft), now);
             else enterCursors(now); // The menu stays; the arrows move the cursors once it closes.
         }
         showScopeMenu();
