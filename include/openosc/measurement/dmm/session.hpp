@@ -157,30 +157,52 @@ private:
     static constexpr unsigned NoRange = ~0U;
     unsigned left_ = 0, previous_ = NoRange; // previous_: the last packet's resistance range index.
 };
-// The zeros a voltage function starts with: after a switch to it, or of its range, the controller sends
-// up to three readings of exactly 0 before it has measured the input (seen on a ZT703S and a ZT706S).
-// They are ordinary numeric packets, so only their place tells them apart: at most Skipped exact zeros
-// that open the new function or range stay out of the statistics. The first other number ends it, and a
-// zero that lasts counts from the next reading on. It follows the packets themselves, HOLD or not, so
-// neither a resume nor a reset, REL or a view of the same input (clamp, thermocouple) starts it.
-// After a step to the next range one number can come before these zeros: the old range's digits with the
-// new range's point, ten times off (014.84 mV, 01.481, 00.000, 14.779). Its digits only make it suspect,
-// so it is deferred for one packet: a zero right behind it in the same range drops it, anything else
-// counts it.
-class VoltageSettle {
+// What the controller sends before it has measured the input of a new function or range (GitHub #181), as
+// recorded on a ZT703S and a ZT706S:
+// - Up to three readings of exactly 0.
+// - After a step to the next range, the old range's digits with the new range's point, ten times off
+//   (014.84 mV, 01.481, 00.000, 14.779; 2.2 V, 23.03, 4.5).
+// They are ordinary numeric packets, so only their place and their neighbours tell them apart. The screen
+// shows them like any reading. This keeps them out of what accumulates: MIN/MAX/AVG, the trend, the
+// ampere-hours and the session log. It follows the packets themselves, HOLD or not: a resume, a reset, REL
+// or a view of the same input (clamp, thermocouple) starts nothing.
+// Range steps of V, mV, A and mA, AUTO or manual (the reading of an AUTO step can come flagged manual):
+// - At most Skipped exact zeros in a row are withheld. A zero that lasts counts from the next reading on,
+//   and one that agrees with the reading before the step (below a digit of the new range) at once.
+// - A reading that can be the old digits (as the reading before the step; at an AUTO step also moved on to
+//   the end of the range it leaves) is deferred for the next packet to decide. In the same range a zero
+//   drops it, and so does a number back near the old reading when the digits, on their own scale, lie
+//   between the two. Anything else makes it a real one, which goes before that packet with its own time.
+// Voltage functions: the zeros that open one only stay out of the statistics.
+// `rtd`: the resistance is an RTD's temperature (GitHub #641), whose range steps are judged the same way: ten
+// times off is still a temperature on most sensors, and one would stay in MIN or MAX. The recordings have no
+// resistance steps, and plain resistance is counted as before.
+class SwitchSettle {
 public:
     static constexpr unsigned Skipped = 3;
-    // What the statistics do with this packet's reading. SkipBoth: neither it nor the deferred one counts.
-    enum class Verdict : uint8_t { Count, Skip, Defer, SkipBoth };
-    Verdict observe(const Result &packet, const Result &previous); // previous: the packet decoded before it.
-    void forget() { left_ = 0; function_ = range_ = None; deferred_ = false; }
+    // Count: a reading as any other. Skip: not in the statistics. Withhold: in nothing that accumulates.
+    // Defer: the next packet's decision says which it is.
+    enum class Verdict : uint8_t { Count, Skip, Withhold, Defer };
+    struct Decision {
+        Verdict verdict = Verdict::Count;  // This packet's.
+        bool release = false, lost = false; // The deferred reading before it is real, or is none of the input.
+    };
+    Decision observe(const Result &packet, bool rtd = false);
+    void forget() { *this = {}; }
 private:
-    // The digits agree within 1/ShiftTolerance (1.3 % at most in the records) and are enough to compare.
-    static constexpr unsigned ShiftTolerance = 50, ShiftMinimumCounts = 100;
-    static bool shifted(const Result &packet, const Result &previous);
+    // The digits agree within 1/Tolerance (1.3 % at most in the records) and are enough to compare.
+    static constexpr double Tolerance = 50, MinimumCounts = 100;
+    // AUTO went up at 2.303 V of 2.5 V in the report; no reading below this part of a range makes it go.
+    static constexpr double NearFullScale = .75;
     static constexpr uint8_t None = 255;
-    uint8_t left_ = 0, function_ = None, range_ = None; // The last known Function and its range index.
-    bool deferred_ = false; // The last packet's verdict was Defer.
+    bool shifted(const Result &packet, unsigned from, bool automatic); // After a step from range `from`; fills the two below.
+    bool disproved(const Result &packet) const; // The deferred reading, by a number in its range.
+    double deferredSi_ = 0, digitsSi_ = 0;    // The deferred reading, as sent and on the old range's scale.
+    double before_ = 0;                       // The reading before, when it was a number of this function (known_).
+    uint8_t function_ = None, range_ = None;  // The last known Function and its range index.
+    uint8_t zeros_ = 0;                       // Kept out in a row.
+    bool waiting_ = false, opening_ = false;  // Zeros can still be false; they open a function.
+    bool known_ = false, automatic_ = false, deferred_ = false; // automatic_: the last number was in AUTO.
 };
 class Session {
 public:
@@ -190,13 +212,17 @@ public:
     bool userHeld() const { return userHold_; }
     DataStatus status(uint64_t nowUs, uint64_t staleAfterUs) const;
     // Readings before nowUs are stale (an activation, a resume): the charge's run ends there too.
-    void expire(uint64_t nowUs) { freshFromUs_ = nowUs; charge_.interrupt(); settle_.forget(); voltageSettle_.forget(); }
+    void expire(uint64_t nowUs) { freshFromUs_ = nowUs; interruptCharge(); settle_.forget(); switchSettle_.forget(); }
     // The last packet as decoded: its function, range, HOLD and REL flags for the commands, and the
     // raw stream (log, serial output). Settling readings (OverloadSettle) are here too.
     const Result &latest() const { return latest_; }
     const Result &live() const { return shown_; }
+    // For what accumulates readings outside (the session log): the last packet's is one to take (settled), and
+    // so is the one shown before it (released), which SwitchSettle deferred and this packet proved real.
+    bool settled() const { return settled_; }
+    bool released() const { return proved_; }
     const TemperatureSettings &temperatureSettings() const { return temperatureSettings_; }
-    bool thermocouple() const { return thermocouple_; }
+    bool thermocouple() const { return thermocouple_; } // The temperature view, whichever sensor the settings name.
     void startupJunction(std::optional<int16_t> reading) { startupJunction_ = reading; }
     bool liveJunction(std::optional<int16_t> reading) {
         if (liveJunction_ == reading) return false;
@@ -210,6 +236,8 @@ public:
         default: return {};
         }
     }
+    // A new unit or conversion starts the reading again. A new offset (GitHub #608) shows on the last
+    // reading at once, and what was kept with the old one (HOLD, REL, the statistics, the trend) restarts.
     void configureTemperature(TemperatureSettings settings, uint64_t nowUs);
     void thermocouple(bool enabled, uint64_t nowUs);
     // The selected view of the packet. Hardware commands always use Functions::identify directly.
@@ -266,8 +294,9 @@ public:
     // reset by a confirmed packet of another function and by entering or leaving the DMM (resetCharge,
     // DataAccess and the controller); interruptCharge: readings were lost (UART, framing), the charge stays.
     const ChargeCounter &charge() const { return charge_; }
-    void resetCharge() { charge_.reset(); }
-    void interruptCharge() { charge_.interrupt(); }
+    // A reading deferred before either (SwitchSettle) starts no run after it.
+    void resetCharge() { charge_.reset(); deferredCut_ = true; }
+    void interruptCharge() { charge_.interrupt(); deferredCut_ = true; }
     // An accepted REL command restarts the statistics, as the factory's, even when REL was already so.
     // A hold mode's cycle ends first, so REL takes the live reading as its reference, never the mode's
     // snapshot: with the live reading not valid (OL, "--.") REL is refused and the cycle, its snapshot
@@ -304,7 +333,7 @@ public:
     }
     void resetStatistics() {
         stats_.reset();
-        deferred_ = false;
+        deferredPast_ = true;
         resetTrend();
     }
     // An accepted function selection: the statistics restart, and only readings of `function`
@@ -320,8 +349,9 @@ public:
 
 private:
     void resetTemperatureReading(uint64_t nowUs);
+    void showAgain();
     Result view(const Result &packet) const; // The packet in the quantity the screen shows.
-    bool accumulate(const Result &reading);
+    void accumulate(const Result &reading, bool counts); // In the trend, and in the statistics when it counts.
     void trendClock(uint64_t nowUs) {
         // A manual HOLD that ended before this pass (both in one SCPI line) still breaks the trend.
         if (trendHoldSeen_ && !trendPaused_) trendPause(true, nowUs);
@@ -342,7 +372,7 @@ private:
     Result latest_, shown_, held_;
     uint8_t raw_[18]{}, rawBytes_ = 0; // Packet::Bytes.
     OverloadSettle settle_;
-    VoltageSettle voltageSettle_;
+    SwitchSettle switchSettle_;
     HoldDetector detector_;
     Statistics stats_;
     void resetTrend() {
@@ -371,7 +401,10 @@ private:
     TrendArchive *released_ = nullptr; // Lent memory to give back (releasedTrend).
     uint64_t liveAnchorUs_ = 0, trendAnchorUs_ = 0; // trendClock: the live and trend time of the last change.
     bool trendPaused_ = false, trendHoldSeen_ = false; // trendHoldSeen_: a manual HOLD since the last trendClock.
-    bool deferred_ = false; // shown_ is not in stats_ yet: the next packet decides (VoltageSettle).
+    // The deferred reading (shown_, SwitchSettle) is none of the period's: HOLD, or a reset since. Nor of the
+    // charge's run: a reset or a loss of readings since.
+    bool deferredPast_ = false, deferredCut_ = false;
+    bool settled_ = false, proved_ = false; // settled(), released().
 };
 // The controller's two-byte commands. AUTO/RANGE is the factory's KEY5 stroke (RangeStroke): NextRange
 // 20 20 (press), RangeRelease 21 21 (short release), AutoRange 22 22 (hold).

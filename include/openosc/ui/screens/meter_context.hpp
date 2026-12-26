@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/measurement/dmm/dbm_reference.hpp"
 #include "openosc/settings/meter_f4.hpp"
 #include "openosc/measurement/dmm/current_loop.hpp"
 #include "openosc/measurement/dmm/qc_check.hpp"
@@ -43,5 +44,6 @@ struct MeterContext {
     const char *qcLabel = nullptr;
     const char *qcLimits = nullptr, *qcCounts = nullptr;
     const char *qcTag = nullptr; // "QC ±5%" or "QC Min-Max": the pill after LIVE / HOLD on every DMM view (ScreenHost::qc).
+    unsigned dbmOhms = dmm::DbmReference::Default; // What an AC voltage's dBm is referred to (GitHub #747).
 };
 } // namespace openosc::ui

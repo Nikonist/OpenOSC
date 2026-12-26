@@ -13,6 +13,7 @@ ui::SettingsProperties ApplicationController::settingsRows() const {
     const auto &d = calibrationDraft_;
     const auto &request = data_.scopeRequest();
     status.probeNumerator = request.probeNumerator[d.channel]; status.probeDenominator = request.probeDenominator[d.channel];
+    status.voltageProbe = !request.current(d.channel);
     status.spanKnown = data_.gainSpan(d.channel, d.range, d.referenceMillivolts / 1000.0, status.span);
     status.gainInForce = data_.gainInForce(d.channel, d.range);
     for (unsigned c = 0; c < 2; ++c) status.factoryGainHundredths[c] = uint16_t(std::lround(data_.factoryScaleGain(c) * 100));

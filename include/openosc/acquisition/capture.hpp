@@ -4,6 +4,7 @@
 #include "openosc/acquisition/arena.hpp"
 #include "openosc/acquisition/adc_clock.hpp"
 #include "openosc/acquisition/trigger_gate.hpp"
+#include "openosc/acquisition/trigger_holdoff.hpp"
 #include "openosc/acquisition/circular_progress.hpp"
 #include "openosc/acquisition/dma_cycle_guard.hpp"
 #include "openosc/acquisition/history_copy.hpp"
@@ -45,12 +46,20 @@ public:
     CaptureProgress progress() const;
     bool acquire(FrameLease &lease) { return mailbox_.acquire(lease); }
     bool stop(bool stopClock=true);
+    // A running gated capture gives way before its trigger (armed, or held off); false otherwise.
     bool pauseTriggerWait();
     // TFOR on the running triggered capture (TriggerGate::force): true when its record is on the way,
     // forced (FrameMetadata::forced) or already triggered; false with no gated capture to force.
     bool force();
     // A running gated record whose trigger gate is Armed (TriggerGate::armed): waiting for its edge.
-    bool awaitingTrigger() const { return gated_ && !frozen_ && mailbox_.state()==FrameMailbox::State::Capturing && gate_.armed(); }
+    bool awaitingTrigger() const { return gateRunning() && gate_.armed(); }
+    // The same record before that, its pre-trigger part filled: the trigger's holdoff is still running.
+    bool holdingOff() const { return gateRunning() && gate_.holding(); }
+    // Holdoff (TriggerSettings::holdoffUs) runs from the last record published on a trigger, over
+    // stops and restarts of the same acquisition. A new one (RUN, other settings) starts without it.
+    void restartHoldoff() { holdoff_.restart(); }
+    // Milliseconds of `holdoffUs` left now, rounded up.
+    uint32_t holdoffMs(uint32_t holdoffUs) { return uint32_t((holdoff_.remaining(holdoffUs,now())+999999)/1000000); }
     void service(uint32_t nowMs);
     FrameMailbox::State state() const { return mailbox_.state(); }
     DataStatus status() const { return status_; }
@@ -89,6 +98,8 @@ private:
     void abandon(DataStatus status);
     void laneCounts(uint64_t (&counts)[4],uint32_t *remaining=nullptr) const; // Caller masks interrupts; DMA may still be running.
     uint64_t triggerCursor() const;
+    bool gateRunning() const { return gated_ && !frozen_ && mailbox_.state()==FrameMailbox::State::Capturing; }
+    static TriggerHoldoff::Stamp now();
     void triggerArmed() override;
     void triggerEvent(bool external) override;
     void freezeRecord() override;
@@ -132,6 +143,8 @@ private:
     uint32_t edgelessSequence_=0;
     uint64_t edgelessTimestamp_=0;
     TriggerSettings trigger_;
+    TriggerHoldoff holdoff_;
+    TriggerHoldoff::Stamp eventStamp_; // When eventCursor_ was taken.
     CaptureBuffer buffer_;
 #ifdef OPENOSC_GD32H737
     gd32::CaptureStaging staging_;

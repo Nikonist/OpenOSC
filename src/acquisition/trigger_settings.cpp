@@ -6,6 +6,7 @@ bool TriggerSettings::valid() const {
     return unsigned(channel) < 2 && unsigned(edge) < 2 && unsigned(mode) < 3 && level >= -128 && level <= 127 && position<=1000 &&
            unsigned(type) < 5 && unsigned(condition) < 5 && level2 >= -128 && level2 <= 127 &&
            minimumNs >= MinimumNs && minimumNs <= MaximumNs && maximumNs >= MinimumNs && maximumNs <= MaximumNs &&
+           (!holdoffUs || (holdoffUs >= MinimumHoldoffUs && holdoffUs <= MaximumHoldoffUs)) &&
            unsigned(videoStandard) < 2 && unsigned(videoEvent) < 5 && videoLine >= 1 && videoLine <= videoLines(videoStandard);
 }
 TriggerEdge TriggerSettings::tag() const {

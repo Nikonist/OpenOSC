@@ -11,6 +11,8 @@
 
 namespace openosc::plot {
 namespace {
+// A row of a plot `from` + 1 rows high in one of `to` + 1.
+constexpr int scaledRow(int y, int from, int to) { return (y * to + from / 2) / from; }
 __attribute__((noinline)) void drawScaledSpectrum(lv_layer_t *layer, const lv_area_t &area, const Trace &fft,
                                                   unsigned width, int fromHeight, int toHeight, uint32_t color,
                                                   Statistics &statistics) {
@@ -19,7 +21,7 @@ __attribute__((noinline)) void drawScaledSpectrum(lv_layer_t *layer, const lv_ar
     for (unsigned x = 0; x < width; ++x) {
         const int y = fft.columns[x].last;
         if (y == Missing) path.gap();
-        else path.vertex(x, (y * toSpan + fromSpan / 2) / fromSpan);
+        else path.vertex(x, scaledRow(y, fromSpan, toSpan));
     }
 }
 } // namespace
@@ -51,6 +53,40 @@ int Painter::spectrumCaption(const char *prefix, char *label, size_t capacity, i
     }
     return w<=room ? w : 0;
 }
+void Painter::harmonicMarkers() {
+    const auto &labels = spectrumLabels_;
+    const auto &storage = model_.storage();
+    if (labels.thd.empty() || !storage.fft.enabled) return; // No readout on show, or no trace.
+    const auto &options = model_.options().spectrum;
+    const auto &result = model_.spectrum();
+    const auto measurement = model_.spectrumThd();
+    const unsigned last = measurement.lastHarmonic(result, options.window, options.readout());
+    if (last < 2) return;
+    const auto column = [&](unsigned harmonic) { return model_.spectrumColumn(measurement.harmonicBin(result, harmonic)); };
+    constexpr int Half = SpectrumLabels::MarkerHalf, Tags = sizeof cursorTags_ / sizeof *cursorTags_;
+    if (column(2) - column(1) < 2 * Half + 2) return; // They would run together: zoomed in, they show.
+    LabelBox others[Tags + 2];
+    for (int i = 0; i < Tags; ++i) others[i] = {cursorTags_[i].x, cursorTags_[i].y, 14};
+    for (unsigned c = 0; c < 2; ++c)
+        if (storage.traces[c].enabled && storage.traces[c].adcClipped) others[Tags + c] = clipBox(c);
+    const int width = model_.viewport().width, span = model_.viewport().height - 1;
+    // Under Y-T the bottom row is the AVG mark's, the scales' and the clip arrows'.
+    const int bottom = labels.height - (model_.options().mode == Mode::SpectrumOverlay ? LabelBox::Height : 0);
+    for (unsigned h = 2; h <= last; ++h) {
+        const double at = column(h);
+        if (at < Half || at >= width - Half) continue; // Whole within the plot.
+        const int x = int(at);
+        int y = storage.fft.columns[x].last;
+        if (y == Missing) continue;
+        for (const int beside : {x - 1, x + 1}) // The peak's top may round to the next column.
+            if (storage.fft.columns[beside].last != Missing) y = std::min<int>(y, storage.fft.columns[beside].last);
+        const int end = x - Half < foot_.right ? std::min<int>(bottom, foot_.top) : bottom;
+        const int tip = labels.markerY(x, scaledRow(y, span, labels.height - 1), end, others);
+        if (tip == SpectrumLabels::NoMarker) continue;
+        const int16_t base = int16_t(tip - SpectrumLabels::MarkerHeight);
+        triangle({int16_t(x - Half), base}, {int16_t(x + Half), base}, {int16_t(x), int16_t(tip)}, palette_.readout);
+    }
+}
 void Painter::spectrum() {
     const auto &result=model_.spectrum();
     const auto &options=model_.options().spectrum;
@@ -78,11 +114,11 @@ void Painter::spectrum() {
     const bool dbfs=scope::logarithmic(options.scale);
     const auto &channel=model_.metadata().channels[options.channel];
     const double factor=scope::SpectrumLevel::tipVoltsPerCode(channel);
-    if (!dbfs) Format::quantity(result.maximum/.85*(factor>0 ? factor : 1),factor>0 ? "Vpk" : "cnt",value,sizeof value,3);
+    if (!dbfs) Format::quantity(result.maximum/.85*(factor>0 ? factor : 1),factor>0 ? scope::SpectrumLevel::peakUnit(channel.probeKind) : "cnt",value,sizeof value,3);
     // The dB ends: "0" and "-80" in dBFS, the same lines' levels at the probe tip in dBV or dBu.
     char top[24]="0",bottom[24]="-80";
     int levelTop=0,levelBottom=0;
-    const auto shown=scope::SpectrumLevel::shown(options.scale,factor);
+    const auto shown=scope::SpectrumLevel::shown(options.scale,channel);
     if (dbfs && shown!=scope::SpectrumScale::Dbfs) {
         const double offset=scope::SpectrumLevel::offset(shown,factor);
         char number[16];

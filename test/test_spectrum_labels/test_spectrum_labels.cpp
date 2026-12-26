@@ -220,8 +220,58 @@ void test_overlay_thd_leaves_the_average_mark_clear() {
         TEST_ASSERT_FALSE(meetsAny(l, {x, l.frequencyY(x, 12, 12), 12}));
 }
 
+// Every column and trace row of a full, a split and the smallest plot that has labels, with the time view's
+// texts at the foot, cursor letters and a CLIP mark in the way: a marker is on the plot and clear of them all,
+// at the nearest such row above its trace, else below, and absent only where no row is free.
+void test_harmonic_markers_clear_every_label() {
+    constexpr int Half = SpectrumLabels::MarkerHalf, Tall = SpectrumLabels::MarkerHeight;
+    unsigned hidden = 0, placed = 0;
+    for (const auto &size : {SpectrumLabels::Place{300, 156}, {300, 92}, {240, 156}, {181, 92}, {181, 74}, {151, 60}, {140, 60}})
+        for (const int note : {0, 14}) {
+            const int width = size.x, height = size.y;
+            if (height - note < 60) continue; // No labels, so no markers.
+            for (const bool foot : {false, true})
+                for (const int level : {-1, 0, 52}) // The linear scale, dBFS and dBV.
+                    for (const int end : {height, height - 14, height - 42})
+                        for (const bool busy : {false, true}) {
+                            const auto l = SpectrumLabels::of(width, height, 133, 24, 48, level >= 0, 46, note, width < 180 ? 90 : 111, foot, level, level);
+                            LabelBox others[3];
+                            if (busy) { others[0] = {width / 2, note + 32, 14}; others[1] = {width - 14, height / 2, 14}; others[2] = {width - 45, 28, 44}; }
+                            const auto free = [&](int x, int tip) {
+                                if (tip - Tall < std::max(note, 17) || tip >= end) return false;
+                                const auto meets = [&](const LabelBox &box) {
+                                    return !box.empty() && x + Half >= box.x && x - Half < box.x + box.width &&
+                                           tip >= box.y && tip - Tall < box.y + LabelBox::Height;
+                                };
+                                for (const auto *box : {&l.caption, &l.low, &l.high, &l.top, &l.thd, &l.bottom}) if (meets(*box)) return false;
+                                for (const auto &box : others) if (meets(box)) return false;
+                                return true;
+                            };
+                            for (int x = Half; x < width - Half; ++x) {
+                                int above = SpectrumLabels::NoMarker, below = above; // The free rows nearest to the trace's.
+                                for (int y = height; y-- > 0;) if (free(x, y)) below = y;
+                                for (int trace = 0; trace < height; ++trace) {
+                                    if (trace >= 2 && free(x, trace - 2)) above = trace - 2;
+                                    const int want = above < 0 ? below : above, tip = l.markerY(x, trace, end, others);
+                                    if (tip != want) {
+                                        char where[96];
+                                        std::snprintf(where, sizeof where, "plot %dx%d, note %d, end %d, x %d, trace %d", width, height, note, end, x, trace);
+                                        TEST_ASSERT_EQUAL_INT_MESSAGE(want, tip, where);
+                                    }
+                                    ++(tip < 0 ? hidden : placed);
+                                }
+                            }
+                        }
+        }
+    TEST_ASSERT_TRUE(hidden > 0 && placed > 10 * hidden);
+    // Away from the labels it sits just over the trace.
+    const LabelBox none[1]{};
+    TEST_ASSERT_EQUAL_INT(78, SpectrumLabels::of(300, 156, 142, 24, 52, true, 0, 0, 98).markerY(150, 80, 156, none));
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_harmonic_markers_clear_every_label);
     RUN_TEST(test_boxes_overlap_only_when_they_share_pixels);
     RUN_TEST(test_one_top_line_on_the_stock_plot);
     RUN_TEST(test_caption_moves_clear_of_a_wide_end);

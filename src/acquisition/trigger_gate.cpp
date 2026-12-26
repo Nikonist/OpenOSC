@@ -85,7 +85,7 @@ void TriggerGate::releaseLines() {
     linesOwed_=false;
     lease_.release();
 }
-void TriggerGate::begin(TriggerSink &sink) {
+void TriggerGate::begin(TriggerSink &sink,uint64_t holdNs) {
     CriticalSection guard;
     // Checked with interrupts masked: a capture DMA error IRQ that quiesced the capture (and so
     // released this lease) after the check would otherwise arm a gate that owns nothing, whose
@@ -93,6 +93,10 @@ void TriggerGate::begin(TriggerSink &sink) {
     if (!lease_.valid() || !prepared_ || phase_!=Phase::Idle) return;
     prepared_=false;
     DeadlineTimer->CR1=0; DeadlineTimer->DIER=0; DeadlineTimer->SR=0;
+    // Whole seconds apart from the rest: no product leaves 64 bits at any timer clock. Rounded up, never early.
+    constexpr uint64_t Second=1000000000;
+    holdTicks_=holdNs ? holdNs/Second*clock_+(holdNs%Second*clock_+Second-1)/Second+
+                        uint64_t(clock_)*settings_.videoSearchMs()/1000 : 0;
     sink_=&sink; forcePending_=false;
     active_=this; phase_=Phase::Filling;
     Interrupts::attach(DeadlineIrq,timer,3); // The comparator's vector only at arming.
@@ -134,7 +138,9 @@ OPENOSC_GD32_HOT_CODE("service") void TriggerGate::elapsed() {
     DeadlineTimer->SR=~TIM_SR_UIF;
     if (nextSpan()) return;
     DeadlineTimer->DIER=0; deadlineValid_=false;
-    if (phase_==Phase::Filling) {
+    if (phase_==Phase::Filling && !forcePending_ && holdTicks_>preTicks_) {
+        phase_=Phase::Holding; delay(holdTicks_-preTicks_);
+    } else if (phase_==Phase::Filling || phase_==Phase::Holding) {
         phase_=Phase::Armed;
         // A timed video search has already collected the sync history in the ring.
         if (forcePending_ || settings_.videoSearchMs()) { forcePending_=false; event(false); return; } // Forced while filling.
@@ -170,6 +176,7 @@ TriggerGate::Force TriggerGate::force() {
     CriticalSection guard; // Against the edge and TIM14 interrupts that move the phase.
     switch (phase_) {
     case Phase::Filling: forcePending_=true; return Force::Forced;
+    case Phase::Holding: phase_=Phase::Armed; [[fallthrough]];
     case Phase::Armed: event(false); return Force::Forced;
     case Phase::Post: case Phase::Complete: return Force::Triggered;
     default: return Force::Refused;

@@ -24,7 +24,7 @@ struct ScopeFooterLayout {
     static constexpr int CellWidth = TextWidth / PerChannel, CellGap = Bar::Tight;
     static constexpr int RailY = PanelY + PanelHeight - Border; // The bottom frame row.
     static constexpr Column rail(int channel) { return {panel(channel).x + Border, PanelWidth - 2 * Border}; }
-    static constexpr int PageDot = 2, PageDotStep = 4, MaximumPages = 4;
+    static constexpr int PageDot = 2, PageDotStep = 4, MaximumPages = 5;
     static constexpr Column Pager{Bar::Margin + PanelWidth + (PanelGap - PageDot) / 2, PageDot}; // Centred in the gap.
 };
 namespace scope_footer_checks {
@@ -34,6 +34,6 @@ static_assert(F::panel(1).right() + StatusBarLayout::Margin == StatusBarLayout::
 static_assert(F::text(0).width - F::PerChannel * F::CellWidth < F::PerChannel, "The cells share a panel's text");
 static_assert(F::Pager.x >= F::panel(0).right() && F::Pager.right() <= F::panel(1).x, "The page dots touch neither panel");
 static_assert(F::TextY > F::PanelY && F::TextY + F::Line < F::RailY, "Text rows inside the frame, clear of the rail");
-static_assert(F::MaximumPages * F::PageDotStep <= F::Height, "Every page has a dot in the row");
+static_assert((F::MaximumPages - 1) * F::PageDotStep + F::PageDot <= F::Height, "Every page has a dot in the row");
 } // namespace scope_footer_checks
 } // namespace openosc::ui

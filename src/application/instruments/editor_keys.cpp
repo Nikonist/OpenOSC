@@ -56,7 +56,10 @@ void ApplicationController::commitTrigger(uint32_t now, bool level) {
     const auto previousMode = request.trigger.mode;
     const auto previousEdge = request.trigger.edge;
     request.trigger = triggerEditor_.settings();
-    if (request.same(data_.scopeRequest())) { if (level) triggerFollow_.forget(); } // Nothing to apply: set as it is.
+    // After a finished Single the Mode row starts the mode taken, also one F3 has already staged (#757).
+    const bool starts = triggerEditor_.field(navigator_.row()) == ui::TriggerEditor::Mode && data_.scopeSingleDone() &&
+                        request.trigger.mode != scope::TriggerMode::Single;
+    if (!starts && request.same(data_.scopeRequest())) { if (level) triggerFollow_.forget(); } // Nothing to apply: set as it is.
     else if (!applyEdited(request, now, level ? LevelIntent::Set : LevelIntent::Follow)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgFinishDataTransferFirst), now);
     const auto &active = data_.scopeRequest().trigger;
     triggerEditor_.begin(active);
@@ -77,6 +80,7 @@ void ApplicationController::commitTrigger(uint32_t now, bool level) {
     const int vertical = (keys & Keypad::Up ? 1 : 0) - (keys & Keypad::Down ? 1 : 0);
     triggerEditor_.levelEdit(bounds, editing && vertical ? std::abs(triggerStep(vertical, fine)) : 1);
     if (scopeMenuKeys(keys, now)) return; // F1 Measure, F2 Level 50%.
+    const bool choosing = navigator_.mode() == ui::PropertyNavigator::Mode::Choice;
     const auto key = fieldKeys(keys, triggerEditor_, now);
     if (key == FieldKey::Open) { // Timing or Video: its page from its first row.
         triggerEditor_.page(ui::TriggerEditor::opens(triggerEditor_.field(navigator_.row())));
@@ -93,6 +97,10 @@ void ApplicationController::commitTrigger(uint32_t now, bool level) {
         view_.properties(triggerEditor_, navigator_);
     } else if (key == FieldKey::Committed) {
         commitTrigger(now, triggerEditor_.keysLevel(navigator_.row()));
+        return;
+    } else if (key == FieldKey::None && choosing && keys == Keypad::Menu &&
+               triggerEditor_.field(navigator_.row()) == ui::TriggerEditor::Mode) {
+        commitTrigger(now, false); // The mode in force taken again: no change for the navigator.
         return;
     }
     // The draft, a new source or a committed level at either end: the Level row's mark follows.

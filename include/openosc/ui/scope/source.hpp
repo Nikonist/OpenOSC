@@ -104,6 +104,8 @@ private:
     int32_t rawQ8(uint32_t index, unsigned channel) const; // One input's code in Q8, less its zero.
     [[gnu::noinline]] int32_t step(uint32_t index);        // The stateful operations' next output.
     [[gnu::noinline]] void restart(uint32_t index);
+    // The operation's unit for its reference input: calibrated in volts or in amperes, or in codes.
+    const char *inputUnit(const char *volts, const char *amperes, const char *codes) const;
     double span(unsigned channel) const; // The largest |rawQ8| of an input: its ADC span less its zero.
     bool advanced_ = false;
     MathIssue issue_ = MathIssue::None;

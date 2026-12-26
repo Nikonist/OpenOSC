@@ -28,7 +28,7 @@ constexpr Action Generator[KeyGuide::HoldMode] = {
 constexpr Action Shortcuts[] = {
     {T::HoldProbeOrMath}, {T::Count, "AC/DC / MATH"}, {T::ResetHomeView}, {T::ResetZoomPan}, {T::HoldPretriggerAndLevel},
     {T::ShortcutCursorSettings}, {T::ShortcutMeasurements}, {T::ShortcutAcquisition}, {T::SettingsRecordMemory}, {T::Recorder},
-    {T::SettingsInterleaveCh1}};
+    {T::SettingsInterleaveCh1}, {T::AnalyzeDecoder}};
 static_assert(sizeof Shortcuts / sizeof *Shortcuts == unsigned(ScopeKeys::Shortcut::Count));
 static_assert(unsigned(Key::F4) + 1 == ScopeKeys::FunctionCount);
 void write(Action action, char *output, size_t capacity) {
@@ -63,7 +63,7 @@ TextId KeyGuide::modeName(MeasurementMode mode) {
     return mode == MeasurementMode::Multimeter ? T::WakeMeter : mode == MeasurementMode::Generator ? T::SettingsGenerator : T::WakeScope;
 }
 void KeyGuide::shortcutName(unsigned index, char *output, size_t capacity) {
-    if (index < ScopeKeys::shortcutCount()) write(Shortcuts[index], output, capacity);
+    if (index < ScopeKeys::shortcutCount()) write(Shortcuts[unsigned(ScopeKeys::shortcutAt(index))], output, capacity);
     else if (capacity) *output = 0;
 }
 } // namespace openosc::ui

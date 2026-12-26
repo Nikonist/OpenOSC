@@ -57,6 +57,7 @@ bool RawCaptureCodec::encode(const scope::FrameView &frame, uint32_t crc, uint8_
         p[30] = static_cast<uint8_t>(c.coupling);
         p[31] = c.calibrated;
         Binary::writeLe(p + 32, uint16_t(c.analogPosition), 2);
+        p[34] = static_cast<uint8_t>(c.probeKind); // GitHub #324: a reserved byte before, so 0 (Voltage).
     }
     Binary::writeLe(out + 132, m.triggerIndex, 4);
     Binary::writeLe(out + 136, m.timebaseNs, 8);
@@ -109,8 +110,12 @@ bool RawCaptureCodec::header(const uint8_t *in, size_t bytes, RawCaptureHeader &
             const auto position = Binary::readLe(p + 32, 2);
             if (position > 160) return false;
             c.analogPosition = int16_t(position);
+            // The probe type: zero in files before it. Firmware before it refuses a current probe's file
+            // (a reserved byte set), as this one refuses a type it does not know.
+            if (p[34] >= uint8_t(scope::ProbeKind::Count)) return false;
+            c.probeKind = static_cast<scope::ProbeKind>(p[34]);
         }
-        for (unsigned j = version >= 3 ? 34 : 32; j < 40; ++j)
+        for (unsigned j = version >= 3 ? 35 : 32; j < 40; ++j)
             if (p[j])
                 return false;
     }

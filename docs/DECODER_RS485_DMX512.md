@@ -78,6 +78,7 @@ Check the decoder's status line if the capture does not show the expected packet
 | The source channels are enabled and, for differential mode, recorded together | `SOURCE OFF` |
 | Each source channel is calibrated | `NO SCALE` |
 | Each source channel is **DC** coupled | `AC: USE DC` (SCPI status `ac_coupled`) |
+| For differential mode, both channels have the same probe **Type** (Voltage or Current) | `V/A MIXED` (SCPI status `probe_types`) |
 | Both traces on screen, not at the ADC limits | Counted as `CLIP` |
 | At least 1.25 MS/s for DMX512 (5 points a 4 µs bit); 10 MS/s recommended | `FsLOW` |
 | A record of at least 23 ms for one full 513-slot DMX512 packet | The packet is `CUT` at the record's end |

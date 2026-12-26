@@ -13,11 +13,11 @@ enum class Function : unsigned; // function.hpp
 // overload, no reading, AC, another function, a packet of an unconfirmed selection, the DMM's own
 // HOLD or REL (their values are not the current), or a gap longer than MaximumGapUs; so does every
 // known loss of readings, however short (interrupt(): a UART error or restart, a rejected or
-// undecodable packet, readings expired): no current is assumed where none was read, and the charge
-// stays. Only a confirmed packet of another function or input resets it, and leaving or entering the
-// DMM screen (reset()); a selection that is repeated, refused or not yet confirmed keeps it. A range
-// change keeps it (values are SI). The local REL, HOLD and the hold modes only change what the screen
-// shows: the counter reads the packets.
+// undecodable packet, readings expired, false readings of a range change (SwitchSettle)): no current
+// is assumed where none was read, and the charge stays. Only a confirmed packet of another function or
+// input resets it, and leaving or entering the DMM screen (reset()); a selection that is repeated,
+// refused or not yet confirmed keeps it. A range change keeps it (values are SI). The local REL, HOLD
+// and the hold modes only change what the screen shows: the counter reads the packets.
 class ChargeCounter {
 public:
     static constexpr uint64_t MaximumGapUs = 2000000; // The DMM's readings go stale after 2 s (DataAccess).

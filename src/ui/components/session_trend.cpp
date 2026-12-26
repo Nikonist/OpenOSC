@@ -6,7 +6,7 @@
 #include "openosc/i18n/utf8.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/data/decimal.hpp"
-#include "openosc/measurement/meter_function.hpp"
+#include "openosc/ui/format/meter.hpp"
 #include "openosc/ui/components/elements.hpp"
 #include "openosc/ui/editors/meter_log_properties.hpp"
 #include "openosc/ui/scope/format.hpp"
@@ -111,7 +111,7 @@ void SessionTrendView::summary(lv_layer_t *layer, int x0, int y0) const {
     char line[160], span[24], interval[16]; // Room for every part: the label cuts what does not fit.
     const auto *info = data_.info;
     if (!info) return;
-    const char *function = unsigned(info->context.function) < MeterFunctionCount ? tr(MeterFunctions[unsigned(info->context.function)].name) : "?";
+    const char *function = MeterText::functionName(info->context.function, info->context.sensor);
     MeterLogProperties::clock(data_.lastUs > data_.firstUs ? data_.lastUs - data_.firstUs : 0, span, sizeof span);
     MeterLogProperties::span(info->settings.intervalS(), interval, sizeof interval);
     char band[16];

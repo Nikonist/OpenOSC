@@ -51,7 +51,7 @@ unsigned TriggerEditor::rows(Field (&out)[Fields]) const {
     }
     for (const Field f : {Source, Type, Slope, Level}) out[n++] = f;
     if (!video && settings_.twoLevels()) out[n++] = Level2; // The band's two ends stay together.
-    for (const Field f : {Midpoint, Mode, Reject, Pretrigger, Center, Rearm}) out[n++] = f;
+    for (const Field f : {Midpoint, Mode, Reject, Holdoff, Pretrigger, Center, Rearm}) out[n++] = f;
     if (video) out[n++] = Video;
     else if (settings_.qualified()) out[n++] = Timing;
     return n;
@@ -74,7 +74,7 @@ int16_t &TriggerEditor::levelField(Field f) { return primary(f) ? settings_.leve
 int16_t TriggerEditor::levelValue(Field f) const { return primary(f) ? settings_.level : settings_.level2; }
 PropertyKind TriggerEditor::kind(unsigned row) const {
     switch (field(row)) {
-    case Level: case Level2: case Pretrigger: case Lower: case Upper: case VideoLine: return PropertyKind::Number;
+    case Level: case Level2: case Pretrigger: case Lower: case Upper: case VideoLine: case Holdoff: return PropertyKind::Number;
     case Center: case Midpoint: case Rearm: return PropertyKind::Action;
     case Timing: case Video: return PropertyKind::Page;
     case Reject: return PropertyKind::Toggle;
@@ -86,7 +86,7 @@ TextId TriggerEditor::label(unsigned row) const {
                                        TextId::TriggerPretrigger, TextId::TriggerCenter, TextId::TriggerNoiseReject, TextId::AnalyzeTriggerMidpoint,
                                        TextId::TriggerLowLevel, TextId::TriggerTime, TextId::TriggerLowerLimit, TextId::TriggerUpperLimit,
                                        TextId::TriggerVideoStandard, TextId::TriggerVideoEvent, TextId::TriggerVideoLine,
-                                       TextId::AnalyzeRearmSingle, TextId::ScopeTriggerTiming, TextId::TriggerVideo};
+                                       TextId::TriggerHoldoff, TextId::AnalyzeRearmSingle, TextId::ScopeTriggerTiming, TextId::TriggerVideo};
     static_assert(sizeof names / sizeof *names == Fields);
     const Field f = field(row);
     if (f == Slope && settings_.qualified()) return settings_.type == TriggerType::Transition ? TextId::TriggerSlope : TextId::TriggerPolarity;
@@ -163,7 +163,7 @@ void TriggerEditor::value(unsigned row, char *output, size_t capacity) const {
         const auto &cal = calibration_[unsigned(settings_.channel)];
         char shown[32];
         if (cal.calibrated)
-            plot::Format::quantity(scope::TriggerLevel::shownVolts(level, cal),"V",shown,sizeof shown);
+            plot::Format::quantity(scope::TriggerLevel::shownVolts(level, cal),cal.unit(),shown,sizeof shown);
         else i18n::format<TextId::TriggerCounts>(shown, sizeof shown, i18n::Integer(level));
         const int at = end(level); // At either end of the plot's range: no further step that way.
         if (at > 0) i18n::format<TextId::TriggerAtMaximum>(output, capacity, shown);
@@ -172,6 +172,9 @@ void TriggerEditor::value(unsigned row, char *output, size_t capacity) const {
     } else if (f == Lower || f == Upper) {
         const uint32_t ns = f == Lower ? settings_.minimumNs : settings_.maximumNs;
         if (!plot::Format::quantity(ns * 1e-9, "s", output, capacity, 3)) std::snprintf(output, capacity, "%lu ns", (unsigned long)ns);
+    } else if (f == Holdoff) {
+        if (!settings_.holdoffUs) i18n::copy(output, capacity, TextId::Off);
+        else plot::Format::quantity(settings_.holdoffUs * 1e-6, "s", output, capacity, 3);
     } else if (f == Pretrigger) std::snprintf(output,capacity,"%u.%u%%",settings_.position/10,settings_.position%10);
     else if (f == VideoLine) std::snprintf(output, capacity, "%u", unsigned(settings_.videoLine));
     else if (f == Timing) i18n::copy(output, capacity, conditionName((unsigned(settings_.condition) + 4) % 5)); // As Condition's option.
@@ -185,6 +188,7 @@ int32_t TriggerEditor::number(unsigned row) const {
     case Lower: return int32_t(settings_.minimumNs);
     case Upper: return int32_t(settings_.maximumNs);
     case VideoLine: return settings_.videoLine;
+    case Holdoff: return int32_t(settings_.holdoffUs);
     default: return 0;
     }
 }
@@ -194,6 +198,7 @@ void TriggerEditor::setNumber(unsigned row, int32_t value) {
     case Pretrigger: settings_.position = uint16_t(value); break;
     case Lower: settings_.minimumNs = uint32_t(value); break;
     case Upper: settings_.maximumNs = uint32_t(value); break;
+    case Holdoff: settings_.holdoffUs = uint32_t(value); break;
     case VideoLine:
         settings_.videoLine = uint16_t(std::clamp<int32_t>(value, 1, int32_t(scope::TriggerSettings::videoLines(settings_.videoStandard))));
         break;
@@ -216,6 +221,12 @@ uint32_t TriggerEditor::stepTime(uint32_t ns, int steps) {
     const bool exact = valueAt(below) == ns;
     const int index = std::clamp(steps > 0 ? below + steps : below + steps + (exact ? 0 : 1), 0, Last);
     return uint32_t(std::clamp<uint64_t>(valueAt(index), scope::TriggerSettings::MinimumNs, scope::TriggerSettings::MaximumNs));
+}
+uint32_t TriggerEditor::stepHoldoff(uint32_t us, int steps) {
+    using scope::TriggerSettings;
+    if (!us) return steps > 0 ? stepHoldoff(TriggerSettings::MinimumHoldoffUs, steps - 1) : 0;
+    const uint32_t next = stepTime(us, steps); // The table has no unit of its own.
+    return next < TriggerSettings::MinimumHoldoffUs ? 0 : std::min(next, TriggerSettings::MaximumHoldoffUs);
 }
 void TriggerEditor::adjust(unsigned row, int direction) {
     if (!direction) return;
@@ -255,6 +266,7 @@ void TriggerEditor::adjust(unsigned row, int direction) {
             ns = f == Lower ? stepTime(settings_.maximumNs, -1) : stepTime(settings_.minimumNs, 1);
         break;
     }
+    case Holdoff: settings_.holdoffUs = stepHoldoff(settings_.holdoffUs, direction); break;
     case Pretrigger: settings_.position=std::clamp<int>(int(settings_.position)+(direction>0 ? 25 : -25),0,1000); break;
     case Standard:
         settings_.videoStandard = scope::VideoStandard(unsigned(settings_.videoStandard) ^ 1);

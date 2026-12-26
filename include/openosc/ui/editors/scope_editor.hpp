@@ -30,7 +30,8 @@ public:
     // before Fields; the view's Visible, digital gain and digital offset follow for the Channel menu
     // (DISP:CONT names them). Filter and its Cutoff (low-pass, high-pass) are the view's Channel > Filter
     // (plot::ChannelFilters, kept with the theme); Cutoff opens the frequency keypad (ui::CutoffKeypad).
-    enum Row : unsigned { Channel, Enabled, Coupling, Probe, Scale, Zero, Invert, TraceBrightness, Density, DensityDetail, Fields,
+    // ProbeType: Voltage or Current (GitHub #324); it sets what Probe offers.
+    enum Row : unsigned { Channel, Enabled, Coupling, ProbeType, Probe, Scale, Zero, Invert, TraceBrightness, Density, DensityDetail, Fields,
                           Visible = Fields, DigitalGain, DigitalOffset, Filter, Cutoff, Rows };
     void channelView(plot::ChannelView view) { view_ = view; }
     void filters(const plot::ChannelFilters &filters) { filters_ = filters; }
@@ -120,17 +121,18 @@ public:
     }
     // The root's Cutoff row only with a low-pass or high-pass: under Filter, before the pages.
     unsigned count() const override {
-        return page_ == Page::Root ? (editor_.filter().passes() ? 11 : 10)
+        return page_ == Page::Root ? (editor_.filter().passes() ? 12 : 11)
              : page_ == Page::Digital ? 2 : editor_.plot().channels[editor_.channel()].graded() ? 4 : 3;
     }
     unsigned map(unsigned row) const override {
         using R = ChannelEditor;
-        static constexpr unsigned root[] = {R::Channel, R::Enabled, R::Coupling, R::Probe, R::Scale, R::Zero, R::Invert, R::Filter, R::Cutoff,
-                                            TracePage, DigitalPage};
+        static constexpr unsigned root[] = {R::Channel, R::Enabled, R::Coupling, R::ProbeType, R::Probe, R::Scale, R::Zero, R::Invert,
+                                            R::Filter, R::Cutoff, TracePage, DigitalPage};
         static constexpr unsigned trace[] = {R::Visible, R::TraceBrightness, R::Density, R::DensityDetail};
         static constexpr unsigned digital[] = {R::DigitalGain, R::DigitalOffset};
         if (row >= count()) return R::Rows;
-        constexpr unsigned FilterRow = 7; // root[FilterRow] == R::Filter.
+        constexpr unsigned FilterRow = 8;
+        static_assert(root[FilterRow] == R::Filter);
         if (page_ == Page::Root) return row > FilterRow && !editor_.filter().passes() ? root[row + 1] : root[row];
         return page_ == Page::Trace ? trace[row] : digital[row];
     }

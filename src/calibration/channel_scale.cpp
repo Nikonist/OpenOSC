@@ -13,6 +13,7 @@ scope::ChannelMetadata ChannelScale::describe(const ScopeCalibration &calibratio
     channel.millivoltsPerDivision = scope::VoltageRanges::millivolts(request.frontend.range[c]);
     channel.probeNumerator = request.probeNumerator[c];
     channel.probeDenominator = request.probeDenominator[c];
+    channel.probeKind = request.probeKind[c];
     channel.calibrationCrc = calibration.factory().crc();
     channel.calibrated = calibration.scale(c, physicalRange, request.frontend.position[c], channel.voltsPerCode, channel.zeroCode, displayGain);
     if (softwareAllowed)
