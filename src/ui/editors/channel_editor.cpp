@@ -8,6 +8,13 @@
 #include <cstdio>
 
 namespace openosc::ui {
+namespace {
+// A voltage probe as its ratio ("10:1"); a current probe as its sensitivity ("10mV/A").
+void probe(scope::ProbeKind kind, uint32_t numerator, uint32_t denominator, char *output, size_t capacity) {
+    if (kind != scope::ProbeKind::Current || !plot::Format::sensitivity(numerator, denominator, output, capacity))
+        std::snprintf(output, capacity, "%lu:%lu", (unsigned long)numerator, (unsigned long)denominator);
+}
+} // namespace
 PropertyKind ChannelEditor::kind(unsigned row) const {
     switch (row) {
     case Enabled: case Invert: case Visible: return PropertyKind::Toggle;
@@ -17,8 +24,8 @@ PropertyKind ChannelEditor::kind(unsigned row) const {
     }
 }
 TextId ChannelEditor::nameId(unsigned row) const {
-    static constexpr TextId names[] = {TextId::Channel, TextId::Enabled, TextId::Coupling, TextId::Probe, TextId::ScalePerDivision,
-                                       TextId::AnalogZero, TextId::Invert, TextId::TraceBrightness, TextId::Density};
+    static constexpr TextId names[] = {TextId::Channel, TextId::Enabled, TextId::Coupling, TextId::ProbeType, TextId::Probe,
+                                       TextId::ScalePerDivision, TextId::AnalogZero, TextId::Invert, TextId::TraceBrightness, TextId::Density};
     if (row == DensityDetail)
         return plot_.channels[channel_].grade == plot::Grade::Colors ? TextId::DensityDuration : TextId::DensityColor;
     if (row == Filter) return TextId::ChannelFilter;
@@ -53,8 +60,8 @@ void ChannelEditor::setNumber(unsigned row, int32_t value) {
 }
 unsigned ChannelEditor::options(unsigned row) const {
     switch (row) {
-    case Channel: case Coupling: case Enabled: case Invert: case Visible: return 2;
-    case Probe: return scope::ProbeAttenuation::Count;
+    case Channel: case Coupling: case ProbeType: case Enabled: case Invert: case Visible: return 2;
+    case Probe: return scope::ProbeAttenuation::count(request_.probeKind[channel_]);
     case Scale: return scope::VoltageRanges::Count;
     case TraceBrightness: return plot::Brightness::choices(plot::Brightness::LowestTrace);
     case Density: return unsigned(plot::Grade::Count);
@@ -67,11 +74,12 @@ unsigned ChannelEditor::options(unsigned row) const {
 }
 bool ChannelEditor::cycle(unsigned row) {
     switch (row) {
-    case Channel: case Coupling: return choose(row, option(row) ^ 1);
+    case Channel: case Coupling: case ProbeType: return choose(row, option(row) ^ 1);
     case Probe: {
         using Probe = scope::ProbeAttenuation;
-        const auto next = Probe::cycle(request_.probeNumerator[channel_], request_.probeDenominator[channel_]);
-        return choose(row, Probe::index(next));
+        const auto kind = request_.probeKind[channel_];
+        const auto next = Probe::cycle(kind, request_.probeNumerator[channel_], request_.probeDenominator[channel_]);
+        return choose(row, Probe::index(kind, next));
     }
     default: return false;
     }
@@ -82,9 +90,9 @@ unsigned ChannelEditor::option(unsigned row) const {
     case Channel: return channel_;
     case Enabled: return f.enabled[channel_];
     case Coupling: return unsigned(f.coupling[channel_]);
+    case ProbeType: return unsigned(request_.probeKind[channel_]);
     case Probe: // A ratio outside the list (an older setting) is none of the options until one is chosen.
-        return request_.probeDenominator[channel_] == 1 ? scope::ProbeAttenuation::index(request_.probeNumerator[channel_])
-                                                       : scope::ProbeAttenuation::Count;
+        return scope::ProbeAttenuation::index(request_.probeKind[channel_], request_.probeNumerator[channel_], request_.probeDenominator[channel_]);
     case Scale: return f.range[channel_];
     case Invert: return plot_.channels[channel_].invert;
     case Visible: return plot_.channels[channel_].visible;
@@ -104,10 +112,16 @@ void ChannelEditor::optionName(unsigned row, unsigned index, char *output, size_
     switch (row) {
     case Channel: std::snprintf(output, capacity, "%s", view_.inputLabel(index)); break;
     case Coupling: std::snprintf(output, capacity, "%s", index ? "AC" : "DC"); break;
-    case Probe: std::snprintf(output, capacity, "%lu:1", (unsigned long)scope::ProbeAttenuation::Values[index % scope::ProbeAttenuation::Count]); break;
+    case ProbeType: i18n::copy(output, capacity, index ? TextId::ProbeCurrent : TextId::ProbeVoltage); break;
+    case Probe: {
+        const auto kind = request_.probeKind[channel_];
+        probe(kind, scope::ProbeAttenuation::values(kind)[index % scope::ProbeAttenuation::count(kind)], 1, output, capacity);
+        break;
+    }
     case Scale:
         plot::Format::quantity(scope::AnalogFrontend::millivoltsForRange(index) / 1000.0 *
-            request_.probeNumerator[channel_] / request_.probeDenominator[channel_], "V", output, capacity);
+            request_.probeNumerator[channel_] / request_.probeDenominator[channel_],
+            scope::ProbeAttenuation::unit(request_.probeKind[channel_]), output, capacity);
         break;
     case TraceBrightness: { // A value between the steps (options()) as it is.
         const unsigned percent = index < options(row) ? plot::Brightness::percent(index, plot::Brightness::LowestTrace)
@@ -160,8 +174,7 @@ void ChannelEditor::value(unsigned row, char *output, size_t capacity) const {
         else i18n::format<TextId::ChannelOffOtherPoints>(output, capacity, i18n::Integer(long(view_.number(channel_ ^ 1))), points);
         break;
     }
-    case Probe: std::snprintf(output, capacity, "%lu:%lu", (unsigned long)request_.probeNumerator[channel_],
-                              (unsigned long)request_.probeDenominator[channel_]); break;
+    case Probe: probe(request_.probeKind[channel_], request_.probeNumerator[channel_], request_.probeDenominator[channel_], output, capacity); break;
     case Zero: std::snprintf(output, capacity, "%d/160", f.position[channel_]); break;
     case Cutoff: plot::formatCutoff(filter().cutoffHz(), output, capacity); break;
     case DigitalGain: case DigitalOffset: plot::Controls::channelValue(plot_.channels[channel_], viewRow(row), output, capacity); break;
@@ -171,8 +184,9 @@ void ChannelEditor::value(unsigned row, char *output, size_t capacity) const {
 bool ChannelEditor::choose(unsigned row, unsigned index) {
     notice_ = nullptr;
     if (index >= options(row)) return false;
+    if (row == ProbeType) { request_.setProbeKind(channel_, scope::ProbeKind(index)); return true; }
     if (row == Probe) {
-        request_.probeNumerator[channel_] = scope::ProbeAttenuation::Values[index];
+        request_.probeNumerator[channel_] = uint16_t(scope::ProbeAttenuation::values(request_.probeKind[channel_])[index]);
         request_.probeDenominator[channel_] = 1;
         return true;
     }
@@ -201,6 +215,7 @@ void ChannelEditor::adjust(unsigned row, int direction) {
         if (!request_.setChannel(channel_, !frontend.enabled[channel_])) notice_ = tr(view_.slot(channel_) ? TextId::Ch2LastOn : TextId::Ch1LastOn);
         break;
     case Coupling: frontend.coupling[channel_] = scope::Coupling(unsigned(frontend.coupling[channel_]) ^ 1); break;
+    case ProbeType: request_.setProbeKind(channel_, scope::ProbeKind(unsigned(request_.probeKind[channel_]) ^ 1)); break;
     case Zero: frontend.position[channel_] = std::clamp(frontend.position[channel_] + (direction > 0 ? 1 : -1), 0, 160); break;
     case Visible: // X-Y draws both channels: neither is hidden there (as DISP:CONT VISIBLE).
         if (plot_.channels[channel_].visible && plot_.mode == plot::Mode::XY) { notice_ = tr(TextId::MsgXyNeedsCh1Ch2EnabledAndVisible); break; }

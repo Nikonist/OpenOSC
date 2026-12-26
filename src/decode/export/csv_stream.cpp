@@ -49,7 +49,7 @@ constexpr const char *FlagName[16] = {"OPEN", "CUT", "CONT", "GLITCH", "AMBIGUOU
                                       "PARITY", "CHECK_FAILED", "NOT_CHECKED", "NO_ACK", "STUFF", "SYNC",
                                       "LEN_UNKNOWN", "NOTE"};
 constexpr const char *StatusNames[] = {"idle", "decoding", "done", "cancelled", "no_scale", "out_of_range",
-                                       "channel_off", "unsupported", "timing", "ac_coupled"};
+                                       "channel_off", "unsupported", "timing", "ac_coupled", "probe_types"};
 // The I2C summary in aux (i2c.cpp) and the LIN checksum model bits (lin.cpp), as documented in
 // docs/SCOPE_PROTOCOL_DECODERS_PROTOCOLS.md §4.3.
 constexpr uint32_t I2cRead = 1u << 0, I2cTenBit = 1u << 1, I2cAddressNack = 1u << 2, I2cBeganSr = 1u << 3,
@@ -204,6 +204,7 @@ bool DecodeCsvStream::begin(const ResultSet &set, const CsvContext &context) {
         lines_[i].thresholdMv = l.thresholdMv;
         lines_[i].hysteresisMv = l.hysteresisMv;
         lines_[i].hysteresisAuto = l.hysteresisAuto;
+        lines_[i].probe = l.probe;
     }
     for (unsigned i = 0; error_ == Error::None && i < set.count(); ++i)
         if (!readable(set, i, set.protocol())) { error_ = Error::Descriptor; errorEvent_ = i; }
@@ -375,10 +376,11 @@ bool DecodeCsvStream::metadata() {
         if (line >= lineCount_) return false;
         const auto &l = lines_[line];
         static constexpr const char *Keys[] = {"_role", "_channel", "_threshold_mv", "_hysteresis_mv", "_hysteresis_mode"};
+        static constexpr const char *Amperes[] = {"_threshold_ma", "_hysteresis_ma"}; // A current probe's line.
         if (part >= 2 && !l.threshold) break;
         put("# line");
         integer(line + 1);
-        put(Keys[part]);
+        put(l.probe == scope::ProbeKind::Current && (part == 2 || part == 3) ? Amperes[part - 2] : Keys[part]);
         put('=');
         if (part == 0) for (const char *c = l.role; *c; ++c) escaped(uint8_t(*c), false);
         else if (part == 1) { put("CH"); integer(l.channel + 1u); }

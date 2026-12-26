@@ -22,6 +22,13 @@ public:
     static constexpr const char *Units[] = {"Hz", "V", "V", "s", "V", "V", "V", "V", "%", "", "", "Hz", "V", "V", "V"};
     static_assert(sizeof Names / sizeof *Names == unsigned(Measurement::Count) && sizeof Tags / sizeof *Tags == unsigned(Measurement::Count) &&
                   sizeof Units / sizeof *Units == unsigned(Measurement::Count));
+    // A channel's readout: a quantity in volts reads in the probe's unit, Vpp as Ipp (GitHub #324).
+    static const char *unit(unsigned kind, ProbeKind probe) {
+        return Units[kind][0] == 'V' && !Units[kind][1] ? ProbeAttenuation::unit(probe) : Units[kind];
+    }
+    static const char *tag(unsigned kind, ProbeKind probe) {
+        return probe == ProbeKind::Current && kind == unsigned(Measurement::PeakToPeak) ? "Ipp" : Tags[kind];
+    }
     static Measurements calculate(const SignalSummary &summary, const ChannelMetadata &channel,const CounterReading *counter=nullptr);
     bool value(Measurement kind, double &output) const {
         const auto i = unsigned(kind);
@@ -31,6 +38,8 @@ public:
     // Where Frequency and Period come from (None when they are not valid) and, from the edges, the
     // samples their span covers (SignalSummary::frequencySpan).
     FrequencySource frequencySource() const { return source_; }
+    // The probe type of the channel they were computed on (GitHub #324): their unit, V or A.
+    ProbeKind probe() const { return probe_; }
     double frequencySpan() const { return span_; }
     // GitHub #171 (CounterFallback): Frequency and Period from a hardware count, only where the
     // record has no frequency of its own (an edge or spectrum f stays); duty and pulses stay unknown.
@@ -58,6 +67,7 @@ private:
     unsigned valid_ = 0;
     bool clipLow_ = false, clipHigh_ = false;
     FrequencySource source_ = FrequencySource::None;
+    ProbeKind probe_ = ProbeKind::Voltage;
 };
 // GitHub #171, Analyze > Measurements > Short window f/T > From the counter: the f and T a window
 // too short to resolve them (fewer than MinimumPeriods periods of the count) takes from the settled

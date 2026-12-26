@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/acquisition/probe_attenuation.hpp"
 #include <cstdint>
 
 namespace openosc::decoding {
@@ -143,6 +144,11 @@ struct Settings {
     uint32_t hash() const;
     // The channels the protocol reads (a bit each); the threshold and its line of each.
     unsigned sources() const;
+    // The channel whose unit the hysteresis is in (GitHub #324): the first line read.
+    unsigned hysteresisChannel() const { return sources() & 1 ? 0 : 1; }
+    // Whether the lines read share one probe type (GitHub #324): volts minus amperes, or one hysteresis
+    // in volts on one line and amperes on the other, means nothing. One line: always.
+    bool oneProbeType(scope::ProbeKind ch1, scope::ProbeKind ch2) const { return sources() != 3 || ch1 == ch2; }
     bool operator==(const Settings &o) const;
     bool operator!=(const Settings &o) const { return !(*this == o); }
 };

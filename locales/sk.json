@@ -548,6 +548,7 @@
         "msg_no_markers_in_this_sweep_yet": "V tomto rozmietaní zatiaľ nie sú žiadne značky",
         "msg_bode_stopped_the_capture_was_taken_over": "Bode zastavené: zachytávanie prevzal iný režim",
         "msg_turn_interleave_ch1_on_first_performance": "Najprv zapnite prekladanie CH1 (Výkon)",
+        "msg_needs_voltage_probe": "Nie pre prúdovú sondu: nastavte Typ na Napätie",
         "msg_needs_ch1_alone_at_10_25_ns": "Vyžaduje iba CH1 pri 10/25 ns, bez Rolovania/GEN",
         "msg_measuring_interleave_offset": "Meria sa ofset prekladania...",
         "msg_needs_interleave_active_and_trigger_auto": "Vyžaduje aktívne prekladanie a trigger Auto",
@@ -848,6 +849,9 @@
         "channel": "Kanál",
         "coupling": "Väzba",
         "probe": "Sonda",
+        "probe_type": "Typ",
+        "probe_voltage": "Napätie",
+        "probe_current": "Prúd",
         "scale_per_division": "Mierka / dielik",
         "analog_zero": "Analógová nula",
         "invert": "Invertovať",
@@ -1782,6 +1786,7 @@
         "decoder_threshold": "Prah {pair}",
         "decoder_hysteresis": "Hysterézia",
         "decoder_hysteresis_mv": "Hysterézia mV",
+        "decoder_hysteresis_ma": "Hysterézia mA",
         "decoder_min_pulse": "Min. impulz",
         "decoder_detect_baud": "Zistiť prenosovú rýchlosť",
         "decoder_point": "bod {point}",
@@ -1812,9 +1817,11 @@
         "decoder_inverted_idle_low": "Invertovaný (pokojový stav nízky)",
         "decoder_normal_idle_high": "Normálny (pokojový stav vysoký)",
         "decoder_manual_millivolts": "Manuálna (mV)",
+        "decoder_manual_milliamperes": "Manuálna (mA)",
         "decoder_auto_floor": {
             "full": "Auto ({percent} %, min. {volts} V)"
         },
+        "decoder_auto_floor_amperes": "Auto ({percent} %, min. {amperes} A)",
         "decoder_auto_swing": "Automatická ({percent} % z kmitu)",
         "decoder_live_refused": "Live ešte nie je k dispozícii: Dokončené",
         "decode_decoding_record": "Dekóduje sa záznam...",
@@ -1830,6 +1837,7 @@
         "decode_channel_off": "Zdrojový kanál je vypnutý alebo nezaznamenaný",
         "decode_bit_time": "Bitový čas je mimo rozsahu pri tomto Fs",
         "decode_unsupported": "Tento firmvér to nedekóduje",
+        "decode_probe_types": "Linky vo V a A: nastavte jeden Typ na CH1 a CH2",
         "decode_coupling": "Zdroj má AC väzbu: nastavte DC na CH1 a CH2",
         "gain_apply_to_tip": {
             "full": "Priveďte {volts} na hrot CH{channel}"

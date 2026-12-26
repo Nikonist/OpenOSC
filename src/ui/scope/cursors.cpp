@@ -4,7 +4,7 @@
 
 namespace openosc::plot {
 namespace {
-// Levels in codes, in volts at the probe tip once the channel is calibrated.
+// Levels in codes, in volts at the probe tip (amperes with a current probe) once the channel is calibrated.
 void levelVolts(CursorReadout &out, const scope::ChannelMetadata &channel, double zeroCode, const char *unit) {
     const double voltsPerCode = scope::SpectrumLevel::tipVoltsPerCode(channel);
     if (!(voltsPerCode > 0)) return;
@@ -33,7 +33,7 @@ CursorReadout Model::cursors() const {
             if (scope::logarithmic(options_.spectrum.scale)) {
                 using Level=scope::SpectrumLevel;
                 const double voltsPerCode=Level::tipVoltsPerCode(source);
-                const auto scale=Level::shown(options_.spectrum.scale,voltsPerCode);
+                const auto scale=Level::shown(options_.spectrum.scale,source);
                 const double offset=Level::offset(scale,voltsPerCode);
                 out.levelA=-80.0*cursor.yA/1000;
                 out.levelB=-80.0*cursor.yB/1000;
@@ -45,7 +45,7 @@ CursorReadout Model::cursors() const {
                 out.levelA=top*(1000-cursor.yA)/1000;
                 out.levelB=top*(1000-cursor.yB)/1000;
                 out.deltaCodes=out.levelB-out.levelA; out.codesValid=true;
-                levelVolts(out,source,0,"Vpk");
+                levelVolts(out,source,0,scope::SpectrumLevel::peakUnit(source.probeKind));
             }
         }
         return out;
@@ -70,7 +70,7 @@ CursorReadout Model::cursors() const {
         out.levelB = axis.code(cursorPixel(cursor.yB, viewport_.height - 1));
         out.deltaCodes = out.levelB - out.levelA;
         out.codesValid = std::isfinite(out.deltaCodes);
-        if (out.codesValid) levelVolts(out, channel, axis.zeroQ8 / 256.0, "V"); // The zero as drawn: a line on it reads 0 V.
+        if (out.codesValid) levelVolts(out, channel, axis.zeroQ8 / 256.0, channel.unit()); // The zero as drawn: a line on it reads 0.
     }
     return out;
 }

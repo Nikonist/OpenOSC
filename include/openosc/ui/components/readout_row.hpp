@@ -26,6 +26,7 @@ public:
         unsigned limit = 0; // Significant digits of a bounded value (ReadoutText::form); 0: unbounded.
         int prefer = -1;    // The prefix to keep near its range's edge (Format::quantity).
         uint8_t counterDecimals = 0; // Explicit decimal places for a settled hardware counter.
+        scope::ProbeKind probe = scope::ProbeKind::Voltage; // The channel's: its readouts' unit.
     };
     struct Placed {
         ReadoutParts parts;

@@ -83,6 +83,9 @@ bool Format::quantity(double value, const char *unit, char *output, size_t capac
     const int n = std::snprintf(output, capacity, "%s%s%s%s", sign ? "-" : "", number, prefixes[index], unit);
     return n > 0 && size_t(n) < capacity;
 }
+bool Format::sensitivity(uint32_t numerator, uint32_t denominator, char *output, size_t capacity) {
+    return numerator && quantity(double(denominator) / numerator, "V/A", output, capacity);
+}
 void Format::points(uint32_t points, char *output, size_t capacity) {
     if (!output || !capacity) return;
     if (points && !(points % 1024)) std::snprintf(output, capacity, "%luK", static_cast<unsigned long>(points / 1024));

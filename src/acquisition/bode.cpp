@@ -135,6 +135,7 @@ uint64_t BodeSweep::timebaseFor(double frequencyHz) {
 }
 bool BodeSweep::start(const BodeSettings &settings, const BodeGrid &grid, const ScopeRequest &base, BodePoint *points) {
     if (!grid.valid() || !points || grid.count > BodeSettings::MaximumPoints || running()) return false;
+    if (!base.voltageOnly()) return false; // A voltage gain: never of amperes (GitHub #324).
     settings_ = settings; grid_ = grid; request_ = base; points_ = points;
     for (unsigned i = 0; i < grid.count; ++i) points[i] = {};
     request_.frontend.enabled[0] = request_.frontend.enabled[1] = true;

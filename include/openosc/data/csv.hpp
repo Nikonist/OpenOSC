@@ -9,7 +9,9 @@ public:
     static constexpr const char *DmmHeader =
         "timestamp_us,sequence,status,quantity,value_si,unit,display,packet_hold,user_hold,peer_relative,"
         "loop_percent,loop_value,loop_unit,loop_state\r\n";
-    static constexpr const char *ScopeHeader = "index,time_seconds,ch1_code,ch2_code,ch1_volts,ch2_volts\r\n";
+    // The waveform's column names: each channel's values in its unit, chN_volts or, for a current
+    // probe, chN_amperes (GitHub #324).
+    static const char *scopeHeader(const scope::FrameMetadata &metadata);
     // `loop`: the 4-20 mA loop mapping while that mode shows (GitHub #276): the input span's percentage,
     // the mapped value, its unit and state in the loop_* columns; null (or no mapped reading): empty.
     static size_t dmm(const dmm::Result &result, bool userHold, char *output, size_t capacity,

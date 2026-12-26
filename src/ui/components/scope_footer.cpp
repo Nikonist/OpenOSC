@@ -186,6 +186,7 @@ void ScopeFooter::readoutPanel(unsigned p) {
             }
         } else {
             if (!model_) continue;
+            item.probe = result_.values[c].probe(); // The record they were computed on: older ones keep their unit.
             const auto measurement = scope::Measurement(kind);
             item.valid = computed && result_.values[c].value(measurement, item.value);
             if (item.valid) {
@@ -297,7 +298,7 @@ void ScopeFooter::spectrumPage() {
     if (level) {
         const auto &channel = model_->metadata().channels[options.channel];
         const double voltsPerCode = scope::SpectrumLevel::tipVoltsPerCode(channel);
-        const auto shown = scope::SpectrumLevel::shown(options.scale, voltsPerCode);
+        const auto shown = scope::SpectrumLevel::shown(options.scale, channel);
         const float codes = spectrum.toneCodes;
         char number[16];
         if (spectrum.hasPeak && codes > 0 &&
@@ -342,7 +343,7 @@ void ScopeFooter::eyePage() {
     };
     const bool levels = r.levels && perCode > 0;
     if (pages_.eyePage() == 0) {
-        cells[0][0].tag = "H"; quantity(cells[0][0].value, 20, levels, r.height * perCode, "V");
+        cells[0][0].tag = "H"; quantity(cells[0][0].value, 20, levels, r.height * perCode, channel.unit());
         cells[0][1].tag = "W"; fixed(cells[0][1].value, 20, r.timing, r.widthUi, 2, least, "UI");
         if (options.clocked()) {
             cells[1][0].tag = "tsu"; quantity(cells[1][0].value, 20, r.setupHold, r.setup, "s");

@@ -1137,6 +1137,13 @@ int main(int argc, char **argv) {
     for (auto &channel : metadata.channels) { channel.enabled = channel.calibrated = true; channel.voltsPerCode = .01; channel.millivoltsPerDivision = 500; }
     const uint16_t *banks[] = {samples, nullptr, nullptr, nullptr};
     const scope::FrameView frame(metadata, banks, Samples);
+    // The same record with a current probe at 100 mV/A on CH1 (GitHub #324), the widest sensitivity label.
+    auto currentMetadata = metadata;
+    currentMetadata.channels[0].probeKind = scope::ProbeKind::Current;
+    currentMetadata.channels[0].probeNumerator = 10;
+    const scope::FrameView currentFrame(currentMetadata, banks, Samples);
+    ScopeRequest currentRequest;
+    currentRequest.setProbeKind(0, scope::ProbeKind::Current);
     static scope::BodePoint points[21];
     for (unsigned i = 0; i < 21; ++i) {
         points[i].frequencyHz = float(10 * std::pow(10, i / 5.0)); points[i].gainDb = float(-.5 * i); points[i].phaseDeg = float(-4.0 * i);
@@ -1306,6 +1313,27 @@ int main(int argc, char **argv) {
         trigger.begin(held);
         view.properties(trigger, trigger.row(ui::TriggerEditor::Holdoff));
         shot(display);
+        // A current probe on CH1: its scale, probe and readouts in amperes, the channel menu's Type and Probe,
+        // and the notice of a tool that measures volts.
+        fresh();
+        begin("scope-current");
+        view.measurement(state);
+        view.scopeSettings(currentMetadata, 0); // The next capture's, as the device passes it.
+        view.capture(currentFrame, false, 0, DataStatus::Ok);
+        shot(display);
+        begin("scope-channel-current");
+        ui::ChannelEditor currentChannel;
+        currentChannel.begin(currentRequest, view.waveform().options(), 0);
+        view.properties(currentChannel, ui::ChannelEditor::Probe);
+        shot(display);
+        begin("notice-current-probe");
+        view.notify(Tooltip::Unavailable, tr(TextId::MsgNeedsVoltageProbe), lv_tick_get());
+        shot(display);
+        view.service(lv_tick_get() + 10000);
+        fresh();
+        view.measurement(state);
+        view.scopeSettings(metadata, 0);
+        view.capture(frame, false, 0, DataStatus::Ok);
         const auto panel = [&](const char *name, const ui::PropertyList &list) {
             for (unsigned row = 0; row < list.count(); row += 5) {
                 const auto label = std::string(name) + "-" + std::to_string(row / 5 + 1);
@@ -1625,19 +1653,19 @@ int main(int argc, char **argv) {
             lowPass.channels[0].cutoffHz(12500);
             channelEditor.filters(lowPass);
             const ui::ChannelMenu channelMenu(channelEditor, ui::ChannelMenu::Page::Root);
-            if (channelMenu.count() != 11 || channelMenu.map(7) != ui::ChannelEditor::Filter || channelMenu.map(8) != ui::ChannelEditor::Cutoff) return 1;
+            if (channelMenu.count() != 12 || channelMenu.map(8) != ui::ChannelEditor::Filter || channelMenu.map(9) != ui::ChannelEditor::Cutoff) return 1;
             panel("channel-filter", channelMenu);
-            for (const unsigned row : {7U, 8U}) { // Selected, each says over the rows what the filter reaches.
+            for (const unsigned row : {8U, 9U}) { // Selected, each says over the rows what the filter reaches.
                 ui::PropertyNavigator onFilter;
                 onFilter.reset(row);
                 const ui::ChannelMenu selected(channelEditor, ui::ChannelMenu::Page::Root, &onFilter);
                 if (selected.notice() != tr(TextId::ChannelFilterHint)) return 1;
-                begin(row == 7 ? "channel-filter-hint" : "channel-filter-hint-cutoff");
+                begin(row == 8 ? "channel-filter-hint" : "channel-filter-hint-cutoff");
                 view.properties(selected, onFilter);
                 shot(display);
             }
             channelEditor.filters({});
-            if (channelMenu.count() != 10 || channelMenu.map(8) != ui::ChannelMenu::TracePage) return 1;
+            if (channelMenu.count() != 11 || channelMenu.map(9) != ui::ChannelMenu::TracePage) return 1;
             ui::CutoffKeypad keypad;
             keypad.begin(12500);
             begin("channel-filter-keypad");

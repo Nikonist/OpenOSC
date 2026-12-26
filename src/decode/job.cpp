@@ -56,6 +56,7 @@ DecodeStatus DecodeJob::sourceStatus(const scope::FrameMetadata &m) const {
     if (settings_.difference() && m.layout != scope::Layout::Linear && m.layout != scope::Layout::FourBanks) return DecodeStatus::ChannelOff;
     for (unsigned c = 0; c < 2; ++c)
         if (settings_.needsDc() && (sources >> c & 1) && m.channels[c].coupling != scope::Coupling::Dc) return DecodeStatus::Coupling;
+    if (!settings_.oneProbeType(m.channels[0].probeKind, m.channels[1].probeKind)) return DecodeStatus::ProbeTypes;
     return DecodeStatus::Decoding;
 }
 DecodeStatus DecodeJob::prepare(const scope::FrameMetadata &m, ResultSet &set) {
@@ -70,6 +71,7 @@ DecodeStatus DecodeJob::prepare(const scope::FrameMetadata &m, ResultSet &set) {
     lines_ = difference ? 1 : uint8_t(sources == 3 ? 2 : 1);
     block_ = lines_ == 2 ? PairBlock : ThresholdStream::Block;
     set.lines = uint8_t(sources); set.difference = difference; set.hysteresisAuto = automatic;
+    for (unsigned c = 0; c < 2; ++c) set.probeKind[c] = m.channels[c].probeKind;
 
     // Continuous Roll streaming for DCF77 (strictly gated on hasRollPhase(), so recalled RAW
     // captures with rolling=true and rollPhase=NoRollPhase take the normal single-record path).

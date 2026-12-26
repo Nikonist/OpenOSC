@@ -76,6 +76,20 @@ void test_uncalibrated_falls_back_to_dbfs() {
     TEST_ASSERT_EQUAL_STRING("dBV",SpectrumLevel::unit(SpectrumScale::Dbv));
     TEST_ASSERT_EQUAL_STRING("dBu",SpectrumLevel::unit(SpectrumScale::Dbu));
 }
+// dBV and dBu name volts: a current probe's channel (GitHub #324) falls back as an uncalibrated one does.
+void test_current_probe_falls_back_to_dbfs() {
+    openosc::scope::ChannelMetadata input;
+    input.calibrated=true; input.voltsPerCode=.01; input.probeNumerator=10;
+    TEST_ASSERT_TRUE(SpectrumLevel::shown(SpectrumScale::Dbv,input)==SpectrumScale::Dbv);
+    TEST_ASSERT_EQUAL_STRING("Vpk",SpectrumLevel::peakUnit(input.probeKind));
+    input.probeKind=openosc::scope::ProbeKind::Current;
+    TEST_ASSERT_TRUE(SpectrumLevel::shown(SpectrumScale::Dbv,input)==SpectrumScale::Dbfs);
+    TEST_ASSERT_TRUE(SpectrumLevel::shown(SpectrumScale::Dbu,input)==SpectrumScale::Dbfs);
+    TEST_ASSERT_TRUE(SpectrumLevel::shown(SpectrumScale::Linear,input)==SpectrumScale::Linear);
+    TEST_ASSERT_EQUAL_STRING("Apk",SpectrumLevel::peakUnit(input.probeKind));
+    input.probeKind=openosc::scope::ProbeKind::Voltage; input.calibrated=false;
+    TEST_ASSERT_TRUE(SpectrumLevel::shown(SpectrumScale::Dbu,input)==SpectrumScale::Dbfs);
+}
 // A tone reads its amplitude on a bin, a quarter and half a bin off it: within 0.05 dB for the
 // tapered windows and 0.35 dB for Rectangular, where a single bin loses up to 1.4 dB (Hann) and 3.9 dB.
 void test_tone_level_without_scalloping_loss() {
@@ -139,6 +153,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_offsets);
     RUN_TEST(test_uncalibrated_falls_back_to_dbfs);
+    RUN_TEST(test_current_probe_falls_back_to_dbfs);
     RUN_TEST(test_tone_level_without_scalloping_loss);
     RUN_TEST(test_full_scale_tone);
     RUN_TEST(test_edges);

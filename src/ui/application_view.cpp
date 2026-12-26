@@ -291,7 +291,7 @@ void ApplicationView::scopeTrigger(const scope::TriggerSettings &trigger, const 
     const auto threshold = trigger.comparatorLevel();
     char level[24];
     if (!channel.calibrated || !channel.probeDenominator ||
-        !plot::Format::quantity(scope::TriggerLevel::shownVolts(threshold, channel), "V", level, sizeof level, 3))
+        !plot::Format::quantity(scope::TriggerLevel::shownVolts(threshold, channel), channel.unit(), level, sizeof level, 3))
         std::snprintf(level, sizeof level, "%d", threshold);
     if (!trigger_ || !edge_) return;
     scope_.triggerType(trigger.type);

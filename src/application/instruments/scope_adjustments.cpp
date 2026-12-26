@@ -90,7 +90,7 @@ void ApplicationController::dismissDisabledAdjustment() {
     const double digital = (500 - display.positionPermille) * divisions / 1000;
     const double shift = analog + digital;
     const double value = input.calibrated ? shift * plot::DisplayScale::channel(input, display).perDivision : shift;
-    scopeAdjustment(tr(TextId::CardPosition), value, input.calibrated ? "V" : "div", now, "", channel);
+    scopeAdjustment(tr(TextId::CardPosition), value, input.calibrated ? input.unit() : "div", now, "", channel);
 }
 
 [[gnu::noinline]] void ApplicationController::scopePanAdjustment(int32_t pan, uint32_t now) {
@@ -114,7 +114,7 @@ void ApplicationController::dismissDisabledAdjustment() {
     const auto &input = data_.scopeMetadata().channels[channel];
     const bool volts = input.calibrated && input.probeDenominator;
     scopeAdjustment(tr(TextId::Level), volts ? scope::TriggerLevel::shownVolts(level, input) : level,
-                    volts ? "V" : "cnt", now, "", channel);
+                    volts ? input.unit() : "cnt", now, "", channel);
 }
 
 [[gnu::noinline]] void ApplicationController::scopeMathScaleAdjustment(const plot::MathView &math, uint32_t now) {
@@ -125,7 +125,7 @@ void ApplicationController::dismissDisabledAdjustment() {
         scopeAdjustment("MATH", model.mathScaleAtGain(math.gainPercent), model.mathUnit(), now, "/div");
     } else if (input.calibrated) {
         const double scale = plot::MathScale::volts(math.scaleStep) * input.probeNumerator / input.probeDenominator;
-        scopeAdjustment("MATH", scale, "V", now, "/div");
+        scopeAdjustment("MATH", scale, input.unit(), now, "/div");
     } else scopeAdjustment("MATH", math.gainPercent, "%", now);
 }
 

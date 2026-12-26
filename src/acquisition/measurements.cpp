@@ -5,6 +5,7 @@
 namespace openosc::scope {
 Measurements Measurements::calculate(const SignalSummary &s, const ChannelMetadata &c,const CounterReading *counter) {
     Measurements result;
+    result.probe_ = c.probeKind;
     if (c.enabled && counter && counter->valid && std::isfinite(counter->hertz) && counter->hertz>=0) {
         result.values_[unsigned(Measurement::CounterFrequency)]=counter->hertz;
         result.valid_|=1U<<unsigned(Measurement::CounterFrequency);

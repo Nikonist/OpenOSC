@@ -196,14 +196,16 @@ to `WAV:SPEC?` to compare the same FFT. Unavailable values are `NAN`, except
 that `harmonic` is 0 when THD is unavailable. `thd` and `thdn` are percentages,
 `harmonic` is the highest measured harmonic and `sinad` is in dB. `noise_dbfs`
 and `noise_vrms` apply only when no tone is resolved. The latter requires a
-calibrated input and gives RMS volts at the probe tip. The last two fields are
+calibrated input and gives RMS volts at the probe tip, or RMS amperes with a
+[current probe](#current-probes). The last two fields are
 the upper center frequency (`band_hz`) followed by the lower one (`band_low_hz`).
 
 **Analyze → Display → FFT → FFT scale**, or `DISP:CONT FFTSCALE`, selects `0`
 Linear, `1` dBFS, `2` dBV or `3` dBu. The three logarithmic scales share the same
 trace and 80 dB span. Absolute levels use the calibration and probe ratio at
 the probe tip. 0 dBV is 1 V RMS and 0 dBu is 0.7746 V RMS. An uncalibrated
-input reads in dBFS. `WAV:SPEC?` returns ADC codes on every scale.
+input or a current probe reads in dBFS on these two scales. Linear shows a
+current probe's peak in amperes (`Apk`). `WAV:SPEC?` returns ADC codes on every scale.
 
 The footer estimates the level of an isolated peak tone from the power in
 nearby bins, with a correction for the window's noise bandwidth. This reduces
@@ -374,10 +376,27 @@ currently unavailable reads `NAN` without adding an error to the queue.
 | Query | Fields in reply order |
 |---|---|
 | `ACQ:STAT?` | `TRIG:STAT?`, `TRIG:SWE?`, `ACQ:SRAT?`, `ACQ:INT:STAT?`, `ACQ:PROG?`, `CHAN1:FCNT?`, `CHAN2:FCNT?`, `MEAS:FCNT:QUAL?`, `SYST:REM?` |
-| `ACQ:SETT?` | `TIM:SCAL?`, `TIM:OFFS?`, `TRIG:EDGE:SOUR?`, `TRIG:EDGE:SLOP?`, `TRIG:EDGE:LEV?`, `TRIG:EDGE:NREJ?`, `TRIG:POS?`, `ACQ:MDEP?`, `ACQ:ROLL?`, `ACQ:INT?`, then `DISP?`, `COUP?`, `PROB?`, `SCAL?`, `OFFS?` for CHAN1 and again for CHAN2, then `TRIG:MODE?`, `TRIG:WHEN?`, `TRIG:TIME:LOW?`, `TRIG:TIME:UPP?`, `TRIG:LEV:LOW?`, `TRIG:LEV:HIGH?` |
+| `ACQ:SETT?` | `TIM:SCAL?`, `TIM:OFFS?`, `TRIG:EDGE:SOUR?`, `TRIG:EDGE:SLOP?`, `TRIG:EDGE:LEV?`, `TRIG:EDGE:NREJ?`, `TRIG:POS?`, `ACQ:MDEP?`, `ACQ:ROLL?`, `ACQ:INT?`, then `DISP?`, `COUP?`, `PROB?`, `SCAL?`, `OFFS?` for CHAN1 and again for CHAN2, then `TRIG:MODE?`, `TRIG:WHEN?`, `TRIG:TIME:LOW?`, `TRIG:TIME:UPP?`, `TRIG:LEV:LOW?`, `TRIG:LEV:HIGH?`, then `UNIT?` for CHAN1 and CHAN2 |
 
 Read video settings separately with `TRIG:VID:STAN?`, `TRIG:VID:SYNC?` and `TRIG:VID:LINE?`, and the
 trigger holdoff with `TRIG:HOLD?`.
+
+## Current probes
+
+`CHAN<n>:UNIT VOLT|AMP` sets the probe type of a channel, as **Type** in the channel menu does.
+`CHAN<n>:UNIT?` reads `VOLT` or `AMP`. For `AMP`, `CHAN<n>:PROB` takes the current probe ratios
+in amperes per volt: `10` (100 mV/A), `100` (10 mV/A) and `1000` (1 mV/A). A ratio that is not
+a preset of the new type changes to that type's first preset.
+
+On a channel set to `AMP`, the channel's values are in amperes: `CHAN<n>:SCAL`, `RANG` and
+`OFFS`, the trigger levels of that source, the `DEC:` thresholds and hysteresis of its lines and
+the waveform data. These commands then accept `A`, `MA` and `UA`, and refuse `V`, `MV` and `UV`.
+A number without a unit is in amperes. Replies keep their field names: on such a channel the
+`WAV:MEAS?` fields named `_V` are in amperes, `voltsPerCode` in `WAV:SPEC?` and the gain in
+`WAV:PRE?` are amperes per code.
+
+The Bode analyzer, gain calibration and channel match measure
+volts and refuse a current probe.
 
 ## Scope, DMM and generator together
 
@@ -888,7 +907,9 @@ are still read as data. A START or STOP that close to an SCL edge is taken
 from its position in SCL high and shows `?`.
 
 A `DEC:RES?` status of `ac_coupled` means a required DC-coupled input for RS-485,
-DMX512 or Modbus RTU is AC coupled.
+DMX512 or Modbus RTU is AC coupled. A status of `probe_types` means that two lines read
+together (a difference, or the two lines of a bus such as I2C or SPI) are on channels with
+different `CHAN<n>:UNIT`.
 
 ## Protocol decoder setup
 
@@ -967,8 +988,8 @@ and keywords are case-insensitive, in their short or long form.
 | `DEC:HYST <V>` | 0 to 100 V, total width of the band around the threshold | 0.2 V | `MAN` mode |
 
 - Whole numbers accept the `K`, `M` and `G` suffixes, for example `DEC:UART:BAUD 38.4K`.
-  Voltages accept `V`, `MV` and `UV`, times `S`, `MS`, `US` and `NS`, and
-  percentages `%`.
+  Voltages accept `V`, `MV` and `UV` (`A`, `MA` and `UA` on a channel set to
+  `CHAN<n>:UNIT AMP`), times `S`, `MS`, `US` and `NS`, and percentages `%`.
 - Voltages are set to 1 mV, times to 1 ns and sample points to 0.1 %. A value
   between two steps is refused.
 - Queries answer with keywords in short form, for example `NORM` or `CHAN2`.

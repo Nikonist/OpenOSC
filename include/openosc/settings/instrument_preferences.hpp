@@ -11,6 +11,7 @@
 #include "openosc/acquisition/analysis.hpp"
 #include "openosc/acquisition/readouts.hpp"
 #include "openosc/acquisition/record_depths.hpp"
+#include "openosc/acquisition/probe_attenuation.hpp"
 #include "openosc/settings/meter_appearance.hpp"
 #include "openosc/settings/scope_appearance.hpp"
 #include "openosc/settings/screen_arrangement.hpp"
@@ -56,6 +57,14 @@ struct ScopePreferences {
     uint8_t triggerVideoEvent() const { return triggerVideo & 7; }
     uint8_t triggerVideoStandard() const { return triggerVideo >> 3 & 1; }
     void triggerVideoMode(uint8_t standard, uint8_t event) { triggerVideo = uint8_t((standard & 1) << 3 | (event & 7)); }
+    // Each channel's scope::ProbeKind (GitHub #324): bit c set for a current probe on channel c, in the last
+    // byte of the tail padding. Files without it: Voltage.
+    uint8_t probeKindBits = 0;
+    scope::ProbeKind probeKind(unsigned channel) const { return scope::ProbeKind(probeKindBits >> (channel & 1) & 1); }
+    void probeKind(unsigned channel, scope::ProbeKind kind) {
+        const unsigned bit = 1u << (channel & 1);
+        probeKindBits = uint8_t(kind == scope::ProbeKind::Current ? probeKindBits | bit : probeKindBits & ~bit);
+    }
     bool valid() const;
 };
 struct MeterPreferences {

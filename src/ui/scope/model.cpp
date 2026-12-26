@@ -132,7 +132,8 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
         const bool channelContext = a.enabled != b.enabled || a.calibrated != b.calibrated ||
                 a.millivoltsPerDivision != b.millivoltsPerDivision || a.probeNumerator != b.probeNumerator ||
                 a.probeDenominator != b.probeDenominator || a.voltsPerCode != b.voltsPerCode ||
-                a.zeroCode != b.zeroCode || a.analogPosition != b.analogPosition || a.coupling != b.coupling;
+                a.zeroCode != b.zeroCode || a.analogPosition != b.analogPosition || a.coupling != b.coupling ||
+                a.probeKind != b.probeKind;
         context |= channelContext;
         if (c == options_.spectrum.channel) waterfallContext |= channelContext || a.calibrationCrc != b.calibrationCrc;
     }

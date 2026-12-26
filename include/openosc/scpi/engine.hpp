@@ -120,6 +120,10 @@ private:
     bool argument(const Command &command, double &value, Header::Unit unit = Header::Unit::Scalar);
     bool boolean(const Command &command, bool &value);
     static bool voltageRange(double millivolts, unsigned &index);
+    // A channel's values, as read: amperes for a current probe (GitHub #324), else volts.
+    static Header::Unit channelUnit(scope::ProbeKind kind) {
+        return kind == scope::ProbeKind::Current ? Header::Unit::Current : Header::Unit::Voltage;
+    }
     bool apply(const ScopeRequest &request, bool level = false); // level: its trigger level set (Backend::setTrigger).
     const scope::FrameView *frame(bool refresh = false);
     void meterReading(bool secondary);

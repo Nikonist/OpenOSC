@@ -15,7 +15,8 @@ using decoding::Protocol;
 using decoding::Protocols;
 using decoding::Rs485Source;
 using decoding::Settings;
-// The field's unit: Choice an index into tokens; Integer; Millivolts (V over SCPI); Halves (stop half
+// The field's unit: Choice an index into tokens; Integer; Millivolts (V over SCPI, A on a current
+// probe's channel); Halves (stop half
 // bits, 1/1.5/2 over SCPI); Permille (% over SCPI, 0.1 % steps); Nanoseconds (s over SCPI).
 enum class Kind : uint8_t { Choice, Integer, Millivolts, Halves, Permille, Nanoseconds };
 struct Node {
@@ -25,6 +26,8 @@ struct Node {
     int64_t low, high;         // In the field's unit.
     int64_t (*get)(const Settings &);
     void (*set)(Settings &, int64_t);
+    // Millivolts: the channel whose unit the level is in, V or A (GitHub #324); null: CH1.
+    unsigned (*channel)(const Settings &) = nullptr;
 };
 constexpr const char *Channels[] = {"CHANnel1", "CHANnel2", nullptr};
 constexpr const char *Parities[] = {"NONE", "EVEN", "ODD", "MARK", "SPACe", nullptr};
@@ -45,11 +48,13 @@ constexpr Node Nodes[] = {
     {"DECode:THReshold:CHANnel1", Kind::Millivolts, nullptr, -Mv, Mv,
      [](const Settings &s) -> int64_t { return s.thresholdMv[0]; }, [](Settings &s, int64_t v) { s.thresholdMv[0] = int32_t(v); }},
     {"DECode:THReshold:CHANnel2", Kind::Millivolts, nullptr, -Mv, Mv,
-     [](const Settings &s) -> int64_t { return s.thresholdMv[1]; }, [](Settings &s, int64_t v) { s.thresholdMv[1] = int32_t(v); }},
+     [](const Settings &s) -> int64_t { return s.thresholdMv[1]; }, [](Settings &s, int64_t v) { s.thresholdMv[1] = int32_t(v); },
+     [](const Settings &) { return 1u; }},
     {"DECode:HYSTeresis:MODE", Kind::Choice, HysteresisModes, 0, 1,
      [](const Settings &s) -> int64_t { return int64_t(s.hysteresis); }, [](Settings &s, int64_t v) { s.hysteresis = decoding::Hysteresis(v); }},
     {"DECode:HYSTeresis", Kind::Millivolts, nullptr, 0, Protocols::HysteresisLimitMv,
-     [](const Settings &s) -> int64_t { return s.hysteresisMv; }, [](Settings &s, int64_t v) { s.hysteresisMv = uint32_t(v); }},
+     [](const Settings &s) -> int64_t { return s.hysteresisMv; }, [](Settings &s, int64_t v) { s.hysteresisMv = uint32_t(v); },
+     [](const Settings &s) { return s.hysteresisChannel(); }},
     // UART framing: UART (TTL), RS-232 and RS-485 share it, as in the menu.
     {"DECode:UART:BAUD", Kind::Integer, nullptr, Protocols::MinimumBaud, Protocols::MaximumBaud,
      [](const Settings &s) -> int64_t { return s.uart.baud; }, [](Settings &s, int64_t v) { s.uart.baud = uint32_t(v); }},
@@ -88,7 +93,8 @@ constexpr Node Nodes[] = {
     {"DECode:UART:SOURce", Kind::Choice, Channels, 0, 1,
      [](const Settings &s) -> int64_t { return s.channel; }, [](Settings &s, int64_t v) { s.channel = uint8_t(v); }},
     {"DECode:RS232:THReshold", Kind::Millivolts, nullptr, -Protocols::Rs232ThresholdLimitMv, Protocols::Rs232ThresholdLimitMv,
-     [](const Settings &s) -> int64_t { return s.uart.rs232ThresholdMv; }, [](Settings &s, int64_t v) { s.uart.rs232ThresholdMv = int16_t(v); }},
+     [](const Settings &s) -> int64_t { return s.uart.rs232ThresholdMv; }, [](Settings &s, int64_t v) { s.uart.rs232ThresholdMv = int16_t(v); },
+     [](const Settings &s) { return unsigned(s.channel); }},
     // RS-485 and DMX512: DIFFerential (CH1 - CH2) or a receiver's RO on CHANnel1/2 (Settings::channel).
     {"DECode:RS485:SOURce", Kind::Choice, Rs485Sources, 0, 2,
      [](const Settings &s) -> int64_t { return s.rs485.source == Rs485Source::Difference ? 0 : 1 + s.channel; },
@@ -177,9 +183,8 @@ double scaleOf(Kind kind) {
     default: return 1;
     }
 }
-Header::Unit unitOf(Kind kind) {
+Header::Unit unitOf(Kind kind) { // Millivolts: Engine::channelUnit() of the level's channel.
     switch (kind) {
-    case Kind::Millivolts: return Header::Unit::Voltage;
     case Kind::Permille: return Header::Unit::Percent;
     case Kind::Nanoseconds: return Header::Unit::Time;
     default: return Header::Unit::Scalar;
@@ -265,7 +270,10 @@ bool Engine::decodeSettingsCommand(const Command &c) {
         if (v < 0) { error(-224); return true; }
     } else {
         double value;
-        if (!argument(c, value, unitOf(node->kind))) return true;
+        // A level reads in its channel's unit: A, mA or uA on a current probe's, never V there.
+        const auto unit = node->kind == Kind::Millivolts
+            ? channelUnit(backend_.scopeRequest().probeKind[node->channel ? node->channel(s) & 1 : 0]) : unitOf(node->kind);
+        if (!argument(c, value, unit)) return true;
         if (const int16_t e = whole(value, scaleOf(node->kind), node->low, node->high, v)) { error(e); return true; }
     }
     node->set(s, v);

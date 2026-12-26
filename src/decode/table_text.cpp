@@ -660,8 +660,9 @@ void levelLine(const ResultSet &set, unsigned n, Writer &w) {
     unsigned c = 0;
     if (!set.difference) for (unsigned k = 0; c < 2; ++c) if ((set.lines >> c & 1) && k++ == n) break;
     char a[24], b[24];
-    TableText::millivolts(set.thresholdMv[c & 1], a, sizeof a);
-    TableText::millivolts(set.hysteresisMv[c & 1], b, sizeof b);
+    const char *unit = scope::ProbeAttenuation::unit(set.probeKind[c & 1]); // The difference: CH1's.
+    TableText::millivolts(set.thresholdMv[c & 1], a, sizeof a, unit);
+    TableText::millivolts(set.hysteresisMv[c & 1], b, sizeof b, unit);
     if (set.difference) w.add("%s thr %s hyst %s", set.protocol() == Protocol::Can ? "CANH-CANL" : "CH1-CH2", a, b);
     else w.add("CH%u thr %s hyst %s", (c & 1) + 1, a, b);
     // RS-232: the band may be its floor (Protocols::autoHysteresisFloorMv), wider than the swing's share.
@@ -1159,10 +1160,10 @@ void TableText::quantity(double value, const char *unit, char *out, unsigned cap
         std::snprintf(out, capacity, "%s%ld.%02ld%s%s", sign, n / 100, n % 100, prefixes[p].prefix, unit);
     }
 }
-void TableText::millivolts(int64_t mv, char *out, unsigned capacity) {
+void TableText::millivolts(int64_t mv, char *out, unsigned capacity, const char *unit) {
     const uint64_t magnitude = mv < 0 ? uint64_t(-(mv + 1)) + 1 : uint64_t(mv); // Volts below 2^32 for int32/uint32 mV.
-    std::snprintf(out, capacity, "%s%lu.%03luV", mv < 0 ? "-" : "", static_cast<unsigned long>(magnitude / 1000),
-                  static_cast<unsigned long>(magnitude % 1000));
+    std::snprintf(out, capacity, "%s%lu.%03lu%s", mv < 0 ? "-" : "", static_cast<unsigned long>(magnitude / 1000),
+                  static_cast<unsigned long>(magnitude % 1000), unit);
 }
 TableText::Unit TableText::unit(const ResultSet &set) {
     Unit unit;
@@ -1491,6 +1492,7 @@ const char *TableText::statusWord(DecodeStatus status, bool brief) {
     case DecodeStatus::ChannelOff: return brief ? "SRC OFF" : "SOURCE OFF";
     case DecodeStatus::Timing: return "RATE OUT";
     case DecodeStatus::Coupling: return brief ? "AC CPL" : "AC: USE DC";
+    case DecodeStatus::ProbeTypes: return brief ? "TYPE MIX" : "V/A MIXED";
     default: return "WAIT";
     }
 }
@@ -1505,6 +1507,7 @@ i18n::TextId TableText::empty(const ResultSet *shown, bool decoding) {
     case DecodeStatus::Timing: return T::DecodeBitTime;
     case DecodeStatus::Unsupported: return T::DecodeUnsupported;
     case DecodeStatus::Coupling: return T::DecodeCoupling;
+    case DecodeStatus::ProbeTypes: return T::DecodeProbeTypes;
     default: return T::DecodeWaitingRecord;
     }
 }

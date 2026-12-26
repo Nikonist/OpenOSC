@@ -54,6 +54,8 @@ void Painter::cursors() {
         readoutText(textBuffer, palette_.cursor);
     }
     if (c.voltage && (readout.codesValid || readout.decibelsValid)) {
+        const unsigned source = spectrum ? model_.options().spectrum.channel : c.channel;
+        const auto &channel = model_.metadata().channels[source]; // Its unit: V, or A for a current probe.
         const int a = cursorPixel(c.yA, h), b = cursorPixel(c.yB, h);
         // FFT: the tags keep clear of the top line, the see-through scale ends and each other. The
         // box covers the active tag (textWidth + 4) and the plain letter drawn 2 pixels in.
@@ -66,8 +68,9 @@ void Painter::cursors() {
         cursorLine(CursorLine::LevelA, "a", 0, a, w, a, tags.a.x, tags.a.y);
         cursorLine(CursorLine::LevelB, "b", 0, b, w, b, tags.b.x, tags.b.y);
         Format::quantity(readout.decibelsValid ? readout.deltaDecibels : readout.voltsValid ? readout.deltaVolts : readout.deltaCodes,
-                         readout.decibelsValid ? "dB" : readout.voltsValid ? "V" : "cnt", values[0], sizeof values[0]);
-        std::snprintf(textBuffer, sizeof textBuffer, "%s %s", readout.decibelsValid ? "dL" : readout.voltsValid ? "dV" : "dC", values[0]);
+                         readout.decibelsValid ? "dB" : readout.voltsValid ? channel.unit() : "cnt", values[0], sizeof values[0]);
+        const char *delta = channel.probeKind == scope::ProbeKind::Current ? "dI" : "dV";
+        std::snprintf(textBuffer, sizeof textBuffer, "%s %s", readout.decibelsValid ? "dL" : readout.voltsValid ? delta : "dC", values[0]);
         readoutText(textBuffer, palette_.cursor);
     }
 }

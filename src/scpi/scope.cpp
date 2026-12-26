@@ -18,7 +18,8 @@ constexpr const char *SettingFields[] = {
     "TRIG:EDGE:NREJ", "TRIG:POS", "ACQ:MDEP", "ACQ:ROLL", "ACQ:INT",
     "CHAN1:DISP", "CHAN1:COUP", "CHAN1:PROB", "CHAN1:SCAL", "CHAN1:OFFS",
     "CHAN2:DISP", "CHAN2:COUP", "CHAN2:PROB", "CHAN2:SCAL", "CHAN2:OFFS",
-    "TRIG:MODE", "TRIG:WHEN", "TRIG:TIME:LOW", "TRIG:TIME:UPP", "TRIG:LEV:LOW", "TRIG:LEV:HIGH"
+    "TRIG:MODE", "TRIG:WHEN", "TRIG:TIME:LOW", "TRIG:TIME:UPP", "TRIG:LEV:LOW", "TRIG:LEV:HIGH",
+    "CHAN1:UNIT", "CHAN2:UNIT" // GitHub #324, last: clients may read the fields by position.
 };
 }
 
@@ -202,7 +203,7 @@ bool Engine::scopeCommand(const Command &c) {
         else { const auto &ch = metadata->channels[unsigned(request.trigger.channel)];
             const double scale = ch.voltsPerCode * ch.probeNumerator / ch.probeDenominator;
             if (c.query) number((field - ch.zeroCode) * scale);
-            else { double value; if (argument(c, value, Header::Unit::Voltage)) {
+            else { double value; if (argument(c, value, channelUnit(ch.probeKind))) {
                 const double code = value / scale + ch.zeroCode;
                 if (!(code >= -128 && code <= 127)) error(-222);
                 else {
@@ -236,7 +237,7 @@ bool Engine::scopeCommand(const Command &c) {
         else { const auto &ch = metadata->channels[unsigned(request.trigger.channel)];
             const double scale = ch.voltsPerCode * ch.probeNumerator / ch.probeDenominator;
             if (c.query) number((request.trigger.level - ch.zeroCode) * scale);
-            else { double value; if (argument(c, value, Header::Unit::Voltage)) { const double code = value / scale + ch.zeroCode;
+            else { double value; if (argument(c, value, channelUnit(ch.probeKind))) { const double code = value / scale + ch.zeroCode;
                 if (code < -128 || code > 127) error(-222); else { request.trigger.level = std::lround(code); apply(request, true); } } } }
     } else return false;
     return true;

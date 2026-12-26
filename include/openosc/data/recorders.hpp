@@ -30,7 +30,7 @@ public:
     Format format() const { return format_; } // The last begin()'s, also when it was refused.
 
 private:
-    bool writeCsvHeader(size_t bytes);
+    bool writeCsvHeader(size_t bytes, const char *columns);
     void measureCsv();
     bool beginGzip(scope::FrameLease &&lease, scope::AcquisitionArena *arena);
     size_t csvRows(uint8_t *out, size_t capacity); // Rows from offset_ while 180 bytes are left.

@@ -24,6 +24,7 @@ bool ScopeRecorder::begin(scope::FrameLease &&lease, Format format, scope::Acqui
     // Start immediately when even the largest representation fits. If the bound does not fit,
     // measure the actual record in slices before opening a temporary file.
     size_t header = 0;
+    const char *columns = "";
     if (format == Format::Csv) {
         const auto &metadata = lease.view().metadata();
         const size_t row = Csv::scopeRowLimit(metadata);
@@ -32,7 +33,8 @@ bool ScopeRecorder::begin(scope::FrameLease &&lease, Format format, scope::Acqui
             status_ = DataStatus::InvalidArgument;
             return false;
         }
-        required_ = header + std::strlen(Csv::ScopeHeader) + uint64_t(metadata.samples) * row;
+        columns = Csv::scopeHeader(metadata);
+        required_ = header + std::strlen(columns) + uint64_t(metadata.samples) * row;
     } else
         required_ = stream_.size();
     const bool opened = file_.begin(storage::Layout::Captures, "CAP", format == Format::Raw ? "RAW" : "CSV", required_);
@@ -41,8 +43,8 @@ bool ScopeRecorder::begin(scope::FrameLease &&lease, Format format, scope::Acqui
         status_ = file_.status();
         return false;
     }
-    if (measuring_) required_ = header + std::strlen(Csv::ScopeHeader);
-    else if (format == Format::Csv && !writeCsvHeader(header)) return false;
+    if (measuring_) required_ = header + std::strlen(columns);
+    else if (format == Format::Csv && !writeCsvHeader(header, columns)) return false;
     lease_ = std::move(lease);
     offset_ = 0;
     finishing_ = false;
@@ -53,10 +55,12 @@ bool ScopeRecorder::begin(scope::FrameLease &&lease, Format format, scope::Acqui
 bool ScopeRecorder::beginGzip(scope::FrameLease &&lease, scope::AcquisitionArena *arena) {
     const bool csv = format_ == Format::CsvGz;
     size_t header = 0, columns = 0;
+    const char *columnNames = "";
     if (csv) {
         const auto &metadata = lease.view().metadata();
         header = Csv::scopeMetadata(metadata, reinterpret_cast<char *>(buffer_), sizeof buffer_);
-        columns = std::strlen(Csv::ScopeHeader);
+        columnNames = Csv::scopeHeader(metadata);
+        columns = std::strlen(columnNames);
         if (!header || header + columns > GzipStream::InputBytes || !Csv::scopeRowLimit(metadata)) {
             status_ = DataStatus::InvalidArgument;
             return false;
@@ -65,7 +69,7 @@ bool ScopeRecorder::beginGzip(scope::FrameLease &&lease, scope::AcquisitionArena
     if (!arena || !gzip_.begin(*arena)) { status_ = DataStatus::Busy; return false; } // A screenshot, a trial frame.
     if (csv) {
         std::memcpy(gzip_.input(), buffer_, header);
-        std::memcpy(gzip_.input() + header, Csv::ScopeHeader, columns);
+        std::memcpy(gzip_.input() + header, columnNames, columns);
     }
     // No upper bound is reserved: the free space is checked as each chunk is written.
     if (!file_.begin(storage::Layout::Captures, "CAP", csv ? "CSV.GZ" : "RAW.GZ", GzipStream::HeaderBytes)) {
@@ -83,8 +87,8 @@ bool ScopeRecorder::beginGzip(scope::FrameLease &&lease, scope::AcquisitionArena
     status_ = DataStatus::Busy;
     return true;
 }
-bool ScopeRecorder::writeCsvHeader(size_t bytes) {
-    if (file_.write(buffer_, bytes) && file_.write(Csv::ScopeHeader, std::strlen(Csv::ScopeHeader))) return true;
+bool ScopeRecorder::writeCsvHeader(size_t bytes, const char *columns) {
+    if (file_.write(buffer_, bytes) && file_.write(columns, std::strlen(columns))) return true;
     status_ = file_.status();
     if (status_ == DataStatus::NoSpace) file_.discard();
     return false;
@@ -106,7 +110,7 @@ void ScopeRecorder::measureCsv() {
         cancel();
         return;
     }
-    if (!writeCsvHeader(header)) { cancel(); return; }
+    if (!writeCsvHeader(header, Csv::scopeHeader(metadata))) { cancel(); return; }
     offset_ = 0;
     measuring_ = false;
 }

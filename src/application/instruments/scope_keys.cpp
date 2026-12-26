@@ -195,7 +195,9 @@ void ApplicationController::followNextCapture(const scope::FrameMetadata &record
     for (unsigned c = 0; c < 2; ++c) {
         const auto &own = record.channels[c];
         const auto &target = next.channels[c];
-        if ((held || live) && own.enabled && own.calibrated &&
+        // Only within one probe type (GitHub #324): a record in volts never takes an ampere scale. It keeps
+        // its own, and the card shows the next one as pending.
+        if ((held || live) && own.enabled && own.calibrated && target.probeKind == own.probeKind &&
             (target.millivoltsPerDivision != own.millivoltsPerDivision || target.probeNumerator != own.probeNumerator ||
              target.probeDenominator != own.probeDenominator))
             millivolts[c] = float(plot::DisplayScale::nominalMillivolts(target));
@@ -451,7 +453,8 @@ void ApplicationController::scaleKeys(uint32_t keys, uint32_t now, uint32_t repe
     if (activeRange != previousRange) {
         const double scale = scope::VoltageRanges::millivolts(activeRange) / 1000.0 *
                              active.probeNumerator[selectedChannel_] / active.probeDenominator[selectedChannel_];
-        scopeAdjustment(tr(TextId::ScalePerDivision), scale, "V", now, "/div", selectedChannel_);
+        scopeAdjustment(tr(TextId::ScalePerDivision), scale,
+                        scope::ProbeAttenuation::unit(active.probeKind[selectedChannel_]), now, "/div", selectedChannel_);
     } else if (active.timebaseNs != previousTimebase) {
         scopeAdjustment(tr(TextId::TimePerDivision), active.timebaseNs / 1e9, "s", now, "/div");
     }

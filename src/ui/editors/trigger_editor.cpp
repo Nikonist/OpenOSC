@@ -163,7 +163,7 @@ void TriggerEditor::value(unsigned row, char *output, size_t capacity) const {
         const auto &cal = calibration_[unsigned(settings_.channel)];
         char shown[32];
         if (cal.calibrated)
-            plot::Format::quantity(scope::TriggerLevel::shownVolts(level, cal),"V",shown,sizeof shown);
+            plot::Format::quantity(scope::TriggerLevel::shownVolts(level, cal),cal.unit(),shown,sizeof shown);
         else i18n::format<TextId::TriggerCounts>(shown, sizeof shown, i18n::Integer(level));
         const int at = end(level); // At either end of the plot's range: no further step that way.
         if (at > 0) i18n::format<TextId::TriggerAtMaximum>(output, capacity, shown);

@@ -174,6 +174,34 @@ void spectrum(Bench &b) {
     b.m.channels[0].calibrated = true;
     b.options.spectrum.scale = Scale::Dbfs;
 }
+// A current probe at 100 mV/A on CH1 (GitHub #324): its levels in amperes, and in dBFS where a scale names volts.
+void current(Bench &b) {
+    auto &channel = b.m.channels[0];
+    channel.probeKind = scope::ProbeKind::Current; channel.probeNumerator = 10;
+    using Scale = scope::SpectrumScale;
+    const struct { Scale scale; const char *unit; double peak; } levels[] = {
+        {Scale::Linear, "Apk", 6.4}, {Scale::Dbfs, "dBFS", 20 * std::log10(.5)},
+        {Scale::Dbv, "dBFS", 20 * std::log10(.5)}, {Scale::Dbu, "dBFS", 20 * std::log10(.5)}};
+    for (const auto &level : levels) {
+        b.options.spectrum.scale = level.scale;
+        b.options.cursors.yA = level.scale == Scale::Linear ? 150 : 75;
+        b.show();
+        check(!std::strcmp(b.read().levelUnit, level.unit), "a current probe's FFT unit");
+        check(near(b.read().levelA, level.peak, level.scale == Scale::Linear ? .13 : .05), "a current probe's FFT level");
+        b.page("the FFT cursors' page of a current probe"); differences(b);
+    }
+    b.options.mode = plot::Mode::Time;
+    b.show();
+    const auto amperes = b.read();
+    check(!std::strcmp(amperes.levelUnit, "A"), "a current probe's Y-T unit");
+    b.page("the Y-T cursors' page of a current probe"); differences(b);
+    channel.probeKind = scope::ProbeKind::Voltage;
+    b.show();
+    check(!std::strcmp(b.read().levelUnit, "V") && b.read().levelA == amperes.levelA, "the probe type changes a level's value");
+    channel.probeNumerator = 1;
+    b.options.mode = plot::Mode::Spectrum;
+    b.options.spectrum.scale = Scale::Dbfs;
+}
 void unavailable(Bench &b) {
     const auto ends = [&](const char *text) { const auto f = b.footer(); const size_t n = std::strlen(text); return f.size() > n && !f.compare(f.size() - n, n, text); };
     b.options.mode = plot::Mode::Time;
@@ -231,8 +259,8 @@ bool cursorValues(ApplicationView &view, const Theme &theme) {
     b.m.layout = scope::Layout::Linear;
     for (auto &channel : b.m.channels) { channel.enabled = channel.calibrated = true; channel.voltsPerCode = .01; channel.millivoltsPerDivision = 500; }
     b.options.cursors.time = b.options.cursors.voltage = true;
-    timeViews(b); roll(b); spectrum(b); unavailable(b); following(b);
+    timeViews(b); roll(b); spectrum(b); current(b); unavailable(b); following(b);
     view.waveform().configure({});
-    if (ok) std::puts("Cursor values: Y-T, Y-T+FFT, Roll in RUN and HOLD, FFT scales, channels off, the footer's page");
+    if (ok) std::puts("Cursor values: Y-T, Y-T+FFT, Roll in RUN and HOLD, FFT scales, a current probe, channels off, the footer's page");
     return ok;
 }

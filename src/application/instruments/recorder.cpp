@@ -67,6 +67,7 @@ struct ApplicationController::RecorderScreen {
     unsigned progress = 0;
     bool warning = false;
     uint8_t warningColor = 0;
+    scope::ProbeKind probe = scope::ProbeKind::Voltage; // The Scope source's: its readings in V or A (GitHub #324).
     Browser browser = Browser::Closed;
     bool leaving = false, dirty = true, sourceHeld = false, timedNotice = false;
     MeasurementMode exitMode = MeasurementMode::Count;
@@ -90,10 +91,14 @@ struct ApplicationController::RecorderScreen {
     void clearNotice() { notice = nullptr; timedNotice = false; }
 
     const char *parameter() const {
-        return source == Meter ? meterField(context.function) : scope::Measurements::Tags[unsigned(Fields[field])];
+        return source == Meter ? meterField(context.function) : scope::Measurements::tag(unsigned(Fields[field]), probe);
     }
     const char *unit() const {
-        return source == Meter ? dmm::LogContext::siUnit(context.quantity) : scope::Measurements::Units[unsigned(Fields[field])];
+        return source == Meter ? dmm::LogContext::siUnit(context.quantity) : scope::Measurements::unit(unsigned(Fields[field]), probe);
+    }
+    // The probe type the next captures have. The DMM's readings name their own unit.
+    void followProbe(const ApplicationController &app) {
+        if (source != Meter) probe = app.data_.scopeRequest().probeKind[app.view_.channelView().input(source)];
     }
     uint64_t silence(const DataAccess &data) const {
         const auto &m = data.scopeMetadata();
@@ -110,6 +115,7 @@ struct ApplicationController::RecorderScreen {
         app.readouts_.reset(app.data_);
         log.preview(app.data_.nowUs(), silence(app.data_));
         context = {};
+        followProbe(app);
         sequence = 0;
         browser = Browser::Closed;
         clearNotice();
@@ -167,6 +173,7 @@ struct ApplicationController::RecorderScreen {
         if (source == Meter) {
             if (!context.valid()) { notice = tr(TextId::NoData); return; }
         } else if (data.scopeHeld() && !data.runScope()) { notice = tr(TextId::NoData); return; }
+        followProbe(app);
         char name[TrendRecorder::SourceBytes];
         std::snprintf(name, sizeof name, "%s %s", Sources[source], parameter());
         app.readouts_.reset(data);
@@ -205,8 +212,14 @@ struct ApplicationController::RecorderScreen {
             const auto &r = app.readouts_.shown();
             if (!r.valid || r.sequence == sequence) return;
             sequence = r.sequence;
+            // A host may change the probe type. A preview starts again in the new unit; a file keeps the unit it
+            // was begun with, so the other type's readings are missing from it.
+            if (r.computed[input] && r.values[input].probe() != probe && !log.recording()) {
+                log.preview(us, silence(data));
+                probe = r.values[input].probe();
+            }
             double v = 0;
-            const bool valid = r.computed[input] && r.values[input].value(Fields[field], v);
+            const bool valid = r.computed[input] && r.values[input].probe() == probe && r.values[input].value(Fields[field], v);
             log.sample(frameTime, v, valid ? Status::Ok : Status::NoReading);
             if (log.recording() && data.scopeSingleDone() && r.sequence == data.scopeFrameSequence()) data.runScope();
         }

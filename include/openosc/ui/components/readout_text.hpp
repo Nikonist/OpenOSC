@@ -68,7 +68,8 @@ public:
         Prefer(bool) = delete;
     };
     static bool form(unsigned kind, bool valid, double value, const char *mark, unsigned index, ReadoutParts &output, unsigned size = 12,
-                     unsigned limit = 0, Prefer prefer = {}, bool gap = true, unsigned counterDecimals = 0);
+                     unsigned limit = 0, Prefer prefer = {}, bool gap = true, unsigned counterDecimals = 0,
+                     scope::ProbeKind probe = scope::ProbeKind::Voltage);
     // How a computed value reads in any layout (footer panels, Legacy): its mark ("~": a tone from
     // the spectrum, or approximate) and its digit limit (0 without a bound: Full, Vpp, ...).
     struct Presentation { const char *mark = ""; unsigned limit = 0; };

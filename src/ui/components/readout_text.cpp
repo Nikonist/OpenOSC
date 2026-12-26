@@ -70,7 +70,7 @@ bool ReadoutText::fit(const char *tag, bool valid, double value, const char *uni
 }
 unsigned ReadoutText::digits(unsigned index) { return index < Overflow ? Steps[Shapes[index].step].precision : 0; }
 bool ReadoutText::form(unsigned kind, bool valid, double value, const char *mark, unsigned index, ReadoutParts &output, unsigned size,
-                       unsigned limit, Prefer prefer, bool gap, unsigned counterDecimals) {
+                       unsigned limit, Prefer prefer, bool gap, unsigned counterDecimals, scope::ProbeKind probe) {
     output = {};
     output.size = size;
     if (index >= Forms || kind >= scope::Measurements::Count || kind == unsigned(scope::Measurement::Off)) return false;
@@ -82,7 +82,7 @@ bool ReadoutText::form(unsigned kind, bool valid, double value, const char *mark
     const size_t room = sizeof output.value - lead;
     if (overflow) { // Only for a value no other form can write (far outside the instrument's range).
         for (unsigned i = 0; i < Overflow; ++i)
-            if (form(kind, valid, value, mark, i, output, size, limit, prefer, gap, counterDecimals)) return false;
+            if (form(kind, valid, value, mark, i, output, size, limit, prefer, gap, counterDecimals, probe)) return false;
         output = {};
         output.size = size;
         std::snprintf(output.value, sizeof output.value, "OVR");
@@ -95,7 +95,7 @@ bool ReadoutText::form(unsigned kind, bool valid, double value, const char *mark
         const bool timed = kind == unsigned(scope::Measurement::CounterFrequency) && limit > scope::Measurements::MaximumDigits;
         const unsigned offered = timed ? TimedDigits[shape.step] : step.precision;
         const unsigned precision = limit && !step.coarse ? std::min(offered, limit) : offered;
-        if (!plot::Format::quantity(value, scope::Measurements::Units[kind], number, room, precision, step.coarse,
+        if (!plot::Format::quantity(value, scope::Measurements::unit(kind, probe), number, room, precision, step.coarse,
                                     prefer.index, &output.prefix))
             return false;
         // A percent just under 100 that rounds to "100%" would read as DC: its bound instead, with
@@ -111,7 +111,7 @@ bool ReadoutText::form(unsigned kind, bool valid, double value, const char *mark
         }
         if (limit && significant(number) > limit) return false;
     } else std::snprintf(output.value, sizeof output.value, "--");
-    std::snprintf(output.tag, sizeof output.tag, "%s%s", shape.shortTag ? ShortTags[kind] : scope::Measurements::Tags[kind],
+    std::snprintf(output.tag, sizeof output.tag, "%s%s", shape.shortTag ? ShortTags[kind] : scope::Measurements::tag(kind, probe),
                   mark && !approximate ? mark : "");
     if (lead) output.value[0] = *Approximate;
     output.tagWidth = Elements::textWidth(output.tag, size) + (gap && !shape.shortTag ? TagGap : 0);
