@@ -40,6 +40,9 @@ public:
     // Makes option `index` current; false when the list refuses it (notice() says why). By
     // default by stepping adjust() towards it.
     virtual bool choose(unsigned row, unsigned index);
+    // Left (Settings > Display > Left key in menus: Step) from the first option goes to the last: a
+    // list of peers such as Display's View, which Right already wraps. False: it stops there.
+    virtual bool wrapsBack(unsigned) const { return false; }
     // Number (and the default choose): one step up or down; Up/Down step coarseStep() at a time
     // (Left/Right always 1). Default 1: Up/Down and Left/Right alike.
     virtual void adjust(unsigned, int) {}

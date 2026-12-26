@@ -13,7 +13,8 @@ bool PropertyNavigator::cancel(PropertyList &list) {
 bool PropertyNavigator::backPressed(uint32_t keys) const {
     return (keys & Keypad::F4) || (!leftStep_ && (keys & Keypad::Left & ~repeated_));
 }
-// Forward wraps. Backward stops at the first option and leaves a legacy value alone.
+// Forward wraps. Backward stops at the first option (wraps where the list says so) and leaves a legacy
+// value alone.
 PropertyNavigator::Outcome PropertyNavigator::next(PropertyList &list, bool previous) const {
     const unsigned current = list.option(row_);
     if (list.kind(row_) == PropertyKind::Toggle) {
@@ -21,8 +22,8 @@ PropertyNavigator::Outcome PropertyNavigator::next(PropertyList &list, bool prev
         return list.choose(row_, current ? 0 : 1) ? Outcome::Changed : Outcome::Refused;
     }
     const unsigned options = list.options(row_);
-    if (!options || (previous && (!current || current >= options))) return Outcome::None;
-    const unsigned next = previous ? current - 1 : current < options ? (current + 1) % options : 0;
+    if (!options || (previous && (current >= options || (!current && !list.wrapsBack(row_))))) return Outcome::None;
+    const unsigned next = previous ? (current ? current - 1 : options - 1) : current < options ? (current + 1) % options : 0;
     if (next == current) return Outcome::None;
     return list.choose(row_, next) ? Outcome::Changed : Outcome::Refused;
 }

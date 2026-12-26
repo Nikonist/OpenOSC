@@ -19,10 +19,10 @@ constexpr uint8_t rows[][9] = {
      Controls::CounterTimed},
     {Controls::EyeChannel, Controls::EyeClockSource, Controls::EyeBitRate, Controls::EyeThreshold, Controls::EyeWindow,
      Controls::EyeMask, Controls::EyeFrame, Controls::EyeHistory, Controls::Clear},
-    {Controls::MapKind, Controls::Clear}, // Map settings (mapPage: Align for slices).
-    {Controls::VideoLines, Controls::MapColour, Controls::Clear}
+    {Controls::MapKind}, // Map settings (mapPage: Align for slices).
+    {Controls::VideoLines, Controls::MapColour}
 };
-constexpr unsigned counts[] = {6, 6, 4, 5, 5, 7, 8, 4, 6, 9, 2, 3}; // MATH and Map: their rows by setting (mathRows, mapPage).
+constexpr unsigned counts[] = {6, 6, 4, 5, 5, 7, 8, 4, 6, 9, 1, 2}; // MATH and Map: their rows by setting (mathRows, mapPage).
 constexpr TextId names[] = {TextId::ControlsView, TextId::ControlsTrace, TextId::ControlsGrid, TextId::Count, TextId::ScopeZoomAndPan,
                             TextId::AnalyzeSpectrumSettings, TextId::ShortcutCursorSettings, TextId::ControlsHistory, TextId::ControlsCounter,
                             TextId::EyeSettings, TextId::ControlsMapSettings, TextId::ControlsVideoSettings};
@@ -43,12 +43,11 @@ unsigned mathRows(const Options &o, uint8_t (&out)[5]) {
     out[n++] = Controls::MathCoupling;
     return n;
 }
-// Map settings: Records or Slices, Align only for slices, Clear.
+// Map settings: Records or Slices, Align only for slices.
 unsigned mapPage(const Options &o, uint8_t (&out)[5]) {
     unsigned n = 0;
     out[n++] = Controls::MapKind;
     if (o.mapKind() == MapRows::Slices) out[n++] = Controls::MapAlign;
-    out[n++] = Controls::Clear;
     return n;
 }
 } // namespace

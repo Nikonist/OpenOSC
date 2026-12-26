@@ -52,6 +52,7 @@ public:
         if (row(index) == plot::Controls::FftSource) return controls_.chooseFftSource(option);
         return PropertyList::choose(index, option);
     }
+    bool wrapsBack(unsigned index) const override { return field(index) && row(index) == plot::Controls::View; }
     void adjust(unsigned index, int direction) override { if (field(index)) controls_.adjust(row(index), direction, fine_); }
     int32_t number(unsigned index) const override { return field(index) ? controls_.number(row(index)) : 0; }
     void setNumber(unsigned index, int32_t value) override { if (field(index)) controls_.setNumber(row(index), value); }

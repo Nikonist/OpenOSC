@@ -753,10 +753,33 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
         controls.group = plot::Controls::Group::History;
         const bool history = controls.count() == 4 && controls.row(0) == plot::Controls::Persistence;
         controls.group = plot::Controls::Group::MapSettings;
-        const bool mapPage = controls.count() == 2 && controls.row(0) == plot::Controls::MapKind;
+        auto sliced = controls.options;
+        sliced.mapRows(plot::MapRows::Slices);
+        std::swap(sliced, controls.options);
+        const bool slicesPage = controls.count() == 2 && controls.row(1) == plot::Controls::MapAlign;
+        std::swap(sliced, controls.options);
+        const bool mapPage = slicesPage && controls.count() == 1 && controls.row(0) == plot::Controls::MapKind;
         controls.group = plot::Controls::Group::VideoSettings;
-        const bool videoPage = controls.count() == 3 && controls.row(0) == plot::Controls::VideoLines && controls.row(1) == plot::Controls::MapColour;
+        const bool videoPage = controls.count() == 2 && controls.row(0) == plot::Controls::VideoLines && controls.row(1) == plot::Controls::MapColour;
         controls.group = plot::Controls::Group::Trace;
+        // With Left set to step, Left on Display's View row goes from Y-T, the first view, to the last (Video),
+        // as Right goes from Video to Y-T; other lists still stop at their first option.
+        plot::Controls stepping;
+        stepping.options = controls.options;
+        stepping.options.mode = plot::Mode::Time;
+        ui::DisplayProperties display(stepping);
+        ui::PropertyNavigator keys;
+        keys.leftStep(true);
+        keys.reset(unsigned(E::View));
+        const bool leftWraps = keys.keys(Keypad::Left, display) == ui::PropertyNavigator::Outcome::Changed &&
+                               stepping.options.mode == plot::Mode::Video;
+        const bool rightWraps = keys.keys(Keypad::Right, display) == ui::PropertyNavigator::Outcome::Changed &&
+                                stepping.options.mode == plot::Mode::Time;
+        stepping.open(plot::Controls::MapKind); // Records, the first: Left stays.
+        ui::DisplayProperties page(stepping);
+        keys.reset(0);
+        const bool stops = keys.keys(Keypad::Left, page) == ui::PropertyNavigator::Outcome::None && stepping.options.mapKind() == plot::MapRows::Records;
+        if (!leftWraps || !rightWraps || !stops) fail("Left on the View row does not wrap to the last view, or another list wraps");
         if (!history || !mapPage || !videoPage || unsigned(E::MapSettings) + 1 != unsigned(E::VideoSettings) ||
             unsigned(E::VideoSettings) + 1 != unsigned(E::History) ||
             ui::DisplayProperties::group(E::MapSettings) != plot::Controls::Group::MapSettings)

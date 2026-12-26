@@ -114,7 +114,7 @@ The rows are cleared when the time axis or the meaning of a color would change:
 - another position, gain, inversion or visibility of a channel
 - another acquisition timebase, record length or sample rate
 - another input range, coupling, probe setting or calibration of the channel shown
-- another view, or **Clear history and reference** (on both settings pages and in **History**).
+- another view, or **Analyze → Display → History → Clear history and reference**.
 
 Persistence, trace width and FFT settings leave the rows in place.
 
