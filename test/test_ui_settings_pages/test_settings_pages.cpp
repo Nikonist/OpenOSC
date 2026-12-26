@@ -7,6 +7,7 @@
 #include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
 #include "openosc/settings/preferences_json.hpp"
+#include "openosc/ui/editors/meter_properties.hpp"
 #include "openosc/ui/components/menu_palette.hpp"
 #include "openosc/ui/components/text_fit.hpp"
 #include "openosc/ui/editors/property_navigator.hpp"
@@ -377,6 +378,72 @@ void test_meter_current_clamp_round_trip() {
     TEST_ASSERT_FALSE(initial.valid());
 }
 
+// Measurement > dBm reference (GitHub #747): the ohms in force and the user's own, in the file only away
+// from the defaults; anything but whole ohms in the range reads as that one's default. The menu's two rows.
+void test_meter_dbm_reference() {
+    using Reference = dmm::DbmReference;
+    using Row = ui::MeterProperties;
+    static char json[PreferencesJson::MaxBytes + 1];
+    Preferences initial, decoded;
+    for (const Reference reference : {Reference{}, Reference{600, 100}, Reference{1200, 1200}, Reference{4, 9999}, Reference{50, 1}}) {
+        initial.meter.dbm(reference);
+        const std::string text(json, PreferencesJson::encode(initial, json, sizeof json, false));
+        char stored[40];
+        std::snprintf(stored, sizeof stored, "\"dbm_ohms\":[%u,%u]", reference.ohms, reference.custom);
+        TEST_ASSERT_EQUAL_MESSAGE(!(reference == Reference{}), text.find(stored) != std::string::npos, stored);
+        TEST_ASSERT_EQUAL_MESSAGE(!(reference == Reference{}), text.find("dbm_ohms") != std::string::npos, stored);
+        TEST_ASSERT_TRUE(PreferencesJson::parse(text.c_str(), text.size(), decoded));
+        TEST_ASSERT_TRUE_MESSAGE(reference == decoded.meter.dbm(), stored);
+    }
+    for (unsigned i = 0; i < Reference::PresetCount; ++i) { // Every preset is kept, and the user's own ohms beside it.
+        initial.meter.dbm({Reference::Presets[i], 1200});
+        const std::string text(json, PreferencesJson::encode(initial, json, sizeof json));
+        TEST_ASSERT_TRUE(PreferencesJson::parse(text.c_str(), text.size(), decoded));
+        TEST_ASSERT_TRUE((decoded.meter.dbm() == Reference{Reference::Presets[i], 1200}));
+    }
+    initial.meter.dbm({1234, 100}); // Ohms of no preset are the user's own.
+    initial.meter.display = 2; // A neighbour that a damaged reference leaves alone.
+    const std::string base(json, PreferencesJson::encode(initial, json, sizeof json, false));
+    const std::string field = "[1234,1234]";
+    const auto value = base.find(field, base.find("\"dbm_ohms\""));
+    TEST_ASSERT_TRUE(value != std::string::npos);
+    const auto read = [&](const std::string &damaged, Reference expected) {
+        const std::string file = std::string(base).replace(value, field.size(), damaged);
+        TEST_ASSERT_TRUE_MESSAGE(PreferencesJson::parse(file.c_str(), file.size(), decoded), damaged.c_str());
+        TEST_ASSERT_TRUE_MESSAGE(expected == decoded.meter.dbm(), damaged.c_str());
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(2, decoded.meter.display, damaged.c_str());
+    };
+    for (const char *bad : {"0", "10000", "65586", "-50", "7.5", "\"600\"", "true", "null"}) { // Each element stands alone.
+        read("[" + std::string(bad) + ",1200]", {50, 1200});
+        read("[600," + std::string(bad) + "]", {600, 100});
+    }
+    for (const char *bad : {"600", "\"600\"", "{}", "[]", "null"}) read(bad, {});
+    read("[600]", {600, 100});
+    initial.meter.dbm({0, 100});
+    TEST_ASSERT_FALSE(initial.valid());
+
+    ui::MeterProperties menu{dmm::Result{}};
+    char text[24];
+    TEST_ASSERT_TRUE(menu.choose(Row::DbmReference, Reference::PresetCount - 1));
+    menu.value(Row::DbmReference, text, sizeof text);
+    TEST_ASSERT_EQUAL_STRING("600 Ω", text);
+    menu.setNumber(Row::DbmCustom, 1000); // Entered while a preset is in force: it stays until committed.
+    TEST_ASSERT_EQUAL_UINT(600, menu.dbm().ohms);
+    TEST_ASSERT_EQUAL_INT(100, menu.coarseStep(Row::DbmCustom));
+    menu.adjust(Row::DbmCustom, -100);
+    TEST_ASSERT_EQUAL_INT(900, menu.number(Row::DbmCustom));
+    TEST_ASSERT_EQUAL_INT(10, menu.coarseStep(Row::DbmCustom));
+    menu.setNumber(Row::DbmCustom, 1);
+    menu.adjust(Row::DbmCustom, -10);
+    TEST_ASSERT_EQUAL_INT(1, menu.number(Row::DbmCustom));
+    menu.setNumber(Row::DbmCustom, 9999);
+    menu.adjust(Row::DbmCustom, 100);
+    TEST_ASSERT_EQUAL_INT(9999, menu.number(Row::DbmCustom));
+    TEST_ASSERT_TRUE(menu.choose(Row::DbmReference, Reference::PresetCount));
+    TEST_ASSERT_EQUAL_UINT(9999, menu.dbm().ohms);
+    TEST_ASSERT_FALSE(menu.choose(Row::DbmReference, Reference::PresetCount + 1));
+}
+
 // Wireless Module retention: the last confirmed power and Wi-Fi mode in companion.power/wifi_mode, written
 // only when either differs from off; an unknown mode reads as off and never refuses the file.
 void test_companion_retention_round_trip() {
@@ -693,6 +760,40 @@ void test_scope_hold_assignments() {
         for (unsigned key = ScopeKeys::F2; key < ScopeKeys::FunctionCount; ++key)
             TEST_ASSERT_EQUAL(int(ScopeKeys::Defaults[key]), int(decoded.scope.keys.destination(key)));
     }
+    // #578: Decoder is a destination of any of the four keys. It is last in the list, so the numbers of the earlier
+    // ones stay; Interleave keeps its own where the board has the control and is left out elsewhere.
+    TEST_ASSERT_EQUAL_UINT(ScopeKeys::InterleaveControl ? 12 : 11, ScopeKeys::shortcutCount());
+    for (unsigned index = 0; index < ScopeKeys::shortcutCount(); ++index) {
+        TEST_ASSERT_TRUE(rows.choose(ScopeKeys::F4, index));
+        TEST_ASSERT_EQUAL_UINT(index, rows.option(ScopeKeys::F4));
+        TEST_ASSERT_TRUE(ScopeKeys::available(rows.preferences().scope.keys.destination(ScopeKeys::F4)));
+        char name[96], option[96];
+        rows.value(ScopeKeys::F4, name, sizeof name);
+        rows.optionName(ScopeKeys::F4, index, option, sizeof option);
+        TEST_ASSERT_EQUAL_STRING(name, option);
+    }
+    for (unsigned key = 0; key < ScopeKeys::FunctionCount; ++key) {
+        Preferences chosen;
+        ui::SettingsProperties choices(menu, chosen, chosen.scope.runMode);
+        TEST_ASSERT_TRUE(choices.choose(key, ScopeKeys::shortcutCount() - 1));
+        TEST_ASSERT_EQUAL(int(Shortcut::Decoder), int(choices.preferences().scope.keys.destination(key)));
+        char name[96], guide[96], saved[32];
+        choices.value(key, name, sizeof name);
+        ui::KeyGuide::value(2 * key + 1, MeasurementMode::Oscilloscope, choices.preferences().scope.keys, guide, sizeof guide);
+        TEST_ASSERT_EQUAL_STRING("Decoder", name);
+        TEST_ASSERT_EQUAL_STRING(name, guide);
+        const auto size = PreferencesJson::encodeFile(choices.preferences(), json, sizeof json);
+        TEST_ASSERT_TRUE(size);
+        const char *assignment = std::strstr(json, "\"keys\"");
+        std::snprintf(saved, sizeof saved, "\"f%u_hold\"", key + 1);
+        TEST_ASSERT_NOT_NULL(assignment);
+        TEST_ASSERT_NOT_NULL(assignment = std::strstr(assignment, saved));
+        TEST_ASSERT_NOT_NULL(assignment = std::strchr(assignment, ':'));
+        assignment += 1 + std::strspn(assignment + 1, " ");
+        TEST_ASSERT_EQUAL_INT(0, std::strncmp(assignment, "\"decoder\"", 9));
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, size, decoded));
+        TEST_ASSERT_TRUE(decoded.scope.keys == choices.preferences().scope.keys);
+    }
     const char bad[] = R"({"schema":1,"scope":{"keys":{"f1_hold":"unknown","f2_hold":"coupling","f3_hold":true,"f4_hold":"probe"}}})";
     TEST_ASSERT_TRUE(PreferencesJson::parse(bad, sizeof bad - 1, decoded));
     TEST_ASSERT_EQUAL(int(Shortcut::Probe), int(decoded.scope.keys.destination(ScopeKeys::F1)));
@@ -867,6 +968,151 @@ void test_thermocouple_settings_keep_the_selected_curve() {
     }
 }
 
+// GitHub #641: the RTD sensor and lead resistance are kept, absent at their defaults (a file older
+// builds read as before), and a damaged one is dropped while the rest of the file still loads.
+void test_rtd_settings_round_trip() {
+    using dmm::TemperatureSensor;
+    Preferences settings, decoded;
+    static char json[PreferencesJson::MaxBytes + 1];
+    settings.meter.temperature = {};
+    size_t bytes = PreferencesJson::encode(settings, json, sizeof json);
+    TEST_ASSERT_GREATER_THAN_UINT(0, bytes);
+    TEST_ASSERT_NULL(std::strstr(json, "\"sensor\""));
+    TEST_ASSERT_NULL(std::strstr(json, "\"lead_centi_ohm\""));
+    settings.meter.temperature.fahrenheit = true; // An object to write in: the defaults write none.
+    constexpr const char *keys[] = {"", "\"pt100\"", "\"pt200\"", "\"pt500\"", "\"pt1000\"", "\"pt2000\""};
+    for (unsigned sensor = 0; sensor < unsigned(TemperatureSensor::Count); ++sensor) {
+        settings.meter.temperature.sensor = TemperatureSensor(sensor);
+        settings.meter.temperature.leadCentiOhms = uint8_t(sensor * 51);
+        bytes = PreferencesJson::encode(settings, json, sizeof json);
+        TEST_ASSERT_GREATER_THAN_UINT(0, bytes);
+        const char *temperature = std::strstr(json, "\"temperature\":");
+        TEST_ASSERT_NOT_NULL(temperature);
+        const char *key = std::strstr(temperature, "\"sensor\"");
+        TEST_ASSERT_EQUAL(sensor != 0, key != nullptr);
+        if (key) TEST_ASSERT_NOT_NULL(std::strstr(key, keys[sensor]));
+        TEST_ASSERT_EQUAL(sensor != 0, std::strstr(temperature, "\"lead_centi_ohm\"") != nullptr);
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, bytes, decoded));
+        TEST_ASSERT_TRUE(decoded.meter.temperature == settings.meter.temperature);
+    }
+    for (const char *damage : {"\"sensor\":\"pt50\"", "\"sensor\":3", "\"lead_centi_ohm\":256", "\"lead_centi_ohm\":-1",
+                               "\"lead_centi_ohm\":\"10\""}) {
+        const int length = std::snprintf(json, sizeof json,
+            "{\"schema\":1,\"display\":{\"brightness\":41},\"multimeter\":{\"temperature\":"
+            "{\"junction_deci_c\":-120,\"fahrenheit\":true,\"type\":\"j\",%s}}}", damage);
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, length, decoded));
+        TEST_ASSERT_EQUAL_UINT(41, decoded.brightness);
+        const auto &temperature = decoded.meter.temperature;
+        TEST_ASSERT_TRUE(temperature.fahrenheit);
+        TEST_ASSERT_EQUAL_INT(-120, temperature.junctionDeciC);
+        TEST_ASSERT_EQUAL_UINT8(unsigned(dmm::ThermocoupleType::J), unsigned(temperature.type));
+        TEST_ASSERT_EQUAL_UINT8(unsigned(TemperatureSensor::Thermocouple), unsigned(temperature.sensor));
+        TEST_ASSERT_EQUAL_UINT8(0, temperature.leadCentiOhms);
+    }
+    const char older[] = R"({"schema":1,"multimeter":{"temperature":{"junction_deci_c":250,"sensor":"pt1000","lead_centi_ohm":35}}})";
+    TEST_ASSERT_TRUE(PreferencesJson::parse(older, sizeof older - 1, decoded));
+    TEST_ASSERT_EQUAL_UINT8(unsigned(TemperatureSensor::Pt1000), unsigned(decoded.meter.temperature.sensor));
+    TEST_ASSERT_EQUAL_UINT8(35, decoded.meter.temperature.leadCentiOhms);
+}
+
+// GitHub #608: the temperature offset is kept over its whole range, absent at 0 (a file older builds read as
+// before), and a damaged one is no offset while the rest of the file still loads.
+void test_temperature_offset_round_trip() {
+    using dmm::TemperatureSettings;
+    constexpr int Limit = TemperatureSettings::OffsetLimit;
+    Preferences settings, decoded;
+    static char json[PreferencesJson::MaxBytes + 1];
+    settings.meter.temperature.fahrenheit = true; // An object to write in: the defaults write none.
+    size_t bytes = PreferencesJson::encode(settings, json, sizeof json);
+    TEST_ASSERT_NOT_NULL(std::strstr(json, "\"temperature\":"));
+    TEST_ASSERT_NULL(std::strstr(json, "\"offset_deci_c\""));
+    settings.meter.temperature = {};
+    for (const int offset : {-Limit, -1, 1, 20, Limit}) { // The offset alone writes the object too.
+        settings.meter.temperature.offsetDeciC = int8_t(offset);
+        TEST_ASSERT_TRUE(settings.valid());
+        bytes = PreferencesJson::encode(settings, json, sizeof json);
+        TEST_ASSERT_GREATER_THAN_UINT(0, bytes);
+        TEST_ASSERT_NOT_NULL(std::strstr(json, "\"offset_deci_c\""));
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, bytes, decoded));
+        TEST_ASSERT_TRUE(decoded.meter.temperature == settings.meter.temperature);
+    }
+    settings.meter.temperature.offsetDeciC = int8_t(Limit + 1);
+    TEST_ASSERT_FALSE(settings.meter.temperature.valid());
+    for (const char *damage : {"101", "-101", "276", "1.5", "\"20\"", "null", "true", "{}"}) {
+        const int length = std::snprintf(json, sizeof json,
+            "{\"schema\":1,\"display\":{\"brightness\":41},\"multimeter\":{\"temperature\":{\"junction_deci_c\":-120,"
+            "\"fahrenheit\":true,\"sensor\":\"pt100\",\"lead_centi_ohm\":35,\"offset_deci_c\":%s}}}", damage);
+        TEST_ASSERT_TRUE_MESSAGE(PreferencesJson::parse(json, length, decoded), damage);
+        const auto &temperature = decoded.meter.temperature;
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0, temperature.offsetDeciC, damage);
+        TEST_ASSERT_EQUAL_UINT(41, decoded.brightness);
+        TEST_ASSERT_TRUE(temperature.fahrenheit && temperature.sensor == dmm::TemperatureSensor::Pt100);
+        TEST_ASSERT_EQUAL_INT(-120, temperature.junctionDeciC);
+        TEST_ASSERT_EQUAL_UINT8(35, temperature.leadCentiOhms);
+    }
+}
+
+// Measurement > Temperature > Temp offset: its steps and text, and the line over the rows, which shows the reading
+// with the offset being edited while the meter still has the one before.
+void test_temperature_offset_row() {
+    using Row = ui::MeterProperties;
+    dmm::Result reading;
+    reading.sequence = 1;
+    reading.primary = {25, Quantity::Temperature, DataStatus::Ok};
+    std::strcpy(reading.unit, "degC");
+    dmm::TemperatureSettings settings;
+    settings.offsetDeciC = 20;
+    Row menu(reading);
+    menu.temperature(settings);
+    char text[Row::TemperatureLineBytes];
+    const auto value = [&] { menu.value(Row::TemperatureOffset, text, sizeof text); return text; };
+    const auto line = [&] { menu.temperatureLine(text, sizeof text); return text; };
+    TEST_ASSERT_EQUAL(int(ui::PropertyKind::Number), int(menu.kind(Row::TemperatureOffset)));
+    TEST_ASSERT_EQUAL_STRING("+2.0 °C", value());
+    TEST_ASSERT_EQUAL_STRING("Temperature: 25.0 °C", line()); // The reading has its 2.0 in it already.
+    menu.adjust(Row::TemperatureOffset, 1);
+    TEST_ASSERT_EQUAL_STRING("+2.1 °C", value());
+    TEST_ASSERT_EQUAL_STRING("Temperature: 25.1 °C", line());
+    menu.adjust(Row::TemperatureOffset, -3 * menu.coarseStep(Row::TemperatureOffset));
+    TEST_ASSERT_EQUAL_STRING("-0.9 °C", value());
+    TEST_ASSERT_EQUAL_STRING("Temperature: 22.1 °C", line());
+    // Readings go on under the edit.
+    TEST_ASSERT_FALSE(menu.reading(reading, DataStatus::Ok, 20));
+    ++reading.sequence;
+    TEST_ASSERT_FALSE(menu.reading(reading, DataStatus::Ok, 20)); // The same line: nothing to draw.
+    ++reading.sequence;
+    reading.primary.si = 26;
+    TEST_ASSERT_TRUE(menu.reading(reading, DataStatus::Ok, 20));
+    TEST_ASSERT_EQUAL_STRING("Temperature: 23.1 °C", line());
+    TEST_ASSERT_EQUAL_STRING("-0.9 °C", value());
+    reading.primary.si = 23.1; // The edit is applied: the reading comes with it, and the line stays.
+    TEST_ASSERT_FALSE(menu.reading(reading, DataStatus::Ok, -9));
+    TEST_ASSERT_EQUAL_STRING("Temperature: 23.1 °C", line());
+    TEST_ASSERT_TRUE(menu.choose(Row::TemperatureUnit, 1));
+    TEST_ASSERT_EQUAL_STRING("Temperature: 73.6 °F", line());
+    TEST_ASSERT_EQUAL_STRING("-0.9 °C", value());
+    // Without an absolute temperature: the function alone.
+    TEST_ASSERT_TRUE(menu.reading(reading, DataStatus::Stale, -9));
+    TEST_ASSERT_EQUAL_STRING("Temperature", line());
+    TEST_ASSERT_TRUE(menu.reading(reading, DataStatus::Ok, -9));
+    reading.primary.status = DataStatus::Overload;
+    TEST_ASSERT_TRUE(menu.reading(reading, DataStatus::Overload, -9));
+    TEST_ASSERT_EQUAL_STRING("Temperature", line());
+    reading.primary.status = DataStatus::Ok;
+    reading.peerRelative = true;
+    TEST_ASSERT_FALSE(menu.reading(reading, DataStatus::Ok, -9));
+    TEST_ASSERT_EQUAL_STRING("Temperature", line());
+    // The ends.
+    menu.adjust(Row::TemperatureOffset, 1000);
+    TEST_ASSERT_EQUAL_STRING("+10.0 °C", value());
+    menu.adjust(Row::TemperatureOffset, -1000);
+    TEST_ASSERT_EQUAL_STRING("-10.0 °C", value());
+    menu.setNumber(Row::TemperatureOffset, 256);
+    TEST_ASSERT_EQUAL_INT(100, menu.number(Row::TemperatureOffset));
+    menu.setNumber(Row::TemperatureOffset, 0);
+    TEST_ASSERT_EQUAL_STRING("0.0 °C", value());
+}
+
 void test_voltage_warning_settings_round_trip() {
     static char json[PreferencesJson::MaxBytes + 1];
     Preferences settings, decoded;
@@ -988,6 +1234,7 @@ int main() {
     RUN_TEST(test_every_settings_page_in_every_language);
     RUN_TEST(test_dmm_function_memory_setting_round_trip);
     RUN_TEST(test_meter_current_clamp_round_trip);
+    RUN_TEST(test_meter_dbm_reference);
     RUN_TEST(test_companion_retention_round_trip);
     RUN_TEST(test_adjustment_popups_setting_round_trip);
     RUN_TEST(test_scope_keep_zoom_setting_round_trip);
@@ -999,6 +1246,9 @@ int main() {
     RUN_TEST(test_power_generator_reference_setting_round_trip);
     RUN_TEST(test_backlight_timeout_minutes_round_trip);
     RUN_TEST(test_thermocouple_settings_keep_the_selected_curve);
+    RUN_TEST(test_rtd_settings_round_trip);
+    RUN_TEST(test_temperature_offset_round_trip);
+    RUN_TEST(test_temperature_offset_row);
     RUN_TEST(test_voltage_warning_settings_round_trip);
     RUN_TEST(test_diode_tones_settings_round_trip);
     return UNITY_END();

@@ -14,7 +14,7 @@ class TriggerEditor final : public PropertyList {
 public:
     enum Field : unsigned {
         Type, Source, Slope, Level, Mode, Pretrigger, Center, Reject, Midpoint,
-        Level2, Condition, Lower, Upper, Standard, Event, VideoLine, Rearm, Timing, Video, Fields
+        Level2, Condition, Lower, Upper, Standard, Event, VideoLine, Holdoff, Rearm, Timing, Video, Fields
     };
     enum class Page : uint8_t { Root, Timing, Video };
     // The page the rows show: Timing and Video only while the type has them (else the root).
@@ -60,7 +60,7 @@ public:
     int levelEnd() const { return end(settings_.level); }
     int coarseStep(unsigned row) const override {
         const auto f = field(row);
-        return f == Level || f == Level2 ? levelStep_ : f == Lower || f == Upper ? TimeSteps / 3 : f == VideoLine ? 25 : 1;
+        return f == Level || f == Level2 ? levelStep_ : f == Lower || f == Upper || f == Holdoff ? TimeSteps / 3 : f == VideoLine ? 25 : 1;
     }
     unsigned count() const override;
     PropertyKind kind(unsigned row) const override;
@@ -69,6 +69,8 @@ public:
     // The time limits' steps: 1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9 x a power of ten nanoseconds,
     // TriggerSettings::MinimumNs..MaximumNs; a value between two steps moves to the next one.
     static uint32_t stepTime(uint32_t ns, int steps);
+    // The holdoff's: the same ones in microseconds within its own limits, and Off (0) below the shortest.
+    static uint32_t stepHoldoff(uint32_t us, int steps);
     static constexpr int TimeSteps = 12; // Per decade.
 
 private:

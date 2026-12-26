@@ -91,6 +91,44 @@ void test_missing_variants_resolve_within_the_language() {
         }
 }
 
+// Each combination of variants that differ, in 16-bit and 32-bit tables, the language's own texts or English's.
+void test_each_variant_is_found() {
+    const auto expect = [](const char *language, TextId id, const char *full, const char *shorter, const char *compact) {
+        const uint8_t index = i18n::find(language);
+        TEST_ASSERT_EQUAL_STRING(full, tr(index, id, Variant::Full));
+        TEST_ASSERT_EQUAL_STRING(shorter, tr(index, id, Variant::Short));
+        TEST_ASSERT_EQUAL_STRING(compact, tr(index, id, Variant::Compact));
+    };
+    expect("en", TextId::MemoryHeapDetail, "Peak {0}, largest free block {1}", "Peak {0}, largest block {1}", "Peak {0}, block {1}");
+    expect("en", TextId::CloneTooFast, "Too fast for the generator: lengthen the time/div", "Too fast for the generator",
+           "Too fast for the generator");
+    expect("en", TextId::BodeClipCh1, "CH1 clipped", "CH1 clipped", "CH1 clip");
+    expect("sk", TextId::Auto, "Automatický", "Autom.", "Auto");
+    expect("es", TextId::BodeAboveNyquist, "sobre Nyquist", "sobre Nyquist", "alias");
+    expect("ru", TextId::MemoryStatic, "Статика, KiB", "KiB", "KiB");
+}
+
+// The rows of the tables (catalog.hpp), up to the last one: those with a compact text first, then those
+// that end with the short one.
+void test_rows_have_the_variants_that_differ() {
+    for (unsigned l = 0; l < i18n::languageCount(); ++l) {
+        const auto &c = i18n::Catalogs[l];
+        unsigned values = 0;
+        for (unsigned id = 0; id < i18n::TextCount; ++id) {
+            const uint32_t entry = c.offsetBytes == 2 ? static_cast<const uint16_t *>(c.entries)[id]
+                                                      : static_cast<const uint32_t *>(c.entries)[id];
+            const uint32_t row = i18n::alternateRow(entry, c.offsetBytes);
+            const char *full = tr(uint8_t(l), TextId(id), Variant::Full);
+            const char *shorter = tr(uint8_t(l), TextId(id), Variant::Short);
+            const char *compact = tr(uint8_t(l), TextId(id), Variant::Compact);
+            TEST_ASSERT_EQUAL_MESSAGE(row < c.compactCount, compact != shorter, i18n::code(uint8_t(l)));
+            if (row >= c.compactCount) TEST_ASSERT_EQUAL_MESSAGE(row < c.alternateCount, shorter != full, i18n::code(uint8_t(l)));
+            if (row < c.alternateCount) values += row < c.compactCount ? 3 : 2;
+        }
+        TEST_ASSERT_EQUAL_UINT(c.alternateCount, values);
+    }
+}
+
 // The tables share bytes (scripts/i18n.py): equal variants are one pointer, a text equal to English's
 // full text is English's own, and every text lies within its blob, NUL included.
 bool within(const char *text, uint8_t language) {
@@ -176,6 +214,8 @@ int main(int, char **) {
     RUN_TEST(test_language_switching_changes_texts_and_revision);
     RUN_TEST(test_every_text_of_every_language_is_valid_utf8_and_not_empty);
     RUN_TEST(test_missing_variants_resolve_within_the_language);
+    RUN_TEST(test_each_variant_is_found);
+    RUN_TEST(test_rows_have_the_variants_that_differ);
     RUN_TEST(test_shared_texts_are_exact_and_in_their_tables);
     RUN_TEST(test_templates_reorder_arguments);
     RUN_TEST(test_templates_truncate_on_a_code_point);

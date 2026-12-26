@@ -495,8 +495,9 @@ bool DataAccess::companionWindow(bool stopping, bool starved) {
     if (!fastTransfers(metadata.samplesPerSecond.value(), scope::pointsPerWord(metadata.layout))) return true;
     // A starved module gets a turn from a capture whose gate is armed, waiting for an edge: Normal and
     // Single indefinitely, Auto until its timeout (GitHub #301, #321). The capture re-arms afterwards.
-    // Auto keeps its wait. A pre-trigger fill, a triggered record and a force in flight complete first.
-    const bool waits = triggerWaiting_ || request_.trigger.mode == scope::TriggerMode::Auto;
+    // Auto keeps its wait. The trigger's holdoff is such a wait in every mode, and goes on over the turn.
+    // A pre-trigger fill, a triggered record and a force in flight complete first.
+    const bool waits = triggerWaiting_ || request_.trigger.mode == scope::TriggerMode::Auto || capture_.holdingOff();
     if (!starved || !waits || forcePending_ || forcedSequence_ || !capture_.pauseTriggerWait()) return false;
     releaseCaptureRegion();
     return true;
@@ -508,6 +509,13 @@ void DataAccess::releaseCaptureRegion() {
         arena_.release(captureRegion_);
         captureRegion_ = 0;
     }
+}
+bool DataAccess::holdoffKeepsShown() {
+    return !forcePending_ && store_.hasFrame() &&
+           capture_.holdoffMs(request_.trigger.holdoffUs) > recordMs() + request_.trigger.videoSearchMs() + HoldoffLeadMs;
+}
+double DataAccess::recordMs() const {
+    return configuration_.samplesPerSecond.valid() ? 1000.0 * configuration_.samples / configuration_.samplesPerSecond.value() : 0;
 }
 // Memory for the next capture. False with captureWaiting_ while the memory it needs still holds a
 // frame someone has not seen or is reading: the next poll tries again.
@@ -536,7 +544,7 @@ bool DataAccess::reserveCapture(bool rolling, scope::CaptureBuffer &buffer) {
         const auto geometry=recordGeometry(); // The same layout the plan was made for.
         const uint32_t budget=recordBufferBudget();
         if (!arena_.freeSlot(budget,slot,geometry) &&
-            (!giveUpShown(Arena::Slots | Arena::Roll) || !arena_.freeSlot(budget,slot,geometry))) {
+            (holdoffKeepsShown() || !giveUpShown(Arena::Slots | Arena::Roll) || !arena_.freeSlot(budget,slot,geometry))) {
             captureWaiting_=true; return false;
         }
         if (!Arena::record(budget,ch1,ch2,slot,buffer,geometry,interleaving(request_))) return false;
@@ -638,6 +646,11 @@ bool DataAccess::startCapture() {
                                        request_, 0, frontend.physicalRange(0));
         trigger = triggerForFrame(metadata);
     }
+    // The holdoff is for the records the user watches: a trial or a measurement would only run out of time.
+    if (internalCapture() || interleaveMeasure_.active()) trigger.holdoffUs = 0;
+#if OPENOSC_BOARD == 703
+    if (matchTimerHz_) trigger.holdoffUs = 0; // The interleave match's tones (interleaveMatchCalibrating).
+#endif
 #if OPENOSC_BOARD == 703
     if (!interleaveMatchProfiles_.empty() && frontend.interleave && !rolling) {
         scope::CaptureTiming timing;
@@ -727,6 +740,7 @@ void DataAccess::holdScopeCore(bool hold) {
     holdPending_ = false;
     if (!hold) captureFailed_ = false;
     triggerWaiting_ = !hold && request_.trigger.mode != scope::TriggerMode::Auto; acceptedTriggered_ = false;
+    const uint32_t holdoff = capture_.holdoffMs(request_.trigger.holdoffUs); // A capture running into HOLD waits it out.
     restartTriggerEvents();
     if (!hold) {
         heldFrame_.release();
@@ -739,9 +753,8 @@ void DataAccess::holdScopeCore(bool hold) {
     const bool capturing = captureRegion_ && capture_.state() == scope::FrameMailbox::State::Capturing;
     const bool retrying = (captureFailed_ || captureRestartOwed_) && !staged_ && !request_.rolling() && capture_.state() == scope::FrameMailbox::State::Idle;
     if (!heldFrame_.valid() && !rollingActive_ && (capturing || retrying)) {
-        const double record = configuration_.samplesPerSecond.valid() ? 1000.0 * configuration_.samples / configuration_.samplesPerSecond.value() : 0;
         holdPending_ = true;
-        holdDeadline_ = Board::milliseconds() + uint32_t(std::min<double>(HoldWaitMs, record + 250));
+        holdDeadline_ = Board::milliseconds() + uint32_t(std::min<double>(HoldWaitMs, recordMs() + holdoff + 250));
         return;
     }
     stopCapture(false);

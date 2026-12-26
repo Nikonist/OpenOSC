@@ -9,18 +9,23 @@ namespace openosc::ui {
 // its panel, REL then 3-4 (a second page only when one is chosen); with one channel on, its four
 // readouts in the four cells of one page. An Off readout leaves its cell empty, the others keep
 // theirs; every readout Off, no readout page. A Scales page while scales show, FFT's page first. The
-// eye diagram's two pages (its measurements) take the readout pages' place. REL turns the pages.
+// eye diagram's two pages (its measurements) take the readout pages' place. Ahead of them all, the cursors'
+// values while cursor lines are on. REL turns the pages.
 class FooterPages {
 public:
-    enum class Kind : uint8_t { Spectrum, Readouts, Scales, Eye };
+    enum class Kind : uint8_t { Cursors, Spectrum, Readouts, Scales, Eye };
     static constexpr unsigned EyePages = 2;
     static constexpr uint8_t Empty = 0xff, ChannelOff = 0xfe; // Cell contents besides a slot index.
     struct Cell { uint8_t channel = 0, slot = Empty; };
     static constexpr unsigned Cells = ScopeFooterLayout::Cells, PerChannel = ScopeFooterLayout::PerChannel;
     static constexpr unsigned MaximumPages = ScopeFooterLayout::MaximumPages;
 
+    // cursors: a bit for each pair of cursor lines on (0: none). Switching a pair on or off shows the cursors'
+    // page, moving a line leaves the page on show, and the last pair switched off gives its own page back.
+    static constexpr uint8_t TimeCursors = 1, LevelCursors = 2;
     // True when the plan changed (the page on show is then kept only if it still exists).
-    bool plan(const scope::ReadoutSelection &selection, const bool (&enabled)[2], bool spectrum, bool scales, bool eye = false);
+    bool plan(const scope::ReadoutSelection &selection, const bool (&enabled)[2], bool spectrum, bool scales, bool eye = false,
+              uint8_t cursors = 0);
     unsigned count() const { return count_; }
     unsigned page() const { return page_; }
     void next() { page_ = count_ ? (page_ + 1) % count_ : 0; }
@@ -32,13 +37,18 @@ public:
     // A readout page's cell: the channel's slot, ChannelOff or Empty.
     Cell cell(unsigned index) const { return cell(page_, index); }
     Cell cell(unsigned page, unsigned index) const;
-    unsigned eyePage() const { return eye_ && page_ < EyePages ? page_ : 0; } // Which of the eye's pages shows.
+    unsigned eyePage() const { // Which of the eye's pages shows.
+        const unsigned page = page_ - firstReadouts();
+        return eye_ && page < EyePages ? page : 0;
+    }
 
 private:
     bool chosen_[2][scope::ReadoutSelection::PerChannel]{}; // The selection's non-Off readouts.
     bool enabled_[2]{}, spectrum_ = false, scales_ = false, eye_ = false;
     plot::ChannelView view_;
+    uint8_t cursors_ = 0;
     bool wide() const { return enabled_[0] != enabled_[1]; }
+    unsigned firstReadouts() const { return (cursors_ ? 1 : 0) + (spectrum_ ? 1 : 0); } // The pages ahead of the readouts' (or the eye's).
     unsigned readoutPages_ = 0, count_ = 0, page_ = 0;
 };
 } // namespace openosc::ui

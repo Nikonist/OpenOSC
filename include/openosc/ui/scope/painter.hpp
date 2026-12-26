@@ -61,6 +61,8 @@ private:
     void density(unsigned channel); // A graded channel's density plane, from its own palette (GitHub #85).
     bool densityShown(unsigned channel) const; // Graded with levels to draw: no trace, no glow over it.
     void spectrum();
+    // The harmonics in the distortion readout, marked over the FFT trace. Last: clear of every text drawn.
+    [[gnu::noinline]] void harmonicMarkers();
     [[gnu::noinline]] void waterfall(); // The FFT waterfall's rows, sweep marker and frequency strip (GitHub #571).
     [[gnu::noinline]] void eye();       // The eye diagram's planes, mask, status and strip (eye_drawing.cpp).
     void unavailable(); // The FFT has no result: its note in the plot.
@@ -85,6 +87,9 @@ private:
     void cursorLine(CursorLine name, const char *label, int x1, int y1, int x2, int y2, int tagX, int tagY);
     void triangle(Point a, Point b, Point c, uint32_t color);
     void zeroTag(unsigned channel, int zero, int centre, int bottom);
+    LabelBox clipBox(unsigned channel) const { // Its CLIP mark.
+        return {int(model_.viewport().width) - 45, 14 + int(palette_.view.slot(channel)) * 14, 44};
+    }
     void limitBadge(int y, int limit, int h, uint32_t color); // TriggerMark::limit beside the marker at y.
     lv_layer_t *layer_;
     lv_area_t frame_, area_; // area_: the plot; drawing coordinates are relative to its corner.
@@ -95,7 +100,13 @@ private:
     uint8_t bottomInset_;
     int counterHeight_, noteHeight_;
     SpectrumLabels spectrumLabels_{}; // The FFT view's labels, set by spectrum() before its cursors().
-    int filterTop_ = INT16_MAX; // The highest channel filter tag, set by traces() before cursors(); none: below any plot.
+    // The texts stacked at the bottom left, from `top` down: the channel filters' tags (traces()), then the
+    // cursors' readouts. None: below any plot.
+    struct Foot {
+        int16_t top = INT16_MAX, right = 0;
+        void add(int y, int end) { top = int16_t(y); right = std::max(right, int16_t(end)); }
+    } foot_;
+    Point cursorTags_[4]; // The cursors' letters, set by cursorLine().
 };
 class Path {
 public:

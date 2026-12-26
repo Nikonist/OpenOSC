@@ -10,6 +10,16 @@ int64_t panOffset(int64_t record, int64_t pan) {
 }
 }
 bool Viewport::calculate(const scope::FrameMetadata &m, const Options &o, unsigned w, unsigned h, uint32_t phase) {
+    if (!window(m, o, w, h, phase)) return false;
+    if (m.hasRollPhase() && aggregates() && o.timeView()) rollGrid(m);
+    return true;
+}
+int64_t Viewport::rollZero(const scope::FrameMetadata &m, const Options &o) const {
+    const int64_t newest = int64_t(m.samples - 1) * 65536;
+    Viewport free;
+    return gridRemainder >= 0 && free.window(m, o, width, height, 0) ? newest + startQ16 - free.startQ16 : newest;
+}
+bool Viewport::window(const scope::FrameMetadata &m, const Options &o, unsigned w, unsigned h, uint32_t phase) {
     if (w < 2 || h < 2 || w > MaximumWidth || h > MaximumHeight) return false;
     const uint64_t requested = requestedSpanQ16(m, o);
     if (!requested) return false;
@@ -49,7 +59,6 @@ bool Viewport::calculate(const scope::FrameMetadata &m, const Options &o, unsign
     // An explicitly centered held trigger can leave part of the viewport outside the record.
     if (o.zoomOut > 1 && !centered) startQ16 = std::clamp<int64_t>(startQ16, origin, origin + int64_t(record - spanQ16));
     gridRemainder = -1;
-    if (m.hasRollPhase() && aggregates() && (o.mode == Mode::Time || o.mode == Mode::SpectrumOverlay)) rollGrid(m);
     return true;
 }
 // Columns are cells of one grid over the continuous Roll history: cell k starts at the absolute Q16

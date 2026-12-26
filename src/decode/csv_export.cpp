@@ -14,6 +14,7 @@ exporting::CsvContext CsvExport::context(const ResultSet &set, const Settings &s
         l.role = role; l.channel = uint8_t(channel); l.threshold = known; l.thresholdMv = set.thresholdMv[slot & 1];
         l.hysteresisMv = set.hysteresisMv[slot & 1]; // Exactly what was used: uint32 end to end.
         l.hysteresisAuto = set.hysteresisAuto;
+        l.probe = set.probeKind[slot & 1];
     };
     switch (set.protocol()) {
     case Protocol::Uart: case Protocol::Rs232: case Protocol::Mavlink: case Protocol::Sbus: case Protocol::Crsf: line("RX", set.channel, set.channel); break;

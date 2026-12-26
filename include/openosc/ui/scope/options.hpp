@@ -19,7 +19,8 @@ enum class Math : uint8_t { Off, Add, Subtract, Multiply, Divide, Integral, Deri
 enum class MathIssue : uint8_t { None, Inputs, Cutoff, Period };
 inline constexpr bool mathOfBoth(Math m) { return m == Math::Add || m == Math::Subtract || m == Math::Multiply || m == Math::Divide; }
 inline constexpr bool mathOfOne(Math m) { return m >= Math::Integral && m < Math::Count; }
-// Its trace in its input's volts (filters, notch, average), or in a unit of its own (V², ratio, V·s, V/s).
+// Its trace in its input's volts, or amperes with a current probe (filters, notch, average), or in a unit of
+// its own (V², W, ratio, V·s, V/s).
 inline constexpr bool mathInVolts(Math m) { return m == Math::Add || m == Math::Subtract || (m >= Math::LowPass && m < Math::Count); }
 // The settings of the advanced operations: the filters' cutoff and the average's length, by index.
 struct MathFilter {

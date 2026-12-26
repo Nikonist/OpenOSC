@@ -166,7 +166,7 @@ void Painter::filterTags() {
         }
         const uint32_t color = palette_.channel(c); // At its full brightness, however dim the trace.
         tag(label, Left, y, refused ? palette_.tagInk(color) : color, refused ? color : palette_.background);
-        filterTop_ = y;
+        foot_.add(y, Left + ui::Elements::textWidth(label) + 4);
         y -= Row;
     }
 }

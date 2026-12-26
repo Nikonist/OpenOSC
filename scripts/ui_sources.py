@@ -28,6 +28,11 @@ COMMON = [*I18N, "src/settings/theme_defaults.cpp", "src/settings/meter_appearan
 RESULTS = ["src/decode/result.cpp"]
 
 
+# What a board's views link beyond the lists here, by OPENOSC_BOARD. The ZT706S generator editor takes its
+# amplitude limit from the serial module's wave model, which encodes a frame to find it.
+BOARDS = {"703": [], "706": ["src/generator/module_wave.cpp", "src/generator/frame_codec.cpp"]}
+
+
 def decoder(root):
     """The decoder table and the protocol implementations its formatting can call."""
     protocols = Path(root) / "src/decode/protocols"

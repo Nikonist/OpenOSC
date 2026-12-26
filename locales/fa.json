@@ -1251,6 +1251,9 @@
         "decode_channel_off": {
             "full": "یک کانال منبع خاموش یا ثبت‌نشده است"
         },
+        "decode_probe_types": {
+            "full": "خط‌ها در V و A: نوع CH1 و CH2 را یکسان کنید"
+        },
         "decode_coupling": {
             "full": "منبع با کوپلینگ AC است: DC را روی CH1 و CH2 بگذارید"
         },
@@ -1333,6 +1336,9 @@
         "decoder_auto_floor": {
             "full": "خودکار ({percent} %، کمینه {volts} V)"
         },
+        "decoder_auto_floor_amperes": {
+            "full": "خودکار ({percent} %، کمینه {amperes} A)"
+        },
         "decoder_auto_swing": {
             "full": "خودکار ({percent} % از نوسان)"
         },
@@ -1404,6 +1410,9 @@
         "decoder_hysteresis_mv": {
             "full": "هیسترزیس mV"
         },
+        "decoder_hysteresis_ma": {
+            "full": "هیسترزیس mA"
+        },
         "decoder_id_bytes": {
             "full": "ID: {id} بایت"
         },
@@ -1436,6 +1445,9 @@
         },
         "decoder_manual_millivolts": {
             "full": "دستی (mV)"
+        },
+        "decoder_manual_milliamperes": {
+            "full": "دستی (mA)"
         },
         "decoder_manual_start": {
             "full": "شروع دستی"
@@ -2465,6 +2477,9 @@
         "meter_temperature_units": {
             "full": "واحد دما"
         },
+        "meter_temperature_sensor": {"full": "حسگر"},
+        "meter_lead_resistance": {"full": "مقاومت سیم"},
+        "meter_temperature_offset": {"full": "تصحیح دما"},
         "meter_thermocouple_type": {
             "full": "نوع ترموکوپل"
         },
@@ -3155,6 +3170,9 @@
         "msg_need_a_clean_sine_check_signal": {
             "full": "سینوس تمیز لازم است. سیگنال را بررسی کنید."
         },
+        "msg_needs_voltage_probe": {
+            "full": "برای پروب جریان نیست: نوع را روی ولتاژ بگذارید"
+        },
         "msg_needs_ch1_alone_at_10_25_ns": {
             "full": "نیازمند CH1 تنها در 10/25 ns، بدون Roll/GEN",
             "short": "فقط CH1 در 10/25 ns، بدون Roll/GEN"
@@ -3809,6 +3827,15 @@
         },
         "probe": {
             "full": "پروب"
+        },
+        "probe_type": {
+            "full": "نوع"
+        },
+        "probe_voltage": {
+            "full": "ولتاژ"
+        },
+        "probe_current": {
+            "full": "جریان"
         },
         "range_auto": {
             "full": "AUTO"
@@ -4502,6 +4529,9 @@
         "trigger_high_level": {
             "full": "سطح بالا"
         },
+        "trigger_holdoff": {
+            "full": "مکث پس از تریگر"
+        },
         "trigger_less_than": {
             "full": "کمتر از"
         },
@@ -4630,6 +4660,9 @@
             "full": "علامت خطر در آستانه یا بالاتر از آن"
         },
         "meter_current_clamp": {"full": "گیره جریان"},
+        "meter_dbm_reference": "مرجع dBm",
+        "meter_dbm_custom": "مرجع سفارشی dBm",
+        "meter_dbm_custom_choice": {"full": "سفارشی"},
         "current_loop_row": {"full": "بازه 4-20 mA"},
         "current_loop_zero_row": {"full": "بازه 0-20 mA"},
         "current_loop_title": {"full": "بازه 4-20 mA"},

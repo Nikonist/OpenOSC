@@ -68,6 +68,7 @@ void ApplicationController::baudAction(uint32_t now) {
     switch (why) {
     case decoding::DecodeStatus::ChannelOff: reason = TextId::DecodeChannelOff; break;
     case decoding::DecodeStatus::Coupling: reason = TextId::DecodeCoupling; break;
+    case decoding::DecodeStatus::ProbeTypes: reason = TextId::DecodeProbeTypes; break;
     case decoding::DecodeStatus::NoScale: reason = TextId::DecodeNoScale; break;
     case decoding::DecodeStatus::OutOfRange: reason = TextId::DecodeThresholdOutside; break;
     default: break;
@@ -122,6 +123,7 @@ void ApplicationController::decoderSummary() {
     decoderEditor_.result(text);
     baudHintText(text, sizeof text);
     decoderEditor_.baudHint(text);
+    decoderEditor_.probes(data_.scopeRequest().probeKind);
 }
 void ApplicationController::openDecoder(unsigned row) { openDecoderPage(ui::DecoderProperties::Page::Main, row); }
 void ApplicationController::openDecoderPage(ui::DecoderProperties::Page page, unsigned row) {
@@ -199,6 +201,10 @@ __attribute__((noinline)) void ApplicationController::decoderPanelKeys(uint32_t 
             view_.notify(Tooltip::Unavailable, tr(TextId::DecodeCoupling), now);
             return;
         }
+    }
+    if (!settings.oneProbeType(request.probeKind[0], request.probeKind[1])) {
+        view_.notify(Tooltip::Unavailable, tr(TextId::DecodeProbeTypes), now);
+        return;
     }
     if (settings.rs485.source == decoding::Rs485Source::Receiver) {
         const auto source = settings.channel;

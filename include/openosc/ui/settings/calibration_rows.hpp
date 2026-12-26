@@ -18,6 +18,7 @@ struct CalibrationDraft {
 struct CalibrationStatus {
     uint32_t probeNumerator = 1, probeDenominator = 1; // The draft channel's probe.
     bool spanKnown = false;
+    bool voltageProbe = true; // False: a current probe (GitHub #324); the reference is volts at the tip.
     double span = 0, gainInForce = 1;                 // Codes the reference should give; the draft cell's factor.
     float interleaveInForce = 0, interleaveSaved = 0;
     bool interleaveSavedEnabled = false;

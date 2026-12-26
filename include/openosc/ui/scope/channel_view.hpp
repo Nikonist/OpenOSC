@@ -2,10 +2,10 @@
 #include "openosc/i18n/text.hpp"
 
 namespace openosc::plot {
-// Settings > Display > Swap CH1/CH2: which on-screen slot shows each input in the Scope view. A slot
-// carries the label, number, colour and footer place; the input keeps its samples, ranges, probe,
-// coupling, visibility, offsets, trigger, measurements and every function's routing (X-Y, FFT, math,
-// decoders). `input` and `slot` are 0 for CH1 and 1 for CH2.
+// Settings > Keys & tips > Scope shortcuts > Swap CH1/CH2: which on-screen slot shows each input in the
+// Scope view. A slot carries the label, number, colour and footer place; the input keeps its samples,
+// ranges, probe, coupling, visibility, offsets, trigger, measurements and every function's routing
+// (X-Y, FFT, math, decoders). `input` and `slot` are 0 for CH1 and 1 for CH2.
 struct ChannelView {
     bool swapped = false;
     constexpr unsigned slot(unsigned input) const { return (input & 1U) ^ (swapped ? 1U : 0U); }

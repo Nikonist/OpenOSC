@@ -9,6 +9,7 @@ namespace openosc::plot {
 void Painter::cursorLine(CursorLine name, const char *label, int x1, int y1, int x2, int y2, int tagX, int tagY) {
     const uint32_t color = palette_.cursor; // Both pairs follow Analyze -> Colors -> Cursor (#433).
     const bool active = CursorControl::moves(model_.cursorFocus(), name); // A selected pair marks both of its lines.
+    cursorTags_[unsigned(name) - unsigned(CursorLine::TimeA)] = {int16_t(tagX), int16_t(tagY)};
     line(x1, y1, x2, y2, color, active ? 255 : 170, !active, active ? 2 : 1);
     if (active) tag(label, tagX, tagY, palette_.tagInk(color), color); // Plain lines carry no box: it marks the active one.
     else text(label, tagX + 2, tagY, color, 12);
@@ -25,9 +26,11 @@ void Painter::cursors() {
     // Leave the bottom row for FFT labels, the THD readout in the overlay, the AVG mark, or the decoder strip.
     const bool thdOverlay = model_.options().mode == Mode::SpectrumOverlay && model_.options().spectrum.thd;
     const int bottomReserve = bottomInset_ + (spectrum || thdOverlay || model_.options().averaging > 1 ? 28 : 14);
-    int row = std::min(h - bottomReserve, filterTop_ - 14); // Above the channel filters' tags.
+    int row = std::min(h - bottomReserve, foot_.top - 14); // Above the channel filters' tags.
     const auto readoutText = [&](const char *value, uint32_t color) {
-        text(value, 4, row, color, ui::Elements::textWidth(value) + 2, true);
+        const int width = ui::Elements::textWidth(value) + 2;
+        text(value, 4, row, color, width, true);
+        foot_.add(row, 4 + width);
         row -= 14;
     };
     if (c.time && (readout.timeValid || readout.frequencyValid)) {
@@ -51,6 +54,8 @@ void Painter::cursors() {
         readoutText(textBuffer, palette_.cursor);
     }
     if (c.voltage && (readout.codesValid || readout.decibelsValid)) {
+        const unsigned source = spectrum ? model_.options().spectrum.channel : c.channel;
+        const auto &channel = model_.metadata().channels[source]; // Its unit: V, or A for a current probe.
         const int a = cursorPixel(c.yA, h), b = cursorPixel(c.yB, h);
         // FFT: the tags keep clear of the top line, the see-through scale ends and each other. The
         // box covers the active tag (textWidth + 4) and the plain letter drawn 2 pixels in.
@@ -63,8 +68,9 @@ void Painter::cursors() {
         cursorLine(CursorLine::LevelA, "a", 0, a, w, a, tags.a.x, tags.a.y);
         cursorLine(CursorLine::LevelB, "b", 0, b, w, b, tags.b.x, tags.b.y);
         Format::quantity(readout.decibelsValid ? readout.deltaDecibels : readout.voltsValid ? readout.deltaVolts : readout.deltaCodes,
-                         readout.decibelsValid ? "dB" : readout.voltsValid ? "V" : "cnt", values[0], sizeof values[0]);
-        std::snprintf(textBuffer, sizeof textBuffer, "%s %s", readout.decibelsValid ? "dL" : readout.voltsValid ? "dV" : "dC", values[0]);
+                         readout.decibelsValid ? "dB" : readout.voltsValid ? channel.unit() : "cnt", values[0], sizeof values[0]);
+        const char *delta = channel.probeKind == scope::ProbeKind::Current ? "dI" : "dV";
+        std::snprintf(textBuffer, sizeof textBuffer, "%s %s", readout.decibelsValid ? "dL" : readout.voltsValid ? delta : "dC", values[0]);
         readoutText(textBuffer, palette_.cursor);
     }
 }

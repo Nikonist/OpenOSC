@@ -22,6 +22,13 @@ public:
     static constexpr const char *Units[] = {"Hz", "V", "V", "s", "V", "V", "V", "V", "%", "", "", "Hz", "V", "V", "V"};
     static_assert(sizeof Names / sizeof *Names == unsigned(Measurement::Count) && sizeof Tags / sizeof *Tags == unsigned(Measurement::Count) &&
                   sizeof Units / sizeof *Units == unsigned(Measurement::Count));
+    // A channel's readout: a quantity in volts reads in the probe's unit, Vpp as Ipp (GitHub #324).
+    static const char *unit(unsigned kind, ProbeKind probe) {
+        return Units[kind][0] == 'V' && !Units[kind][1] ? ProbeAttenuation::unit(probe) : Units[kind];
+    }
+    static const char *tag(unsigned kind, ProbeKind probe) {
+        return probe == ProbeKind::Current && kind == unsigned(Measurement::PeakToPeak) ? "Ipp" : Tags[kind];
+    }
     static Measurements calculate(const SignalSummary &summary, const ChannelMetadata &channel,const CounterReading *counter=nullptr);
     bool value(Measurement kind, double &output) const {
         const auto i = unsigned(kind);
@@ -31,6 +38,8 @@ public:
     // Where Frequency and Period come from (None when they are not valid) and, from the edges, the
     // samples their span covers (SignalSummary::frequencySpan).
     FrequencySource frequencySource() const { return source_; }
+    // The probe type of the channel they were computed on (GitHub #324): their unit, V or A.
+    ProbeKind probe() const { return probe_; }
     double frequencySpan() const { return span_; }
     // GitHub #171 (CounterFallback): Frequency and Period from a hardware count, only where the
     // record has no frequency of its own (an edge or spectrum f stays); duty and pulses stay unknown.
@@ -58,20 +67,25 @@ private:
     unsigned valid_ = 0;
     bool clipLow_ = false, clipHigh_ = false;
     FrequencySource source_ = FrequencySource::None;
+    ProbeKind probe_ = ProbeKind::Voltage;
 };
 // GitHub #171, Analyze > Measurements > Short window f/T > From the counter: the f and T a window
 // too short to resolve them (fewer than MinimumPeriods periods of the count) takes from the settled
 // hardware count (CounterReading::settled, above zero) of the same moment as the record, in
 // CounterCheck's clock (the record's timestampUs in ms against the count's [startMs, endMs],
 // modular): none from a count that began more than CounterCheck::SlackMs after the record (a later
-// moment: a HOLD or STOP record of the past, whatever counts now) or ended more than LatestMs
-// before it (the longest gap between two counts); a count that ended over FreshMs before it, or is
-// not Clean (Filtered, Unverified), is approximate ("~", CNT?). `windowSeconds`: the samples the
-// basis covers (the visible window, or the whole record) at the record's rate.
+// moment: a HOLD or STOP record of the past, whatever counts now). A count is current until the next
+// one is due, as long after it as it lasted itself (a gate cycle of up to 1 s, a timed window of a
+// slow CH1) and CounterCheck::SlackMs: a fixed age would come and go within every cycle (GitHub
+// #679). One no longer current is none once it ended over LatestMs before the record. Approximate
+// ("~", CNT?): one no longer current, one not Clean (Filtered, Unverified), or a window without a
+// whole period of it. `windowSeconds`: the samples the basis covers (the visible window, or the
+// whole record) at the record's rate.
 class CounterFallback {
 public:
     static constexpr double MinimumPeriods = 4;
-    static constexpr uint32_t FreshMs = 500, LatestMs = 3000;
+    static constexpr double WholePeriod = .99; // One period on screen: its last point, the count's last digit.
+    static constexpr uint32_t LatestMs = 3000;
     enum class Use : uint8_t { None, Clean, Approximate };
     static Use judge(const CounterReading &counter, uint64_t recordTimestampUs, double windowSeconds);
     // Fills a missing f/T of `values` (Measurements::fromCounter); true when it did.

@@ -17,6 +17,14 @@ The advanced operations were contributed by Nikonist.
 | Notch 50 Hz, Notch 60 Hz | Estimated mains hum and its second and third harmonics subtracted from the input | V |
 | Average | Moving average over **Points** samples | V |
 
+With a [current probe](SCPI_DESKTOP.md#current-probes) (**Channel → Type → Current**) the input is in
+amperes, and so is its result: A, A·s or A/s. A product of two currents is in A².
+
+| Inputs | CH1 + CH2, CH1 − CH2 | CH1 × CH2 | CH1 ÷ CH2 |
+|---|---|---|---|
+| Voltage and current | Not available | Power, W | Resistance, Ω |
+| Current and voltage | Not available | Power, W | Conductance, S |
+
 For the first four operations, enable both channels and disable interleaving. For the others,
 choose **Input** and enable that channel. Interleaved acquisition supports CH1 alone.
 
@@ -26,8 +34,8 @@ DC component or subtract the mean of the visible result.
 
 ## Reading the trace
 
-Select MATH and use the scale keys to change its vertical scale. The card shows volts per division
-for voltage traces. Product, ratio, integral and derivative use 1–2–5 steps in their own units.
+Select MATH and use the scale keys to change its vertical scale. The card shows volts or amperes per division
+for traces in the input's unit. Product, ratio, integral and derivative use 1–2–5 steps in their own units.
 
 * Panning changes the integral's starting point. Zooming in can make noise more apparent in the derivative.
 * Low-pass and high-pass filters introduce phase delay. They use up to eight time constants of preceding
@@ -41,7 +49,7 @@ for voltage traces. Product, ratio, integral and derivative use 1–2–5 steps 
 
 | Plot message | What to do |
 |---|---|
-| MATH N/A | Enable the required input or inputs and check that their calibration is compatible. |
+| MATH N/A | Enable the required input or inputs and check that their calibration is compatible. A sum or difference needs the same **Type** on both channels. |
 | MATH: cutoff too high | Lower the cutoff or increase the sample rate by shortening the time per division. |
 | MATH: lengthen the time/div | Show at least one mains period, 20 ms at 50 Hz or 16.7 ms at 60 Hz. |
 
