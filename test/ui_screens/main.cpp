@@ -7,6 +7,7 @@
 // outside its parent or the screen, no text shortened by its buffer (i18n::truncations).
 // argv[1]: the output directory (report.tsv; with --screenshots, <code>-<screen>.bmp).
 #include "channel_filters.hpp"
+#include "cursor_values.hpp"
 #include <cassert>
 #include "openosc/ui/components/recorder_view.hpp"
 #include "openosc/ui/editors/meter_qc_properties.hpp"
@@ -1252,6 +1253,7 @@ int main(int argc, char **argv) {
     }
     if (!waterfallView(view, display, theme, metadata, banks, Samples)) return 1;
     if (!harmonicMarkers(view, display, theme, metadata)) return 1;
+    if (!cursorValues(view, theme)) return 1;
     // The eye diagram's records: NRZ at 10 Mb/s (280 MS/s), SPI with its clock on CH2 (140 MS/s each), UART frames.
     const EyeRecord eyeNrz(eyeSignal(10e6, 280e6, 9e-9, 0.35e-9, 1.5, 65536, 1), nullptr, 280000000);
     const auto spiData = eyeSignal(8e6, 140e6, 12e-9, 0.6e-9, 1.5, 65536, 2);
@@ -1318,6 +1320,28 @@ int main(int argc, char **argv) {
             std::printf("%s FAILED: expected Auto delay at zero pan\n", language.c_str());
             return 1;
         }
+        // REL turns the footer to its page of this kind.
+        const auto turnTo = [&](ui::FooterPages::Kind kind) {
+            const auto &pages = view.scopeFooter().pages();
+            for (unsigned i = 0; i < pages.count() && pages.kind() != kind; ++i) view.scopeFooterPage();
+        };
+        // The FFT page of the footer with its peak level, then, REL turned on, the level cursors' page.
+        const auto fftPages = [&](const std::string &name, const char *peak, const char *levels) {
+            using Kind = ui::FooterPages::Kind;
+            for (const auto kind : {Kind::Spectrum, Kind::Cursors}) {
+                begin((kind == Kind::Spectrum ? name : name + "-cursors").c_str());
+                turnTo(kind);
+                shot(display);
+                const char *expected = kind == Kind::Spectrum ? peak : levels;
+                char footer[128];
+                view.scopeFooter().describe(footer, sizeof footer);
+                if (!std::strstr(footer, expected)) {
+                    std::printf("%s %s FAILED: expected %s in %s\n", language.c_str(), screen.c_str(), expected, footer);
+                    return false;
+                }
+            }
+            return true;
+        };
         generator::Snapshot fftOutput;
         fftOutput.enabled = true;
         fftOutput.applied.actualHz = {1000, 1};
@@ -1331,6 +1355,7 @@ int main(int argc, char **argv) {
             options.mode = mode;
             view.waveform().configure(options);
             view.capture(frame, true, 0, DataStatus::Ok);
+            turnTo(ui::FooterPages::Kind::Spectrum);
             for (const auto shape : {generator::Shape::Sine, generator::Shape::PositiveSine}) {
                 fftOutput.requested.shape = shape;
                 const bool halved = shape == generator::Shape::PositiveSine;
@@ -1371,16 +1396,8 @@ int main(int argc, char **argv) {
             options.spectrum.scale = scale;
             view.waveform().configure(options);
             view.capture(frame, true, 0, DataStatus::Ok);
-            while (view.scopeFooter().pages().page() != 0) view.scopeFooterPage();
-            begin(scale == scope::SpectrumScale::Dbv ? "scope-fft-dbv" : "scope-fft-dbu");
-            char footer[128];
-            view.scopeFooter().describe(footer, sizeof footer);
-            const char *level = scale == scope::SpectrumScale::Dbv ? "-11.0dBV" : "-8.7dBu";
-            if (!std::strstr(footer, level)) {
-                std::printf("%s %s FAILED: expected %s in %s\n", language.c_str(), screen.c_str(), level, footer);
-                return 1;
-            }
-            shot(display);
+            if (!(scale == scope::SpectrumScale::Dbv ? fftPages("scope-fft-dbv", "-11.0dBV", "a|-20.9dBV|b|-60.9dBV|")
+                                                     : fftPages("scope-fft-dbu", "-8.7dBu", "a|-18.6dBu|b|-58.6dBu|"))) return 1;
         }
         // THD+N and SINAD over the audio band, in the readout's place, on the dBV scale.
         // Give the sine an explicit second harmonic so the audio band contains
@@ -1401,8 +1418,8 @@ int main(int argc, char **argv) {
             options.spectrum.distortion = uint8_t(readout);
             view.waveform().configure(options);
             view.capture(audioFrame, true, 0, DataStatus::Ok);
-            begin(readout == scope::SpectrumDistortion::ThdN ? "scope-fft-thdn" : "scope-fft-sinad");
-            shot(display);
+            if (!fftPages(readout == scope::SpectrumDistortion::ThdN ? "scope-fft-thdn" : "scope-fft-sinad",
+                          "-4.9dBV", "a|-20.9dBV|b|-60.9dBV|")) return 1;
             if (!view.waveform().model().spectrumThd().noiseValid()) {
                 std::printf("%s %s FAILED: expected a measured tone\n", language.c_str(), screen.c_str());
                 return 1;

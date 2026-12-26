@@ -416,6 +416,10 @@ Up/Down move its level cursor. With only one axis enabled, F4 still switches
 between its two lines. The default (`DISP:CONT PAIREDCURSORS,0`) cycles through
 each visible line separately.
 
+Switching the cursors on opens a footer page with the value at each line: time
+(frequency in FFT) at A and B, level at a and b. The plot keeps the differences.
+Zero time is the trigger, or the newest point in Roll. REL turns the footer's pages.
+
 In **Settings → Keys & tips → Scope shortcuts**, choose what holding F1, F2, F3 or F4 does on the
 waveform screen. The defaults are Probe / MATH, Home view, Pretrigger + Level 50%, and Cursor settings.
 For example, `SYST:SET "scope.keys.f1_hold","coupling"` lets you hold F1 to toggle AC/DC on the selected

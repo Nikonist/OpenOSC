@@ -296,7 +296,7 @@ void ApplicationController::analyzeKeys(uint32_t keys, uint32_t now) {
     if (outcome == Outcome::Changed) { // The cursor lines, taken at once.
         auto cursors = shown.cursors;
         cursors.time = actions.cursors().time; cursors.voltage = actions.cursors().voltage;
-        view_.waveform().cursorLines(cursors); queuePlotSave(now);
+        view_.cursorLines(cursors); queuePlotSave(now);
         syncCursorFocus();
         if (cursors.time || cursors.voltage) {
             if (shown.mode == plot::Mode::XY || shown.mode == plot::Mode::Waterfall || shown.mode == plot::Mode::Eye) view_.notify(Tooltip::Unavailable, tr(TextId::MsgCursorsNeedAYTOrFft), now);

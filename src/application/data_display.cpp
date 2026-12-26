@@ -295,7 +295,7 @@ void ApplicationController::displayData(uint32_t now) {
         }
         if (options.cursors.voltage && !channelShown(options.cursors.channel) && channelShown(options.cursors.channel^1)) {
             auto cursors=options.cursors; cursors.channel^=1;
-            view_.waveform().cursorLines(cursors); queuePlotSave(now);
+            view_.cursorLines(cursors); queuePlotSave(now);
         }
         followShownChannel();
         if (options.mode==plot::Mode::XY && (!channelShown(0) || !channelShown(1))) {
@@ -376,8 +376,8 @@ void ApplicationController::displayData(uint32_t now) {
         // position if HOLD is waiting for the replacement. Staged settings are for the next RUN.
         view_.previewScopeWindow();
         if (!data_.scopeHoldPending() || frame.valid())
-            view_.waveform().previewPositions(data_.scopeHeld() || autoBusy() || data_.zeroBusy() ? nullptr : &data_.scopeMetadata(),
-                                              &data_.scopeRequest().trigger);
+            view_.previewScopePositions(data_.scopeHeld() || autoBusy() || data_.zeroBusy() ? nullptr : &data_.scopeMetadata(),
+                                        &data_.scopeRequest().trigger);
         // The delay and zoom factor depend on the record actually displayed, including the first frame.
         view_.scopeGenerator(data_.generator().snapshot(), captureHalved);
         showDecoder(now); // After the trace took its record: the annotations and the table are of it.

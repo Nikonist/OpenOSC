@@ -38,6 +38,9 @@ public:
     bool scopeReadouts(const scope::ReadoutResult &result, const ui::ReadoutState &state) { return scope_.readouts(result, state); }
     bool scopeReadoutsPainted() const { return scope_.readoutsPainted(); }
     void scopeFooterPage() { scope_.nextFooterPage(); }
+    // The cursor lines and the active one: the plot and the values in the footer take them at once.
+    void cursorLines(const plot::CursorOptions &cursors);
+    void cursorFocus(plot::CursorLine line);
     const ui::ScopeFooter &scopeFooter() const { return host_.scopeFooter(); } // Its pages and basis indicator.
     void scopeAutoSetup(bool active) { scope_.autoSetup(active); refreshIndicators(); }
     void scopeCalibrating(bool active) { scope_.calibrating(active); refreshIndicators(); }
@@ -56,6 +59,8 @@ public:
     void scopeSettings(const scope::FrameMetadata &metadata, unsigned channel) { scope_.settings(metadata, channel); }
     // A changed view that no stored record can redraw: the trace on show, its cards and the overview follow it.
     void previewScopeWindow();
+    // Then the channels' and the trigger's next positions (plot::Model::previewPositions).
+    void previewScopePositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger);
     void scopeContext(unsigned channel, plot::Focus focus, bool panReverse = false, bool math = false) {
         scope_.context(channel, focus, panReverse, math);
     }

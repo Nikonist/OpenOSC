@@ -3,6 +3,7 @@
 #include "openosc/data/decimal.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/ui/scope/counter_estimate.hpp"
+#include "openosc/ui/scope/cursor_control.hpp"
 #include "openosc/ui/scope/display_scale.hpp"
 #include "openosc/ui/scope/format.hpp"
 #include <cstdio>
@@ -21,6 +22,9 @@ bool light(uint32_t background) {
     const unsigned r = background >> 16 & 0xff, g = background >> 8 & 0xff, b = background & 0xff;
     return 299 * r + 587 * g + 114 * b > 127500;
 }
+// A tag is its value's colour dimmed towards a dark background; on a light one it keeps the full (dark)
+// colour, so the names stay as readable as the values.
+uint32_t tagColor(uint32_t value, uint32_t background) { return light(background) ? value : mix(value, background, Tag); }
 lv_obj_t *box(lv_obj_t *parent) {
     auto *object = lv_obj_create(parent);
     lv_obj_remove_style_all(object);
@@ -55,7 +59,7 @@ void ScopeFooter::selection(const scope::ReadoutSelection &selection) {
 void ScopeFooter::frame(const plot::Model &model) {
     const bool first = model_ != &model;
     model_ = &model;
-    // Readout cells change with a result; the scales and the spectrum with every frame.
+    // Readout cells change with a result; the scales, the spectrum and the cursors with every frame.
     if (!replan() && !first && pages_.count() && pages_.kind() == FooterPages::Kind::Readouts) return;
     // The eye's pages change with every record it folds, like the spectrum's.
     paint();
@@ -74,6 +78,10 @@ void ScopeFooter::view(const plot::ChannelView &view) {
     view_ = view; pages_.view(view);
     paint();
 }
+void ScopeFooter::refreshCursors() {
+    if (!model_) return;
+    if (replan() || (pages_.count() && pages_.kind() == FooterPages::Kind::Cursors)) paint();
+}
 void ScopeFooter::nextPage() {
     pages_.next();
     paint();
@@ -81,13 +89,17 @@ void ScopeFooter::nextPage() {
 bool ScopeFooter::replan() {
     bool enabled[2] = {true, true};
     bool spectrum = false, scales = false, eye = false;
+    uint8_t cursors = 0;
     if (model_) {
         for (unsigned c = 0; c < 2; ++c) enabled[c] = model_->metadata().channels[c].enabled;
         spectrum = model_->options().spectrumOnly();
         scales = model_->options().showScale;
         eye = model_->options().mode == plot::Mode::Eye;
+        const auto &lines = model_->options().cursors;
+        if (plot::CursorControl::available(model_->options()))
+            cursors = (lines.time ? FooterPages::TimeCursors : 0) | (lines.voltage ? FooterPages::LevelCursors : 0);
     } else if (countersValid_) for (unsigned c = 0; c < 2; ++c) enabled[c] = counters_.enabled & (1U << c);
-    return pages_.plan(selection_, enabled, spectrum, scales, eye);
+    return pages_.plan(selection_, enabled, spectrum, scales, eye, cursors);
 }
 bool ScopeFooter::enabled(unsigned channel) const {
     return model_ ? model_->metadata().channels[channel].enabled : !countersValid_ || (counters_.enabled & (1U << channel));
@@ -117,6 +129,7 @@ void ScopeFooter::paint() {
     for (unsigned c = 0; c < Panels; ++c) look(c, nullptr);
     const unsigned count = pages_.count();
     if (count) switch (pages_.kind()) {
+    case FooterPages::Kind::Cursors: cursorsPage(); break;
     case FooterPages::Kind::Readouts: readoutPage(); break;
     case FooterPages::Kind::Scales: scalesPage(); break;
     case FooterPages::Kind::Spectrum: spectrumPage(); break;
@@ -191,9 +204,7 @@ void ScopeFooter::readoutPanel(unsigned p) {
         const bool counter = items[k].kind == unsigned(scope::Measurement::CounterFrequency);
         const uint32_t value = indicator_.stale && !counter ? theme_->muted : color;
         const auto &parts = placed[k].parts;
-        // A tag is its value's colour dimmed towards a dark background; on a light one it keeps the
-        // full (dark) colour, so the names stay as readable as the values.
-        panels_[p].add(placed[k].x, parts.tag, light(theme_->background) ? value : mix(value, theme_->background, Tag), parts.size);
+        panels_[p].add(placed[k].x, parts.tag, tagColor(value, theme_->background), parts.size);
         panels_[p].add(placed[k].x + parts.tagWidth, parts.value, value, parts.size);
     }
     // Full: the bottom rail, whole (a first pass: as far as it has come); grey with stale values.
@@ -226,6 +237,46 @@ void ScopeFooter::scalesPage() {
             ReadoutText::fit(tag, true, scale.perDivision, scale.unit, Layout::TextWidth, text, sizeof text);
         }
         panels_[p].add(0, text, color);
+    }
+}
+// Each cursor line's own value beside its letter on the plot, which keeps the differences: A and B in the
+// left panel in the cursors' colour, a and b in the right one in their channel's. The active line's letter is
+// as bright as its value. A pair that is off leaves its cells empty; one with nothing to read (its channel off
+// or hidden, no FFT) reads "--".
+void ScopeFooter::cursorsPage() {
+    if (!model_) return;
+    const auto &options = model_->options();
+    const auto readout = model_->cursors();
+    const bool levels = readout.codesValid || readout.decibelsValid;
+    const unsigned channel = options.spectrumOnly() ? options.spectrum.channel : options.cursors.channel;
+    using Line = plot::CursorLine;
+    const struct {
+        bool on, valid;
+        uint32_t color;
+        const char *unit;
+        struct { const char *tag; Line line; double value; } cells[PerChannel];
+    } pairs[Panels] = {
+        {options.cursors.time, readout.timeValid || readout.frequencyValid, theme_->cursor, readout.frequencyValid ? "Hz" : "s",
+         {{"A", Line::TimeA, readout.lineA}, {"B", Line::TimeB, readout.lineB}}},
+        {options.cursors.voltage, levels, channelColor(channel), readout.levelUnit,
+         {{"a", Line::LevelA, readout.levelA}, {"b", Line::LevelB, readout.levelB}}}};
+    for (unsigned p = 0; p < Panels; ++p) {
+        const auto &pair = pairs[p];
+        if (!pair.on) continue;
+        const uint32_t color = pair.valid ? pair.color : theme_->muted;
+        look(p, &color);
+        for (unsigned k = 0; k < PerChannel; ++k) {
+            const auto &cell = pair.cells[k];
+            const int x = int(k) * Layout::CellWidth, tag = Elements::textWidth(cell.tag) + ReadoutText::TagGap;
+            const int room = Layout::CellWidth - Layout::CellGap - tag;
+            const bool active = plot::CursorControl::moves(model_->cursorFocus(), cell.line);
+            char text[24] = "--", number[16];
+            if (pair.valid && p && readout.decibelsValid) {
+                if (Decimal::fixed(cell.value, 1, number, sizeof number)) std::snprintf(text, sizeof text, "%s%s", number, pair.unit);
+            } else if (pair.valid) plot::Format::quantity(cell.value, pair.unit, text, sizeof text, 5); // The pop-up's digits.
+            panels_[p].add(x, cell.tag, active ? color : tagColor(color, theme_->background));
+            panels_[p].add(x + tag, text, color, Elements::textWidth(text) > room ? 11 : 12);
+        }
     }
 }
 // The plot's own header names the channel, window and length: the footer adds the peak (in the
@@ -317,7 +368,7 @@ void ScopeFooter::eyePage() {
     for (unsigned p = 0; p < 2; ++p) {
         const uint32_t color = p ? other : dataColor;
         look(p, &color);
-        const uint32_t tag = light(theme_->background) ? color : mix(color, theme_->background, Tag);
+        const uint32_t tag = tagColor(color, theme_->background);
         for (unsigned k = 0; k < 2; ++k) {
             constexpr int Gap = 3; // Between a tag and its value, as the readouts keep it.
             const char *label = cells[p][k].tag;

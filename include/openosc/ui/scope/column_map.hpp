@@ -8,6 +8,9 @@ namespace openosc::plot {
 struct DrawnWindow {
     int64_t startQ16 = 0;
     uint64_t spanQ16 = 0;
+    // The record position that reads 0 s, in any window of this record: the trigger's crossing, an untriggered
+    // record's pretrigger point, or its first point. In Roll, the newest point (Viewport::rollZero).
+    int64_t zeroQ16 = 0;
 };
 // Where those columns lie in the window on show, which may have moved or changed its time/div since
 // (Model::previewWindow): several columns share one place when it is longer, and spread when it is

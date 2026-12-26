@@ -191,6 +191,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     viewport_ = next;
     storage_.drawn = options_.timeView() ? DrawnWindow{next.startQ16, next.spanQ16} : DrawnWindow{};
     metadata_ = m;
+    storage_.drawn.zeroQ16 = m.rolling ? viewport_.rollZero(m, options_) : triggerPosition();
     projectedTriggerX_ = int16_t(keepMarker ? viewport_.keptX(triggerPosition(), projectedTriggerX_) : viewport_.positionX(triggerPosition()));
     triggerX_ = projectedTriggerX_;
     statistics_.sourceReads = statistics_.columns = 0;

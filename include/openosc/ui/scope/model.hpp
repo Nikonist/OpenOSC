@@ -50,6 +50,10 @@ struct CursorReadout {
     bool frequencyValid=false;
     double deltaDecibels=0;
     bool decibelsValid=false;
+    // Each line's own value, valid with its difference, which is B - A of these. A and B: seconds from
+    // DrawnWindow::zeroQ16 (frequencyValid: hertz). a and b: in levelUnit, dBFS, dBV, dBu, V, Vpk or cnt.
+    double lineA = 0, lineB = 0, levelA = 0, levelB = 0;
+    const char *levelUnit = "cnt";
 };
 struct Statistics {
     uint32_t frames = 0, projections = 0, sourceReads = 0, columns = 0, drawBatches = 0, fftCalculations = 0;

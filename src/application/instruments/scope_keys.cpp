@@ -67,7 +67,7 @@ void ApplicationController::setScopeFocus(plot::Focus focus) {
     focus_ = focus;
     if (focus != plot::Focus::Scale) scaleRepeat_.reset();
     if (focus != plot::Focus::Scale && focus != plot::Focus::Position) mathSelected_ = false;
-    view_.waveform().cursorFocus(focus == plot::Focus::Cursor ? cursors_.line() : plot::CursorLine::None);
+    view_.cursorFocus(focus == plot::Focus::Cursor ? cursors_.line() : plot::CursorLine::None);
     view_.scopeContext(selectedChannel_, focus_, prefs_.panReverse != 0, mathSelected_);
 }
 void ApplicationController::cycleScopeTrace(plot::Focus focus) {
@@ -99,7 +99,7 @@ void ApplicationController::enterCursors(uint32_t now) {
     auto cursors = view_.waveform().options().cursors;
     if (!cursors.time && !cursors.voltage) cursors.time = cursors.voltage = true;
     cursors.channel = channelShown(selectedChannel_) ? selectedChannel_ : selectedChannel_ ^ 1;
-    view_.waveform().cursorLines(cursors);
+    view_.cursorLines(cursors);
     cursors_.enter(cursors);
     setScopeFocus(plot::Focus::Cursor);
     queuePlotSave(now);
@@ -110,7 +110,7 @@ void ApplicationController::moveCursor(uint32_t keys, uint32_t now, bool fine) {
     const auto moved = cursors_.move(cursors, axis(keys, Keypad::Left, Keypad::Right),
                                      axis(keys, Keypad::Up, Keypad::Down), fine, view.width, view.height);
     if (moved == plot::CursorLine::None) return;
-    view_.waveform().cursorLines(cursors);
+    view_.cursorLines(cursors);
     queuePlotSave(now);
     if (scopeAdjustmentsEnabled()) scopeCursorAdjustment(moved, now);
 }
