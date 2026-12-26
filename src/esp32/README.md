@@ -131,6 +131,12 @@ after upgrading. For Bluetooth LE, enable that service, download the panel and o
 in a browser with Web Bluetooth support. Pair with the PIN shown on the instrument. The downloaded
 panel can connect over Bluetooth with Wi-Fi off.
 
+The panel follows the [web interface language](#web-interface-language) of the module.
+
+> [!NOTE]
+> Panel v0.57.0 shows the unit label `V` on every Scope channel, including one with a
+> [current probe](../../docs/SCPI_DESKTOP.md#current-probes). The numbers on that channel are in amperes.
+
 The ESP32-C3 USB installer and application update include the bundle starting with v0.22.8. The ESP32-S3 images include it in each Panel build.
 For a local build, run `python3 scripts/build_firmware.py --esp32-only --panel` from the repository
 root. The script uses the standard Python library to download the official
@@ -247,6 +253,21 @@ The module's web pages are English. They translate themselves in the browser int
 selector in the page header, or into the language of the browser until a language has been chosen. The module
 keeps the choice in its flash (NVS), so it applies in every browser and survives a restart. Pages that Recovery serves
 stay English.
+
+The [built-in OpenOSC Panel](#built-in-openosc-panel) starts in the same language:
+
+1. A language picked with the Panel's own globe button takes priority. The browser remembers it for each address of
+   the module, so `openosc.local` and the IPv4 address keep separate picks. To follow the module again, clear the
+   browser's site data for that address.
+2. Otherwise the Panel uses the language chosen on the module's pages.
+3. Until a language has been chosen there, the Panel follows the browser.
+
+This needs Panel v0.48.0 or later. Panel v0.47.0 and earlier are in English. A Panel opened from its website or from the
+downloaded HTML file keeps its own language setting. The Panel downloads each translation from the internet once per browser and
+address. Until then, for example in Access point mode without internet access, it stays English and shows a notice.
+
+Module images with the Panel report the choice at `GET /language.json`: `{"language":"de"}`, or `{"language":""}` when
+none has been made.
 
 Available: English, Deutsch, Español, Français, Italiano, Русский, Українська and 简体中文 (`zh-CN`). A browser that asks for any
 Chinese (`zh`, also `zh-TW`) gets the Simplified Chinese pages.

@@ -425,6 +425,10 @@ A number without a unit is in amperes. Replies keep their field names: on such a
 `WAV:MEAS?` fields named `_V` are in amperes, `voltsPerCode` in `WAV:SPEC?` and the gain in
 `WAV:PRE?` are amperes per code.
 
+> [!NOTE]
+> OpenOSC Panel v0.57.0 does not request `CHAN<n>:UNIT`. It labels a channel set to `AMP` with `V` and `mV`
+> while the numbers are in amperes: `2 V` in the Panel is 2 A. Check **Type** on the instrument.
+
 The Bode analyzer, gain calibration and channel match measure
 volts and refuse a current probe.
 
