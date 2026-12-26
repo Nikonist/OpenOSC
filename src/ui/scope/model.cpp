@@ -201,7 +201,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     else if (options_.mode == Mode::Eye) success = projectEye(frame, fresh, now);
     else if (storage_.persistence.phosphor()) success = projectPhosphor(frame, fresh, now, cache);
     else if (!options_.spectrumOnly()) success = projectTime(frame, fresh, now, cache);
-    if (success && options_.mode == Mode::Map) projectMap();
+    if (success && options_.mode == Mode::Map) projectMap(frame);
     if (options_.showsSpectrum())
         success = success && projectSpectrum(frame, spectrumDirty_, fresh && !context && !waterfallContext);
     if (!success) {
@@ -243,12 +243,96 @@ unsigned Model::mapChannel() const {
         if (storage_.traces[c].enabled) return c;
     return 2;
 }
-void Model::projectMap() {
+double Model::mapRowSeconds() const {
+    const double rate = metadata_.samplesPerSecond.value();
+    switch (options_.mapRows()) {
+    case MapRows::Slices: // One division of the window: the time/div (and the zoom) set a row's length.
+        return valid_ && rate > 0 ? double(viewport_.spanQ16) / 65536.0 / rate / PlotFrame::HorizontalDivisions : 0;
+    case MapRows::Pal: return 64e-6;
+    case MapRows::Ntsc: return 1.0 / 15734.264;
+    default: return 0;
+    }
+}
+// Slices of one record, drawn together: the rows from the top down, a row per slice (a video field's lines
+// every `step` lines so a field fits the plot), each column the mean of its samples.
+void Model::projectSlices(const scope::FrameView &frame, unsigned c) {
+    const auto mode = options_.mapRows();
+    const double rate = metadata_.samplesPerSecond.value(), length = mapRowSeconds() * rate;
+    const uint32_t samples = metadata_.samples;
+    if (!(rate > 0) || !(length >= 2) || samples < 2 || length > double(samples)) return;
+    const bool align = options_.mapAlign();
+    auto history = waterfall();
+    const unsigned width = viewport_.width, capacity = WaterfallHistory::rows(viewport_.height);
+    const WaterfallHistory::Key key{metadata_.timestampUs, metadata_.sequence,
+                                    (c + 1) | unsigned(mode) << 4 | unsigned(align) << 7, length};
+    if (!width || !history.wants(key, width, capacity)) return;
+    history.clear(); // A new picture: every row is this record's.
+    const auto zero = [&](unsigned channel) { return int32_t(std::lround(metadata_.channels[channel].zeroCode * 256)); };
+    const int32_t zeroQ8 = zero(c);
+    unsigned step = 1;
+    if (mode == MapRows::Pal || mode == MapRows::Ntsc) {
+        const unsigned field = mode == MapRows::Pal ? 312 : 262;
+        step = std::max(1U, (field + capacity - 1) / capacity);
+    }
+    // Alignment: the trigger channel's crossings of the trigger level, on the trigger's edge, armed past a
+    // two-code hysteresis.
+    const unsigned t = unsigned(triggerChannel_);
+    const bool aligned = align && t < 2 && metadata_.channels[t].enabled;
+    const int32_t level = int32_t(triggerLevel_ * 256), zeroT = aligned ? zero(t) : 0, hysteresis = 512;
+    const bool rising = !metadata_.triggerEdge.known || metadata_.triggerEdge.rising;
+    const auto crossing = [&](uint32_t from, uint32_t to, uint32_t &found) {
+        if (!aligned || from >= samples) return false;
+        auto cursor = frame.cursor(scope::Channel(t), from);
+        bool armed = false;
+        int16_t code;
+        for (uint32_t i = from; i < to && cursor.next(code); ++i) {
+            const int32_t v = int32_t(code) * 256 - zeroT;
+            if (rising ? v < level - hysteresis : v > level + hysteresis) armed = true;
+            else if (armed && (rising ? v >= level : v <= level)) { found = i; return true; }
+        }
+        return false;
+    };
+    const double first = std::max(0.0, double(Viewport::floorSample(viewport_.startQ16)));
+    double start = first;
+    uint32_t found = 0;
+    if (crossing(uint32_t(first), uint32_t(std::min(double(samples), first + 2 * length)), found)) start = found;
+    const auto &axis = axes_[c];
+    const float bottom = float(viewport_.height - 1);
+    for (unsigned row = 0; start + length <= double(samples); ++row) {
+        if (row && row >= history.height()) break;
+        uint8_t *out = history.append(key, width, capacity);
+        if (!out) break;
+        const uint32_t begin = uint32_t(start);
+        auto cursor = frame.cursor(scope::Channel(c), begin);
+        uint32_t index = begin;
+        int32_t last = 0;
+        bool any = false;
+        int16_t code;
+        for (unsigned x = 0; x < width; ++x) {
+            const uint32_t f = begin + uint32_t(double(x) * length / width);
+            uint32_t l = begin + uint32_t(double(x + 1) * length / width);
+            if (l <= f) l = f + 1;
+            while (index < f && cursor.next(code)) { last = int32_t(code) * 256 - zeroQ8; any = true; ++index; }
+            int64_t sum = 0;
+            uint32_t n = 0;
+            while (index < l && cursor.next(code)) { last = int32_t(code) * 256 - zeroQ8; any = true; sum += last; ++n; ++index; }
+            const int32_t value = n ? int32_t(sum / int64_t(n)) : last;
+            out[x] = any && bottom > 0 ? WaterfallHistory::level(1 - float(axis.pixel(value)) / bottom) : 0;
+        }
+        // The next slice: `step` lines on, at the first crossing from just before there when aligned (a
+        // video line's sync; for a faster signal, the first period that does not overlap this slice much).
+        const double next = start + step * length;
+        if (crossing(uint32_t(next - length / 8), uint32_t(std::min(double(samples), next + length / 2)), found)) start = found;
+        else start = next;
+    }
+}
+void Model::projectMap(const scope::FrameView &frame) {
     // One row a record: the shown record's into an empty Map, a new record's after it. Each column's
     // level is where the trace stands in it, between its extremes, as a height of the plot from the
     // bottom (0) to the top (1): the colours follow the trace's own position and scale.
     const unsigned c = mapChannel();
     if (c > 1) return;
+    if (options_.mapSlices()) { projectSlices(frame, c); return; }
     auto history = waterfall();
     const WaterfallHistory::Key key{metadata_.timestampUs, metadata_.sequence, c + 1, double(viewport_.spanQ16)};
     const unsigned rows = WaterfallHistory::rows(viewport_.height);

@@ -5151,6 +5151,12 @@
         "msg_theme_deleted": "تم حذف شد",
         "msg_cannot_delete_theme": "حذف تم ممکن نیست",
         "msg_themes_truncated": "نمایش {shown} از {total} پوسته",
-        "controls_map": "نقشه"
+        "controls_map": "نقشه",
+        "controls_map_rows": "ردیف‌های نقشه",
+        "controls_map_align": "هم‌ترازی با تریگر",
+        "controls_map_records": "رکوردها",
+        "controls_map_slices": "برش‌ها",
+        "controls_map_pal": "خطوط PAL",
+        "controls_map_ntsc": "خطوط NTSC"
     }
 }

@@ -69,6 +69,9 @@ public:
         EyeMask,
         EyeFrame,
         EyeHistory,
+        // The Map (docs/SCOPE_MAP.md): what a row is (MapRows) and the slices' alignment; History's page in that view.
+        MapKind,
+        MapAlign,
         Section,
         Count
     };

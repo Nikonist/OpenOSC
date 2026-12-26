@@ -57,7 +57,7 @@ void Painter::rows() {
         lv_draw_sw_callback(layer_, &band, &task.descriptor);
         ++model_.statistics().drawBatches;
         const int marker = int(history.head());
-        if (marker < rows) line(0, marker, width - 1, marker, palette_.readout);
+        if (marker < rows && !model_.options().mapSlices()) line(0, marker, width - 1, marker, palette_.readout); // Slices: a whole picture.
     }
 }
 void Painter::waterfall() {
@@ -106,12 +106,19 @@ void Painter::map() {
         }
     }
     const int trigger = model_.triggerX();
-    if (model_.metadata().triggered && trigger >= 0 && trigger < width) line(trigger, rows, trigger, rows + 4, palette_.readout);
+    const bool slices = options.mapSlices();
+    if (!slices && model_.metadata().triggered && trigger >= 0 && trigger < width) line(trigger, rows, trigger, rows + 4, palette_.readout);
     char name[8], span[24];
     std::snprintf(name, sizeof name, "CH%u", c + 1);
     const double rate = model_.metadata().samplesPerSecond.value();
     const double seconds = rate > 0 ? double(model_.viewport().spanQ16) / 65536.0 / rate / PlotFrame::HorizontalDivisions : 0;
-    if (seconds > 0) Format::quantity(seconds, "s/div", span, sizeof span); else span[0] = 0;
+    if (slices) { // The rows drawn and the time each covers: "159x64us".
+        char each[16];
+        const double row = model_.mapRowSeconds();
+        if (row > 0 && Format::quantity(row, "s", each, sizeof each, 3))
+            std::snprintf(span, sizeof span, "%u\xc3\x97%s", model_.waterfall().count(), each);
+        else span[0] = 0;
+    } else if (seconds > 0) Format::quantity(seconds, "s/div", span, sizeof span); else span[0] = 0;
     const int nw = ui::Elements::textWidth(name) + 2, sw = ui::Elements::textWidth(span) + 2, y = rows + 2;
     if (nw + sw + 8 > width) return;
     text(name, 2, y, palette_.channel(c), nw, true);

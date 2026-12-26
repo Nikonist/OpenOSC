@@ -2169,6 +2169,12 @@
         "msg_theme_deleted": "Тему видалено",
         "msg_cannot_delete_theme": "Тему не видалено",
         "msg_themes_truncated": "Показано тем: {shown} з {total}",
-        "controls_map": "Мапа"
+        "controls_map": "Мапа",
+        "controls_map_rows": "Рядки мапи",
+        "controls_map_align": "За тригером",
+        "controls_map_records": "Записи",
+        "controls_map_slices": "Зрізи",
+        "controls_map_pal": "Рядки PAL",
+        "controls_map_ntsc": "Рядки NTSC"
     }
 }

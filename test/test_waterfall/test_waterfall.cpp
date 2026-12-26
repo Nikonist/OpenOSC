@@ -217,6 +217,19 @@ void test_the_map_is_the_last_view_and_keeps_rows_for_looks() {
     TEST_ASSERT_TRUE(differs([](Options &c) { c.channels[0].positionPermille = 100; }));
     TEST_ASSERT_TRUE(differs([](Options &c) { c.channels[0].invert = true; }));
     TEST_ASSERT_TRUE(differs([](Options &c) { c.mode = Mode::Time; }));
+    // Its rows: records by default, aligned; another kind of row or alignment clears; the byte keeps Options' size.
+    TEST_ASSERT_TRUE(o.mapRows() == MapRows::Records && o.mapAlign() && !o.mapSlices());
+    TEST_ASSERT_TRUE(differs([](Options &c) { c.mapRows(MapRows::Pal); }));
+    TEST_ASSERT_TRUE(differs([](Options &c) { c.mapAlign(false); }));
+    Options sliced = o;
+    sliced.mapRows(MapRows::Ntsc);
+    sliced.mapAlign(false);
+    TEST_ASSERT_TRUE(sliced.valid() && sliced.mapSlices() && sliced.mapRows() == MapRows::Ntsc && !sliced.mapAlign());
+    sliced.mapAlign(true);
+    TEST_ASSERT_TRUE(sliced.mapAlign() && sliced.mapRows() == MapRows::Ntsc);
+    sliced.counter.mapPacked = 8;
+    TEST_ASSERT_FALSE(sliced.valid());
+    TEST_ASSERT_EQUAL_UINT(8, sizeof(CounterOptions));
 }
 
 int main() {

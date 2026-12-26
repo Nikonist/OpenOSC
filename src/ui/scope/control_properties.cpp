@@ -18,7 +18,7 @@ template <class T, size_t N> unsigned indexOf(T value, const T (&choices)[N]) {
 Kind Controls::kind(unsigned row) const {
     switch (row) {
     case PeakHold: case Glow: case Visible: case Invert: case TimeCursors: case VoltageCursors: case PairedCursors:
-    case FftDc: case FftFullRate: case SquareGrid: case GeneratorDetails: return Kind::Toggle;
+    case FftDc: case FftFullRate: case SquareGrid: case GeneratorDetails: case MapAlign: return Kind::Toggle;
     case Pan: case Gain: case Position: case CursorAX: case CursorBX: case CursorAY: case CursorBY: case CounterPpm: return Kind::Number;
     case CenterTrigger: case Reference: case Clear: case ResetPan: return Kind::Action;
     default: return Kind::Choice;
@@ -80,6 +80,8 @@ TextId Controls::nameId(unsigned row) const {
     case EyeMask: return T::EyeMask;
     case EyeFrame: return T::EyeFrame;
     case EyeHistory: return T::ControlsHistory;
+    case MapKind: return T::ControlsMapRows;
+    case MapAlign: return T::ControlsMapAlign;
     default: return T::Count; // MATH and the channel's rows: name().
     }
 }
@@ -112,6 +114,7 @@ unsigned Controls::choices(unsigned row) const {
     case EyeMask: return unsigned(plot::EyeMask::Count);
     case EyeFrame: return EyeOptions::MaximumFrameBits - EyeOptions::MinimumFrameBits + 1;
     case EyeHistory: return EyeOptions::Histories;
+    case MapKind: return unsigned(plot::MapRows::Count);
     case DelayReadout: return unsigned(DelayLabel::Count);
     case GridStyle: case Average: case FftWindow: case FftAverages: return 4;
     case MathTrace: return unsigned(Math::Count);
@@ -179,6 +182,8 @@ unsigned Controls::choice(unsigned row) const {
     case EyeMask: return unsigned(o.eye().mask);
     case EyeFrame: return o.eye().frameBits - unsigned(EyeOptions::MinimumFrameBits);
     case EyeHistory: return o.eye().history;
+    case MapKind: return unsigned(o.mapRows());
+    case MapAlign: return o.mapAlign();
     default: return 0;
     }
 }
@@ -247,6 +252,11 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
         if (i == 0) i18n::copy(text, capacity, T::ControlsInfinite);
         else std::snprintf(text, capacity, "%u s", EyeOptions::halfLifeMs(uint8_t(i)) / 1000U);
         break;
+    case MapKind: {
+        static constexpr T rows[] = {T::ControlsMapRecords, T::ControlsMapSlices, T::ControlsMapPal, T::ControlsMapNtsc};
+        take(rows, 4);
+        break;
+    }
     case TraceStyle: take(styles, 3); break;
     case GridStyle: take(grids, 4); break;
     case TriggerLines: take(triggerLines, 2); break;

@@ -1935,6 +1935,12 @@
         "msg_theme_deleted": "Tema eliminato",
         "msg_cannot_delete_theme": "Impossibile eliminare il tema",
         "msg_themes_truncated": "Mostrati {shown} temi su {total}",
-        "controls_map": "Mappa"
+        "controls_map": "Mappa",
+        "controls_map_rows": "Righe mappa",
+        "controls_map_align": "Allinea al trigger",
+        "controls_map_records": "Acquisizioni",
+        "controls_map_slices": "Sezioni",
+        "controls_map_pal": "Linee PAL",
+        "controls_map_ntsc": "Linee NTSC"
     }
 }

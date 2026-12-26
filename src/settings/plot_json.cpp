@@ -79,6 +79,12 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
         if (e.frameBits != d.frameBits) eye["frame_bits"] = e.frameBits;
         if (e.history != d.history) eye["history"] = e.history;
     }
+    if (o.counter.mapPacked) { // The Map's rows: only when not the defaults (records, aligned).
+        static constexpr const char *rows[] = {"records", "slices", "pal", "ntsc"};
+        auto map = root.createNestedObject("map");
+        if (o.mapRows() != plot::MapRows::Records) map["rows"] = rows[unsigned(o.mapRows()) & 3U];
+        if (!o.mapAlign()) map["align"] = false;
+    }
     auto counter=root.createNestedObject("counter");
     counter["source"]=o.counter.source; counter["average"]=o.counter.average; counter["ppm"]=o.counter.ppm;
     if (o.counter.estimate) counter["estimate"]=o.counter.estimate; // #172, #173: written only when on.

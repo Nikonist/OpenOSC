@@ -2019,6 +2019,12 @@
         "msg_theme_deleted": "Motyw usunięty",
         "msg_cannot_delete_theme": "Nie można usunąć motywu",
         "msg_themes_truncated": "Pokazano {shown} z {total} motywów",
-        "controls_map": "Mapa"
+        "controls_map": "Mapa",
+        "controls_map_rows": "Wiersze mapy",
+        "controls_map_align": "Wyrównaj do wyzw.",
+        "controls_map_records": "Rekordy",
+        "controls_map_slices": "Wycinki",
+        "controls_map_pal": "Linie PAL",
+        "controls_map_ntsc": "Linie NTSC"
     }
 }

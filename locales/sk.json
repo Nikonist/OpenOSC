@@ -2132,6 +2132,12 @@
         "msg_theme_deleted": "Téma odstránená",
         "msg_cannot_delete_theme": "Tému nemožno odstrániť",
         "msg_themes_truncated": "Zobrazených {shown} z {total} tém",
-        "controls_map": "Mapa"
+        "controls_map": "Mapa",
+        "controls_map_rows": "Riadky mapy",
+        "controls_map_align": "Zarovnať na spúšť",
+        "controls_map_records": "Záznamy",
+        "controls_map_slices": "Rezy",
+        "controls_map_pal": "Riadky PAL",
+        "controls_map_ntsc": "Riadky NTSC"
     }
 }

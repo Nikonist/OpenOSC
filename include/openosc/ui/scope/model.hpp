@@ -164,6 +164,8 @@ public:
     // The Map's rows (Mode::Map, docs/SCOPE_MAP.md) are a WaterfallHistory in the same bytes, whose levels
     // are screen heights; the channel it shows: CH1, or CH2 when CH1 is off (none: 2).
     unsigned mapChannel() const;
+    // The time one row of the Map's slices covers (0 for records or no record).
+    double mapRowSeconds() const;
     // The waterfall's or the Map's rows changed since the last call (whole in another view), for the repaint.
     WaterfallHistory::Change takeWaterfallRows();
     // The eye diagram (Mode::Eye, docs/EYE_DIAGRAM.md) in the persistence bitmap, which that view borrows
@@ -189,7 +191,8 @@ private:
     bool projectXY(const scope::FrameView &frame);
     // Folds a new record (or the shown one into an empty eye) into the eye diagram.
     bool projectEye(const scope::FrameView &frame, bool fresh, uint32_t now);
-    void projectMap(); // A row of the Map from the projected columns (after projectTime).
+    void projectMap(const scope::FrameView &frame); // A row of the Map from the projected columns (after projectTime).
+    void projectSlices(const scope::FrameView &frame, unsigned channel); // Its rows from slices of one record.
     // continuing: a new frame in the shown spectrum's context, which joins its mean (FFT averages).
     bool projectSpectrum(const scope::FrameView &frame, bool recalculate, bool continuing);
     void accumulate(uint32_t now);

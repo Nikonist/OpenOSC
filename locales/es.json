@@ -2968,6 +2968,12 @@
         "msg_theme_deleted": "Tema eliminado",
         "msg_cannot_delete_theme": "No se puede eliminar el tema",
         "msg_themes_truncated": "Se muestran {shown} de {total} temas",
-        "controls_map": "Mapa"
+        "controls_map": "Mapa",
+        "controls_map_rows": "Filas del mapa",
+        "controls_map_align": "Alinear al disparo",
+        "controls_map_records": "Registros",
+        "controls_map_slices": "Segmentos",
+        "controls_map_pal": "Líneas PAL",
+        "controls_map_ntsc": "Líneas NTSC"
     }
 }

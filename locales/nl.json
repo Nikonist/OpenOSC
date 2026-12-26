@@ -1974,6 +1974,12 @@
         "msg_theme_deleted": "Thema verwijderd",
         "msg_cannot_delete_theme": "Thema niet verwijderd",
         "msg_themes_truncated": "{shown} van {total} thema's getoond",
-        "controls_map": "Kaart"
+        "controls_map": "Kaart",
+        "controls_map_rows": "Kaartrijen",
+        "controls_map_align": "Uitlijnen op trigger",
+        "controls_map_records": "Opnamen",
+        "controls_map_slices": "Plakken",
+        "controls_map_pal": "PAL-lijnen",
+        "controls_map_ntsc": "NTSC-lijnen"
     }
 }

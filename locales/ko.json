@@ -1857,6 +1857,12 @@
         "msg_theme_deleted": "테마 삭제됨",
         "msg_cannot_delete_theme": "테마를 삭제할 수 없음",
         "msg_themes_truncated": "테마 {total}개 중 {shown}개 표시",
-        "controls_map": "맵"
+        "controls_map": "맵",
+        "controls_map_rows": "맵 행",
+        "controls_map_align": "트리거 정렬",
+        "controls_map_records": "레코드",
+        "controls_map_slices": "슬라이스",
+        "controls_map_pal": "PAL 라인",
+        "controls_map_ntsc": "NTSC 라인"
     }
 }

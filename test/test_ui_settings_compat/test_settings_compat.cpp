@@ -238,8 +238,31 @@ void test_math_settings_round_trip() {
     }
 }
 
+// The Map's rows (docs/SCOPE_MAP.md): written only when not the defaults, read back; a bad value refuses.
+void test_map_rows_round_trip() {
+    StaticJsonDocument<16384> doc;
+    for (unsigned rows = 0; rows < unsigned(plot::MapRows::Count); ++rows)
+        for (bool align : {true, false}) {
+            plot::Options saved, loaded;
+            saved.mode = plot::Mode::Map;
+            saved.mapRows(plot::MapRows(rows));
+            saved.mapAlign(align);
+            PlotJson::encode(doc.to<JsonObject>(), saved);
+            TEST_ASSERT_EQUAL(rows || !align, doc.as<JsonObjectConst>().containsKey("map"));
+            TEST_ASSERT_TRUE(PlotJson::parse(doc.as<JsonObjectConst>(), loaded));
+            TEST_ASSERT_TRUE(loaded.mode == plot::Mode::Map && loaded.mapRows() == saved.mapRows() && loaded.mapAlign() == align);
+            TEST_ASSERT_TRUE(loaded.valid());
+        }
+    plot::Options loaded;
+    doc.to<JsonObject>().createNestedObject("map")["rows"] = "frames";
+    TEST_ASSERT_FALSE(PlotJson::parse(doc.as<JsonObjectConst>(), loaded));
+    doc.to<JsonObject>().createNestedObject("map")["align"] = 1;
+    TEST_ASSERT_FALSE(PlotJson::parse(doc.as<JsonObjectConst>(), loaded));
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_map_rows_round_trip);
     RUN_TEST(test_unknown_base_function_is_rejected);
     RUN_TEST(test_stale_extension_cannot_override_the_base_function);
     RUN_TEST(test_current_loop_is_written_for_older_builds);

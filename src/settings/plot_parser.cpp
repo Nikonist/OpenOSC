@@ -155,6 +155,20 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
             !integer(input,"estimate",o.counter.estimate) || !integer(input,"timed",o.counter.timed) ||
             !integer(input,"decimals",o.counter.decimals)) return false; // #172, #173: absent reads 0; #229: 0 (Auto) or 2..6 (valid()).
     }
+    if (object.containsKey("map")) { // Absent before the Map's rows, and for their defaults.
+        if (!object["map"].is<JsonObjectConst>()) return false;
+        const auto input = object["map"].as<JsonObjectConst>();
+        static constexpr const char *rows[] = {"records", "slices", "pal", "ntsc"};
+        plot::MapRows mapRows = plot::MapRows::Records;
+        if (!choice(input, "rows", mapRows, rows)) return false;
+        bool align = true;
+        if (input.containsKey("align")) {
+            if (!input["align"].is<bool>()) return false;
+            align = input["align"].as<bool>();
+        }
+        o.mapRows(mapRows);
+        o.mapAlign(align);
+    }
     if (object.containsKey("channels")) {
         auto channels = object["channels"].as<JsonArrayConst>();
         if (channels.size() != 2)

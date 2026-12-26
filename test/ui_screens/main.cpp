@@ -659,12 +659,42 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
     if (record(8, false) != 1 || model.mapChannel() != 1) fail("CH1 off did not move the Map to CH2");
     m.channels[0].enabled = true;
     record(9, false);
+    // Slices of one record, a division each, aligned on the trigger level's rising crossings: one picture a
+    // record (a repaint keeps it), the tone's periods line up row under row, no sweep marker; unaligned, the
+    // slices drift across the tone. PAL lines: each a line long; the strip names the rows and their time.
+    const auto similar = [&](unsigned a, unsigned b) {
+        const uint8_t *x = model.waterfall().row(a), *y = model.waterfall().row(b);
+        unsigned off = 0;
+        for (unsigned i = 0; x && y && i < width; ++i) off += std::abs(int(x[i]) - int(y[i])) > 3;
+        return x && y && off <= width / 10;
+    };
+    options.mapRows(plot::MapRows::Slices);
+    widget.configure(options);
+    const unsigned slices = record(10, false);
+    if (slices < 4 || record(10, false) != slices || model.waterfall().head() != slices % model.waterfall().height())
+        fail("Slices did not make one picture of several rows a record");
+    if (!similar(0, slices - 1) || !similar(1, slices / 2)) fail("aligned slices do not line up");
+    lv_obj_invalidate(lv_screen_active());
+    lv_refr_now(display);
+    if (slices < model.waterfall().height() &&
+        front[(plot.y1 + int(slices)) * 320 + plot.x1 + int(width / 2)] == ink) fail("Slices drew the sweep marker");
+    options.mapAlign(false);
+    widget.configure(options);
+    if (record(11, false) < 4) fail("unaligned slices made no picture");
+    options.mapRows(plot::MapRows::Pal);
+    options.mapAlign(true);
+    widget.configure(options);
+    const unsigned lines = record(12, false);
+    if (lines < 4 || !similar(0, lines - 1) || std::abs(model.mapRowSeconds() - 64e-6) > 1e-9) fail("PAL lines are not aligned 64 us rows");
+    options.mapRows(plot::MapRows::Records);
+    widget.configure(options);
+    if (record(13, false) != 1) fail("records after slices kept the picture");
     options.mode = plot::Mode::Time;
     widget.configure(options);
     const auto &bitmap = model.storage().persistence;
     if (std::any_of(bitmap.bytes(), bitmap.bytes() + bitmap.byteCount(), [](uint8_t b) { return b != 0; }))
         fail("Y-T inherited Map bytes");
-    if (ok) std::puts("Map: last view, a row a record, levels follow the trace, palette and marker, clears on its axis, HOLD, CH2, Y-T clean");
+    if (ok) std::puts("Map: last view, a row a record, levels follow the trace, palette and marker, clears on its axis, HOLD, CH2, slices and PAL lines, Y-T clean");
     return ok;
 }
 
@@ -1352,6 +1382,49 @@ int main(int argc, char **argv) {
         view.waveform().configure(waterfall);
         for (unsigned i = 0; i < 40; ++i, ++rows.sequence) view.capture(scope::FrameView(rows, banks, Samples), false, 0, DataStatus::Ok);
         shot(display);
+        begin("scope-map-slices");
+        waterfall.mapRows(plot::MapRows::Slices);
+        view.waveform().configure(waterfall);
+        view.capture(scope::FrameView(rows, banks, Samples), false, 0, DataStatus::Ok);
+        shot(display);
+        // PAL lines of a video signal (10 MS/s, 640 points a line: sync, porch, then a picture of rings and
+        // a bar), triggered on the sync's falling edge: the Map draws the picture, every other line.
+        begin("scope-map-video");
+        {
+            constexpr unsigned Line = 640, Lines = 330, Points = Line * Lines;
+            static uint16_t video[Points];
+            for (unsigned y = 0; y < Lines; ++y)
+                for (unsigned x = 0; x < Line; ++x) {
+                    int code = -30; // Black.
+                    if (x < 47) code = -60; // Sync, 4.7 us.
+                    else if (x >= 120 && x < 630) {
+                        const double u = (x - 375.0) / 255.0, v = (y - 160.0) / 150.0, r = std::sqrt(u * u + v * v);
+                        double b = .5 + .5 * std::cos(r * 18);
+                        if (std::abs(u - v) < .06) b = 1;
+                        if (y > 250 && y < 280) b = (x - 120) / 510.0;
+                        code = -30 + int(std::lround(95 * b));
+                    }
+                    video[y * Line + x] = uint16_t(uint8_t(int8_t(code))) | uint16_t(uint8_t(int8_t(-30))) << 8;
+                }
+            auto v = metadata;
+            v.samples = v.ring = Points;
+            v.samplesPerSecond = {10000000, 1};
+            v.timebaseNs = 0; // The whole record on screen: the slices start at its first point.
+            v.triggerIndex = 0;
+            v.sequence = 7000;
+            v.triggerEdge = {-45, scope::Channel::Ch1, false, true};
+            for (auto &channel : v.channels) channel.millivoltsPerDivision = 160;
+            const uint16_t *videoBanks[] = {video, nullptr, nullptr, nullptr};
+            auto map = waterfall;
+            map.mapRows(plot::MapRows::Pal);
+            map.channels[0].positionPermille = 500;
+            map.channels[0].gainPercent = 100;
+            view.waveform().configure(map);
+            view.waveform().trigger(scope::Channel::Ch1, -45);
+            view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
+            shot(display);
+        }
+        waterfall.mapRows(plot::MapRows::Records);
         // The eye diagram: NRZ with the recovered clock and a mask; SPI clocked by CH2; UART frames against
         // the rate set; a clock mode without its clock; its Display page.
         const auto eyeShot = [&](const char *screen, const EyeRecord &record, plot::EyeOptions eye, unsigned records) {

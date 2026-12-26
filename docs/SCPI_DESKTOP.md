@@ -214,7 +214,8 @@ shows two unit intervals. Read a selection with `DISP:CONT? EYECLOCK`. The diagr
 captured samples and does not change the waveform returned by `WAV:DATA?`.
 
 Send `DISP:CONT VIEW,6` to open the [Map](SCOPE_MAP.md) view, which draws each record as a row
-of colors.
+of colors. `DISP:CONT MAPROWS,n` selects its rows (0 records, 1 slices, 2 PAL lines, 3 NTSC lines) and
+`DISP:CONT MAPALIGN,0|1` the slices' alignment on the trigger.
 
 The Bode flags use the same bits as the CSV.
 The gain is valid when `flags & 0x3F7` is zero. Phase additionally requires

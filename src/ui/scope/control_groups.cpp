@@ -41,13 +41,25 @@ unsigned mathRows(const Options &o, uint8_t (&out)[5]) {
     out[n++] = Controls::MathCoupling;
     return n;
 }
+// History's page in the Map: its rows (Align only for slices) and Clear; persistence and the reference
+// do not take part in it.
+unsigned mapPage(const Options &o, uint8_t (&out)[5]) {
+    unsigned n = 0;
+    out[n++] = Controls::MapKind;
+    if (o.mapRows() != MapRows::Records) out[n++] = Controls::MapAlign;
+    out[n++] = Controls::Clear;
+    return n;
+}
+bool mapHistory(const Controls &c) { return c.group == Controls::Group::History && c.options.mode == Mode::Map; }
 } // namespace
 unsigned Controls::count() const {
     if (group == Group::Math) { uint8_t r[5]; return mathRows(options, r); }
+    if (mapHistory(*this)) { uint8_t r[5]; return mapPage(options, r); }
     return counts[unsigned(group)];
 }
 unsigned Controls::row(unsigned index) const {
     if (group == Group::Math) { uint8_t r[5]; const unsigned n = mathRows(options, r); return index < n ? r[index] : unsigned(Section); }
+    if (mapHistory(*this)) { uint8_t r[5]; const unsigned n = mapPage(options, r); return index < n ? r[index] : unsigned(Section); }
     return index < count() ? rows[unsigned(group)][index] : unsigned(Section);
 }
 unsigned Controls::index(unsigned selected) const {
@@ -58,6 +70,7 @@ unsigned Controls::index(unsigned selected) const {
 void Controls::open(unsigned selected) {
     if (selected==Section) return;
     listing = false;
+    if (selected==MapKind || selected==MapAlign) { group=Group::History; return; }
     for (unsigned g=0; g<unsigned(Group::Count); ++g)
         for (unsigned i=0; i<counts[g]; ++i) if (rows[g][i]==selected) { group=Group(g); return; }
 }

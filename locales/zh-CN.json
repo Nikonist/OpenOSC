@@ -1915,6 +1915,12 @@
         "msg_theme_deleted": "主题已删除",
         "msg_cannot_delete_theme": "无法删除主题",
         "msg_themes_truncated": "显示 {total} 个主题中的 {shown} 个",
-        "controls_map": "映射图"
+        "controls_map": "映射图",
+        "controls_map_rows": "映射图行",
+        "controls_map_align": "按触发对齐",
+        "controls_map_records": "记录",
+        "controls_map_slices": "切片",
+        "controls_map_pal": "PAL 行",
+        "controls_map_ntsc": "NTSC 行"
     }
 }

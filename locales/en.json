@@ -2644,6 +2644,12 @@
                 "total"
             ]
         },
-        "controls_map": {"full": "Map", "note": "Scope view: each record drawn as one row of colours, the level of a channel across the time axis (DSO203 MAP mode)"}
+        "controls_map": {"full": "Map", "note": "Scope view: each record drawn as one row of colours, the level of a channel across the time axis (DSO203 MAP mode)"},
+        "controls_map_rows": {"full": "Map rows", "note": "Scope Map view, History page: what one row of the Map is (records, slices, video lines)"},
+        "controls_map_align": {"full": "Align on trigger", "note": "Scope Map view: start each slice at the trigger level's crossing (each video line's sync)"},
+        "controls_map_records": {"full": "Records", "note": "Map rows choice: each record adds one row"},
+        "controls_map_slices": {"full": "Slices", "note": "Map rows choice: one record cut into slices one division long, one row each"},
+        "controls_map_pal": {"full": "PAL lines", "note": "Map rows choice: one record cut into PAL video lines (64 us), one row each"},
+        "controls_map_ntsc": {"full": "NTSC lines", "note": "Map rows choice: one record cut into NTSC video lines (63.6 us), one row each"}
     }
 }

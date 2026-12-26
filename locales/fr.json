@@ -2094,6 +2094,12 @@
         "msg_theme_deleted": "Thème supprimé",
         "msg_cannot_delete_theme": "Thème non supprimé",
         "msg_themes_truncated": "{shown} thèmes affichés sur {total}",
-        "controls_map": "Carte"
+        "controls_map": "Carte",
+        "controls_map_rows": "Lignes carte",
+        "controls_map_align": "Aligner sur décl.",
+        "controls_map_records": "Acquisitions",
+        "controls_map_slices": "Tranches",
+        "controls_map_pal": "Lignes PAL",
+        "controls_map_ntsc": "Lignes NTSC"
     }
 }

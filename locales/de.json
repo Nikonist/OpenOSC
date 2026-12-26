@@ -2041,6 +2041,12 @@
         "msg_theme_deleted": "Design gelöscht",
         "msg_cannot_delete_theme": "Design nicht löschbar",
         "msg_themes_truncated": "{shown} von {total} Designs angezeigt",
-        "controls_map": "Karte"
+        "controls_map": "Karte",
+        "controls_map_rows": "Map-Zeilen",
+        "controls_map_align": "Auf Trigger ausr.",
+        "controls_map_records": "Aufzeichnungen",
+        "controls_map_slices": "Abschnitte",
+        "controls_map_pal": "PAL-Zeilen",
+        "controls_map_ntsc": "NTSC-Zeilen"
     }
 }

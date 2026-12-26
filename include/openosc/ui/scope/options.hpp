@@ -110,11 +110,17 @@ struct CounterOptions {
     // `timed`: Options keeps its size.
     static constexpr uint8_t AutoDecimals = 0, MinimumDecimals = 2, MaximumDecimals = 6;
     uint8_t decimals = AutoDecimals;
+    // The Map's rows (Options::mapRows(), mapAlign(), docs/SCOPE_MAP.md), kept in this struct's last padding
+    // byte so Options keeps its size (the theme slots in SRAM4 hold it): bits 0-1 MapRows, bit 2 alignment off.
+    uint8_t mapPacked = 0;
     bool valid() const {
         return source <= 2 && (average == 1 || average == 3 || average == 10) && ppm >= -1000 && ppm <= 1000 && estimate <= 1 && timed <= 1 &&
                (decimals == AutoDecimals || (decimals >= MinimumDecimals && decimals <= MaximumDecimals));
     }
 };
+// What a row of the Map is (docs/SCOPE_MAP.md): a record; or slices of one record, each as long as one
+// division of the window or one PAL (64 us) or NTSC (63.6 us) video line, drawn together as one picture.
+enum class MapRows : uint8_t { Records, Slices, Pal, Ntsc, Count };
 struct MathView {
     static constexpr unsigned TraceIndex = 2;
     static constexpr uint16_t MinimumGain = 1, MaximumGain = 6400;
@@ -261,6 +267,12 @@ struct Options {
         eyePacked0 = p.a; eyePacked1 = p.b; eyePacked2 = p.c;
     }
     bool eyeValid() const { EyeOptions e; return EyeOptions::unpack({eyePacked0, eyePacked1, eyePacked2}, e); }
+    MapRows mapRows() const { return MapRows(counter.mapPacked & 3U); }
+    void mapRows(MapRows rows) { counter.mapPacked = uint8_t((counter.mapPacked & ~3U) | (unsigned(rows) & 3U)); }
+    // Slices start at the trigger level's crossings on the trigger's edge (each line's sync), else at fixed steps.
+    bool mapAlign() const { return !(counter.mapPacked & 4U); }
+    void mapAlign(bool on) { counter.mapPacked = uint8_t(on ? counter.mapPacked & ~4U : counter.mapPacked | 4U); }
+    bool mapSlices() const { return mode == Mode::Map && mapRows() != MapRows::Records; }
     bool usesSquareGrid() const { return squareGrid; }
     bool showsSpectrum() const { return mode == Mode::Spectrum || mode == Mode::SpectrumOverlay || mode == Mode::Waterfall; }
     bool timeView() const { return mode == Mode::Time || mode == Mode::SpectrumOverlay; } // Traces over a time axis.
