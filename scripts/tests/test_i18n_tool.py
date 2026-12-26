@@ -151,6 +151,20 @@ class Validation(unittest.TestCase):
     def test_unknown_variant_field(self):
         refused(self, {"en": {**ENGLISH, "bad": {"full": "x", "tiny": "y"}}}, "unknown field(s) tiny")
 
+    def test_note_is_a_string(self):
+        # The falsy ones too: an empty object is no more a note than a filled one.
+        for note in (None, False, 0, 0.0, [], {}, True, 5, ["x"], {"full": "x"}):
+            for code, strings in (("en", {"en": {**ENGLISH, "greeting": {"full": "Hello", "note": note}}}),
+                                  ("ru", {"en": ENGLISH, "ru": {"greeting": {"full": "Привет", "note": note}}})):
+                with self.subTest(note=note, language=code):
+                    refused(self, strings, f"{code}.json: greeting.note: a string is required", complete={"ru": False})
+
+    def test_note_is_optional(self):
+        for fields, note in (({}, ""), ({"note": ""}, ""), ({"note": "On the start page."}, "On the start page.")):
+            with self.subTest(fields=fields):
+                english, = load({"en": {**ENGLISH, "greeting": {"full": "Hello", **fields}}})
+                self.assertEqual(note, english.entries["greeting"].note)
+
     def test_file_encoding(self):
         english = json.dumps({"schema": 1, "language": {"code": "en", "name": "English", "english": "English"},
                               "strings": ENGLISH}).encode()

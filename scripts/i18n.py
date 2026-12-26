@@ -152,7 +152,7 @@ def load_locale(path, complete):
         for variant, text in variants.items():
             check_text(text, f"{where}.{variant}")
         note = value.get("note", "")
-        if note and not isinstance(note, str):
+        if not isinstance(note, str):
             raise LocaleError(f"{where}.note: a string is required")
         args = value.get("args")
         if args is not None and (not isinstance(args, list) or not all(isinstance(a, str) for a in args)):
