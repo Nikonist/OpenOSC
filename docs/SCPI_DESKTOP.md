@@ -525,11 +525,12 @@ Unavailable numeric values, including the reserved field, are `NAN`.
 `CNT` and `CNT?` appear only with **Analyze → Measurements → Short window f/T** set to
 **From the counter**. With it, a measurement window that holds fewer than four periods of the
 settled count takes `frequency_Hz` and `period_s` from that count, when the record has no
-frequency of its own. The count must be of the record's moment: it may end up to 3 s before the
-record and must not begin more than 0.5 s after it, so a held record of an earlier moment stays
-`NAN`. `CNT?` marks a count that is not Clean (Filtered or Unverified) or that ended more than
-0.5 s before the record. `duty_pct` never comes from the count. With the setting Off, the reply
-never contains `CNT`.
+frequency of its own. The count must be of the record's moment: it must not begin more than 0.5 s
+after the record, so a held record of an earlier moment stays `NAN`, and it must be the current one
+or have ended up to 3 s before the record. A count stays current for its own length plus 0.5 s after
+it ends, by when the next one is due. `CNT?` (`~` on the screen) marks a window with less than one
+period of the signal, a count that is not Clean (Filtered or Unverified) and one that is no longer
+current. `duty_pct` never comes from the count. With the setting Off, the reply never contains `CNT`.
 
 ## Multimeter voltage warning
 

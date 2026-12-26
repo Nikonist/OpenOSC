@@ -64,14 +64,18 @@ private:
 // hardware count (CounterReading::settled, above zero) of the same moment as the record, in
 // CounterCheck's clock (the record's timestampUs in ms against the count's [startMs, endMs],
 // modular): none from a count that began more than CounterCheck::SlackMs after the record (a later
-// moment: a HOLD or STOP record of the past, whatever counts now) or ended more than LatestMs
-// before it (the longest gap between two counts); a count that ended over FreshMs before it, or is
-// not Clean (Filtered, Unverified), is approximate ("~", CNT?). `windowSeconds`: the samples the
-// basis covers (the visible window, or the whole record) at the record's rate.
+// moment: a HOLD or STOP record of the past, whatever counts now). A count is current until the next
+// one is due, as long after it as it lasted itself (a gate cycle of up to 1 s, a timed window of a
+// slow CH1) and CounterCheck::SlackMs: a fixed age would come and go within every cycle (GitHub
+// #679). One no longer current is none once it ended over LatestMs before the record. Approximate
+// ("~", CNT?): one no longer current, one not Clean (Filtered, Unverified), or a window without a
+// whole period of it. `windowSeconds`: the samples the basis covers (the visible window, or the
+// whole record) at the record's rate.
 class CounterFallback {
 public:
     static constexpr double MinimumPeriods = 4;
-    static constexpr uint32_t FreshMs = 500, LatestMs = 3000;
+    static constexpr double WholePeriod = .99; // One period on screen: its last point, the count's last digit.
+    static constexpr uint32_t LatestMs = 3000;
     enum class Use : uint8_t { None, Clean, Approximate };
     static Use judge(const CounterReading &counter, uint64_t recordTimestampUs, double windowSeconds);
     // Fills a missing f/T of `values` (Measurements::fromCounter); true when it did.

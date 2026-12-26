@@ -146,6 +146,8 @@ void ScopeFooter::readoutPanel(unsigned p) {
         return;
     }
     ReadoutRow::Item items[ReadoutRow::Items];
+    if (heldChannel_[p] != c) for (auto &cell : held_[p]) cell = {}; // Nothing of another channel's row.
+    heldChannel_[p] = c;
     const bool computed = resultValid_ && result_.valid && result_.computed[c];
     for (unsigned k = 0; k < PerChannel; ++k) {
         const auto place = pages_.cell(p * PerChannel + k);
@@ -159,7 +161,7 @@ void ScopeFooter::readoutPanel(unsigned p) {
             // No edges counted > Trace f (~): the record's own f, its digits, no correction.
             const auto estimate = computed && model_ && model_->options().counter.estimate
                 ? plot::CounterEstimate::of(reading, result_, c) : plot::CounterEstimate::Value{};
-            if (item.valid && estimate.valid()) { item.value = estimate.hertz; item.mark = "~"; item.limit = estimate.digits; }
+            if (item.valid && estimate.valid()) { item.value = estimate.hertz; item.mark = ReadoutText::Approximate; item.limit = estimate.digits; }
             else {
                 item.value = reading.hertz;
                 // f: an explicitly filtered count; ?: unverified, uncertain, changing, or apart from the record.
@@ -179,9 +181,8 @@ void ScopeFooter::readoutPanel(unsigned p) {
             }
         }
         item.kind = kind;
-        if (held_[p][k].kind == kind && heldChannel_[p] == c) item.prefer = held_[p][k].prefix;
+        if (held_[p][k].kind == kind) item.prefer = held_[p][k].prefix;
     }
-    heldChannel_[p] = c;
     ReadoutRow::Placed placed[ReadoutRow::Items];
     ReadoutRow::fit(items, Layout::TextWidth, Layout::CellWidth, placed, &held_[p]);
     // A stale Full result: both shades go grey; the counter has its own snapshot and keeps its colour.

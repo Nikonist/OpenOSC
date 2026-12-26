@@ -34,32 +34,37 @@ struct Kept {
 } // namespace
 // The tag gap (ReadoutText::TagGap) where the row keeps as much with it (digits, values, its cells), else none.
 // Both passes start from the same held forms (Scope's prefix and form hysteresis).
-ReadoutRow::Fit ReadoutRow::best(const Item (&items)[Items], int width, int cell, unsigned size, Placed (&out)[Items],
+ReadoutRow::Fit ReadoutRow::best(const Item (&items)[Items], int width, int cell, unsigned size, bool &tight, Placed (&out)[Items],
                                  const Held (*held)[Items]) {
+    if (tight) return in(items, width, cell, size, false, out, held);
     const auto spaced = in(items, width, cell, size, true, out, held);
-    Placed tight[Items];
-    const auto packed = in(items, width, cell, size, false, tight, held);
+    Placed close[Items];
+    const auto packed = in(items, width, cell, size, false, close, held);
     // Tight when it keeps more, or as much but in place (Aligned: values that change width leave the others).
-    const Kept with(out), without(tight);
+    const Kept with(out), without(close);
     const bool even = !with.more(without) && !without.more(with);
     if (!without.more(with) && !(even && packed == Fit::Aligned && spaced != Fit::Aligned)) return spaced;
-    std::copy(tight, tight + Items, out);
+    std::copy(close, close + Items, out);
+    tight = true;
     return packed;
 }
 ReadoutRow::Fit ReadoutRow::fit(const Item (&items)[Items], int width, int cell, Placed (&out)[Items], Held (*held)[Items]) {
-    const auto fit = best(items, width, cell, Size, out, held);
+    bool tight = held != nullptr;
+    for (unsigned i = 0; i < Items && tight; ++i) tight = (*held)[i].tight && (*held)[i].kind == items[i].kind;
+    const auto fit = best(items, width, cell, Size, tight, out, held);
     // held: the regular size's forms only; the narrow pass starts fresh.
     if (held) {
         for (unsigned i = 0; i < Items; ++i) {
             auto &last = (*held)[i];
-            if (!items[i].counterDecimals) last = {items[i].kind, out[i].form, out[i].parts.prefix};
-            else if (last.kind != items[i].kind) last = {};
+            if (!items[i].counterDecimals) last = {items[i].kind, out[i].form, out[i].parts.prefix, tight};
+            else if (last.kind != items[i].kind) last = {items[i].kind, 0, -1, tight};
+            else last.tight = tight;
         }
     }
     const Kept regular(out);
     if (!regular.elided && regular.digits >= 2) return fit; // Two digits or more each in IBM Plex Sans 12.
     Placed narrow[Items];
-    const auto condensed = best(items, width, cell, NarrowSize, narrow, nullptr);
+    const auto condensed = best(items, width, cell, NarrowSize, tight, narrow, nullptr);
     if (!Kept(narrow).better(regular)) return fit;
     std::copy(narrow, narrow + Items, out);
     return condensed == Fit::Elided ? Fit::Elided : Fit::Narrow;
