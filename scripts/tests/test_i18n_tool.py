@@ -191,11 +191,11 @@ class Validation(unittest.TestCase):
 def lookup(table, english, index, variant):
     """What tr() reads for identifier `index`: ("own" or "en", the offset, the text)."""
     def read(table, variant):
-        word, bit = table.keys[index // 32], 1 << (index % 32)
-        if variant and word & bit:
-            rank = table.ranks[index // 32] + bin(word & (bit - 1)).count("1")
-            return table.alternates[rank * 2 + variant - 1]
-        return table.full[index]
+        entry = table.entries[index]
+        row = (1 << (8 * table.width)) - 1 - entry - 3
+        if not 0 <= row < len(table.alternates):
+            return entry
+        return table.alternates[row + min(variant, 2 if row < table.compact else 1)]
 
     def text(table, offset):
         return table.data[offset:table.data.index(b"\0", offset)].decode("utf-8")
@@ -229,11 +229,13 @@ class Generation(unittest.TestCase):
         keys = sorted(english.entries)
         orders = {k: i18n.placeholders(english.entries[k].variants["full"], k) for k in keys}
         table = i18n.blob(english, english, keys, orders)
-        self.assertEqual(len(keys), len(table.full))
+        self.assertEqual(len(keys), len(table.entries))
         self.assertEqual(1, table.data.count(b"\0Hello\0"))  # Full = Short = Compact: stored once.
-        greeting = keys.index("greeting")
-        self.assertFalse(table.keys[0] >> greeting & 1)  # No alternates: Short and Compact are the full text.
-        self.assertEqual(2 * 2, len(table.alternates))  # range and sample_rate.
+        self.assertEqual(table.data.index(b"Hello\0"), table.entries[keys.index("greeting")])  # No row.
+        self.assertEqual(3, table.compact)  # sample_rate: full, short and compact.
+        self.assertEqual(3 + 2, len(table.alternates))  # Then range: full and short.
+        self.assertEqual(i18n.sentinel(2, 3), table.entries[keys.index("sample_rate")])
+        self.assertEqual(i18n.sentinel(2, 3 + 3), table.entries[keys.index("range")])
         for index, key in enumerate(keys):
             for variant, text in enumerate(i18n.resolved(english, english, key)):
                 self.assertEqual(i18n.numbered(text, orders[key]), lookup(table, None, index, variant)[2])
@@ -258,7 +260,7 @@ class Generation(unittest.TestCase):
         self.assertNotIn(b"Sample rate", ru_table.data)
         self.assertNotIn(b"Range {0}", ru_table.data)
         rate = keys.index("sample_rate")
-        self.assertEqual(i18n.sentinel(2, 0), ru_table.full[rate])
+        self.assertEqual(i18n.sentinel(2, 0), ru_table.entries[rate])
         full = lookup(ru_table, en_table, rate, 0)
         self.assertEqual(("en", "Sample rate"), (full[0], full[2]))
         self.assertEqual(full, lookup(ru_table, en_table, rate, 1))
@@ -266,6 +268,20 @@ class Generation(unittest.TestCase):
         for index, key in enumerate(keys):
             for variant, text in enumerate(i18n.resolved(ru, english, key)):
                 self.assertEqual(i18n.numbered(text, orders[key]), lookup(ru_table, en_table, index, variant)[2])
+
+    def test_offsets_widen_before_they_reach_the_reserved_values(self):
+        # Three values name English's variants, and range's row takes two more.
+        largest = (1 << 16) - 3 - 2
+        for size, width in ((largest, 2), (largest + 1, 4)):
+            strings = {"range": {"full": "Range", "short": "Rng"}, "wide": ""}
+            strings["wide"] = "W" * (size - len("\0Range\0Rng\0\0"))
+            english = load({"en": strings})[0]
+            keys = sorted(english.entries)
+            table = i18n.blob(english, english, keys, {k: [] for k in keys})
+            self.assertEqual((size, width), (len(table.data), table.width))
+            for index, key in enumerate(keys):
+                for variant, text in enumerate(i18n.resolved(english, english, key)):
+                    self.assertEqual(text, lookup(table, None, index, variant)[2])
 
     def test_every_generated_text_is_exact(self):
         # What src/i18n/text.cpp reads from the tables of locales/*.json: each language's resolved text,
