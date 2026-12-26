@@ -102,10 +102,16 @@ public:
     const char *mathUnit() const { return mathUnit_; }
     MathIssue mathIssue() const { return mathIssue_; }
     // Channel > Filter (ChannelFilters, Source::prepareFilters): a change re-projects the record and clears
-    // the trails. filterIssue: why a channel's filter did not apply to the last projection (None: it did,
-    // or it has none).
+    // the trails. filterState: what the projection on show did with a channel's filter (Off for a hidden
+    // channel, before the first projection with it, and in the views that draw no filtered trace).
+    // filterIssue: why it was refused.
     bool filters(const ChannelFilters &filters);
     const ChannelFilters &filters() const { return filters_; }
+    FilterState filterState(unsigned channel) const {
+        if (channel > 1 || (options_.mode != Mode::Time && options_.mode != Mode::SpectrumOverlay)) return FilterState::Off;
+        return filterIssues_[channel] != MathIssue::None ? FilterState::Refused
+             : filtered_[channel] ? FilterState::Applied : FilterState::Off;
+    }
     MathIssue filterIssue(unsigned channel) const { return channel < 2 ? filterIssues_[channel] : MathIssue::None; }
     bool captureReference(unsigned channel);
     void clearReference() { reference_ = false; }
@@ -210,6 +216,7 @@ private:
     MathIssue mathIssue_ = MathIssue::None;
     ChannelFilters filters_;
     MathIssue filterIssues_[2]{};
+    bool filtered_[2]{};
     const char *mathUnit_ = "V";
     uint8_t projectedDivisions_ = PlotFrame::DefaultVerticalDivisions;
     bool spectrumDirty_ = true;

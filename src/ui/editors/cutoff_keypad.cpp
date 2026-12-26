@@ -1,7 +1,7 @@
 #include "openosc/ui/editors/cutoff_keypad.hpp"
+#include "openosc/data/decimal.hpp"
 #include "openosc/platform/input.hpp"
-#include <cmath>
-#include <cstdio>
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 
@@ -11,13 +11,14 @@ constexpr double Scale[] = {1, 1e3, 1e6};
 }
 void CutoffKeypad::begin(double hz) {
     if (!(hz > 0)) hz = 1000;
-    unit_ = hz >= 1e6 ? Unit::MHz : hz >= 1e3 ? Unit::KHz : Unit::Hz;
-    char number[32];
-    std::snprintf(number, sizeof number, "%.4g", hz / Scale[unsigned(unit_)]);
-    // Below 1000 in its unit: at most "999.9". Anything else (never) starts empty.
-    if (std::strchr(number, 'e') || std::strlen(number) > Capacity) number[0] = 0;
-    std::memcpy(text_, number, std::strlen(number) + 1);
-    length_ = uint8_t(std::strlen(text_));
+    // Four significant digits in whole hundredths of a hertz: the firmware's printf has no floating point.
+    // The unit follows the rounded value, so 999.96 Hz opens as 1 kHz.
+    const double hundredths = std::min(hz, MaximumHz) * 100;
+    uint32_t step = 1;
+    while (hundredths / step >= 9999.5) step *= 10;
+    const uint64_t rounded = uint64_t(hundredths / step + 0.5) * step;
+    unit_ = rounded >= 100000000 ? Unit::MHz : rounded >= 100000 ? Unit::KHz : Unit::Hz;
+    length_ = uint8_t(Decimal::fraction(rounded, uint32_t(Scale[unsigned(unit_)]) * 100, text_, sizeof text_));
     row_ = 2; column_ = 0; // On 1.
     fresh_ = true;
 }

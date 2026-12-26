@@ -50,19 +50,24 @@ struct ChannelFilter {
 };
 struct ChannelFilters {
     ChannelFilter channels[2];
-    // Analyze > Display > Show filter details: each filtered channel's tag on the plot (0, the default
-    // and every older theme: shown). The seventh byte of Theme's padding.
+    // Analyze > Display > Show filter details: a filtered channel's tag on the plot names its filter and
+    // cutoff (0, the default and every older theme), or is its short mark alone. The seventh byte of
+    // Theme's padding.
     uint8_t hideDetails = 0;
     bool any() const { return channels[0].on() || channels[1].on(); }
     bool details() const { return !hideDetails; }
     void details(bool shown) { hideDetails = shown ? 0 : 1; }
-    // The same filtering (the tag aside): the traces need no new projection.
+    // The same filtering (the tags aside): the traces need no new projection.
     bool sameFiltering(const ChannelFilters &other) const {
         return channels[0] == other.channels[0] && channels[1] == other.channels[1];
     }
     bool operator==(const ChannelFilters &other) const { return sameFiltering(other) && details() == other.details(); }
     bool operator!=(const ChannelFilters &other) const { return !(*this == other); }
 };
+// A channel's filter in the projection on show: none, applied, or refused (the trace is unfiltered).
+enum class FilterState : uint8_t { Off, Applied, Refused };
+// The kind's mark on the plot, the same in every language: "LPF", "HPF", "N50", "N60"; empty when Off.
+const char *filterMark(FilterKind kind);
 // The kind's name in the language in force (MATH's names: "Low-pass", "Notch 50 Hz"); with `cutoff`, a
 // low-pass or high-pass followed by its cutoff ("Low-pass 1 kHz").
 void describeFilter(const ChannelFilter &filter, char *output, size_t capacity, bool cutoff = true);

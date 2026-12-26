@@ -2123,18 +2123,19 @@
         "msg_theme_deleted": "Тема удалена",
         "msg_cannot_delete_theme": "Тема не удалена",
         "msg_themes_truncated": "Показано тем: {shown} из {total}",
-        "channel_filter": "Фильтр (только луч)",
-        "controls_filter_details": "Показывать фильтр",
+        "channel_filter": "Фильтр",
+        "channel_filter_hint": "Меняет луч и его экранные измерения. Запуск, FFT, MATH и сохранённые записи остаются без фильтра.",
+        "controls_filter_details": "Подробности фильтра",
         "channel_filter_cutoff_title": "CH{channel} частота среза",
         "channel_filter_range": "Срез: от 10 Гц до 50 МГц",
         "keypad_enter": "Ввод",
         "plot_filter_cutoff": {
-            "full": "CH{channel} фильтр: срез выше fs/2",
-            "short": "CH{channel} фильтр: срез высок"
+            "full": "CH{channel} без фильтра: мала частота выборки",
+            "short": "CH{channel} без фильтра: мала fs"
         },
         "plot_filter_period": {
-            "full": "CH{channel} режект.: нужен период сети на экране",
-            "short": "CH{channel} режект.: увеличьте время/дел"
+            "full": "CH{channel} без фильтра: нужен период сети на экране",
+            "short": "CH{channel} без фильтра: увеличьте время/дел"
         }
     }
 }

@@ -25,7 +25,7 @@ void Painter::cursors() {
     // Leave the bottom row for FFT labels, the THD readout in the overlay, the AVG mark, or the decoder strip.
     const bool thdOverlay = model_.options().mode == Mode::SpectrumOverlay && model_.options().spectrum.thd;
     const int bottomReserve = bottomInset_ + (spectrum || thdOverlay || model_.options().averaging > 1 ? 28 : 14);
-    int row = h - bottomReserve;
+    int row = std::min(h - bottomReserve, filterTop_ - 14); // Above the channel filters' tags.
     const auto readoutText = [&](const char *value, uint32_t color) {
         text(value, 4, row, color, ui::Elements::textWidth(value) + 2, true);
         row -= 14;

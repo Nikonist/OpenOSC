@@ -7,6 +7,11 @@ namespace openosc::plot {
 void formatCutoff(double hz, char *output, size_t capacity) {
     Format::quantity(hz, "Hz", output, capacity);
 }
+const char *filterMark(FilterKind kind) {
+    static constexpr const char *marks[] = {"", "LPF", "HPF", "N50", "N60"};
+    static_assert(sizeof marks / sizeof *marks == unsigned(FilterKind::Count));
+    return kind < FilterKind::Count ? marks[unsigned(kind)] : "";
+}
 void describeFilter(const ChannelFilter &filter, char *output, size_t capacity, bool cutoff) {
     static constexpr TextId names[] = {TextId::Off, TextId::ControlsMathLowPass, TextId::ControlsMathHighPass,
                                        TextId::ControlsMathNotch50, TextId::ControlsMathNotch60};

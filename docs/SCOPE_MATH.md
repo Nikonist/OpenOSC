@@ -48,7 +48,7 @@ for voltage traces. Product, ratio, integral and derivative use 1–2–5 steps 
 ## Channel filters
 
 The same low-pass, high-pass and notch filters can be applied to CH1 or CH2 directly, without MATH.
-Open the **Channel** menu, select the channel in the **Channel** row, then choose **Filter (trace only)**:
+Open the **Channel** menu, select the channel in the **Channel** row, then choose **Filter**:
 **Off**, **Low-pass**, **High-pass**, **Notch 50 Hz** or **Notch 60 Hz**. Each channel keeps its own
 filter.
 
@@ -68,19 +68,41 @@ press cycles Hz, kHz and MHz) chooses the unit, and **Enter** or F3 takes the fr
 keypad. F4 goes back without changing the cutoff. The cutoff runs
 from 10 Hz to 50 MHz, kept to four significant digits, and must still be below half the sample rate.
 
-While a filter is on, its channel's tag appears at the bottom left of the plot, for example
-**CH1 Low-pass 5kHz**. If the filter cannot apply to the current view, the trace is drawn unfiltered
-and the tag says why: **CH1 filter: cutoff too high** or **CH1 notch: lengthen the time/div**.
-Turn **Analyze → Display → Show filter details** off to hide these tags; the filters stay on.
+### Filter status on the plot
 
-The filter changes the drawn trace and what is read from it: the screen readouts and measurements of
-the visible trace, and interpolation when zoomed in. It does not change the trigger, which uses the
-input signal, MATH, which uses the unfiltered inputs, the FFT, X-Y, the eye diagram, saved records or
-the waveform clone. A filtered channel draws its trace instead of a Phosphor density. The filters
-are saved with the theme's plot settings as `filters`, for example
+Each filtered channel has a tag at the bottom left of the plot in the channel's colour, CH1 above CH2.
+It is shown in the Y-T and Y-T + FFT views for every channel whose trace is on.
+
+| Tag | Meaning |
+|---|---|
+| **CH1 Low-pass 5kHz** | The filter is applied. |
+| **CH1 LPF** | The filter is applied, with **Analyze → Display → Show filter details** off. The marks are **LPF**, **HPF**, **N50** and **N60** (notch). |
+| **CH1 unfiltered: sample rate too low**, on a coloured background | The trace is unfiltered. Half the sample rate must be above the cutoff or the notch frequency. Shorten the time per division to raise the sample rate, or lower the cutoff. |
+| **CH1 unfiltered: notch needs one mains period**, on a coloured background | The trace is unfiltered. Lengthen the time per division to show at least 20 ms at 50 Hz or 16.7 ms at 60 Hz. |
+
+The reason for an unfiltered trace is always shown, also with Show filter details off. A narrow plot
+uses a shorter text, down to **CH1 LPF** or **CH1 RAW**. The filters themselves do not depend on
+Show filter details.
+
+### What the filter reaches
+
+The Channel menu shows a reminder above its rows while **Filter** or **Cutoff** is selected.
+
+| Uses the filtered trace | Uses the unfiltered input |
+|---|---|
+| Drawn trace, interpolation, AVG, persistence and peak hold | Trigger and the frequency counter |
+| Measurements with the **Screen** source | Measurements with the **Full record** source |
+| A reference captured from the trace | MATH, FFT, waterfall, X-Y and the eye diagram |
+| | Decoders, SCPI `WAV:MEAS?`, saved records and the waveform clone |
+
+The **CLIP** mark follows the input in the visible window, so a filter does not hide an input beyond the
+ADC range. Screen measurements of a filtered trace are rounded to the nearest ADC code. Low-pass and
+high-pass filters shift the phase, so a filtered edge can appear beside the trigger marker.
+
+A filtered channel draws its trace instead of a Phosphor density. The filters are saved with the
+theme's plot settings as `filters`, for example
 `"filters": {"ch1": {"type": "lowpass", "cutoff_hz": 5000}}`, with `"details": false` when
-Show filter details is off. They are not available through
-`CHAN1:CONT` or `CHAN2:CONT`.
+Show filter details is off. They are not available through `CHAN1:CONT` or `CHAN2:CONT`.
 
 ## Remote control and settings
 

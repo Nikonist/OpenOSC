@@ -7,6 +7,8 @@ class Source {
 public:
     // `filters`: Channel > Filter, for the channels' own traces (prepareFilters); none in other views.
     Source(const scope::FrameView &frame, const Options &options, Statistics &statistics, const ChannelFilters *filters = nullptr);
+    // One point: recorded() as the ADC took it, with MATH of it; sample() with the channels' filters.
+    bool recorded(uint32_t index, int32_t (&values)[3]);
     bool sample(uint32_t index, int32_t (&values)[3]);
     bool interpolate(int64_t positionQ16, int32_t (&values)[3]);
     bool enabled(unsigned channel) const { return channel < 3 && enabled_[channel]; }
@@ -62,6 +64,24 @@ public:
     bool filtered(unsigned channel) const { return channel < 2 && filtered_[channel]; }
     MathIssue filterIssue(unsigned channel) const { return channel < 2 ? filterIssue_[channel] : MathIssue::None; }
     [[gnu::noinline]] int32_t filteredQ8(uint32_t index, unsigned channel);
+    // Whole columns, in blocks: read() gives both channels' `count` points from `first` as recorded, in Q8, a
+    // pair record's in one pass; filter() then turns the filtered channels' into filteredQ8's values in place,
+    // and notes their input(). Blocks that follow one another step the filters on.
+    static constexpr unsigned Block = 64;
+    using Values = int32_t[2][Block];
+    [[gnu::noinline]] void read(uint32_t first, unsigned count, Values &values) const;
+    [[gnu::noinline]] void filter(uint32_t first, unsigned count, Values &values);
+    static int16_t nearestCode(int32_t q8) { return int16_t((q8 + 128) >> 8); }
+    // Values at an end of the ADC's codes. A filtered channel is judged by its input: input() notes a
+    // span of it, or a point, of the window alone (a filter and the interpolation read beyond it);
+    // inputClipped() tells whether any reached an end.
+    static bool adcLimit(int32_t low, int32_t high) { return low <= -32768 || high >= 32512; }
+    void input(unsigned channel, int32_t low, int32_t high) { clipped_[channel & 1] |= adcLimit(low, high); }
+    void input(unsigned channel, uint32_t index) {
+        const int32_t value = rawQ8(index, channel & 1) + zeroQ8_[channel & 1];
+        input(channel, value, value);
+    }
+    bool inputClipped(unsigned channel) const { return channel < 2 && clipped_[channel]; }
 
 private:
     uint8_t byteAt(uint32_t index, unsigned channel) const;
@@ -100,9 +120,44 @@ private:
     // sum. Without one it generates the fitted sinusoid for subtraction.
     struct Harmonic {
         double factor = 0, value = 0, delta = 0, sine = 0, cosine = 0;
-        void advance(double input) {
+        [[gnu::always_inline]] void advance(double input) {
             delta += input - factor * value;
             value += delta;
+        }
+        [[gnu::always_inline]] void turn() { // advance(0).
+            delta -= factor * value;
+            value += delta;
+        }
+    };
+    // The filters' steps, in two parts: a run takes the next point's input() beside this one's output().
+    // The mains and its 2nd and 3rd harmonics, subtracted.
+    struct Hum {
+        Harmonic harmonics[3];
+        [[gnu::always_inline]] double input(int32_t x) { return x; }
+        [[gnu::always_inline]] double output(double in) {
+            auto &[a, b, c] = harmonics;
+            const double y = in - (a.value + b.value + c.value);
+            a.turn(); b.turn(); c.turn();
+            return y;
+        }
+    };
+    // A second-order section in the changes of its output, d[n] = y[n] - y[n-1]:
+    //   d[n] = gain (x[n] + middle x[n-1] + x[n-2]) + feed[n],  feed[n+1] = a2 d[n] - pull y[n].
+    // The sum of the inputs is exact, and a cutoff far below the sample rate (poles next to 1) keeps its
+    // precision. With y[n] = y[n-1] + d[n], feed waits for d[n] alone.
+    struct Biquad {
+        double gain = 1, damping = 0, pull = 0; // damping: a2 less pull.
+        double last = 0, feed = 0;              // y[n-1], feed[n].
+        int32_t middle = 0, x1 = 0, x2 = 0;
+        [[gnu::always_inline]] double input(int32_t x) {
+            const int32_t sum = x + middle * x1 + x2;
+            x2 = x1; x1 = x;
+            return gain * sum;
+        }
+        [[gnu::always_inline]] double output(double in) {
+            const double change = in + feed;
+            feed = damping * change - pull * last;
+            return last += change;
         }
     };
     // One input's filter, MATH's and each channel's: a second-order Butterworth low-pass or high-pass
@@ -112,18 +167,23 @@ private:
         unsigned input = 0;
         double hz = 0;                       // Low-pass, high-pass: the cutoff.
         uint32_t first = 0, last = 0, warmup = 0;
-        double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0; // The biquad.
-        double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        Biquad biquad;
         double omega = 0;
-        Harmonic hum[3]{};
+        Hum hum;
+        bool mains() const { return kind == FilterKind::Notch50 || kind == FilterKind::Notch60; }
         double angle(uint32_t index) const { return omega * (index - (double(first) + last - 1) * 0.5); }
     };
     // Its coefficients for `fs` (the notch: its fit). Not None: it cannot apply (cutoff, period).
     [[gnu::noinline]] MathIssue design(Filter &filter, double fs);
     [[gnu::noinline]] MathIssue fitNotch(Filter &filter, double fs);
+    static constexpr uint32_t Reseed = 4096; // The notch's resonators start again, bounding their round-off.
     void seedNotch(Filter &filter, uint32_t index);
-    void settle(Filter &filter, uint32_t &start); // Its state at `start` (moved back by a warm-up).
+    // Its state at `start` (moved back by a warm-up), for inputs of rawQ8 plus `zero`.
+    void settle(Filter &filter, uint32_t &start, int32_t zero = 0);
     double stepFilter(Filter &filter, uint32_t index);
+    // stepFilter over the `count` codes in Q8 from `index` on, in place, to the nearest Q8 within the ADC's span,
+    // plus `offset`. The state stays in registers. True: an input at an end of the ADC's codes.
+    template <class Section> static bool run(Section &section, int32_t *values, unsigned count, int32_t offset);
     Filter filter_;              // MATH's low-pass, high-pass, notch.
     uint32_t next_ = 0;                 // The index the state's next output is for (0 with none yet).
     bool started_ = false;
@@ -138,7 +198,10 @@ private:
         int32_t kept[Kept]{};
     };
     static ChannelState channels_[2];
-    bool wanted_[2]{}, filtered_[2]{};
+    void reach(unsigned channel, uint32_t index); // The channel's next point is `index`: stepped on or started again.
+    void readTo(unsigned channel, uint32_t end);
+    bool advance(unsigned channel, int32_t *values, unsigned count);
+    bool wanted_[2]{}, filtered_[2]{}, clipped_[2]{};
     MathIssue filterIssue_[2]{};
 };
 } // namespace openosc::plot

@@ -6,6 +6,7 @@
 // not fit: ui::TextDiagnostics), no label clipped (one ending in an ellipsis is a name and allowed) or
 // outside its parent or the screen, no text shortened by its buffer (i18n::truncations).
 // argv[1]: the output directory (report.tsv; with --screenshots, <code>-<screen>.bmp).
+#include "channel_filters.hpp"
 #include <cassert>
 #include "openosc/ui/components/recorder_view.hpp"
 #include "openosc/ui/editors/meter_qc_properties.hpp"
@@ -214,6 +215,114 @@ bool spectrumNote(ApplicationView &view, const char *expected) {
                ui::TextFit::width(expected, lv_obj_get_style_text_font(child, LV_PART_MAIN)) <= lv_obj_get_content_width(child);
     }
     return false;
+}
+// Channel > Filter's tags (Painter::filterTags): both channels, with and without Show filter details, a refusal,
+// AVG, Swap CH1/CH2, cursors, and the views that filter nothing. Leaves the filters on.
+bool channelFilterTags(ApplicationView &view, lv_display_t *display, const scope::FrameView &frame) {
+    auto &wave = view.waveform();
+    const auto &model = wave.model();
+    const Theme &theme = Theme::builtin();
+    const auto options = [&](plot::Mode mode, unsigned averaging, bool cursors = false, plot::Math math = plot::Math::Off) {
+        auto o = wave.options();
+        o.mode = mode; o.averaging = uint8_t(averaging); o.math = math;
+        o.cursors.time = o.cursors.voltage = cursors;
+        wave.configure(o);
+        wave.setFrame(frame);
+    };
+    const auto filter = [&](plot::FilterKind one, double hz1, plot::FilterKind two, double hz2, bool details) {
+        plot::ChannelFilters f;
+        f.channels[0].kind(one); f.channels[0].cutoffHz(hz1);
+        f.channels[1].kind(two); f.channels[1].cutoffHz(hz2);
+        f.details(details);
+        wave.filters(f);
+        wave.setFrame(frame);
+    };
+    // The tag row `row` from the plot's bottom: the pixels of `colour` in its first `width` columns.
+    const auto count = [&](unsigned row, uint32_t colour, int width) {
+        const auto area = wave.plotArea();
+        const uint16_t wanted = lv_color_to_u16(lv_color_hex(colour));
+        unsigned n = 0;
+        for (int y = area.y2 + 1 - 14 * int(row + 1); y <= area.y2 - 14 * int(row); ++y)
+            for (int x = area.x1 + 8; x < area.x1 + 8 + width; ++x) n += front[y * 320 + x] == wanted;
+        return n;
+    };
+    constexpr int Tag = 40; // Within the shortest tag.
+    constexpr unsigned Fill = 14 * Tag / 2; // Refused: more than half is the colour. Applied: glyphs only.
+    const auto draw = [&](const char *name) { begin(name); shot(display); };
+    const auto applied = [&](unsigned row, uint32_t colour) { const auto n = count(row, colour, Tag); return n > 5 && n < Fill; };
+    const auto refused = [&](unsigned row, uint32_t colour) { return count(row, colour, Tag) > Fill; };
+    const auto reason = [&](unsigned row, uint32_t colour) { return count(row, colour, 3 * Tag) > 3 * Fill; }; // Far wider than "CH1 RAW".
+    const auto check = [](bool ok, const char *what) { if (!ok) std::printf("Channel filter tags FAILED: %s, %s\n", language.c_str(), what); return ok; };
+    using K = plot::FilterKind;
+    using S = plot::FilterState;
+    bool ok = true;
+    options(plot::Mode::Time, 1);
+    for (const bool details : {true, false}) {
+        filter(K::LowPass, 5000, K::HighPass, 2000, details);
+        draw(details ? "scope-channel-filters" : "scope-channel-filters-short");
+        ok &= check(model.filterState(0) == S::Applied && model.filterState(1) == S::Applied, "both applied");
+        ok &= check(applied(1, theme.channel1) && applied(0, theme.channel2), "CH1 above CH2");
+        filter(K::HighPass, 2e6, K::LowPass, 2000, details); // CH1 above half the rate, CH2 filtered.
+        draw(details ? "scope-channel-filters-refused" : "scope-channel-filters-refused-short");
+        ok &= check(model.filterState(0) == S::Refused && model.filterState(1) == S::Applied, "one refused");
+        ok &= check(refused(1, theme.channel1) && applied(0, theme.channel2), "a refusal is filled, details or not");
+    }
+    // Both reasons on a full plot, on one for the short texts and on one too narrow for a reason ("CH1 RAW") and a
+    // filter's name ("CH2 LPF").
+    auto *box = view.element(ElementId::Waveform);
+    const int full = lv_obj_get_width(box);
+    for (const int width : {full, 230, 130}) {
+        lv_obj_set_width(box, width);
+        const std::string size = width == full ? "" : width == 230 ? "-short" : "-narrow";
+        filter(K::Notch50, 1000, K::LowPass, 2000, true); // The record is shorter than a mains period.
+        draw(("scope-channel-filters-period" + size).c_str());
+        ok &= check(model.filterIssue(0) == plot::MathIssue::Period && refused(1, theme.channel1) && applied(0, theme.channel2), "no mains period");
+        if (width == full) ok &= check(reason(1, theme.channel1), "the period's reason fits the plot");
+        filter(K::HighPass, 2e6, K::LowPass, 2000, true);
+        draw(("scope-channel-filters-cutoff" + size).c_str());
+        ok &= check(model.filterIssue(0) == plot::MathIssue::Cutoff && refused(1, theme.channel1) && applied(0, theme.channel2), "above half the rate");
+        if (width == full) ok &= check(reason(1, theme.channel1), "the sample rate's reason fits the plot");
+    }
+    lv_obj_set_width(box, full);
+    filter(K::HighPass, 2e6, K::LowPass, 2000, false);
+    options(plot::Mode::Time, 4); // AVG keeps the bottom row.
+    draw("scope-channel-filters-avg");
+    ok &= check(refused(2, theme.channel1) && applied(1, theme.channel2), "over AVG");
+    options(plot::Mode::Time, 1, true); // The cursors' readouts go above the tags.
+    draw("scope-channel-filters-cursors");
+    ok &= check(refused(1, theme.channel1) && applied(0, theme.channel2), "under the cursor readouts");
+    options(plot::Mode::Time, 1);
+    wave.channelView({true}); // Input 2 is the on-screen CH1.
+    draw("scope-channel-filters-swapped");
+    ok &= check(applied(1, theme.channel1) && refused(0, theme.channel2), "swapped");
+    wave.channelView({});
+    // MATH draws the raw inputs: the same columns with the channels filtered and not.
+    for (const auto math : {plot::Math::Add, plot::Math::Multiply, plot::Math::LowPass}) {
+        options(plot::Mode::Time, 1, false, math);
+        filter(K::Off, 1000, K::Off, 1000, false);
+        const auto raw = model.storage().traces[plot::MathView::TraceIndex];
+        const auto channel = model.storage().traces[0];
+        filter(K::LowPass, 5000, K::HighPass, 2000, false);
+        const auto &traces = model.storage().traces;
+        const size_t bytes = model.viewport().width * sizeof raw.columns[0];
+        ok &= check(raw.enabled && !std::memcmp(raw.columns, traces[plot::MathView::TraceIndex].columns, bytes), "MATH of the raw inputs");
+        ok &= check(std::memcmp(channel.columns, traces[0].columns, bytes) != 0, "CH1 filtered beside MATH");
+    }
+    // Views that filter nothing, and a hidden channel, claim nothing.
+    for (const auto mode : {plot::Mode::XY, plot::Mode::Spectrum, plot::Mode::Waterfall, plot::Mode::Eye}) {
+        options(mode, 1);
+        ok &= check(model.filterState(0) == S::Off && model.filterState(1) == S::Off, "no filter in this view");
+    }
+    options(plot::Mode::Time, 1);
+    auto hidden = wave.options();
+    hidden.channels[0].visible = false;
+    wave.configure(hidden);
+    wave.setFrame(frame);
+    ok &= check(model.filterState(0) == S::Off && model.filterState(1) == S::Applied, "a hidden channel");
+    hidden.channels[0].visible = true;
+    wave.configure(hidden);
+    wave.setFrame(frame);
+    return ok;
 }
 std::string cell(const char *text) {
     std::string out;
@@ -933,6 +1042,7 @@ int main(int argc, char **argv) {
         std::puts("Menu rows clip tall glyphs");
         return 1;
     }
+    if (!filteredClipWindow() || !filteredColumns()) return 1;
     if (!trendOverloads()) {
         std::puts("DMM trend overload and span changes FAILED");
         return 1;
@@ -1408,9 +1518,10 @@ int main(int argc, char **argv) {
             if (displayList.row(detailsRow) != plot::Controls::FilterDetails || displayList.option(detailsRow) != 1) return 1;
             filterControls.adjust(plot::Controls::FilterDetails, 1, true);
             if (filterControls.filters.details() || !filterControls.filters.sameFiltering(view.waveform().filters())) return 1;
-            begin("scope-channel-filter-no-details"); // Show filter details off: no tag.
+            begin("scope-channel-filter-no-details"); // Show filter details off: the refusal keeps its reason.
             view.waveform().filters(filterControls.filters);
             shot(display);
+            if (!channelFilterTags(view, display, scope::FrameView(m, lane, Samples))) return 1;
             panel("display-filter-details", displayList);
             view.waveform().filters({});
             ui::ChannelEditor channelEditor;
@@ -1422,6 +1533,15 @@ int main(int argc, char **argv) {
             const ui::ChannelMenu channelMenu(channelEditor, ui::ChannelMenu::Page::Root);
             if (channelMenu.count() != 11 || channelMenu.map(7) != ui::ChannelEditor::Filter || channelMenu.map(8) != ui::ChannelEditor::Cutoff) return 1;
             panel("channel-filter", channelMenu);
+            for (const unsigned row : {7U, 8U}) { // Selected, each says over the rows what the filter reaches.
+                ui::PropertyNavigator onFilter;
+                onFilter.reset(row);
+                const ui::ChannelMenu selected(channelEditor, ui::ChannelMenu::Page::Root, &onFilter);
+                if (selected.notice() != tr(TextId::ChannelFilterHint)) return 1;
+                begin(row == 7 ? "channel-filter-hint" : "channel-filter-hint-cutoff");
+                view.properties(selected, onFilter);
+                shot(display);
+            }
             channelEditor.filters({});
             if (channelMenu.count() != 10 || channelMenu.map(8) != ui::ChannelMenu::TracePage) return 1;
             ui::CutoffKeypad keypad;

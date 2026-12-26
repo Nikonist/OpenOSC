@@ -48,8 +48,6 @@ void ApplicationController::scopeEditorKeys(uint32_t keys, uint32_t now) {
 // Nothing restarts when only the edited channel (a selection) changed. False: refused (said), nothing changed.
 bool ApplicationController::applyScopeEditor(const ui::ScopeEditor &editor, uint32_t now, const MenuRequest *remote) {
     const auto &before = view_.waveform().options();
-    // Channel > Filter: the panel's editor alone carries the filters (CHAN<n>:CONT does not name them).
-    const bool changedFilters = &editor == &channelEditor_ && channelEditor_.filters() != view_.waveform().filters();
     bool changedPlot = false;
     for (unsigned c = 0; c < 2; ++c) {
         const auto &a = before.channels[c], &b = editor.plot().channels[c];
@@ -64,7 +62,6 @@ bool ApplicationController::applyScopeEditor(const ui::ScopeEditor &editor, uint
         return false;
     }
     if (changedPlot) { view_.waveform().configure(editor.plot()); queuePlotSave(now); }
-    if (changedFilters) { view_.waveform().filters(channelEditor_.filters()); queuePlotSave(now); }
     dataRefresh_ = true;
     return true;
 }
@@ -117,6 +114,12 @@ void ApplicationController::commitScopeEditor(ui::ScopeEditor &editor, uint32_t 
         editor.begin(data_.scopeRequest(), view_.waveform().options(), editor.channel());
         showScopeMenu();
         return;
+    }
+    // Channel > Filter: the panel's keys alone edit it, on the filters in force (channelMenu()). The editor's
+    // copy is stale anywhere else: a coupling shortcut and CHAN<n>:CONT leave the filters as they are.
+    if (&editor == &channelEditor_ && channelEditor_.filters() != view_.waveform().filters()) {
+        view_.waveform().filters(channelEditor_.filters());
+        queuePlotSave(now);
     }
     // The channel the panel edits is the scale/position channel too, as DISPLAY's Channel row: a
     // selection of the UI, no capture change. A channel switched off hands it to the one left on;

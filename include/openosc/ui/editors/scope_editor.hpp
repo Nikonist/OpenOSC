@@ -84,8 +84,9 @@ private:
 };
 // CHANNEL as the keys show it (GitHub #201 menu map): the input's own fields first, then Trace (what
 // the view draws) and Digital adjustments (the view's scaling of the record), each a page. With the
-// panel's navigator, Analog zero and Digital offset say over the rows what they change while selected:
-// the input's zero in hardware for the next captures (held: after RUN), or only the drawn trace.
+// panel's navigator, Analog zero, Digital offset and Filter say over the rows what they change while
+// selected: the input's zero in hardware for the next captures (held: after RUN), only the drawn trace, or
+// the trace and its Screen measurements.
 class ChannelMenu final : public MappedList {
 public:
     enum class Page : uint8_t { Root, Trace, Digital, Count };
@@ -98,6 +99,7 @@ public:
         if (!navigator_ || navigator_->row() >= count()) return nullptr;
         const unsigned row = map(navigator_->row());
         if (row == ChannelEditor::Zero) return tr(held_ ? TextId::ScopeAnalogZeroHintHeld : TextId::ScopeAnalogZeroHint);
+        if (row == ChannelEditor::Filter || row == ChannelEditor::Cutoff) return tr(TextId::ChannelFilterHint);
         return row == ChannelEditor::DigitalOffset ? tr(TextId::ScopeDigitalOffsetHint) : nullptr;
     }
     Page page() const { return page_; }

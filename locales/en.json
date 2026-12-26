@@ -2646,11 +2646,15 @@
         },
         "controls_filter_details": {
             "full": "Show filter details",
-            "note": "Analyze > Display toggle: each filtered channel's tag (Channel > Filter) on the plot"
+            "note": "Analyze > Display toggle: the tag of a filtered channel (Channel > Filter) names its filter and cutoff; off, a short mark"
         },
         "channel_filter": {
-            "full": "Filter (trace only)",
-            "note": "Channel row: a filter (low-pass, high-pass, mains notch) on this channel's trace"
+            "full": "Filter",
+            "note": "Channel row: a filter (low-pass, high-pass, mains notch) of this channel's trace and Screen measurements"
+        },
+        "channel_filter_hint": {
+            "full": "Changes the trace and its Screen measurements. Trigger, FFT, MATH and saved records use the unfiltered input.",
+            "note": "Over the Channel rows while Filter or Cutoff is selected: what the filter reaches. Screen: the measurements' source of that name"
         },
         "channel_filter_cutoff_title": {
             "full": "CH{channel} cutoff frequency",
@@ -2665,14 +2669,13 @@
             "note": "Keypad key: takes the number typed"
         },
         "plot_filter_cutoff": {
-            "full": "CH{channel} filter: cutoff above half the sample rate",
-            "short": "CH{channel} filter: cutoff too high",
-            "note": "On the plot: channel {channel}'s filter cutoff is at or above half the sample rate: the trace is unfiltered"
+            "full": "CH{channel} unfiltered: sample rate too low",
+            "note": "On the plot: channel {channel}'s trace is unfiltered, as half the sample rate is not above the filter's frequency (low-pass, high-pass and notch)"
         },
         "plot_filter_period": {
-            "full": "CH{channel} notch: needs one mains period on screen",
-            "short": "CH{channel} notch: lengthen the time/div",
-            "note": "On the plot: channel {channel}'s notch needs one mains period on screen: the trace is unfiltered"
+            "full": "CH{channel} unfiltered: notch needs one mains period",
+            "short": "CH{channel} unfiltered: lengthen the time/div",
+            "note": "On the plot: channel {channel}'s trace is unfiltered, as its notch needs one mains period on screen"
         }
     }
 }

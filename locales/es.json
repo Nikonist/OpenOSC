@@ -2968,18 +2968,16 @@
         "msg_theme_deleted": "Tema eliminado",
         "msg_cannot_delete_theme": "No se puede eliminar el tema",
         "msg_themes_truncated": "Se muestran {shown} de {total} temas",
-        "channel_filter": "Filtro (solo traza)",
+        "channel_filter": "Filtro",
+        "channel_filter_hint": "Cambia la traza y sus medidas en pantalla. Disparo, FFT, MATH y registros usan la entrada sin filtrar.",
         "controls_filter_details": "Mostrar detalles del filtro",
         "channel_filter_cutoff_title": "CH{channel} frecuencia de corte",
         "channel_filter_range": "Corte: de 10 Hz a 50 MHz",
         "keypad_enter": "Aceptar",
-        "plot_filter_cutoff": {
-            "full": "CH{channel} filtro: corte sobre la mitad del muestreo",
-            "short": "CH{channel} filtro: corte muy alto"
-        },
+        "plot_filter_cutoff": "CH{channel} sin filtrar: muestreo insuficiente",
         "plot_filter_period": {
-            "full": "CH{channel} rechazo: necesita un periodo de red en pantalla",
-            "short": "CH{channel} rechazo: aumente tiempo/div"
+            "full": "CH{channel} sin filtrar: falta un periodo de red en pantalla",
+            "short": "CH{channel} sin filtrar: aumente tiempo/div"
         }
     }
 }

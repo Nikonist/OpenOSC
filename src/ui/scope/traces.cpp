@@ -127,37 +127,47 @@ void Painter::traces() {
         text("REF", model_.viewport().width - 28, 3, palette_.reference, 28);
     if (o.averaging > 1)
         text("AVG", 8, model_.viewport().height - 14 - bottomInset_, palette_.readout, 30);
-    filterTags(o.averaging > 1);
+    filterTags();
 }
-// Channel > Filter: over the bottom left, each filtered channel's filter in its colour ("CH1 Low-pass
-// 1 kHz"), or why it does not apply to this view.
-void Painter::filterTags(bool averaging) {
+// Channel > Filter: over the bottom left, a tag for each channel the projection filtered, the on-screen
+// CH1 above CH2. Applied: its filter in the channel's colour ("CH1 Low-pass 5kHz", or "CH1 LPF" without
+// Show filter details or the room for it). Refused: always the reason, on a fill of that colour, as the trace is unfiltered.
+void Painter::filterTags() {
+    constexpr int Left = 8, Row = LabelBox::Height, RightMarks = 40; // The clip arrows (markers()).
+    const auto &o = model_.options();
     const auto &filters = model_.filters();
-    if (!filters.any() || !filters.details()) return; // Analyze > Display > Show filter details.
-    const auto &s = model_.storage();
-    const int width = model_.viewport().width - 16;
-    int y = model_.viewport().height - 14 - bottomInset_ - (averaging ? 14 : 0);
-    for (unsigned slot = 2; slot-- > 0;) { // CH2's slot above CH1's.
-        const unsigned c = palette_.view.input(slot);
+    // The bottom row is AVG's, Legacy's scales' or, with cursors over the FFT, the THD's.
+    const bool taken = o.averaging > 1 || inlineScales_ ||
+                       (o.mode == Mode::SpectrumOverlay && o.spectrum.thd && (o.cursors.time || o.cursors.voltage));
+    int y = model_.viewport().height - Row - bottomInset_ - (taken ? Row : 0);
+    for (unsigned slot = 2; slot-- > 0;) { // From the bottom row up.
+        const unsigned c = palette_.view.input(slot), number = palette_.view.number(c);
+        const auto state = model_.filterState(c);
+        if (state == FilterState::Off) continue;
         const auto &filter = filters.channels[c];
-        if (!filter.on() || !s.traces[c].enabled) continue;
-        char tag[96];
-        const auto issue = model_.filterIssue(c);
-        const i18n::Integer number{long(palette_.view.number(c))};
-        if (issue == MathIssue::Cutoff || issue == MathIssue::Period) {
-            const auto variant = [&](i18n::Variant v) {
-                if (issue == MathIssue::Cutoff) i18n::format<TextId::PlotFilterCutoff>(tag, sizeof tag, v, number);
-                else i18n::format<TextId::PlotFilterPeriod>(tag, sizeof tag, v, number);
+        const bool refused = state == FilterState::Refused;
+        char label[128]; // Persian takes up to three bytes a letter.
+        const auto fits = [&] { return ui::Elements::textWidth(label) + 4 <= int(model_.viewport().width) - Left - RightMarks; };
+        if (refused) {
+            const auto issue = model_.filterIssue(c);
+            const auto reason = [&](i18n::Variant variant) {
+                const i18n::Integer channel{long(number)};
+                if (issue == MathIssue::Cutoff) i18n::format<TextId::PlotFilterCutoff>(label, sizeof label, variant, channel);
+                else if (issue == MathIssue::Period) i18n::format<TextId::PlotFilterPeriod>(label, sizeof label, variant, channel);
+                else return false;
+                return fits();
             };
-            variant(i18n::Variant::Full);
-            if (ui::Elements::textWidth(tag, 12) > width) variant(i18n::Variant::Short);
+            if (!reason(i18n::Variant::Full) && !reason(i18n::Variant::Short)) std::snprintf(label, sizeof label, "CH%u RAW", number);
         } else {
             char name[64];
             describeFilter(filter, name, sizeof name);
-            std::snprintf(tag, sizeof tag, "CH%u %s", palette_.view.number(c), name);
+            std::snprintf(label, sizeof label, "CH%u %s", number, name);
+            if (!filters.details() || !fits()) std::snprintf(label, sizeof label, "CH%u %s", number, filterMark(filter.kind()));
         }
-        text(tag, 8, y, traceColor(c), width);
-        y -= 14;
+        const uint32_t color = palette_.channel(c); // At its full brightness, however dim the trace.
+        tag(label, Left, y, refused ? palette_.tagInk(color) : color, refused ? color : palette_.background);
+        filterTop_ = y;
+        y -= Row;
     }
 }
 } // namespace openosc::plot

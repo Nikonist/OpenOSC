@@ -96,6 +96,38 @@ void test_keypad_types_a_frequency_in_its_unit() {
     TEST_ASSERT_EQUAL_INT(int(K::Outcome::Done), int(keys.press(K::Enter))); // 0.001 MHz: 1 kHz.
     TEST_ASSERT_DOUBLE_WITHIN(1e-6, 1000, keys.hz());
 }
+void test_keypad_opens_on_the_cutoff_in_force() {
+    using K = ui::CutoffKeypad;
+    struct Case { double hz; const char *text; K::Unit unit; };
+    static constexpr Case cases[] = {
+        {10, "10", K::Unit::Hz}, {12.34, "12.34", K::Unit::Hz}, {99.99, "99.99", K::Unit::Hz},
+        {99.996, "100", K::Unit::Hz}, {100.1, "100.1", K::Unit::Hz}, {999.9, "999.9", K::Unit::Hz},
+        {999.96, "1", K::Unit::KHz}, {1000, "1", K::Unit::KHz}, {1001, "1.001", K::Unit::KHz},
+        {1234.4996, "1.234", K::Unit::KHz}, {12000, "12", K::Unit::KHz}, {12340, "12.34", K::Unit::KHz},
+        {100000, "100", K::Unit::KHz}, {999900, "999.9", K::Unit::KHz}, {999960, "1", K::Unit::MHz},
+        {1e6, "1", K::Unit::MHz}, {1.05e6, "1.05", K::Unit::MHz}, {12.34e6, "12.34", K::Unit::MHz},
+        {49.99e6, "49.99", K::Unit::MHz}, {50e6, "50", K::Unit::MHz},
+    };
+    for (const Case &c : cases) {
+        K keys;
+        keys.begin(c.hz);
+        TEST_ASSERT_EQUAL_STRING(c.text, keys.text());
+        TEST_ASSERT_EQUAL_INT(int(c.unit), int(keys.unit()));
+        TEST_ASSERT_TRUE(keys.valid());
+        keys.press(K::Digit7); // The first digit replaces it, in the same unit.
+        TEST_ASSERT_EQUAL_STRING("7", keys.text());
+        TEST_ASSERT_EQUAL_INT(int(c.unit), int(keys.unit()));
+    }
+    // Every cutoff the filter can store opens as the same number.
+    for (double decade = 0.01; decade < 1e5; decade *= 10)
+        for (unsigned digits = 1000; digits < 10000; ++digits) {
+            ChannelFilter stored;
+            if (!stored.cutoffHz(digits * decade)) continue;
+            K keys;
+            keys.begin(stored.cutoffHz());
+            TEST_ASSERT_DOUBLE_WITHIN(stored.cutoffHz() * 1e-9, stored.cutoffHz(), keys.hz());
+        }
+}
 void test_keypad_keys_move_press_delete_and_go_back() {
     using K = ui::CutoffKeypad;
     K keys;
@@ -193,12 +225,248 @@ void test_high_pass_and_notch_on_channel_two_and_their_refusals() {
     hidden.prepareFilters(0, 4000);
     TEST_ASSERT_EQUAL_INT(int(MathIssue::None), int(hidden.filterIssue(1)));
 }
+void test_both_channels_filter_at_once_and_leave_math_raw() {
+    // CH1: 1 kHz plus 50 kHz, low-pass. CH2: 50 Hz hum plus 2 kHz, notch. MATH: a filter of its own on either input.
+    const auto one = [](uint32_t i) { return 40 * std::sin(2 * Pi * 1000 * i / 1e6) + 40 * std::sin(2 * Pi * 50000 * i / 1e6); };
+    const auto two = [](uint32_t i) { return 50 * std::sin(2 * Pi * 50 * i / 1e6) + 20 * std::sin(2 * Pi * 2000 * i / 1e6); };
+    const Record r(40000, 1000000, one, two);
+    Statistics st;
+    auto frame = r.view();
+    auto filters = filter(0, FilterKind::LowPass, 5000);
+    filters.channels[1].kind(FilterKind::Notch50);
+    const auto alone = [&](unsigned c) { ChannelFilters f; f.channels[c] = filters.channels[c]; return f; };
+    const ChannelFilters first = alone(0), second = alone(1);
+    for (const Math math : {Math::Add, Math::Multiply, Math::LowPass, Math::Notch50}) {
+        for (unsigned input = 0; input < 2; ++input) {
+            Options o;
+            o.math = math; o.mathInput = uint8_t(input);
+            std::vector<int32_t> expected[3];
+            const auto read = [&](const ChannelFilters *f, unsigned c) { // One Source filters at a time: each runs alone.
+                Source s(frame, o, st, f);
+                if (f) s.prepareFilters(0, 40000);
+                if (s.advanced()) TEST_ASSERT_TRUE(s.prepareMath(0, 40000, 133));
+                for (uint32_t i = 0; i < 40000; i += 7) {
+                    int32_t v[3];
+                    TEST_ASSERT_TRUE(s.sample(i, v));
+                    expected[c].push_back(v[c]);
+                }
+            };
+            read(&first, 0); read(&second, 1); read(nullptr, 2);
+            Source s(frame, o, st, &filters);
+            s.prepareFilters(0, 40000);
+            if (s.advanced()) TEST_ASSERT_TRUE(s.prepareMath(0, 40000, 133));
+            TEST_ASSERT_TRUE(s.filtered(0) && s.filtered(1));
+            for (uint32_t i = 0, k = 0; i < 40000; i += 7, ++k) {
+                int32_t v[3];
+                TEST_ASSERT_TRUE(s.sample(i, v));
+                for (unsigned c = 0; c < 3; ++c) TEST_ASSERT_EQUAL_INT32(expected[c][k], v[c]);
+            }
+        }
+    }
+}
+void test_a_refused_filter_leaves_the_other_channel_filtered() {
+    const Record r(4000, 100000, [](uint32_t i) { return i % 2 ? 30.0 : -30.0; }, [](uint32_t i) { return i % 2 ? 30.0 : -30.0; });
+    Statistics st;
+    auto frame = r.view();
+    auto filters = filter(0, FilterKind::HighPass, 2e6);
+    filters.channels[1].kind(FilterKind::LowPass);
+    Source s(frame, {}, st, &filters);
+    s.prepareFilters(0, 4000);
+    TEST_ASSERT_TRUE(!s.filtered(0) && s.filtered(1));
+    TEST_ASSERT_EQUAL_INT(int(MathIssue::Cutoff), int(s.filterIssue(0)));
+    TEST_ASSERT_EQUAL_INT(int(MathIssue::None), int(s.filterIssue(1)));
+    int32_t v[3];
+    TEST_ASSERT_TRUE(s.sample(2001, v));
+    TEST_ASSERT_EQUAL_INT32(30 * 256, v[0]);
+    TEST_ASSERT_INT32_WITHIN(256, 0, v[1]);
+}
+void test_clipping_is_the_inputs_and_codes_round_to_the_nearest() {
+    // One sample in ten at the ADC's end: the low-passed trace stays far from it.
+    const Record r(4000, 1000000, [](uint32_t i) { return i % 10 ? 0.0 : -128.0; }, [](uint32_t) { return 0.0; });
+    Statistics st;
+    auto frame = r.view();
+    auto filters = filter(0, FilterKind::LowPass, 1000);
+    filters.channels[1].kind(FilterKind::LowPass);
+    Source s(frame, {}, st, &filters);
+    s.prepareFilters(0, 4000);
+    for (uint32_t i = 2000; i < 2020; ++i) {
+        int32_t v[3];
+        TEST_ASSERT_TRUE(s.sample(i, v));
+        TEST_ASSERT_FALSE(Source::adcLimit(v[0], v[0]));
+    }
+    TEST_ASSERT_FALSE(s.inputClipped(0)); // Reading, as the interpolation does beyond the window, claims nothing.
+    for (uint32_t i = 2001; i < 2010; ++i) s.input(0, i);
+    TEST_ASSERT_FALSE(s.inputClipped(0));
+    for (unsigned c = 0; c < 2; ++c) s.input(c, 2010);
+    TEST_ASSERT_TRUE(s.inputClipped(0));
+    TEST_ASSERT_FALSE(s.inputClipped(1));
+    TEST_ASSERT_EQUAL_INT(11, Source::nearestCode(2790)); // 10.9: up as well as down.
+    TEST_ASSERT_EQUAL_INT(-11, Source::nearestCode(-2790));
+    TEST_ASSERT_EQUAL_INT(127, Source::nearestCode(32512));
+    TEST_ASSERT_EQUAL_INT(-128, Source::nearestCode(-32768));
+}
+// The section of the textbook, each output from the two before it, in extended precision: what the blocks must give.
+std::vector<double> butterworth(const std::vector<double> &x, bool low, double hz, double fs, uint32_t start) {
+    const long double w = 2 * 3.14159265358979323846L * hz / fs, alpha = std::sin(w) / std::sqrt(2.0L), a0 = 1 + alpha;
+    const long double half = low ? std::sin(w / 2) : std::cos(w / 2), b0 = half * half / a0, b1 = low ? 2 * b0 : -2 * b0;
+    const long double a1 = -2 * std::cos(w) / a0, a2 = (1 - alpha) / a0;
+    long double x1 = x[start], x2 = x1, y1 = low ? x1 : 0, y2 = y1;
+    std::vector<double> y(x.size());
+    for (uint32_t i = start; i < x.size(); ++i) {
+        const long double v = b0 * x[i] + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2;
+        x2 = x1; x1 = x[i]; y2 = y1; y1 = v;
+        y[i] = double(v);
+    }
+    return y;
+}
+// A record of both channels in `layout`, its first point `origin` into the ring.
+struct Ring {
+    std::vector<uint16_t> lanes[4];
+    std::vector<int8_t> codes[2];
+    scope::FrameMetadata metadata;
+    const uint16_t *banks[4]{};
+    Ring(scope::Layout layout, uint32_t samples, uint32_t origin, Rational rate, double zero1, double zero2) {
+        using L = scope::Layout;
+        const bool single = layout == L::FourByteBanks || layout == L::InterleavedCh1;
+        metadata.samples = metadata.ring = samples;
+        metadata.origin = origin;
+        metadata.samplesPerSecond = rate;
+        metadata.layout = layout;
+        for (auto &c : metadata.channels) { c.enabled = c.calibrated = true; c.voltsPerCode = 0.04; c.millivoltsPerDivision = 1000; }
+        metadata.channels[0].zeroCode = zero1; metadata.channels[1].zeroCode = zero2;
+        metadata.channels[1].enabled = !single;
+        for (auto &lane : lanes) lane.assign(layout == L::Linear ? samples : samples / 4, 0);
+        for (unsigned i = 0; i < 4; ++i) banks[i] = lanes[i].data();
+        uint32_t seed = 12345;
+        for (uint32_t i = 0; i < samples; ++i) {
+            const uint32_t p = (origin + i) % samples;
+            uint8_t byte[2];
+            for (unsigned c = 0; c < 2; ++c) { // Tones and noise to both rails, the bus glitch's codes among them.
+                seed = seed * 1664525 + 1013904223;
+                const double tone = (c ? 70 : 90) * std::sin(2 * Pi * (c ? 3 : 5) * i / samples) + int(seed >> 24) - 128;
+                const int code = int(std::lround(std::clamp(tone, -128.0, 127.0)));
+                byte[c] = uint8_t(int8_t(code));
+                codes[c].push_back(int8_t(code));
+            }
+            const uint16_t both = uint16_t(byte[0] | byte[1] << 8);
+            if (layout == L::Linear) lanes[0][p] = both;
+            else if (layout == L::FourBanks) lanes[p & 3][p >> 2] = both;
+            else if (layout == L::FourByteBanks) reinterpret_cast<uint8_t *>(lanes[p & 3].data())[p >> 2] = byte[0];
+            else { auto &word = lanes[(p >> 1) & 3][p >> 3]; word = uint16_t(p & 1 ? (word & 0xFF00) | byte[0] : (word & 0xFF) | byte[0] << 8); }
+        }
+    }
+    scope::FrameView view() const { return scope::FrameView(metadata, banks, lanes[0].size()); }
+};
+void test_blocks_read_and_filter_as_point_by_point() {
+    using L = scope::Layout;
+    constexpr uint32_t Samples = 8192;
+    Statistics st;
+    for (const auto layout : {L::Linear, L::FourBanks, L::FourByteBanks, L::InterleavedCh1}) {
+        const Ring r(layout, Samples, 5003, {3200000, 1}, 3.25, -7.5);
+        const auto frame = r.view();
+        TEST_ASSERT_TRUE(frame.valid());
+        const bool two = r.metadata.channels[1].enabled;
+        for (const auto kinds : {std::pair(FilterKind::LowPass, FilterKind::HighPass), std::pair(FilterKind::HighPass, FilterKind::Notch60),
+                                 std::pair(FilterKind::Notch50, FilterKind::LowPass), std::pair(FilterKind::Off, FilterKind::LowPass)}) {
+            auto filters = filter(0, kinds.first, 40000);
+            filters.channels[1].kind(kinds.second);
+            const bool slow = kinds.first == FilterKind::Notch50 || kinds.second == FilterKind::Notch60;
+            auto m = r.metadata; // The notch needs a mains period.
+            if (slow) m.samplesPerSecond = {100000, 1};
+            const scope::FrameView view(m, r.banks, r.lanes[0].size());
+            for (const uint32_t first : {0U, 3U, 2500U}) {
+                std::vector<int32_t> expected[2];
+                {
+                    Source s(view, {}, st, &filters);
+                    s.prepareFilters(first, Samples);
+                    TEST_ASSERT_TRUE(s.filtered(0) == (kinds.first != FilterKind::Off) && s.filtered(1) == two);
+                    for (uint32_t i = first; i < Samples; ++i) {
+                        int32_t v[3];
+                        TEST_ASSERT_TRUE(s.sample(i, v));
+                        for (unsigned c = 0; c < 2; ++c) expected[c].push_back(v[c]);
+                    }
+                }
+                Source s(view, {}, st, &filters);
+                s.prepareFilters(first, Samples);
+                bool clipped[2]{};
+                uint32_t at = first;
+                for (unsigned k = 0; at < Samples; ++k) { // Blocks of every length.
+                    const unsigned n = std::min<uint32_t>(1 + k * 7 % Source::Block, Samples - at);
+                    Source::Values values;
+                    s.read(at, n, values);
+                    for (unsigned i = 0; i < n; ++i) {
+                        int32_t v[3];
+                        TEST_ASSERT_TRUE(s.recorded(at + i, v));
+                        for (unsigned c = 0; c <= unsigned(two); ++c) {
+                            TEST_ASSERT_EQUAL_INT32(v[c], values[c][i]);
+                            clipped[c] |= s.filtered(c) && Source::adcLimit(v[c], v[c]);
+                        }
+                    }
+                    s.filter(at, n, values);
+                    for (unsigned i = 0; i < n; ++i)
+                        for (unsigned c = 0; c <= unsigned(two); ++c) TEST_ASSERT_EQUAL_INT32(expected[c][at - first + i], values[c][i]);
+                    for (unsigned c = 0; c < 2; ++c) TEST_ASSERT_TRUE(s.inputClipped(c) == clipped[c]);
+                    at += n;
+                }
+                // Point by point after the blocks: the last ones kept, an earlier one started again.
+                if (s.filtered(1)) {
+                    TEST_ASSERT_EQUAL_INT32(expected[1].back(), s.filteredQ8(Samples - 1, 1));
+                    TEST_ASSERT_INT32_WITHIN(256, expected[1][3000], s.filteredQ8(first + 3000, 1)); // Its warm-up starts elsewhere.
+                }
+            }
+        }
+    }
+}
+void test_blocks_follow_the_textbook_filter() {
+    // Cutoffs from a poles' distance of 1e-6 from 1 up to next to half the rate, both kinds, with the channels' zeros.
+    constexpr uint32_t Samples = 32768;
+    Statistics st;
+    for (const auto [rate, hz] : {std::pair(50000000U, 10.0), std::pair(3225806U, 1000.0), std::pair(1000000U, 200000.0), std::pair(1000000U, 499000.0)})
+        for (const bool low : {true, false}) {
+            const Ring r(scope::Layout::FourBanks, Samples, 777, {rate, 1}, 12.5, -20.25);
+            const auto frame = r.view();
+            const auto kind = low ? FilterKind::LowPass : FilterKind::HighPass;
+            auto filters = filter(0, kind, hz);
+            filters.channels[1] = filters.channels[0];
+            Source s(frame, {}, st, &filters);
+            s.prepareFilters(0, Samples);
+            std::vector<double> x[2], y[2];
+            const int32_t zero[2] = {3200, -5184};
+            for (unsigned c = 0; c < 2; ++c) {
+                for (uint32_t i = 0; i < Samples; ++i) {
+                    int32_t v[3];
+                    TEST_ASSERT_TRUE(s.recorded(i, v));
+                    x[c].push_back(v[c] - zero[c]);
+                }
+                y[c] = butterworth(x[c], low, hz, rate, 0);
+            }
+            unsigned apart = 0;
+            for (uint32_t at = 0; at < Samples; at += Source::Block) {
+                Source::Values values;
+                s.read(at, Source::Block, values);
+                s.filter(at, Source::Block, values);
+                for (unsigned c = 0; c < 2; ++c)
+                    for (unsigned i = 0; i < Source::Block; ++i) {
+                        const auto wanted = int32_t(std::lround(std::clamp(y[c][at + i] + zero[c], -32768.0, 32512.0)));
+                        TEST_ASSERT_INT32_WITHIN(1, wanted, values[c][i]); // 1/256 of a code.
+                        apart += wanted != values[c][i];
+                    }
+            }
+            TEST_ASSERT_LESS_THAN_UINT(20, apart); // Halves alone round apart.
+        }
+}
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_stored_filter_fits_three_bytes);
     RUN_TEST(test_keypad_types_a_frequency_in_its_unit);
+    RUN_TEST(test_keypad_opens_on_the_cutoff_in_force);
     RUN_TEST(test_keypad_keys_move_press_delete_and_go_back);
     RUN_TEST(test_low_pass_on_a_channel_keeps_math_on_the_raw_inputs);
     RUN_TEST(test_high_pass_and_notch_on_channel_two_and_their_refusals);
+    RUN_TEST(test_both_channels_filter_at_once_and_leave_math_raw);
+    RUN_TEST(test_a_refused_filter_leaves_the_other_channel_filtered);
+    RUN_TEST(test_clipping_is_the_inputs_and_codes_round_to_the_nearest);
+    RUN_TEST(test_blocks_read_and_filter_as_point_by_point);
+    RUN_TEST(test_blocks_follow_the_textbook_filter);
     return UNITY_END();
 }

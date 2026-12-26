@@ -93,6 +93,8 @@ bool Model::configure(const Options &options) {
 bool Model::filters(const ChannelFilters &filters) {
     if (filters == filters_) return false;
     const bool refilter = !filters.sameFiltering(filters_);
+    for (unsigned c = 0; c < 2; ++c) // The trace on show is still the earlier filter's: no tag until it is projected.
+        if (filters.channels[c] != filters_.channels[c]) { filtered_[c] = false; filterIssues_[c] = MathIssue::None; }
     filters_ = filters;
     if (!refilter) return true; // Only the tags: a repaint.
     // The traces' trails and averages were of the other values (the waterfall and the eye keep theirs).
