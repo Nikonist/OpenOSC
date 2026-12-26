@@ -1,12 +1,14 @@
 // Desktop emulator: the firmware's real views (ApplicationView, LVGL, fonts, i18n, theme.json parser)
 // in an X11 window, driven by the PC keyboard. Multimeter readings are synthetic dmm::Result values and
 // the scope shows a generated CH1 sine and CH2 square; nothing here talks to hardware.
-// scripts/emulator.py builds and runs it.
+// scripts/emulator.py builds it for one board (OPENOSC_BOARD, --board) and runs it.
 //
 //   emulator [--theme FILE]           open the window (3x scale); FILE is reloaded whenever it is saved
 //   emulator --dump-theme FILE        write the stock theme as theme.json, a starting point, and exit
 //   emulator [--theme FILE] --script KEYS --shot OUT.png
 //                                     headless: apply comma-separated keys, write the screen, no window
+#include "meter_model.hpp"
+#include "openosc/board/current.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/settings/theme_json.hpp"
 #include "openosc/ui/application_view.hpp"
@@ -31,6 +33,7 @@
 #include <vector>
 
 using namespace openosc;
+using namespace openosc::emulator;
 
 namespace {
 constexpr int Width = 320, Height = 240, Scale = 3;
@@ -136,27 +139,6 @@ bool writePng(FILE *file) {
     return writeFile(file, png.data(), png.size());
 }
 
-// ---- The multimeter: one function as the DMM controller would report it. ----
-struct Mode {
-    const char *name;
-    dmm::Kind kind;
-    Quantity quantity;
-    const char *baseUnit; // Without prefix.
-    double initial;       // SI.
-    bool ranged, current;
-};
-constexpr Mode Modes[] = {
-    {"V DC", dmm::Kind::Dc, Quantity::Voltage, "V", 12.345, true, false},
-    {"V AC", dmm::Kind::Ac, Quantity::Voltage, "V", 230.1, true, false},
-    {"Ohm", dmm::Kind::Resistance, Quantity::Resistance, "Ohm", 10600, true, false},
-    {"Continuity", dmm::Kind::Continuity, Quantity::Resistance, "Ohm", 12.3, false, false},
-    {"Diode", dmm::Kind::Diode, Quantity::Voltage, "V", 0.612, false, false},
-    {"Capacitance", dmm::Kind::Capacitance, Quantity::Capacitance, "F", 10e-9, true, false},
-    {"A DC", dmm::Kind::Dc, Quantity::Current, "A", 1.234, true, true},
-    {"mV DC", dmm::Kind::Dc, Quantity::Voltage, "V", 0.1234, true, false},
-};
-constexpr unsigned ModeCount = sizeof Modes / sizeof *Modes;
-enum ModeIndex { VDc, VAc, Ohm, Continuity, Diode, Capacitance, ADc, MvDc };
 enum class KeyResult { Applied, Unrecognized, Quit };
 
 // ---- The scope: a CH1 sine and a CH2 square, CH1 drifting so the trace moves. ----
@@ -253,40 +235,6 @@ struct Emulator {
         loadTheme(true);
     }
 
-    // The reading as text with an SI prefix and the digit layout of the meter's range.
-    dmm::Result reading(double si) const {
-        const Mode &m = Modes[mode];
-        dmm::Result r;
-        r.sequence = 1;
-        r.kind = m.kind;
-        r.range = m.ranged ? dmm::RangeMode::Auto : dmm::RangeMode::Unknown;
-        r.currentInput = m.current;
-        struct Prefix { double factor; const char *text; };
-        static constexpr Prefix prefixes[] = {{1e6, "M"}, {1e3, "k"}, {1, ""}, {1e-3, "m"}, {1e-6, "u"}, {1e-9, "n"}};
-        Prefix chosen = {1, ""};
-        if (mode == MvDc) chosen = {1e-3, "m"};
-        else if (m.quantity == Quantity::Resistance) chosen = std::fabs(si) >= 1e6 ? prefixes[0] : std::fabs(si) >= 1e3 ? prefixes[1] : prefixes[2];
-        else if (m.quantity == Quantity::Capacitance)
-            for (const auto &p : prefixes) { chosen = p; if (std::fabs(si) >= p.factor) break; }
-        const double shown = si / chosen.factor;
-        const double magnitude = std::fabs(shown);
-        // The ZT703S ranges end at 2.5, 25, 250 and 2500 counts of the unit: the digit layout follows them.
-        const int decimals = magnitude >= 250 ? 1 : magnitude >= 25 ? 2 : magnitude >= 2.5 ? 3 : 4;
-        const double counts = std::round(magnitude * std::pow(10, decimals));
-        std::snprintf(r.unit, sizeof r.unit, "%s%s", chosen.text, m.baseUnit);
-        std::strcpy(r.rawUnit, r.unit);
-        if (overload || !std::isfinite(counts) || counts > 99999) {
-            std::strcpy(r.mainText, "OL");
-            r.primary = {0, m.quantity, DataStatus::Overload};
-            return r;
-        }
-        std::snprintf(r.mainText, sizeof r.mainText, "%.*f", decimals, shown);
-        r.decimals = uint8_t(decimals);
-        r.rawMagnitude = uint32_t(counts);
-        r.primary = {si, m.quantity, DataStatus::Ok};
-        return r;
-    }
-
     void meterTick() {
         // About 3 readings a second, like the DMM controller.
         const uint64_t now = nowUs();
@@ -295,7 +243,7 @@ struct Emulator {
         dirty = false;
         double si = value[mode];
         if (jitter && !held) si *= 1 + std::uniform_real_distribution<double>(-2e-4, 2e-4)(random);
-        if (!held || !shown.sequence) shown = reading(si);
+        if (!held || !shown.sequence) shown = reading(Modes[mode], si, overload);
         if (!held) {
             if (shown.primary.status == DataStatus::Overload) history.overload(now);
             else { statistics.push(shown.primary); history.push(si, now); }
@@ -435,7 +383,9 @@ int window(Emulator &emulator, lv_display_t *display) {
         return 2;
     }
     const Window w = XCreateSimpleWindow(x, RootWindow(x, screen), 0, 0, Width * Scale, Height * Scale, 0, 0, 0);
-    XStoreName(x, w, "OpenOSC emulator - m scope/meter, F1-F4 or 1-4 function, Up/Down, o OL, h HOLD, d display, f digits, b bar, a stats, l language, s screenshot, q quit");
+    const std::string title = std::string("OpenOSC emulator ") + board::Current::Name +
+        " - m scope/meter, F1-F4 or 1-4 function, Up/Down, o OL, h HOLD, d display, f digits, b bar, a stats, l language, s screenshot, q quit";
+    XStoreName(x, w, title.c_str());
     XSizeHints hints{};
     hints.flags = PMinSize | PMaxSize;
     hints.min_width = hints.max_width = Width * Scale;
