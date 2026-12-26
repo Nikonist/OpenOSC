@@ -323,15 +323,21 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
         return; // This record's picture is drawn.
     const int32_t zeroQ8 = int32_t(std::lround(metadata_.channels[c].zeroCode * 256));
     int16_t code;
-    // Pass 1: the sync tip and the peak.
+    // Pass 1: the sync tip and the peak, as the 0.1 % and 99.9 % points of the codes: a glitch at the
+    // ADC's limit does not stretch the scale.
     int32_t low = INT32_MAX, high = INT32_MIN;
     {
+        uint32_t counts[256] = {};
         auto cursor = frame.cursor(scope::Channel(c), 0);
-        for (uint32_t i = 0; i < samples && cursor.next(code); ++i) {
-            const int32_t v = int32_t(code) * 256 - zeroQ8;
-            low = std::min(low, v);
-            high = std::max(high, v);
-        }
+        uint32_t n = 0;
+        for (; n < samples && cursor.next(code); ++n) ++counts[uint8_t(int16_t(std::clamp<int>(code, -128, 127) + 128))];
+        const uint32_t tail = n / 1000;
+        uint32_t below = 0, above = 0;
+        for (int k = 0; k < 256 && low == INT32_MAX; ++k)
+            if ((below += counts[k]) > tail) low = (k - 128) * 256 - zeroQ8;
+        for (int k = 255; k >= 0 && high == INT32_MIN; --k)
+            if ((above += counts[k]) > tail) high = (k - 128) * 256 - zeroQ8;
+        if (low == INT32_MAX || high == INT32_MIN) return;
     }
     history.clear();
     if (high - low < 4 * 256) return; // No signal: an empty Map.
@@ -431,7 +437,7 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
         float sine = float(std::sin(phase)), cosine = float(std::cos(phase));
         const float ds = float(std::sin(omega)), dc = float(std::cos(omega));
         auto cursor = frame.cursor(scope::Channel(c), i0);
-        float sum = 0, ss = 0, sc = 0, weights = 0;
+        float sum = 0, ss = 0, sc = 0, weights = 0, ws = 0, wc = 0;
         unsigned n = 0;
         const float step = float(Pi) / float(count), hs = std::sin(step), hc = std::cos(step);
         float h = std::sin(step / 2), g = std::cos(step / 2); // sin and cos of the window's angle, rotated.
@@ -442,6 +448,8 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
             h = nh;
             const float v = float(int32_t(code) * 256 - zeroQ8) * weight;
             weights += weight;
+            ws += weight * sine;
+            wc += weight * cosine;
             sum += v;
             ss += v * sine;
             sc += v * cosine;
@@ -451,7 +459,7 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
         }
         if (!n || weights <= 0) { mean = float(black); component = 0; return; }
         mean = sum / weights;
-        component = {2 * ss / weights, 2 * sc / weights};
+        component = {2 * (ss - mean * ws) / weights, 2 * (sc - mean * wc) / weights}; // Without the mean's leak.
     };
     const double cycle = rate / carrier;
     const unsigned burstCount = unsigned(std::lround(7 * cycle)), window = unsigned(std::lround(2 * cycle));
@@ -462,9 +470,12 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     const uint8_t *previousRow = nullptr;
     unsigned base = 0; // The field line the current stretch of the record starts at.
     for (unsigned row = 0; row < capacity; ++row) {
-        const unsigned target = unsigned(uint64_t(row) * shown / capacity);
+        // The rows hold a whole field: a record shorter than one fills only the rows of its lines (the
+        // rest stay black), so the picture keeps its shape instead of stretching.
+        const unsigned target = unsigned(uint64_t(row) * field / capacity);
         uint8_t *out = history.append(key, width, capacity);
         if (!out) break;
+        if (target >= shown) { std::memset(out, 0, width); previousRow = nullptr; drawn = UINT32_MAX; continue; }
         if (target == drawn && previousRow) { std::memcpy(out, previousRow, width); previousRow = out; continue; }
         if (target >= after && base == 0 && before) { // The field's last lines: from before its start.
             base = after;
@@ -490,31 +501,45 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
         drawn = target;
         const double begin = double(lineStart) + from;
         if (colour) {
-            // The line's burst and the previous line's: alternating by about 90 degrees is PAL (its V axis
-            // switches each line), else one burst on -U (NTSC, or a fixed burst). The reference `r` is the
-            // +U axis as the record's carrier phase sees it; ACC scales the colours by the burst's size.
+            // The bursts of this line and its neighbours. The carrier drifts against the scope's clock by
+            // `drift` a line (the source's crystal is not the scope's): the neighbours' mean, moved to this
+            // line, is where this burst would be without PAL's switch. A burst away from it by more than 20
+            // degrees switches (PAL, normally 45 each way): the +U axis is halfway between the two, and
+            // `s` says this line's V sign. Else the burst is on -U (NTSC, or a fixed burst). ACC scales
+            // the colours by the burst's size.
             float ignored;
-            std::complex<float> burst, earlier;
+            std::complex<float> burst, earlier, later;
             demodulate(double(lineStart) + burstAt, burstCount, ignored, burst);
             demodulate(double(lineStart) - period + burstAt, burstCount, ignored, earlier);
+            demodulate(double(lineStart) + period + burstAt, burstCount, ignored, later);
+            const auto unit = [](std::complex<float> z) { const float a = std::abs(z); return a > 1e-9F ? z / a : z; };
             const float size = std::abs(burst) / span;
-            const auto turn = burst * std::conj(earlier);
-            const bool alternating = std::abs(earlier) / span > .02F && std::abs(turn.imag()) > std::abs(turn.real());
-            std::complex<float> r = alternating ? -(burst / std::abs(burst) + earlier / std::abs(earlier)) : -burst;
-            const bool decoded = size > .02F && std::abs(r) > 1e-6F;
-            r = decoded ? r / std::abs(r) : std::complex<float>(1, 0);
+            const bool neighbours = std::abs(earlier) / span > .02F && std::abs(later) / span > .02F;
+            const auto twice = neighbours ? unit(later * std::conj(earlier)) : std::complex<float>(1, 0);
+            const std::complex<float> drift = unit(std::sqrt(twice)); // Its square root is one line's turn.
+            const auto here = unit(burst), mid = unit(unit(earlier) * drift + unit(later) * std::conj(drift));
+            const auto swing = here * std::conj(mid);
+            const bool alternating = neighbours && std::abs(swing.imag()) > .342F; // sin 20 degrees
+            std::complex<float> r = -(alternating ? unit(here + mid) : here);
+            const bool decoded = size > .02F;
+            if (!decoded) r = 1;
             const float s = alternating && (burst * std::conj(r)).imag() < 0 ? -1.F : 1.F;
             const float acc = std::min(4.F, std::max(.25F, .214F / std::max(size, 1e-3F)));
+            const double turn = std::arg(drift), centreOfBurst = double(lineStart) + burstAt + burstCount / 2.0;
             for (unsigned x = 0; x < width; ++x) {
                 const double centre = begin + (x + .5) * length / width;
                 float mean, ignore;
                 std::complex<float> z, above;
                 demodulate(centre - window / 2.0, window, mean, z);
-                // A PAL receiver's delay line: the colour is the mean of this line's and the previous one's,
-                // which cancels phase errors and much of the false colour a sharp edge makes.
+                // The reference at this point of the line, with the drift since the burst.
+                const float ahead = float(turn * (centre - centreOfBurst) / period);
+                const auto ref = r * std::complex<float>(std::cos(ahead), std::sin(ahead));
+                // A PAL receiver's delay line: the colour is the mean of this line's and the previous one's
+                // (its reference one line's drift earlier, its V sign the other), which cancels phase errors
+                // and much of the false colour a sharp edge makes.
                 if (alternating) demodulate(centre - period - window / 2.0, window, ignore, above);
                 const float y = (mean - float(black)) / span;
-                const auto w = z * std::conj(r) * (acc / span), wa = above * std::conj(r) * (acc / span);
+                const auto w = z * std::conj(ref) * (acc / span), wa = above * std::conj(ref * std::conj(drift)) * (acc / span);
                 const float u = !decoded ? 0 : alternating ? (w.real() + wa.real()) / 2 : w.real();
                 const float v = !decoded ? 0 : alternating ? s * (w.imag() - wa.imag()) / 2 : s * w.imag();
                 const auto channel = [](float value, unsigned top) {

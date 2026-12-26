@@ -116,7 +116,7 @@ void Painter::map() {
     const int trigger = model_.triggerX();
     const bool slices = options.mapSlices();
     if (!slices && model_.metadata().triggered && trigger >= 0 && trigger < width) line(trigger, rows, trigger, rows + 4, palette_.readout);
-    char name[8], span[24];
+    char name[8], span[48];
     std::snprintf(name, sizeof name, "CH%u", c + 1);
     const double rate = model_.metadata().samplesPerSecond.value();
     const double seconds = rate > 0 ? double(model_.viewport().spanQ16) / 65536.0 / rate / PlotFrame::HorizontalDivisions : 0;
@@ -124,10 +124,15 @@ void Painter::map() {
         char each[16];
         const double row = model_.mapRowSeconds();
         const unsigned video = model_.mapVideoLines(), shown = video ? video : model_.waterfall().count();
+        // Video: the lines of a field the record held, "79/312x63.71us" when it held less than one; "B/W"
+        // when colour was asked for but not decoded (too few samples a carrier cycle).
+        const unsigned field = options.mapRows() == MapRows::Pal ? 312 : 262;
+        char lines[12];
+        if (video && video < field) std::snprintf(lines, sizeof lines, "%u/%u", video, field);
+        else std::snprintf(lines, sizeof lines, "%u", shown);
         if (row > 0 && Format::quantity(row, "s", each, sizeof each, video ? 4 : 3))
-            // Colour asked for but not decoded (too few samples a carrier cycle): "B/W".
-            std::snprintf(span, sizeof span, "%s%u\xc3\x97%s", video && options.mapColour() && !(model_.waterfall().key().bins & 0x80U) ? "B/W " : "",
-                          shown, each);
+            std::snprintf(span, sizeof span, "%s%s\xc3\x97%s", video && options.mapColour() && !(model_.waterfall().key().bins & 0x80U) ? "B/W " : "",
+                          lines, each);
         else span[0] = 0;
     } else if (seconds > 0) Format::quantity(seconds, "s/div", span, sizeof span); else span[0] = 0;
     const int nw = ui::Elements::textWidth(name) + 2, sw = ui::Elements::textWidth(span) + 2, y = rows + 2;

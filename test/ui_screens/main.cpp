@@ -7,6 +7,8 @@
 // outside its parent or the screen, no text shortened by its buffer (i18n::truncations).
 // argv[1]: the output directory (report.tsv; with --screenshots, <code>-<screen>.bmp).
 #include "channel_filters.hpp"
+#include <cstdlib>
+#include <vector>
 #include <cassert>
 #include "openosc/ui/components/recorder_view.hpp"
 #include "openosc/ui/editors/meter_qc_properties.hpp"
@@ -824,9 +826,14 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
     options.mapAlign(true);
     widget.configure(options);
     const unsigned lines = record(12, false);
-    if (lines != model.waterfall().height() || !similar(0, lines - 1) ||
+    // The record holds 15 lines of a 312-line field: they fill the top rows at the field's scale, the rest
+    // stay black.
+    const unsigned held = model.mapVideoLines(), heldRows = held * lines / 312;
+    const uint8_t *afterRows = model.waterfall().row(lines - 1);
+    if (lines != model.waterfall().height() || held < 10 || held > 20 || heldRows < 3 || !similar(0, heldRows - 1) ||
+        !afterRows || std::any_of(afterRows, afterRows + width, [](uint8_t b) { return b != 0; }) ||
         std::abs(model.mapRowSeconds() - 256 / double(m.samplesPerSecond.value()) ) > 1e-7)
-        fail("PAL lines do not fill the plot at the measured period");
+        fail("PAL lines are not at the field's scale and the measured period");
     // A video field off the standard (63.8 us lines at 10 MS/s), with a vertical sync, a vertical white
     // bar and a black background: the picture fills the rows, the bar stands straight in grey levels.
     {
@@ -1759,6 +1766,46 @@ int main(int argc, char **argv) {
             view.waveform().configure(map);
             view.capture(scope::FrameView(g, gameBanks, Points), false, 0, DataStatus::Ok);
             shot(display);
+        }
+        // A saved capture (OPENOSC_MAP_RAW, an uncompressed .RAW) through the Map's PAL lines, grey and colour:
+        // for checking a real video source by hand, not part of the reference screens.
+        if (const char *path = std::getenv("OPENOSC_MAP_RAW")) {
+            static std::vector<uint8_t> file;
+            static std::vector<uint16_t> words(1U << 20);
+            if (FILE *in = std::fopen(path, "rb")) {
+                uint8_t chunk[65536];
+                for (size_t n; (n = std::fread(chunk, 1, sizeof chunk, in));) file.insert(file.end(), chunk, chunk + n);
+                std::fclose(in);
+            }
+            // The RAW header's fields this needs (src/data/raw_capture.cpp): one byte a point, CH1 only.
+            const auto le = [&](size_t at, unsigned bytes) { uint64_t v = 0; for (unsigned k = 0; k < bytes; ++k) v |= uint64_t(file[at + k]) << 8 * k; return v; };
+            if (file.size() > 160 && file[50] == 1) {
+                auto m = metadata;
+                m.samples = m.ring = uint32_t(std::min<uint64_t>(le(16, 4), words.size()));
+                m.samplesPerSecond = {uint32_t(le(40, 4)), uint32_t(le(44, 4))};
+                m.channels[0].millivoltsPerDivision = uint32_t(le(52, 4));
+                m.channels[0].probeNumerator = uint32_t(le(56, 4));
+                m.channels[0].probeDenominator = uint32_t(le(60, 4));
+                std::memcpy(&m.channels[0].voltsPerCode, &file[64], 8);
+                std::memcpy(&m.channels[0].zeroCode, &file[72], 8);
+                m.channels[1].enabled = false;
+                for (uint32_t i = 0; i < m.samples && 160 + i < file.size(); ++i) words[i] = file[160 + i];
+                m.timebaseNs = 0;
+                m.triggerIndex = 0;
+                for (const bool colour : {false, true}) {
+                    begin(colour ? "scope-map-raw-colour" : "scope-map-raw");
+                    auto map = waterfall;
+                    map.mapRows(plot::MapRows::Pal);
+                    map.mapColour(colour);
+                    m.sequence = 9000 + colour;
+                    view.waveform().configure(map);
+                    const uint16_t *rawBanks[] = {words.data(), nullptr, nullptr, nullptr};
+                    view.capture(scope::FrameView(m, rawBanks, words.size()), false, 0, DataStatus::Ok);
+                    std::printf("RAW map: %u lines, %.3f us, key %08x\n", view.waveform().model().mapVideoLines(),
+                                view.waveform().model().mapRowSeconds() * 1e6, unsigned(view.waveform().model().waterfall().key().bins));
+                    shot(display);
+                }
+            } else std::puts("OPENOSC_MAP_RAW: not a capture");
         }
         waterfall.mapRows(plot::MapRows::Records);
         // The eye diagram: NRZ with the recovered clock and a mask; SPI clocked by CH2; UART frames against

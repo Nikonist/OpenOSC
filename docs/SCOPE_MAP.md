@@ -44,7 +44,9 @@ Each row comes from one record, so the time between rows follows the acquisition
   without the sync and the porches. The field fills all the rows: lines are skipped when the field has
   more lines than the plot has rows, and repeated when the record holds fewer. When the record holds
   a whole field after a vertical sync, the picture starts at the field's first line and stays still
-  from record to record. A PAL field takes 20 ms, so at 12.5 MS/s use 256K points or more.
+  from record to record. A PAL field takes 20 ms, so at 12.5 MS/s use 256K points or more. A record
+  shorter than a field fills only the rows of the lines it holds, at the field's scale (the strip
+  then shows, for example, `79/312×63.71us`), and the picture starts wherever the record did.
 
 **Colour** (Off by default, shown for PAL and NTSC lines) decodes the colour carrier (4.43 MHz for PAL,
 3.58 MHz for NTSC) as a colour television does. Each line's colour burst gives the carrier's phase and
