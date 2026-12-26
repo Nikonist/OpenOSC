@@ -2036,6 +2036,7 @@
         "controls_map_records": "Rekordy",
         "controls_map_slices": "Wycinki",
         "controls_map_pal": "Linie PAL",
-        "controls_map_ntsc": "Linie NTSC"
+        "controls_map_ntsc": "Linie NTSC",
+        "controls_map_colour": "Kolor"
     }
 }

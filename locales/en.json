@@ -2704,6 +2704,7 @@
         "controls_map_ntsc": {
             "full": "NTSC lines",
             "note": "Map rows choice: one record cut into NTSC video lines (63.6 us), one row each"
-        }
+        },
+        "controls_map_colour": {"full": "Colour", "note": "Scope Map view, PAL/NTSC lines: decode the colour carrier into colours (off: grey levels)"}
     }
 }

@@ -2114,6 +2114,7 @@
         "controls_map_records": "Acquisitions",
         "controls_map_slices": "Tranches",
         "controls_map_pal": "Lignes PAL",
-        "controls_map_ntsc": "Lignes NTSC"
+        "controls_map_ntsc": "Lignes NTSC",
+        "controls_map_colour": "Couleur"
     }
 }

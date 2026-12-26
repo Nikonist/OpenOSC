@@ -1991,6 +1991,7 @@
         "controls_map_records": "Opnamen",
         "controls_map_slices": "Plakken",
         "controls_map_pal": "PAL-lijnen",
-        "controls_map_ntsc": "NTSC-lijnen"
+        "controls_map_ntsc": "NTSC-lijnen",
+        "controls_map_colour": "Kleur"
     }
 }

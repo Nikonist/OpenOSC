@@ -2149,6 +2149,7 @@
         "controls_map_records": "Záznamy",
         "controls_map_slices": "Rezy",
         "controls_map_pal": "Riadky PAL",
-        "controls_map_ntsc": "Riadky NTSC"
+        "controls_map_ntsc": "Riadky NTSC",
+        "controls_map_colour": "Farba"
     }
 }

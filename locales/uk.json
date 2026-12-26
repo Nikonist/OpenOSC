@@ -2189,6 +2189,7 @@
         "controls_map_records": "Записи",
         "controls_map_slices": "Зрізи",
         "controls_map_pal": "Рядки PAL",
-        "controls_map_ntsc": "Рядки NTSC"
+        "controls_map_ntsc": "Рядки NTSC",
+        "controls_map_colour": "Колір"
     }
 }

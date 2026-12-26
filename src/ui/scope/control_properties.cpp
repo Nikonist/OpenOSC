@@ -18,7 +18,7 @@ template <class T, size_t N> unsigned indexOf(T value, const T (&choices)[N]) {
 Kind Controls::kind(unsigned row) const {
     switch (row) {
     case PeakHold: case Glow: case Visible: case Invert: case TimeCursors: case VoltageCursors: case PairedCursors:
-    case FftDc: case FftFullRate: case SquareGrid: case GeneratorDetails: case FilterDetails: case MapAlign: return Kind::Toggle;
+    case FftDc: case FftFullRate: case SquareGrid: case GeneratorDetails: case FilterDetails: case MapAlign: case MapColour: return Kind::Toggle;
     case Pan: case Gain: case Position: case CursorAX: case CursorBX: case CursorAY: case CursorBY: case CounterPpm: return Kind::Number;
     case CenterTrigger: case Reference: case Clear: case ResetPan: return Kind::Action;
     default: return Kind::Choice;
@@ -83,6 +83,7 @@ TextId Controls::nameId(unsigned row) const {
     case EyeHistory: return T::ControlsHistory;
     case MapKind: return T::ControlsMapRows;
     case MapAlign: return T::ControlsMapAlign;
+    case MapColour: return T::ControlsMapColour;
     default: return T::Count; // MATH and the channel's rows: name().
     }
 }
@@ -186,6 +187,7 @@ unsigned Controls::choice(unsigned row) const {
     case EyeHistory: return o.eye().history;
     case MapKind: return unsigned(o.mapRows());
     case MapAlign: return o.mapAlign();
+    case MapColour: return o.mapColour();
     default: return 0;
     }
 }

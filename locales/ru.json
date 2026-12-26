@@ -2143,6 +2143,7 @@
         "controls_map_records": "Записи",
         "controls_map_slices": "Срезы",
         "controls_map_pal": "Строки PAL",
-        "controls_map_ntsc": "Строки NTSC"
+        "controls_map_ntsc": "Строки NTSC",
+        "controls_map_colour": "Цвет"
     }
 }

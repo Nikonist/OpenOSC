@@ -17,6 +17,7 @@ struct WaterfallTask {
     WaterfallHistory history; // Points into the persistence bitmap, which outlives the refresh.
     uint16_t width = 0;
     const uint16_t *colors = WaterfallPalette.data();
+    uint8_t mask = WaterfallHistory::Levels - 1; // 0xff for the 256 colours of decoded video.
 
     explicit WaterfallTask(const WaterfallHistory &rows, unsigned columns) : history(rows), width(uint16_t(columns)) {}
     static void render(lv_draw_task_t *task, const lv_draw_sw_callback_dsc_t *descriptor) {
@@ -40,7 +41,7 @@ struct WaterfallTask {
             const uint8_t *row = self.history.row(unsigned(y));
             if (!row) continue;
             auto *pixels = reinterpret_cast<uint16_t *>(line);
-            for (int x = left; x <= right; ++x) pixels[x - left] = self.colors[row[x] & (WaterfallHistory::Levels - 1)];
+            for (int x = left; x <= right; ++x) pixels[x - left] = self.colors[row[x] & self.mask];
         }
     }
 };
@@ -53,7 +54,11 @@ void Painter::rows() {
     if (history.count() && layer_->color_format == LV_COLOR_FORMAT_RGB565) {
         WaterfallTask task(history, unsigned(width));
         const auto kind = model_.options().mapRows();
-        if (model_.options().mode == Mode::Map && (kind == MapRows::Pal || kind == MapRows::Ntsc)) task.colors = GrayPalette.data();
+        if (model_.options().mode == Mode::Map && (kind == MapRows::Pal || kind == MapRows::Ntsc)) {
+            const bool colour = model_.mapVideoLines() && (history.key().bins & 0x80U);
+            task.colors = colour ? Rgb332Palette.data() : GrayPalette.data();
+            if (colour) task.mask = 0xff;
+        }
         task.descriptor.base.dsc_size = sizeof(task);
         task.descriptor.render = WaterfallTask::render;
         const lv_area_t band{area_.x1, area_.y1, area_.x2, area_.y1 + int(history.height()) - 1};
@@ -120,7 +125,9 @@ void Painter::map() {
         const double row = model_.mapRowSeconds();
         const unsigned video = model_.mapVideoLines(), shown = video ? video : model_.waterfall().count();
         if (row > 0 && Format::quantity(row, "s", each, sizeof each, video ? 4 : 3))
-            std::snprintf(span, sizeof span, "%u\xc3\x97%s", shown, each);
+            // Colour asked for but not decoded (too few samples a carrier cycle): "B/W".
+            std::snprintf(span, sizeof span, "%s%u\xc3\x97%s", video && options.mapColour() && !(model_.waterfall().key().bins & 0x80U) ? "B/W " : "",
+                          shown, each);
         else span[0] = 0;
     } else if (seconds > 0) Format::quantity(seconds, "s/div", span, sizeof span); else span[0] = 0;
     const int nw = ui::Elements::textWidth(name) + 2, sw = ui::Elements::textWidth(span) + 2, y = rows + 2;

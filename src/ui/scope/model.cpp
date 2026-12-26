@@ -3,6 +3,7 @@
 #include "openosc/ui/scope/trigger_phase.hpp"
 #include <algorithm>
 #include <cmath>
+#include <complex>
 #include <cstring>
 
 namespace openosc::plot {
@@ -277,14 +278,26 @@ unsigned Model::mapVideoLines() const {
 }
 namespace {
 // Falling crossings of a sync threshold, armed above a higher one (hysteresis), with each pulse's width.
+// A sync stays below `fall` for `minimum` samples: a colour carrier's troughs below black do not.
 struct SyncScanner {
     int32_t fall = 0, rise = 0;
+    uint32_t minimum = 1;
     bool low = true; // Until the signal rises above `rise` once: a record starting inside a sync gives no edge.
     uint32_t edge = UINT32_MAX; // None yet: a pulse the record starts inside has no width.
+    uint32_t candidate = UINT32_MAX;
     enum Event { None, Edge, End };
+    // Edge: a sync confirmed, `edge` where it began. End: the sync's end, its width `i - edge`.
     Event feed(uint32_t i, int32_t v) {
-        if (!low && v < fall) { low = true; edge = i; return Edge; }
-        if (low && v > rise) { low = false; return edge == UINT32_MAX ? None : End; }
+        if (!low) {
+            if (v >= fall) { candidate = UINT32_MAX; return None; }
+            if (candidate == UINT32_MAX) candidate = i;
+            if (i - candidate + 1 < minimum) return None;
+            low = true;
+            edge = candidate;
+            candidate = UINT32_MAX;
+            return Edge;
+        }
+        if (v > rise) { low = false; return edge == UINT32_MAX ? None : End; }
         return None;
     }
 };
@@ -325,6 +338,7 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     SyncScanner scan;
     scan.fall = low + (high - low) * 15 / 100;
     scan.rise = low + (high - low) * 25 / 100;
+    scan.minimum = std::max<uint32_t>(1, uint32_t(rate * 1.2e-6)); // Syncs last 2.3 us or more.
     // Pass 2: the syncs.
     const uint32_t narrow = uint32_t(nominal * .15), broad = uint32_t(nominal * .25);
     const uint32_t porchFrom = uint32_t(nominal * .095), porchTo = uint32_t(nominal * .14);
@@ -341,10 +355,10 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
             switch (s.feed(i, v)) {
             case SyncScanner::Edge:
                 if (previous != UINT32_MAX) {
-                    const double gap = double(i - previous);
+                    const double gap = double(s.edge - previous);
                     if (gap > nominal * .85 && gap < nominal * 1.15) { intervals += gap; ++intervalCount; }
                 }
-                previous = i;
+                previous = s.edge;
                 break;
             case SyncScanner::End: // A line sync: its back porch gives the black level.
                 if (i - s.edge <= narrow) {
@@ -375,9 +389,9 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
             const auto event = s.feed(i, int32_t(code) * 256 - zeroQ8);
             if (event == SyncScanner::End && i - s.edge >= broad) vertical = true;
             if (event != SyncScanner::Edge) continue;
-            const double gap = prev == UINT32_MAX ? 0 : double(i - prev);
-            prev = i;
-            if (vertical && gap > period * .85) { start = i; vsync = true; break; }
+            const double gap = prev == UINT32_MAX ? 0 : double(s.edge - prev);
+            prev = s.edge;
+            if (vertical && gap > period * .85) { start = s.edge; vsync = true; break; }
         }
     }
     // The field's lines: those after its start, then, when the record ends before the field does, its
@@ -400,7 +414,48 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     }
     const unsigned shown = after + before;
     // Pass 3: the lines, each from its own sync edge (or at the period when a sync is missing).
-    const WaterfallHistory::Key key{metadata_.timestampUs, metadata_.sequence, tag | shown << 8, period};
+    // Colour (docs/SCOPE_MAP.md): the carrier needs four samples a cycle or more.
+    constexpr double Pi = 3.14159265358979323846;
+    const double carrier = pal ? 4433618.75 : 3579545.45, omega = 2 * Pi * carrier / rate;
+    const bool colour = options_.mapColour() && rate >= 4 * carrier && rate <= 160e6;
+    const WaterfallHistory::Key key{metadata_.timestampUs, metadata_.sequence, tag | (colour ? 0x80U : 0) | shown << 8, period};
+    // The mean, and twice the means of the samples times the carrier's sine and cosine (its components),
+    // over `count` samples from `first`: the phase is the record's, the same for every line. Weighted by a
+    // Hann window two carrier cycles long, whose first null falls on the carrier: no carrier ripple in
+    // the brightness.
+    const auto demodulate = [&](double first, unsigned count, float &mean, std::complex<float> &component) {
+        const uint32_t i0 = uint32_t(std::max(0.0, first));
+        if (i0 >= samples) { mean = float(black); component = 0; return; }
+        count = std::min<uint32_t>(count, samples - i0);
+        const double phase = std::fmod(double(i0) * omega, 2 * Pi);
+        float sine = float(std::sin(phase)), cosine = float(std::cos(phase));
+        const float ds = float(std::sin(omega)), dc = float(std::cos(omega));
+        auto cursor = frame.cursor(scope::Channel(c), i0);
+        float sum = 0, ss = 0, sc = 0, weights = 0;
+        unsigned n = 0;
+        const float step = float(Pi) / float(count), hs = std::sin(step), hc = std::cos(step);
+        float h = std::sin(step / 2), g = std::cos(step / 2); // sin and cos of the window's angle, rotated.
+        for (; n < count && cursor.next(code); ++n) {
+            const float weight = h * h;
+            const float nh = h * hc + g * hs;
+            g = g * hc - h * hs;
+            h = nh;
+            const float v = float(int32_t(code) * 256 - zeroQ8) * weight;
+            weights += weight;
+            sum += v;
+            ss += v * sine;
+            sc += v * cosine;
+            const float next = sine * dc + cosine * ds;
+            cosine = cosine * dc - sine * ds;
+            sine = next;
+        }
+        if (!n || weights <= 0) { mean = float(black); component = 0; return; }
+        mean = sum / weights;
+        component = {2 * ss / weights, 2 * sc / weights};
+    };
+    const double cycle = rate / carrier;
+    const unsigned burstCount = unsigned(std::lround(7 * cycle)), window = unsigned(std::lround(2 * cycle));
+    const double burstAt = (pal ? 5.9e-6 : 5.6e-6) * rate;
     const double from = period * (pal ? .165 : .15), length = period * (pal ? .97 : .975) - from; // The active picture.
     double lineStart = start;
     unsigned line = 0, drawn = UINT32_MAX;
@@ -426,7 +481,7 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
                 auto finder = frame.cursor(scope::Channel(c), earliest);
                 for (uint32_t i = earliest; double(i) < latest && finder.next(code); ++i) {
                     const auto event = s.feed(i, int32_t(code) * 256 - zeroQ8);
-                    if (event == SyncScanner::Edge) { next = i; break; }
+                    if (event == SyncScanner::Edge) { next = s.edge; break; }
                 }
             }
             lineStart = next;
@@ -434,6 +489,43 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
         }
         drawn = target;
         const double begin = double(lineStart) + from;
+        if (colour) {
+            // The line's burst and the previous line's: alternating by about 90 degrees is PAL (its V axis
+            // switches each line), else one burst on -U (NTSC, or a fixed burst). The reference `r` is the
+            // +U axis as the record's carrier phase sees it; ACC scales the colours by the burst's size.
+            float ignored;
+            std::complex<float> burst, earlier;
+            demodulate(double(lineStart) + burstAt, burstCount, ignored, burst);
+            demodulate(double(lineStart) - period + burstAt, burstCount, ignored, earlier);
+            const float size = std::abs(burst) / span;
+            const auto turn = burst * std::conj(earlier);
+            const bool alternating = std::abs(earlier) / span > .02F && std::abs(turn.imag()) > std::abs(turn.real());
+            std::complex<float> r = alternating ? -(burst / std::abs(burst) + earlier / std::abs(earlier)) : -burst;
+            const bool decoded = size > .02F && std::abs(r) > 1e-6F;
+            r = decoded ? r / std::abs(r) : std::complex<float>(1, 0);
+            const float s = alternating && (burst * std::conj(r)).imag() < 0 ? -1.F : 1.F;
+            const float acc = std::min(4.F, std::max(.25F, .214F / std::max(size, 1e-3F)));
+            for (unsigned x = 0; x < width; ++x) {
+                const double centre = begin + (x + .5) * length / width;
+                float mean, ignore;
+                std::complex<float> z, above;
+                demodulate(centre - window / 2.0, window, mean, z);
+                // A PAL receiver's delay line: the colour is the mean of this line's and the previous one's,
+                // which cancels phase errors and much of the false colour a sharp edge makes.
+                if (alternating) demodulate(centre - period - window / 2.0, window, ignore, above);
+                const float y = (mean - float(black)) / span;
+                const auto w = z * std::conj(r) * (acc / span), wa = above * std::conj(r) * (acc / span);
+                const float u = !decoded ? 0 : alternating ? (w.real() + wa.real()) / 2 : w.real();
+                const float v = !decoded ? 0 : alternating ? s * (w.imag() - wa.imag()) / 2 : s * w.imag();
+                const auto channel = [](float value, unsigned top) {
+                    return unsigned(std::lround(std::min(1.F, std::max(0.F, value)) * float(top)));
+                };
+                out[x] = uint8_t(channel(y + 1.140F * v, 7) << 5 | channel(y - .395F * u - .581F * v, 7) << 2 |
+                                 channel(y + 2.032F * u, 3));
+            }
+            previousRow = out;
+            continue;
+        }
         auto cursor = frame.cursor(scope::Channel(c), uint32_t(begin));
         uint32_t at = uint32_t(begin);
         int32_t value = black;

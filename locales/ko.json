@@ -1874,6 +1874,7 @@
         "controls_map_records": "레코드",
         "controls_map_slices": "슬라이스",
         "controls_map_pal": "PAL 라인",
-        "controls_map_ntsc": "NTSC 라인"
+        "controls_map_ntsc": "NTSC 라인",
+        "controls_map_colour": "컬러"
     }
 }

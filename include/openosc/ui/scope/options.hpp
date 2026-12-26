@@ -111,7 +111,8 @@ struct CounterOptions {
     static constexpr uint8_t AutoDecimals = 0, MinimumDecimals = 2, MaximumDecimals = 6;
     uint8_t decimals = AutoDecimals;
     // The Map's rows (Options::mapRows(), mapAlign(), docs/SCOPE_MAP.md), kept in this struct's last padding
-    // byte so Options keeps its size (the theme slots in SRAM4 hold it): bits 0-1 MapRows, bit 2 alignment off.
+    // byte so Options keeps its size (the theme slots in SRAM4 hold it): bits 0-1 MapRows, bit 2 alignment off,
+    // bit 3 colour decoding for the video lines.
     uint8_t mapPacked = 0;
     bool valid() const {
         return source <= 2 && (average == 1 || average == 3 || average == 10) && ppm >= -1000 && ppm <= 1000 && estimate <= 1 && timed <= 1 &&
@@ -273,6 +274,9 @@ struct Options {
     bool mapAlign() const { return !(counter.mapPacked & 4U); }
     void mapAlign(bool on) { counter.mapPacked = uint8_t(on ? counter.mapPacked & ~4U : counter.mapPacked | 4U); }
     bool mapSlices() const { return mode == Mode::Map && mapRows() != MapRows::Records; }
+    // Video lines decode the colour carrier (PAL or NTSC) into colours; off: grey levels.
+    bool mapColour() const { return counter.mapPacked & 8U; }
+    void mapColour(bool on) { counter.mapPacked = uint8_t(on ? counter.mapPacked | 8U : counter.mapPacked & ~8U); }
     bool usesSquareGrid() const { return squareGrid; }
     bool showsSpectrum() const { return mode == Mode::Spectrum || mode == Mode::SpectrumOverlay || mode == Mode::Waterfall; }
     bool timeView() const { return mode == Mode::Time || mode == Mode::SpectrumOverlay; } // Traces over a time axis.

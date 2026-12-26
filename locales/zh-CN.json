@@ -1932,6 +1932,7 @@
         "controls_map_records": "记录",
         "controls_map_slices": "切片",
         "controls_map_pal": "PAL 行",
-        "controls_map_ntsc": "NTSC 行"
+        "controls_map_ntsc": "NTSC 行",
+        "controls_map_colour": "彩色"
     }
 }

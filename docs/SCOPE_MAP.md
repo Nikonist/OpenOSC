@@ -44,8 +44,20 @@ Each row comes from one record, so the time between rows follows the acquisition
   without the sync and the porches. The field fills all the rows: lines are skipped when the field has
   more lines than the plot has rows, and repeated when the record holds fewer. When the record holds
   a whole field after a vertical sync, the picture starts at the field's first line and stays still
-  from record to record. A PAL field takes 20 ms, so at 12.5 MS/s use 256K points or more. Colour is
-  not decoded: a colour signal shows as its brightness.
+  from record to record. A PAL field takes 20 ms, so at 12.5 MS/s use 256K points or more.
+
+**Colour** (Off by default, shown for PAL and NTSC lines) decodes the colour carrier (4.43 MHz for PAL,
+3.58 MHz for NTSC) as a colour television does. Each line's colour burst gives the carrier's phase and
+size: a burst that switches by about 90 degrees from line to line is PAL, whose V axis is switched
+back on every other line and averaged with the previous line (a PAL receiver's delay line); a fixed
+burst is decoded without the switch. The burst's size sets the colour strength (automatic colour
+control). A line without a burst stays grey. The pixels have 256 colours (3 bits of red and green, 2
+of blue).
+
+Colour needs at least four samples per carrier cycle: 17.8 MS/s for PAL and 14.4 MS/s for NTSC. At
+25 MS/s, 512K points hold about one PAL field. Below that rate the picture stays grey and the strip
+shows `B/W`. Probe the composite video before any RF modulator: the Map cannot read an RF output.
+Decoding colour takes more time than the grey picture, so the Map updates more slowly.
 
 **Align on trigger** (On by default, shown only for **Slices**) starts each slice at the next crossing
 of the trigger level on the trigger's edge, read on the trigger channel. When no crossing is found
@@ -57,14 +69,14 @@ strip shows the number of rows (for video, the field's lines) and the time each 
 `312×64.02us`.
 
 From a PC: `DISP:CONT MAPROWS,n` (0 records, 1 slices, 2 PAL lines, 3 NTSC lines) and
-`DISP:CONT MAPALIGN,0|1` (slices only). The theme stores them as `"map": {"rows": "pal", "align": false}`, written only
+`DISP:CONT MAPALIGN,0|1` (slices only) and `DISP:CONT MAPCOLOUR,0|1` (video lines only). The theme stores them as `"map": {"rows": "pal", "align": false, "colour": true}`, written only
 when they differ from the defaults.
 
 ## When the rows are cleared
 
 The rows are cleared when the time axis or the meaning of a color would change:
 
-- another Map rows or Align on trigger setting
+- another Map rows, Align on trigger or Colour setting
 - another zoom, pan, held time/div, trigger lock or square grid setting
 - another position, gain, inversion or visibility of a channel
 - another acquisition timebase, record length or sample rate

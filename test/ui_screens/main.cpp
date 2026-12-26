@@ -866,6 +866,78 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
         if (std::abs(model.mapRowSeconds() - 63.8e-6) > .05e-6 || model.mapVideoLines() < 300)
             fail("the line period or the field's lines are wrong");
     }
+    // Colour: a PAL field at 25 MS/s with red, green, blue and yellow bars at full saturation (their
+    // carrier dips below black), its burst switching each line, then the same with one fixed burst on
+    // -U and no switch: both decode to the bars' colours over a black background; at 12.5 MS/s, grey.
+    {
+        constexpr unsigned Line = 1600, Lines = 320, Points = Line * Lines;
+        static uint16_t video[Points];
+        const auto encode = [&](bool switching, uint32_t sequence) {
+            const double omega = 2 * 3.14159265358979 * 4433618.75 / 25e6;
+            for (unsigned i = 0; i < Points; ++i) {
+                const unsigned y = i / Line, x = i % Line;
+                const double theta = omega * i + 1.0, sv = switching && (y & 1) ? -1 : 1;
+                double level = 0; // Of the black-to-white span (70 codes).
+                const bool vsync = y >= 10 && y < 13;
+                if (vsync ? (x % (Line / 2)) < Line / 2 - 118 : x < 118) level = -30.0 / 70;
+                else if (!vsync && x >= 140 && x < 196) // The burst, 135 or 225 degrees (switching) or 180.
+                    level = .214 / (switching ? std::sqrt(2.0) : 1) * (-std::sin(theta) + (switching ? sv * std::cos(theta) : 0));
+                else if (!vsync) {
+                    const double f = double(x) / Line;
+                    double r = 0, g = 0, b = 0;
+                    if (f > .25 && f < .38) r = 1;
+                    else if (f > .43 && f < .56) g = 1;
+                    else if (f > .61 && f < .74) b = 1;
+                    else if (f > .79 && f < .92) r = g = 1;
+                    const double luma = .299 * r + .587 * g + .114 * b, u = .493 * (b - luma), v = .877 * (r - luma);
+                    level = luma + u * std::sin(theta) + sv * v * std::cos(theta);
+                }
+                const int code = int(std::lround(-30 + 70 * level));
+                video[i] = uint16_t(uint8_t(int8_t(code))) | uint16_t(uint8_t(int8_t(-30))) << 8;
+            }
+            auto v = m;
+            v.samples = v.ring = Points;
+            v.samplesPerSecond = {25000000, 1};
+            v.sequence = sequence;
+            const uint16_t *videoBanks[] = {video, nullptr, nullptr, nullptr};
+            view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
+            return v;
+        };
+        options.mapColour(true);
+        widget.configure(options);
+        const auto check = [&](const char *what) {
+            const auto &rows = model.waterfall();
+            const uint8_t *r = rows.row(rows.count() / 2);
+            const auto at = [&](double f) { // The pixel at a fraction of the line (the active part).
+                const double active = (f - .165) / (.97 - .165);
+                return r[unsigned(active * width)];
+            };
+            const auto red = [](uint8_t p) { return p >> 5; };
+            const auto green = [](uint8_t p) { return (p >> 2) & 7; };
+            const auto blue = [](uint8_t p) { return p & 3; };
+            const uint8_t bars[] = {at(.315), at(.495), at(.675), at(.855)}, back = at(.2);
+            const bool ok = r && (rows.key().bins & 0x80U) && red(bars[0]) >= 5 && green(bars[0]) <= 2 && blue(bars[0]) <= 1 &&
+                            green(bars[1]) >= 5 && red(bars[1]) <= 2 && blue(bars[1]) <= 1 && blue(bars[2]) >= 2 &&
+                            red(bars[2]) <= 2 && green(bars[2]) <= 2 && red(bars[3]) >= 5 && green(bars[3]) >= 5 &&
+                            blue(bars[3]) <= 1 && back <= 0x25;
+            if (!ok) {
+                std::printf("colour %s: %02x %02x %02x %02x back %02x\n", what, bars[0], bars[1], bars[2], bars[3], back);
+                fail("decoded colours are wrong");
+            }
+        };
+        encode(true, 30);
+        check("PAL");
+        encode(false, 31);
+        check("fixed burst");
+        auto v = encode(true, 32);
+        v.samplesPerSecond = {12500000, 1};
+        v.sequence = 33;
+        const uint16_t *videoBanks[] = {video, nullptr, nullptr, nullptr};
+        view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
+        if (model.waterfall().key().bins & 0x80U) fail("12.5 MS/s decoded colour");
+        options.mapColour(false);
+        widget.configure(options);
+    }
     options.mapRows(plot::MapRows::Records);
     widget.configure(options);
     if (record(13, false) != 1) fail("records after slices kept the picture");
@@ -1639,6 +1711,51 @@ int main(int argc, char **argv) {
             const uint16_t *gameBanks[] = {game, nullptr, nullptr, nullptr};
             auto map = waterfall;
             map.mapRows(plot::MapRows::Pal);
+            view.waveform().configure(map);
+            view.capture(scope::FrameView(g, gameBanks, Points), false, 0, DataStatus::Ok);
+            shot(display);
+        }
+        // The same game in PAL colour at 25 MS/s over 512K points, its burst switching each line: a green court,
+        // a blue and a red paddle, a yellow ball, the Colour option on.
+        begin("scope-map-colour");
+        {
+            constexpr unsigned Line = 1592, Points = 524288; // 63.68 us lines.
+            static uint16_t game[Points];
+            const double omega = 2 * 3.14159265358979 * 4433618.75 / 25e6;
+            for (unsigned i = 0; i < Points; ++i) {
+                const unsigned y = (i / Line + 250) % 312, x = i % Line;
+                const double theta = omega * i + .7, sv = (i / Line) & 1 ? -1 : 1;
+                double level = 0;
+                const bool vsync = y < 3;
+                if (vsync ? (x % (Line / 2)) < Line / 2 - 118 : x < 118) level = -30.0 / 70;
+                else if (!vsync && x >= 140 && x < 196) level = .151 * (-std::sin(theta) + sv * std::cos(theta));
+                else if (!vsync && y > 22 && x > 270 && x < 1550) {
+                    const int u = (int(x) - 270) / 2, v = int(y) - 22; // 640 x 290.
+                    double r = 0, g = 0, b = 0;
+                    if (v < 6 || v > 284 || (std::abs(u - 320) < 3 && (v / 10) % 2 == 0)) g = .8;            // The court and net.
+                    if (u > 40 && u < 50 && v > 100 && v < 140) { r = .2; g = .3; b = 1; }                    // The blue paddle.
+                    if (u > 590 && u < 600 && v > 170 && v < 210) r = 1;                                      // The red paddle.
+                    if (u > 400 && u < 410 && v > 120 && v < 128) r = g = 1;                                  // The ball.
+                    if ((u > 230 && u < 260 && v > 20 && v < 60 && (u < 236 || u > 254 || v < 26 || v > 54)) ||
+                        (u > 400 && u < 406 && v > 20 && v < 60))
+                        r = g = b = 1;                                                                         // The scores.
+                    const double luma = .299 * r + .587 * g + .114 * b, cu = .493 * (b - luma), cv = .877 * (r - luma);
+                    level = luma + cu * std::sin(theta) + sv * cv * std::cos(theta);
+                }
+                const int code = int(std::lround(-30 + 70 * level));
+                game[i] = uint16_t(uint8_t(int8_t(code))) | uint16_t(uint8_t(int8_t(-30))) << 8;
+            }
+            auto g = metadata;
+            g.samples = g.ring = Points;
+            g.samplesPerSecond = {25000000, 1};
+            g.timebaseNs = 0;
+            g.triggerIndex = 0;
+            g.sequence = 7200;
+            for (auto &channel : g.channels) channel.millivoltsPerDivision = 400;
+            const uint16_t *gameBanks[] = {game, nullptr, nullptr, nullptr};
+            auto map = waterfall;
+            map.mapRows(plot::MapRows::Pal);
+            map.mapColour(true);
             view.waveform().configure(map);
             view.capture(scope::FrameView(g, gameBanks, Points), false, 0, DataStatus::Ok);
             shot(display);

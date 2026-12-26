@@ -2058,6 +2058,7 @@
         "controls_map_records": "Aufzeichnungen",
         "controls_map_slices": "Abschnitte",
         "controls_map_pal": "PAL-Zeilen",
-        "controls_map_ntsc": "NTSC-Zeilen"
+        "controls_map_ntsc": "NTSC-Zeilen",
+        "controls_map_colour": "Farbe"
     }
 }

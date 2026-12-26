@@ -106,6 +106,7 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
     }
     case MapKind: options.mapRows(plot::MapRows((unsigned(options.mapRows()) + 4 + direction) % 4)); break;
     case MapAlign: options.mapAlign(!options.mapAlign()); break;
+    case MapColour: options.mapColour(!options.mapColour()); break;
     case FftWindow: options.spectrum.window=scope::SpectrumWindow((unsigned(options.spectrum.window)+4+direction)%4); break;
     case FftScale: options.spectrum.scale=scope::SpectrumScale((unsigned(options.spectrum.scale)+scope::SpectrumScales+direction)%scope::SpectrumScales); break;
     case FftDc: options.spectrum.removeDc=!options.spectrum.removeDc; break;

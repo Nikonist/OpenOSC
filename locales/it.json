@@ -1952,6 +1952,7 @@
         "controls_map_records": "Acquisizioni",
         "controls_map_slices": "Sezioni",
         "controls_map_pal": "Linee PAL",
-        "controls_map_ntsc": "Linee NTSC"
+        "controls_map_ntsc": "Linee NTSC",
+        "controls_map_colour": "Colore"
     }
 }

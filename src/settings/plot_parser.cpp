@@ -166,8 +166,14 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
             if (!input["align"].is<bool>()) return false;
             align = input["align"].as<bool>();
         }
+        bool colour = false;
+        if (input.containsKey("colour")) {
+            if (!input["colour"].is<bool>()) return false;
+            colour = input["colour"].as<bool>();
+        }
         o.mapRows(mapRows);
         o.mapAlign(align);
+        o.mapColour(colour);
     }
     if (object.containsKey("channels")) {
         auto channels = object["channels"].as<JsonArrayConst>();

@@ -5171,6 +5171,7 @@
         "controls_map_records": "رکوردها",
         "controls_map_slices": "برش‌ها",
         "controls_map_pal": "خطوط PAL",
-        "controls_map_ntsc": "خطوط NTSC"
+        "controls_map_ntsc": "خطوط NTSC",
+        "controls_map_colour": "رنگ"
     }
 }

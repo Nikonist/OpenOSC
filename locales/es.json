@@ -2985,6 +2985,7 @@
         "controls_map_records": "Registros",
         "controls_map_slices": "Segmentos",
         "controls_map_pal": "Líneas PAL",
-        "controls_map_ntsc": "Líneas NTSC"
+        "controls_map_ntsc": "Líneas NTSC",
+        "controls_map_colour": "Color"
     }
 }

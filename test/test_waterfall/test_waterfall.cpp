@@ -227,7 +227,10 @@ void test_the_map_is_the_last_view_and_keeps_rows_for_looks() {
     TEST_ASSERT_TRUE(sliced.valid() && sliced.mapSlices() && sliced.mapRows() == MapRows::Ntsc && !sliced.mapAlign());
     sliced.mapAlign(true);
     TEST_ASSERT_TRUE(sliced.mapAlign() && sliced.mapRows() == MapRows::Ntsc);
-    sliced.counter.mapPacked = 8;
+    sliced.mapColour(true);
+    TEST_ASSERT_TRUE(sliced.valid() && sliced.mapColour() && sliced.mapAlign() && sliced.mapRows() == MapRows::Ntsc);
+    TEST_ASSERT_TRUE(differs([](Options &c) { c.mapColour(true); }));
+    sliced.counter.mapPacked = 16;
     TEST_ASSERT_FALSE(sliced.valid());
     TEST_ASSERT_EQUAL_UINT(8, sizeof(CounterOptions));
 }

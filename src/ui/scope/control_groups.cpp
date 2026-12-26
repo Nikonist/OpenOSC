@@ -47,6 +47,7 @@ unsigned mapPage(const Options &o, uint8_t (&out)[5]) {
     unsigned n = 0;
     out[n++] = Controls::MapKind;
     if (o.mapRows() == MapRows::Slices) out[n++] = Controls::MapAlign; // Video lines find their syncs.
+    if (o.mapRows() == MapRows::Pal || o.mapRows() == MapRows::Ntsc) out[n++] = Controls::MapColour;
     out[n++] = Controls::Clear;
     return n;
 }
@@ -70,7 +71,7 @@ unsigned Controls::index(unsigned selected) const {
 void Controls::open(unsigned selected) {
     if (selected==Section) return;
     listing = false;
-    if (selected==MapKind || selected==MapAlign) { group=Group::History; return; }
+    if (selected==MapKind || selected==MapAlign || selected==MapColour) { group=Group::History; return; }
     for (unsigned g=0; g<unsigned(Group::Count); ++g)
         for (unsigned i=0; i<counts[g]; ++i) if (rows[g][i]==selected) { group=Group(g); return; }
 }

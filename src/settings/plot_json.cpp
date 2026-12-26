@@ -84,6 +84,7 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
         auto map = root.createNestedObject("map");
         if (o.mapRows() != plot::MapRows::Records) map["rows"] = rows[unsigned(o.mapRows()) & 3U];
         if (!o.mapAlign()) map["align"] = false;
+        if (o.mapColour()) map["colour"] = true;
     }
     auto counter=root.createNestedObject("counter");
     counter["source"]=o.counter.source; counter["average"]=o.counter.average; counter["ppm"]=o.counter.ppm;

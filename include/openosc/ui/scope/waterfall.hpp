@@ -97,7 +97,15 @@ constexpr std::array<uint16_t, WaterfallHistory::Levels> grayPalette() {
     }
     return colors;
 }
+constexpr std::array<uint16_t, 256> rgb332Palette() {
+    std::array<uint16_t, 256> colors{};
+    for (unsigned i = 0; i < 256; ++i)
+        colors[i] = rgb565(((i >> 5) * 255 / 7) << 16 | (((i >> 2) & 7) * 255 / 7) << 8 | (i & 3) * 255 / 3);
+    return colors;
+}
 } // namespace detail
+// The Map's decoded colour video lines: a byte per pixel, RGB 3-3-2.
+inline constexpr auto Rgb332Palette = detail::rgb332Palette();
 // The Map's video lines (docs/SCOPE_MAP.md): black to white, as a monochrome television shows them.
 inline constexpr auto GrayPalette = detail::grayPalette();
 // The waterfall's colours as RGB565, level 0 (the scale's bottom) to Levels-1: black, blue, cyan,
