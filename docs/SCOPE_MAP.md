@@ -93,13 +93,15 @@ carriers in the back porches take turns between 4.250 MHz and 4.406 MHz from lin
 burst stays at 4.434 MHz. SECAM sends each colour difference as a frequency, one per line: B−Y on the
 4.250 MHz lines and R−Y on the 4.406 MHz lines. The view measures the carrier's frequency along each
 line, undoes the transmitter's colour pre-emphasis, and takes the other colour difference from the
-previous line, as a SECAM receiver's delay line does. The brightness is measured over three carrier
-cycles, which keeps the carriers out of it. The strip shows `SECAM` before the line count.
+previous line, as a SECAM receiver's delay line does. The strip shows `SECAM` before the line count.
 
 Colour needs at least four samples per carrier cycle: 17.8 MS/s for PAL and SECAM, 14.4 MS/s for NTSC.
 At 25 MS/s, 512K points hold about one PAL field. Below that rate the picture stays grey and the strip
 shows `B/W`. Probe the composite video before any RF modulator: the view cannot read an RF output.
-Decoding colour takes more time than the grey picture, so the view updates more slowly.
+The brightness and the colour come from one pass along each line through a filter about two carrier
+cycles long, whose nulls fall on either side of the carrier: no carrier ripple in the brightness, and
+each line costs its samples once. Decoding colour still takes more time than the grey picture, so the
+view updates a little more slowly; a shorter record (a field needs about 20 ms) also helps.
 
 From a PC: `DISP:CONT VIDEOLINES,0|1` (PAL/SECAM, NTSC) and `DISP:CONT VIDEOCOLOUR,0|1`. The theme
 stores them as `"video": {"lines": "ntsc", "colour": true}`, written only when they differ from the
