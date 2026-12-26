@@ -56,6 +56,7 @@ void CalibrationRows::value(SettingsAction action, char *output, size_t capacity
                                              i18n::Integer(long(status_.probeDenominator)), i18n::Integer(long(draft_.channel + 1)));
         break;
     case Action::GainSpan:
+        if (!status_.voltageProbe) { std::snprintf(output, capacity, "--"); break; } // A current probe: refused.
         if (!status_.spanKnown) { i18n::copy(output, capacity, TextId::GainNoFactoryScale); break; }
         if (std::abs(status_.span) < 40) i18n::format<TextId::GainSpanCodesUnder>(output, capacity, i18n::Integer(std::lround(status_.span)));
         else if (std::abs(status_.span) > 110) i18n::format<TextId::GainSpanCodesOver>(output, capacity, i18n::Integer(std::lround(status_.span)));

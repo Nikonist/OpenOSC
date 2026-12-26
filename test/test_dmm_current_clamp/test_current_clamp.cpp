@@ -3,10 +3,12 @@
 #include "openosc/data/csv.hpp"
 #include "openosc/measurement/dmm/activity.hpp"
 #include "openosc/measurement/dmm/bar.hpp"
+#include "openosc/measurement/dmm/dbm_reference.hpp"
 #include "openosc/measurement/dmm/packet.hpp"
 #include "openosc/measurement/dmm/session.hpp"
 #include "openosc/measurement/dmm/terminals.hpp"
 #include "openosc/measurement/dmm/voltage_warning.hpp"
+#include "../support/dmm_wire.hpp"
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -14,6 +16,7 @@
 
 using namespace openosc;
 using namespace openosc::dmm;
+using namespace dmm_test;
 using Scale = CurrentClamp::Scale;
 
 void setUp() {}
@@ -23,42 +26,6 @@ namespace {
 constexpr auto Off = CurrentClamp::Off, C100 = CurrentClamp::MillivoltsPerAmpere100,
                C10 = CurrentClamp::MillivoltsPerAmpere10, C1 = CurrentClamp::MillivoltsPerAmpere1;
 constexpr Scale Scales[] = {C100, C10, C1};
-enum Flag : unsigned { Automatic = 1, Hold = 2, Relative = 4 };
-// The packet the controller sends for "[-]1.2345" (at most five positions, blanks in front) and a unit.
-struct Wire {
-    uint8_t bytes[Packet::Bytes]{};
-    Wire(const char *text, const char *unit, Kind kind, unsigned flags = Automatic) {
-        uint8_t *p = bytes + 1;
-        bytes[0] = 0xff;
-        const bool negative = *text == '-' && text[1] >= '0' && text[1] <= '9';
-        if (negative) ++text;
-        unsigned length = 0;
-        for (const char *c = text; *c; ++c) length += *c != '.';
-        unsigned position = 5 - length;
-        bool point = false;
-        for (const char *c = text; *c; ++c) {
-            if (*c == '.') { point = true; continue; }
-            p[4 - position] = uint8_t(segments(*c) | (point ? 0x10 : 0));
-            point = false;
-            ++position;
-        }
-        if (negative) p[4] |= 0x10;
-        p[10] = uint8_t((kind == Kind::Dc ? 0x10 : kind == Kind::Ac ? 0x40 : 0) | (flags & Automatic ? 4 : 0) | (flags & Hold ? 0x80 : 0));
-        p[9] = flags & Relative ? 0x20 : 0;
-        for (const char *c = unit; *c; ++c) p[15] |= *c == 'm' ? 8 : *c == 'V' ? 2 : *c == 'A' ? 1 : *c == '&' ? 0x40 : 0;
-        unsigned checksum = 255;
-        for (unsigned i = 1; i <= 15; ++i) {
-            checksum += bytes[i];
-            checksum = (checksum & 255) + (checksum >> 8);
-        }
-        bytes[17] = uint8_t(checksum + bytes[16]);
-    }
-    static uint8_t segments(char c) {
-        for (unsigned s = 0; s < 256; ++s)
-            if (!(s & 0x10) && Decoder::character(uint8_t(s)) == c) return uint8_t(s);
-        return 0;
-    }
-};
 struct Meter {
     Session session;
     uint64_t us = 0;
@@ -149,7 +116,7 @@ void test_the_function_stays_a_voltage_function() {
             TEST_ASSERT_EQUAL_UINT(r.decimals, bar.decimals(r));
             TEST_ASSERT_EQUAL_STRING(r.unit, bar.unit(r));
             double dbm = 0;
-            TEST_ASSERT_FALSE(Functions::voltageDbm(r, dbm));
+            TEST_ASSERT_FALSE(Functions::voltageDbm(r, DbmReference::Default, dbm));
             TEST_ASSERT_FALSE(ChargeCounter::counts(Functions::identify(r)));
         }
     }
@@ -262,6 +229,31 @@ void test_csv_row_is_in_amperes() {
     TEST_ASSERT_TRUE(Csv::dmm(r, false, row, sizeof row));
     TEST_ASSERT_NOT_NULL_MESSAGE(std::strstr(row, ",current,1.2345e+1,\"A\",\"12.345\","), row);
 }
+// The dBm of an AC voltage and its reference (dmm::DbmReference, GitHub #747).
+void test_dbm_reference() {
+    Meter meter;
+    const auto r = meter.read({"0.7746", "V", Kind::Ac}); // 1 mW in 600 ohms.
+    double dbm = 99;
+    TEST_ASSERT_TRUE(Functions::voltageDbm(r, 600, dbm));
+    TEST_ASSERT_DOUBLE_WITHIN(0.01, 0, dbm);
+    TEST_ASSERT_TRUE(Functions::voltageDbm(r, 50, dbm));
+    TEST_ASSERT_DOUBLE_WITHIN(0.01, 10.79, dbm);
+    TEST_ASSERT_FALSE(Functions::voltageDbm(r, 0, dbm));
+    TEST_ASSERT_FALSE(Functions::voltageDbm(meter.read({"0.7746", "V", Kind::Dc}), 600, dbm));
+
+    DbmReference reference;
+    TEST_ASSERT_EQUAL_UINT(50, reference.ohms);
+    reference.custom = 1200;
+    for (unsigned i = 0; i < DbmReference::PresetCount; ++i) {
+        reference.choose(i);
+        TEST_ASSERT_EQUAL_UINT(DbmReference::Presets[i], reference.ohms);
+        TEST_ASSERT_EQUAL_UINT(i, reference.preset());
+        TEST_ASSERT_EQUAL_UINT(1200, reference.custom);
+    }
+    reference.choose(DbmReference::PresetCount);
+    TEST_ASSERT_EQUAL_UINT(1200, reference.ohms);
+    TEST_ASSERT_EQUAL_UINT(DbmReference::PresetCount, reference.preset());
+}
 
 int main() {
     UNITY_BEGIN();
@@ -275,5 +267,6 @@ int main() {
     RUN_TEST(test_a_thermocouple_ignores_the_clamp);
     RUN_TEST(test_activity_is_the_same);
     RUN_TEST(test_csv_row_is_in_amperes);
+    RUN_TEST(test_dbm_reference);
     return UNITY_END();
 }

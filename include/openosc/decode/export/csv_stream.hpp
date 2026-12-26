@@ -23,6 +23,7 @@ struct CsvContext {
         int32_t thresholdMv = 0;
         uint32_t hysteresisMv = 0;  // The total width used (Auto may exceed INT32_MAX at a large scale).
         bool hysteresisAuto = false; // hysteresisMv came from the line's swing in the record (Auto), else Manual.
+        scope::ProbeKind probe = scope::ProbeKind::Voltage; // Current: the levels are in mA (GitHub #324).
     };
     const char *firmware = nullptr; // "OpenOSC 0.7.0": at most TextBytes - 1 characters; null: no line.
     TimeReference reference = TimeReference::Start;
@@ -71,6 +72,7 @@ private:
         char role[CsvContext::RoleBytes];
         uint8_t channel;
         bool threshold, hysteresisAuto;
+        scope::ProbeKind probe; // Beside the other bytes: the export's place in ITCM is full.
         int32_t thresholdMv;
         uint32_t hysteresisMv;
     };

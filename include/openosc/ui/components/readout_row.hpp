@@ -26,6 +26,7 @@ public:
         unsigned limit = 0; // Significant digits of a bounded value (ReadoutText::form); 0: unbounded.
         int prefer = -1;    // The prefix to keep near its range's edge (Format::quantity).
         uint8_t counterDecimals = 0; // Explicit decimal places for a settled hardware counter.
+        scope::ProbeKind probe = scope::ProbeKind::Voltage; // The channel's: its readouts' unit.
     };
     struct Placed {
         ReadoutParts parts;
@@ -36,7 +37,9 @@ public:
     static constexpr unsigned Size = 12, NarrowSize = 11; // Elements::font sizes.
     // Hysteresis: a cell keeps its last form, and takes a more precise one only with this much room to spare.
     static constexpr int Spare = 6;
-    struct Held { unsigned kind = ~0U, form = 0; int prefix = -1; }; // A cell's last (the caller keeps them).
+    // A cell's last (the caller keeps them; new ones for another channel). tight: the row went without the tag
+    // gap. It stays so with the same readings, or a neighbour's changing width would move every value (#679).
+    struct Held { unsigned kind = ~0U, form = 0; int prefix = -1; bool tight = false; };
     enum class Fit : uint8_t { Aligned, Packed, Narrow, Elided };
     // width: the panel's text; cell: one cell's width (the last takes what remains). Each value is
     // stepped down to its own cell first, so values keep their places. An explicit counter precision
@@ -45,7 +48,7 @@ public:
 
 private:
     static Fit in(const Item (&items)[Items], int width, int cell, unsigned size, bool gap, Placed (&out)[Items], const Held (*held)[Items]);
-    // With TagGap unless it costs; both passes from the same held forms.
-    static Fit best(const Item (&items)[Items], int width, int cell, unsigned size, Placed (&out)[Items], const Held (*held)[Items]);
+    // With TagGap unless it costs or the row is `tight` already (set when it goes); both passes from the same held forms.
+    static Fit best(const Item (&items)[Items], int width, int cell, unsigned size, bool &tight, Placed (&out)[Items], const Held (*held)[Items]);
 };
 } // namespace openosc::ui

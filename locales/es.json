@@ -721,6 +721,7 @@
         "msg_bode_stop_must_be_above_start": "Bode: Fin debe ser mayor que Inicio",
         "msg_generator_state_unconfirmed_set_output_in_gen": "Estado del generador sin confirmar: ajuste la salida en GEN",
         "msg_bode_cannot_start": "Bode: no se puede iniciar",
+        "msg_needs_voltage_probe": "No con sonda de corriente: elija Tipo Tensión",
         "msg_bode_no_csv_while_shutting_down": "Bode: sin CSV durante el apagado",
         "msg_bode_a_csv_is_being_saved": "Bode: se está guardando un CSV",
         "msg_bode_nothing_finished_to_save": "Bode: nada terminado que guardar",
@@ -1134,6 +1135,9 @@
         "channel": "Canal",
         "coupling": "Acoplamiento",
         "probe": "Sonda",
+        "probe_type": "Tipo",
+        "probe_voltage": "Tensión",
+        "probe_current": "Corriente",
         "scale_per_division": "Escala / div",
         "analog_zero": "Cero analógico",
         "invert": "Invertir",
@@ -1266,6 +1270,7 @@
             "full": "Rechazo de ruido",
             "short": "Rechazo ruido"
         },
+        "trigger_holdoff": "Retención",
         "trigger_low_level": "Nivel bajo",
         "trigger_time": "Tiempo",
         "trigger_lower_limit": {
@@ -1467,6 +1472,12 @@
             "full": "Registro de sesión",
             "short": "Registro sesión"
         },
+        "meter_temperature_sensor": "Sensor",
+        "meter_lead_resistance": "Resistencia de cables",
+        "meter_temperature_offset": {
+            "full": "Corrección de temperatura",
+            "short": "Corrección temp."
+        },
         "meter_thermocouple_type": "Tipo de termopar",
         "meter_junction_source": {
             "full": "Fuente de unión fría",
@@ -1570,6 +1581,9 @@
         "voltage_warning_color": "Color de lectura",
         "voltage_warning_notice": "Señal de peligro desde el umbral",
         "meter_current_clamp": "Pinza amperimétrica",
+        "meter_dbm_reference": "Referencia dBm",
+        "meter_dbm_custom": "Ref. dBm propia",
+        "meter_dbm_custom_choice": {"full": "Personalizado", "short": "Pers."},
         "current_loop_row": "Lazo 4-20 mA",
         "current_loop_zero_row": "Lazo 0-20 mA",
         "current_loop_title": "LAZO 4-20 mA",
@@ -2472,6 +2486,7 @@
         "decoder_threshold": "Umbral {pair}",
         "decoder_hysteresis": "Histéresis",
         "decoder_hysteresis_mv": "Histéresis mV",
+        "decoder_hysteresis_ma": "Histéresis mA",
         "decoder_min_pulse": "Pulso mín.",
         "decoder_detect_baud": {
             "full": "Detectar baudios",
@@ -2522,7 +2537,9 @@
             "short": "Normal (rep. alto)"
         },
         "decoder_manual_millivolts": "Manual (mV)",
+        "decoder_manual_milliamperes": "Manual (mA)",
         "decoder_auto_floor": "Auto ({percent} %, mín {volts} V)",
+        "decoder_auto_floor_amperes": "Auto ({percent} %, mín {amperes} A)",
         "decoder_auto_swing": "Auto ({percent} % de la excursión)",
         "decoder_live_refused": {
             "full": "En vivo aún no disponible: Completo",
@@ -2561,6 +2578,7 @@
             "full": "No decodificado por este firmware",
             "short": "No admitido por el firmware"
         },
+        "decode_probe_types": "Líneas en V y A: elija un Tipo en CH1 y CH2",
         "decode_coupling": {
             "full": "Fuente con acoplamiento AC: ponga DC en CH1 y CH2",
             "short": "Fuente en AC: ponga DC en CH1/CH2"

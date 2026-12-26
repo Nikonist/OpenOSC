@@ -44,7 +44,8 @@ constexpr Token DisplayChannelTokens[] = {
     {"REFERENCE", Controls::Reference}};
 using ChannelRow = ui::ChannelEditor::Row;
 constexpr Token ChannelTokens[] = {
-    {"ENABLED", ChannelRow::Enabled}, {"COUPLING", ChannelRow::Coupling}, {"PROBE", ChannelRow::Probe}, {"SCALE", ChannelRow::Scale},
+    {"ENABLED", ChannelRow::Enabled}, {"COUPLING", ChannelRow::Coupling}, {"PROBETYPE", ChannelRow::ProbeType},
+    {"PROBE", ChannelRow::Probe}, {"SCALE", ChannelRow::Scale},
     {"INVERT", ChannelRow::Invert}, {"BRIGHTNESS", ChannelRow::TraceBrightness}, {"DENSITY", ChannelRow::Density},
     {"DENSITYCOLOR", ChannelRow::DensityDetail}};
 using AcquisitionRow = ui::AcquisitionEditor::Row;
@@ -58,8 +59,10 @@ constexpr Token MeterTokens[] = {
     {"RANGE", MeterRow::Range}, {"DISPLAY", MeterRow::Display}, {"COLORS", MeterRow::Colors}, {"DIGITS", MeterRow::Digits},
     {"STATISTICS", MeterRow::Statistics}, {"BARGRAPH", MeterRow::BarGraph}, {"BARUNIT", MeterRow::BarUnit},
     {"RELATIVE", MeterRow::Relative}, {"RESETSTATISTICS", MeterRow::ResetStatistics}, {"LOGGING", MeterRow::Logging},
-    {"THERMOCOUPLE", MeterRow::ThermocoupleType}, {"JUNCTION", MeterRow::JunctionSource}, {"COLDJUNCTION", MeterRow::ColdJunction},
-    {"TEMPUNIT", MeterRow::TemperatureUnit}, {"CLAMP", MeterRow::CurrentClamp}, {"SERIAL", MeterRow::SerialOutput}};
+    {"TEMPSENSOR", MeterRow::TemperatureSensor}, {"THERMOCOUPLE", MeterRow::ThermocoupleType}, {"JUNCTION", MeterRow::JunctionSource},
+    {"COLDJUNCTION", MeterRow::ColdJunction}, {"LEADRESISTANCE", MeterRow::LeadResistance},
+    {"TEMPOFFSET", MeterRow::TemperatureOffset}, {"TEMPUNIT", MeterRow::TemperatureUnit}, {"CLAMP", MeterRow::CurrentClamp},
+    {"DBMREF", MeterRow::DbmReference}, {"DBMCUSTOM", MeterRow::DbmCustom}, {"SERIAL", MeterRow::SerialOutput}};
 using LogRow = ui::MeterLogProperties::Row;
 constexpr Token LogTokens[] = {
     {"LOGSTART", LogRow::Action}, {"LOGMODE", LogRow::Mode}, {"LOGINTERVAL", LogRow::Interval}, {"LOGDURATION", LogRow::Duration},

@@ -23,7 +23,10 @@ public:
     // `slack` points (TriggerRecord::slack) lengthen both the prefill and the post-trigger delay: the
     // ring then holds them on each side of the event for the edge the record is cut at.
     bool prepare(const TriggerSettings &settings,Rational rate,uint32_t samples,uint32_t settleMs=0,uint32_t slack=0);
-    void begin(TriggerSink &sink);
+    // `holdNs` from now is the earliest a comparator edge is taken (TriggerHoldoff). What outlasts the
+    // prefill is waited for with the capture running, so the pre-trigger part is there at its end. A
+    // timed video search starts at that end as well: its event comes a whole search later.
+    void begin(TriggerSink &sink,uint64_t holdNs=0);
     bool start(const TriggerSettings &settings,Rational rate,uint32_t samples,TriggerSink &sink) {
         if (!prepare(settings,rate,samples)) return false;
         begin(sink); return true;
@@ -36,19 +39,21 @@ public:
     // stopped gate (not running, not prepared). Callers with no DMA: stop() then releaseLines().
     void releaseLines();
     // TFOR: the trigger event without an edge. Filling: once the prefill delay ends (the pre-trigger
-    // part is then filled), with no comparator armed; Armed: now. Triggered: the gate is already past
+    // part is then filled), with no comparator armed and no holdoff; Holding, Armed: now. Triggered: the gate is already past
     // its event (an edge or the Auto timeout), its record comes as it is. Refused: not running.
     enum class Force { Refused, Forced, Triggered };
     Force force();
     bool timedOut(uint32_t now) const;
     // Its pre-trigger part filled and the comparator armed: an edge (or Auto's timeout, a force) is
-    // all it waits for. Not while Filling, nor once triggered (Post, Complete).
+    // all it waits for. Not while Filling or Holding, nor once triggered (Post, Complete).
     bool armed() const { return phase_==Phase::Armed; }
+    // Its pre-trigger part filled and the holdoff still running: only its end or a force goes on.
+    bool holding() const { return phase_==Phase::Holding; }
     static void exti0();
     static void exti15();
     static void timer();
 private:
-    enum class Phase { Idle,Filling,Armed,Post,Complete };
+    enum class Phase { Idle,Filling,Holding,Armed,Post,Complete };
     void edge(uint32_t line);
     void elapsed();
     void delay(uint64_t ticks);
@@ -62,7 +67,7 @@ private:
     TriggerSettings settings_;
     TriggerDelayPlan delay_;
     volatile Phase phase_=Phase::Idle;
-    uint64_t postTicks_=0,preTicks_=0,recordTicks_=0;
+    uint64_t postTicks_=0,preTicks_=0,recordTicks_=0,holdTicks_=0;
     uint32_t clock_=0,line_=0,imr_=0;
     bool linesOwed_=false; // configureLines() ran and releaseLines() has not yet.
     bool prepared_=false;  // prepare() succeeded and neither begin() nor stop() followed.

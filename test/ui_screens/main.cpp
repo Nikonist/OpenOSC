@@ -7,6 +7,7 @@
 // outside its parent or the screen, no text shortened by its buffer (i18n::truncations).
 // argv[1]: the output directory (report.tsv; with --screenshots, <code>-<screen>.bmp).
 #include "channel_filters.hpp"
+#include "cursor_values.hpp"
 #include <cstdlib>
 #include <vector>
 #include <cassert>
@@ -1166,6 +1167,76 @@ struct EyeRecord {
 // (a Single adds its own); the plot drawn from the eye's palette; the footer's eye pages; Clear and
 // another threshold start again, the mask keeps the eye; the bitmap it borrowed is zero again in Y-T;
 // the View list ends with it and its page has its rows.
+// The FFT's harmonic markers (GitHub #709) as drawn: a tone with H2 to H5 every 3.2 kHz up to 16 kHz, in the full
+// FFT and in the split Y-T+FFT with the filters' tags and the cursors' readouts, zoomed and panned.
+bool harmonicMarkers(ApplicationView &view, lv_display_t *display, const Theme &theme, scope::FrameMetadata m) {
+    constexpr unsigned Samples = 4096;
+    static uint16_t tone[Samples], quiet[Samples];
+    for (unsigned i = 0; i < Samples; ++i) {
+        const double phase = i * 2 * 3.141592653589793 / 32;
+        tone[i] = uint8_t(std::lround(80 * std::sin(phase) + 8 * std::sin(2 * phase) + 4 * std::sin(3 * phase) +
+                                      2 * std::sin(4 * phase) + std::sin(5 * phase)));
+        quiet[i] = i % 7 == 0;
+    }
+    m.samplesPerSecond = {102400, 1};
+    bool ok = true;
+    const uint16_t ink = lv_color_to_u16(lv_color_hex(theme.foreground));
+    for (const bool split : {false, true}) {
+        view.build(theme);
+        view.measurement(ApplicationState{});
+        view.decoder(split, decoding::View::Split);
+        auto &wave = view.waveform();
+        const auto &model = wave.model();
+        auto options = wave.options();
+        options.mode = split ? plot::Mode::SpectrumOverlay : plot::Mode::Spectrum;
+        options.spectrum.thd = options.spectrum.fullRate = true;
+        options.cursors.time = split;
+        // The marked harmonics, by their columns; any other marker fails.
+        const auto expect = [&](const char *what, const uint16_t *samples, std::initializer_list<unsigned> harmonics) {
+            const uint16_t *banks[] = {samples, nullptr, nullptr, nullptr};
+            wave.configure(options);
+            plot::ChannelFilters filters;
+            filters.channels[0].kind(split ? plot::FilterKind::LowPass : plot::FilterKind::Off);
+            wave.filters(filters);
+            ++m.sequence;
+            view.capture(scope::FrameView(m, banks, Samples), true, 0, DataStatus::Ok);
+            if (!std::strcmp(what, "gap")) const_cast<plot::Trace &>(model.storage().fft).columns[int(model.spectrumColumn(192))] = {};
+            lv_obj_invalidate(lv_screen_active());
+            lv_refr_now(display);
+            const auto plot = wave.plotArea();
+            const auto inked = [&](int x, int y) { return front[y * 320 + x] == ink; };
+            std::string found, wanted;
+            for (int x = plot.x1 + 3; x <= plot.x2 - 3; ++x)
+                for (int y = plot.y1; y + 2 <= plot.y2; ++y) { // Smoothed: 4 and 2 whole pixels left in its first two rows.
+                    bool marker = true;
+                    for (int i = -3; i <= 2; ++i) marker &= inked(x + i, y) == (i >= -2 && i <= 1) && inked(x + i, y + 1) == (i == -1 || !i);
+                    if (marker) { found += std::to_string(x - plot.x1) + " "; break; }
+                }
+            for (const unsigned h : harmonics) wanted += std::to_string(int(model.spectrumColumn(64 * h))) + " ";
+            if (found != wanted) {
+                std::printf("Harmonic markers FAILED: %s, %s, at %sfor %s\n", split ? "Y-T+FFT" : "FFT", what, found.c_str(), wanted.c_str());
+                ok = false;
+            }
+            if (screenshots) bmp(directory + "/harmonics-" + (split ? "ytfft-" : "fft-") + what + ".bmp");
+        };
+        expect("thd", tone, {2, 3, 4, 5});
+        expect("gap", tone, {2, 4, 5});
+        expect("noise", quiet, {});
+        options.spectrum.distortion = uint8_t(scope::SpectrumDistortion::ThdN);
+        m.samplesPerSecond = {204800, 1}; // H4 is at 25.6 kHz, past the band.
+        expect("band", tone, {2, 3});
+        m.samplesPerSecond = {102400, 1};
+        options.zoom = 4;
+        options.panPpb = 250000000; // Bins 192 to 448 of 1025.
+        expect("zoom", tone, {4, 5});
+        options.zoom = 1;
+        options.spectrum.thd = false;
+        expect("off", tone, {});
+    }
+    view.decoder(false, decoding::View::Split);
+    if (ok) std::puts("FFT harmonic markers: H2 to H5 on the trace, the measured band, zoom and pan, a gap, no reading");
+    return ok;
+}
 bool eyeView(ApplicationView &view, lv_display_t *display, const Theme &theme, const EyeRecord &record) {
     bool ok = true;
     const auto fail = [&](const char *what) { std::printf("Eye FAILED: %s\n", what); ok = false; };
@@ -1315,6 +1386,13 @@ int main(int argc, char **argv) {
     for (auto &channel : metadata.channels) { channel.enabled = channel.calibrated = true; channel.voltsPerCode = .01; channel.millivoltsPerDivision = 500; }
     const uint16_t *banks[] = {samples, nullptr, nullptr, nullptr};
     const scope::FrameView frame(metadata, banks, Samples);
+    // The same record with a current probe at 100 mV/A on CH1 (GitHub #324), the widest sensitivity label.
+    auto currentMetadata = metadata;
+    currentMetadata.channels[0].probeKind = scope::ProbeKind::Current;
+    currentMetadata.channels[0].probeNumerator = 10;
+    const scope::FrameView currentFrame(currentMetadata, banks, Samples);
+    ScopeRequest currentRequest;
+    currentRequest.setProbeKind(0, scope::ProbeKind::Current);
     static scope::BodePoint points[21];
     for (unsigned i = 0; i < 21; ++i) {
         points[i].frequencyHz = float(10 * std::pow(10, i / 5.0)); points[i].gainDb = float(-.5 * i); points[i].phaseDeg = float(-4.0 * i);
@@ -1430,6 +1508,8 @@ int main(int argc, char **argv) {
         }
     }
     if (!waterfallView(view, display, theme, metadata, banks, Samples)) return 1;
+    if (!harmonicMarkers(view, display, theme, metadata)) return 1;
+    if (!cursorValues(view, theme)) return 1;
     if (!mapView(view, display, theme, metadata, banks, Samples)) return 1;
     // The eye diagram's records: NRZ at 10 Mb/s (280 MS/s), SPI with its clock on CH2 (140 MS/s each), UART frames.
     const EyeRecord eyeNrz(eyeSignal(10e6, 280e6, 9e-9, 0.35e-9, 1.5, 65536, 1), nullptr, 280000000);
@@ -1477,6 +1557,33 @@ int main(int argc, char **argv) {
         trigger.calibration(metadata);
         view.properties(trigger, 0);
         shot(display);
+        begin("scope-trigger-holdoff");
+        auto held = trigger.settings();
+        held.holdoffUs = 1200;
+        trigger.begin(held);
+        view.properties(trigger, trigger.row(ui::TriggerEditor::Holdoff));
+        shot(display);
+        // A current probe on CH1: its scale, probe and readouts in amperes, the channel menu's Type and Probe,
+        // and the notice of a tool that measures volts.
+        fresh();
+        begin("scope-current");
+        view.measurement(state);
+        view.scopeSettings(currentMetadata, 0); // The next capture's, as the device passes it.
+        view.capture(currentFrame, false, 0, DataStatus::Ok);
+        shot(display);
+        begin("scope-channel-current");
+        ui::ChannelEditor currentChannel;
+        currentChannel.begin(currentRequest, view.waveform().options(), 0);
+        view.properties(currentChannel, ui::ChannelEditor::Probe);
+        shot(display);
+        begin("notice-current-probe");
+        view.notify(Tooltip::Unavailable, tr(TextId::MsgNeedsVoltageProbe), lv_tick_get());
+        shot(display);
+        view.service(lv_tick_get() + 10000);
+        fresh();
+        view.measurement(state);
+        view.scopeSettings(metadata, 0);
+        view.capture(frame, false, 0, DataStatus::Ok);
         const auto panel = [&](const char *name, const ui::PropertyList &list) {
             for (unsigned row = 0; row < list.count(); row += 5) {
                 const auto label = std::string(name) + "-" + std::to_string(row / 5 + 1);
@@ -1497,6 +1604,28 @@ int main(int argc, char **argv) {
             std::printf("%s FAILED: expected Auto delay at zero pan\n", language.c_str());
             return 1;
         }
+        // REL turns the footer to its page of this kind.
+        const auto turnTo = [&](ui::FooterPages::Kind kind) {
+            const auto &pages = view.scopeFooter().pages();
+            for (unsigned i = 0; i < pages.count() && pages.kind() != kind; ++i) view.scopeFooterPage();
+        };
+        // The FFT page of the footer with its peak level, then, REL turned on, the level cursors' page.
+        const auto fftPages = [&](const std::string &name, const char *peak, const char *levels) {
+            using Kind = ui::FooterPages::Kind;
+            for (const auto kind : {Kind::Spectrum, Kind::Cursors}) {
+                begin((kind == Kind::Spectrum ? name : name + "-cursors").c_str());
+                turnTo(kind);
+                shot(display);
+                const char *expected = kind == Kind::Spectrum ? peak : levels;
+                char footer[128];
+                view.scopeFooter().describe(footer, sizeof footer);
+                if (!std::strstr(footer, expected)) {
+                    std::printf("%s %s FAILED: expected %s in %s\n", language.c_str(), screen.c_str(), expected, footer);
+                    return false;
+                }
+            }
+            return true;
+        };
         generator::Snapshot fftOutput;
         fftOutput.enabled = true;
         fftOutput.applied.actualHz = {1000, 1};
@@ -1510,6 +1639,7 @@ int main(int argc, char **argv) {
             options.mode = mode;
             view.waveform().configure(options);
             view.capture(frame, true, 0, DataStatus::Ok);
+            turnTo(ui::FooterPages::Kind::Spectrum);
             for (const auto shape : {generator::Shape::Sine, generator::Shape::PositiveSine}) {
                 fftOutput.requested.shape = shape;
                 const bool halved = shape == generator::Shape::PositiveSine;
@@ -1550,16 +1680,8 @@ int main(int argc, char **argv) {
             options.spectrum.scale = scale;
             view.waveform().configure(options);
             view.capture(frame, true, 0, DataStatus::Ok);
-            while (view.scopeFooter().pages().page() != 0) view.scopeFooterPage();
-            begin(scale == scope::SpectrumScale::Dbv ? "scope-fft-dbv" : "scope-fft-dbu");
-            char footer[128];
-            view.scopeFooter().describe(footer, sizeof footer);
-            const char *level = scale == scope::SpectrumScale::Dbv ? "-11.0dBV" : "-8.7dBu";
-            if (!std::strstr(footer, level)) {
-                std::printf("%s %s FAILED: expected %s in %s\n", language.c_str(), screen.c_str(), level, footer);
-                return 1;
-            }
-            shot(display);
+            if (!(scale == scope::SpectrumScale::Dbv ? fftPages("scope-fft-dbv", "-11.0dBV", "a|-20.9dBV|b|-60.9dBV|")
+                                                     : fftPages("scope-fft-dbu", "-8.7dBu", "a|-18.6dBu|b|-58.6dBu|"))) return 1;
         }
         // THD+N and SINAD over the audio band, in the readout's place, on the dBV scale.
         // Give the sine an explicit second harmonic so the audio band contains
@@ -1580,8 +1702,8 @@ int main(int argc, char **argv) {
             options.spectrum.distortion = uint8_t(readout);
             view.waveform().configure(options);
             view.capture(audioFrame, true, 0, DataStatus::Ok);
-            begin(readout == scope::SpectrumDistortion::ThdN ? "scope-fft-thdn" : "scope-fft-sinad");
-            shot(display);
+            if (!fftPages(readout == scope::SpectrumDistortion::ThdN ? "scope-fft-thdn" : "scope-fft-sinad",
+                          "-4.9dBV", "a|-20.9dBV|b|-60.9dBV|")) return 1;
             if (!view.waveform().model().spectrumThd().noiseValid()) {
                 std::printf("%s %s FAILED: expected a measured tone\n", language.c_str(), screen.c_str());
                 return 1;
@@ -1952,19 +2074,19 @@ int main(int argc, char **argv) {
             lowPass.channels[0].cutoffHz(12500);
             channelEditor.filters(lowPass);
             const ui::ChannelMenu channelMenu(channelEditor, ui::ChannelMenu::Page::Root);
-            if (channelMenu.count() != 11 || channelMenu.map(7) != ui::ChannelEditor::Filter || channelMenu.map(8) != ui::ChannelEditor::Cutoff) return 1;
+            if (channelMenu.count() != 12 || channelMenu.map(8) != ui::ChannelEditor::Filter || channelMenu.map(9) != ui::ChannelEditor::Cutoff) return 1;
             panel("channel-filter", channelMenu);
-            for (const unsigned row : {7U, 8U}) { // Selected, each says over the rows what the filter reaches.
+            for (const unsigned row : {8U, 9U}) { // Selected, each says over the rows what the filter reaches.
                 ui::PropertyNavigator onFilter;
                 onFilter.reset(row);
                 const ui::ChannelMenu selected(channelEditor, ui::ChannelMenu::Page::Root, &onFilter);
                 if (selected.notice() != tr(TextId::ChannelFilterHint)) return 1;
-                begin(row == 7 ? "channel-filter-hint" : "channel-filter-hint-cutoff");
+                begin(row == 8 ? "channel-filter-hint" : "channel-filter-hint-cutoff");
                 view.properties(selected, onFilter);
                 shot(display);
             }
             channelEditor.filters({});
-            if (channelMenu.count() != 10 || channelMenu.map(8) != ui::ChannelMenu::TracePage) return 1;
+            if (channelMenu.count() != 11 || channelMenu.map(9) != ui::ChannelMenu::TracePage) return 1;
             ui::CutoffKeypad keypad;
             keypad.begin(12500);
             begin("channel-filter-keypad");
@@ -2165,6 +2287,22 @@ int main(int argc, char **argv) {
         begin("dmm-high-voltage");
         view.multimeter(mains, false, DataStatus::Ok, warningContext);
         shot(display);
+        {   // The dBm reference (GitHub #747): the widest reading and the user's widest ohms beside the frequency.
+            auto quiet = mains;
+            quiet.primary = {0.0001, Quantity::Voltage, DataStatus::Ok};
+            std::strcpy(quiet.unit, "mV"); std::strcpy(quiet.mainText, "0.100"); quiet.rawMagnitude = 100; quiet.decimals = 3;
+            quiet.secondary = {999.99, Quantity::Frequency, DataStatus::Ok};
+            std::strcpy(quiet.secondaryText, "999.99Hz");
+            ui::MeterContext context;
+            context.dbmOhms = dmm::DbmReference::Maximum;
+            begin("dmm-dbm-reference");
+            view.multimeter(quiet, false, DataStatus::Ok, context);
+            shot(display);
+            context.display = 3;
+            begin("dmm-dbm-reference-analog");
+            view.multimeter(quiet, false, DataStatus::Ok, context);
+            shot(display);
+        }
         {   // A current clamp on the V jack (GitHub #741): amperes on the voltage function, the clamp named by the jacks.
             using Clamp = dmm::CurrentClamp;
             auto clamp = result;
@@ -2660,6 +2798,21 @@ int main(int argc, char **argv) {
         begin("dmm-current-clamp-row");
         view.properties(meterMenu, meterMenu.row(ui::MeterProperties::CurrentClamp));
         shot(display);
+        meter.dbm({dmm::DbmReference::Maximum, dmm::DbmReference::Maximum});
+        begin("dmm-dbm-reference-row");
+        view.properties(meterMenu, meterMenu.row(ui::MeterProperties::DbmReference));
+        shot(display);
+        begin("dmm-dbm-reference-choices");
+        {
+            ui::PropertyNavigator choices;
+            choices.reset(meterMenu.row(ui::MeterProperties::DbmReference));
+            choices.keys(Keypad::Menu, meterMenu);
+            view.properties(meterMenu, choices);
+        }
+        shot(display);
+        begin("dmm-dbm-custom-row");
+        view.properties(meterMenu, meterMenu.row(ui::MeterProperties::DbmCustom));
+        shot(display);
         begin("dmm-current-loop-panel");
         view.properties(ui::MeterCurrentLoopProperties({-400, 1000}), ui::MeterCurrentLoopProperties::Low);
         shot(display);
@@ -2686,6 +2839,31 @@ int main(int argc, char **argv) {
         view.notify(Tooltip::Usage, warning, lv_tick_get());
         shot(display);
         view.service(lv_tick_get() + 10000);
+        // A platinum RTD (GitHub #641): the sensor and its lead resistance, without the thermocouple's rows.
+        auto rtd = automatic;
+        rtd.sensor = dmm::TemperatureSensor::Pt1000;
+        rtd.leadCentiOhms = 35;
+        meter.temperature(rtd);
+        begin("dmm-rtd-sensor");
+        view.properties(meterMenu, meterMenu.row(ui::MeterProperties::TemperatureSensor));
+        shot(display);
+        begin("dmm-rtd-lead");
+        view.properties(meterMenu, meterMenu.row(ui::MeterProperties::LeadResistance));
+        shot(display);
+        // The reading offset (GitHub #608) being edited, and the reading with it over the rows.
+        dmm::Result celsius;
+        celsius.primary = {1234.5, Quantity::Temperature, DataStatus::Ok};
+        std::strcpy(celsius.unit, "degC");
+        meter.reading(celsius, DataStatus::Ok, 0);
+        {
+            ui::PropertyNavigator offset;
+            offset.reset(meterMenu.row(ui::MeterProperties::TemperatureOffset));
+            offset.keys(Keypad::Menu, meterMenu);
+            offset.keys(Keypad::Down, meterMenu);
+            begin("dmm-temperature-offset");
+            view.properties(meterMenu, offset);
+        }
+        shot(display);
         // The generator and its Wave panel.
         fresh();
         begin("generator");

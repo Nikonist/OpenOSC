@@ -251,6 +251,7 @@ SpectrumThd SpectrumThd::estimate(const SpectrumResult &r,const float *magnitude
     // Each harmonic's estimate is unbiased over the floor; only their sum is kept from going below 0.
     thd.percent=float(100*std::sqrt(std::max(harmonics,0.)/fundamental.power));
     thd.highestHarmonic=highest;
+    thd.centreOffset=int16_t(std::lround((centre-r.peakBin)*CentreSteps));
     // THD+N. Hamming's sidelobes fall only 6 dB an octave from -43 dB: across the band the fundamental's
     // leakage, and that of its negative-frequency image, which Leak leaves out, would outweigh an 8-bit floor.
     if (!withNoise || window==SpectrumWindow::Hamming) return thd;
@@ -285,6 +286,14 @@ SpectrumThd SpectrumThd::estimate(const SpectrumResult &r,const float *magnitude
     if (!(noise>0)) return thd;
     thd.noisePercent=float(100*std::sqrt(noise/fundamental.power));
     return thd;
+}
+unsigned SpectrumThd::lastHarmonic(const SpectrumResult &r,SpectrumWindow window,SpectrumDistortion readout) const {
+    if (readout==SpectrumDistortion::Thd) return highestHarmonic;
+    if (!noiseValid()) return 0;
+    const long edge=long(SpectrumBand::of(r,window).last);
+    unsigned last=highestHarmonic;
+    while (last>=2 && std::lround(harmonicBin(r,last))>edge) --last; // By its peak's bin: a centre is never exact.
+    return last>=2 ? last : 0;
 }
 SpectrumBand SpectrumBand::of(const SpectrumResult &r,SpectrumWindow window) {
     SpectrumBand band;

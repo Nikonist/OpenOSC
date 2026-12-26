@@ -108,7 +108,8 @@ unsigned SettingsProperties::options(unsigned row) const {
     }
 }
 unsigned SettingsProperties::option(unsigned row) const {
-    if (const auto key = holdKey(action(row)); key < ScopeKeys::FunctionCount) return unsigned(prefs_.scope.keys.destination(key));
+    if (const auto key = holdKey(action(row)); key < ScopeKeys::FunctionCount)
+        return ScopeKeys::shortcutIndex(prefs_.scope.keys.destination(key));
     if (CalibrationRows::handles(action(row))) return calibration_.option(action(row));
     switch (action(row)) {
     case Action::Language: return prefs_.language;
@@ -280,7 +281,7 @@ void SettingsProperties::value(unsigned row, char *output, size_t capacity) cons
 bool SettingsProperties::choose(unsigned row, unsigned index) {
     if (index >= options(row)) return false;
     if (const auto key = holdKey(action(row)); key < ScopeKeys::FunctionCount) {
-        prefs_.scope.keys.holds[key] = ScopeKeys::Shortcut(index);
+        prefs_.scope.keys.holds[key] = ScopeKeys::shortcutAt(index);
         return true;
     }
     if (CalibrationRows::handles(action(row))) return calibration_.choose(action(row), index);

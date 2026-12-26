@@ -13,7 +13,9 @@ namespace openosc::ui {
 class MeterQcProperties final : public PropertyList {
 public:
     enum class Row : uint8_t { Method, Nominal, Tolerance, Low, High, Beep, Display, CpkOnScreen, Results, Statistics, Reset, Files, Count };
-    explicit MeterQcProperties(const dmm::QcSettings &settings = {}, bool fahrenheit = false) : settings_(settings), fahrenheit_(fahrenheit) {}
+    explicit MeterQcProperties(const dmm::QcSettings &settings = {}, bool fahrenheit = false,
+                               dmm::TemperatureSensor sensor = dmm::TemperatureSensor::Thermocouple)
+        : settings_(settings), sensor_(sensor), fahrenheit_(fahrenheit) {}
     const dmm::QcSettings &settings() const { return settings_; }
     MeterQcProperties &counts(uint32_t passes, uint32_t fails) { passes_ = passes; fails_ = fails; return *this; }
     // The field being taken from the live reading (Count: none), with that reading.
@@ -45,6 +47,7 @@ private:
     mutable char title_[64]{};
     uint32_t passes_ = 0, fails_ = 0;
     Row capture_ = Row::Count;
+    dmm::TemperatureSensor sensor_; // Names a temperature's check.
     unsigned focus_ = 0;
     bool liveValid_ = false, fahrenheit_ = false, tonesSilent_ = false;
     double live_ = 0;

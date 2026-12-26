@@ -830,6 +830,9 @@
         "channel": "Canal",
         "coupling": "Couplage",
         "probe": "Sonde",
+        "probe_type": "Type",
+        "probe_voltage": "Tension",
+        "probe_current": "Courant",
         "scale_per_division": "Échelle / div",
         "analog_zero": "Zéro analogique",
         "invert": "Inverser",
@@ -919,6 +922,7 @@
         "trigger_pretrigger": "Prédéclench.",
         "trigger_center": "Centrer déclench.",
         "trigger_noise_reject": "Rejet du bruit",
+        "trigger_holdoff": "Inhibition",
         "trigger_low_level": "Niveau bas",
         "trigger_time": "Temps",
         "trigger_lower_limit": "Limite basse",
@@ -1054,6 +1058,9 @@
         "meter_reset_statistics": "Réinit. statistiques",
         "meter_csv_logging": "Enregistrement CSV",
         "meter_session_log": "Journal session",
+        "meter_temperature_sensor": "Capteur",
+        "meter_lead_resistance": "Résistance des fils",
+        "meter_temperature_offset": "Décalage temp.",
         "meter_thermocouple_type": "Type thermocouple",
         "meter_junction_source": "Source jonction",
         "meter_manual_junction": "Jonction manuelle",
@@ -1129,6 +1136,9 @@
         "voltage_warning_color": "Couleur de la mesure",
         "voltage_warning_notice": "Symbole de danger dès le seuil atteint",
         "meter_current_clamp": "Pince ampèremétrique",
+        "meter_dbm_reference": "Référence dBm",
+        "meter_dbm_custom": "Réf. dBm perso",
+        "meter_dbm_custom_choice": "Perso",
         "current_loop_row": "Boucle 4-20 mA",
         "current_loop_zero_row": "Boucle 0-20 mA",
         "current_loop_title": "BOUCLE 4-20 mA",
@@ -1286,6 +1296,7 @@
         "msg_bode_needs_run": "Appuyer d'abord sur RUN : Bode exige l'acquisition active",
         "msg_bode_needs_channels": "Activer CH1 et CH2 pour Bode",
         "msg_bode_needs_no_interleave": "Désactiver Entrelacement CH1 pour Bode",
+        "msg_needs_voltage_probe": "Pas pour une sonde de courant : régler Type sur Tension",
         "msg_finish_running_operation": "Terminer d'abord l'opération en cours",
         "msg_bode_stopped_remote": "Bode arrêté : commande USB",
         "companion_power": "Alimentation",
@@ -1744,6 +1755,7 @@
         "decoder_threshold": "{pair} seuil",
         "decoder_hysteresis": "Hystérésis",
         "decoder_hysteresis_mv": "Hystérésis mV",
+        "decoder_hysteresis_ma": "Hystérésis mA",
         "decoder_min_pulse": "Impulsion min",
         "decoder_detect_baud": "Détecter débit",
         "decoder_point": "point {point}",
@@ -1777,6 +1789,10 @@
         "decoder_auto_floor": {
             "full": "Auto ({percent} %, min {volts} V)"
         },
+        "decoder_manual_milliamperes": "Manuel (mA)",
+        "decoder_auto_floor_amperes": {
+            "full": "Auto ({percent} %, min {amperes} A)"
+        },
         "decoder_auto_swing": "Auto ({percent} % de l'excursion)",
         "decoder_live_refused": "En direct pas encore disponible : Complet",
         "decode_decoding_record": "Décodage de l'acquisition...",
@@ -1789,6 +1805,7 @@
         "decode_bit_time": "Durée bit hors plage à cette Fs",
         "decode_unsupported": "Non décodé par ce micrologiciel",
         "decode_coupling": "Source couplée AC : régler CH1 et CH2 sur DC",
+        "decode_probe_types": "Lignes en V et en A : un même Type sur CH1 et CH2",
         "gain_apply_to_tip": {
             "full": "Appliquer {volts} à la pointe CH{channel}"
         },

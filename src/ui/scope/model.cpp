@@ -137,7 +137,8 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
         const bool channelContext = a.enabled != b.enabled || a.calibrated != b.calibrated ||
                 a.millivoltsPerDivision != b.millivoltsPerDivision || a.probeNumerator != b.probeNumerator ||
                 a.probeDenominator != b.probeDenominator || a.voltsPerCode != b.voltsPerCode ||
-                a.zeroCode != b.zeroCode || a.analogPosition != b.analogPosition || a.coupling != b.coupling;
+                a.zeroCode != b.zeroCode || a.analogPosition != b.analogPosition || a.coupling != b.coupling ||
+                a.probeKind != b.probeKind;
         context |= channelContext;
         if (c == rowsChannel) waterfallContext |= channelContext || a.calibrationCrc != b.calibrationCrc;
     }
@@ -196,6 +197,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     viewport_ = next;
     storage_.drawn = options_.timeView() ? DrawnWindow{next.startQ16, next.spanQ16} : DrawnWindow{};
     metadata_ = m;
+    storage_.drawn.zeroQ16 = m.rolling ? viewport_.rollZero(m, options_) : triggerPosition();
     projectedTriggerX_ = int16_t(keepMarker ? viewport_.keptX(triggerPosition(), projectedTriggerX_) : viewport_.positionX(triggerPosition()));
     triggerX_ = projectedTriggerX_;
     statistics_.sourceReads = statistics_.columns = 0;

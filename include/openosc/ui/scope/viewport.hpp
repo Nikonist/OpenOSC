@@ -46,6 +46,10 @@ struct Viewport {
     int16_t gridRemainder = -1;
     // Every record point lands in a column (the window spans at least a point per column).
     bool aggregates() const { return spanQ16 >= uint64_t(width - 1) * 65536; }
+    // Roll's 0 s, after calculate() with the same arguments: the newest point, moved with the window to its
+    // grid. A place on the plot then keeps its time while the history moves on by whole columns, and in HOLD
+    // changes it by the pan alone. The move is less than a column.
+    int64_t rollZero(const scope::FrameMetadata &frame, const Options &options) const;
     // Column x's record points [first, last) of a record of `samples` (aggregating windows).
     void column(unsigned x, uint32_t samples, uint32_t &first, uint32_t &last) const;
     class Columns;
@@ -57,6 +61,8 @@ struct Viewport {
                gridRemainder == o.gridRemainder;
     }
 private:
+    // calculate() without the Roll grid.
+    bool window(const scope::FrameMetadata &frame, const Options &options, unsigned w, unsigned h, uint32_t phaseQ16);
     // An aggregating Roll window on the grid of its continuous history (FrameMetadata::rollPhase).
     void rollGrid(const scope::FrameMetadata &m);
     // The window's Q16 length before the trigger: spanQ16 * point / (samples - 1), exact (floor)

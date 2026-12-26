@@ -48,6 +48,55 @@ void test_product_and_quotient_in_their_units() {
     TEST_ASSERT_DOUBLE_WITHIN(0.01, 2.0, volts(d.mathAt(100), d)); // 2 V / 1 V.
     TEST_ASSERT_EQUAL_STRING("", d.mathUnit());
 }
+// A current probe on either input (GitHub #324): 2 V or A on CH1, 1 V or A on CH2 behind 10 A/V.
+void test_units_of_voltage_and_current_inputs() {
+    using scope::ProbeKind;
+    Record r(4000, 1000000, [](uint32_t) { return 50.0; }, [](uint32_t) { return 25.0; });
+    r.metadata.channels[1].voltsPerCode = 0.004;
+    r.metadata.channels[1].probeNumerator = 10;
+    Statistics st;
+    auto frame = r.view();
+    const struct { ProbeKind ch1, ch2; Math math; const char *unit; double value; } cases[] = {
+        {ProbeKind::Voltage, ProbeKind::Current, Math::Multiply, "W", 2},
+        {ProbeKind::Current, ProbeKind::Voltage, Math::Multiply, "W", 2},
+        {ProbeKind::Current, ProbeKind::Current, Math::Multiply, "A\xc2\xb2", 2},
+        {ProbeKind::Voltage, ProbeKind::Current, Math::Divide, "\xce\xa9", 2},
+        {ProbeKind::Current, ProbeKind::Voltage, Math::Divide, "S", 2},
+        {ProbeKind::Current, ProbeKind::Current, Math::Divide, "", 2},
+        {ProbeKind::Current, ProbeKind::Current, Math::Add, "A", 3},
+        {ProbeKind::Current, ProbeKind::Current, Math::Subtract, "A", 1},
+    };
+    for (const auto &c : cases) {
+        r.metadata.channels[0].probeKind = c.ch1;
+        r.metadata.channels[1].probeKind = c.ch2;
+        const auto view = r.view();
+        const auto o = with(c.math);
+        Source s(view, o, st);
+        TEST_ASSERT_TRUE(s.enabled(2) && s.prepareMath(0, 4000, 13));
+        TEST_ASSERT_EQUAL_STRING(c.unit, s.mathUnit());
+        int32_t values[3];
+        TEST_ASSERT_TRUE(s.sample(100, values));
+        TEST_ASSERT_DOUBLE_WITHIN(0.02, c.value, volts(values[2], s));
+    }
+    // Volts and amperes never add up.
+    r.metadata.channels[0].probeKind = ProbeKind::Voltage;
+    r.metadata.channels[1].probeKind = ProbeKind::Current;
+    const auto mixed = r.view();
+    for (const auto math : {Math::Add, Math::Subtract}) {
+        const auto o = with(math);
+        Source s(mixed, o, st);
+        TEST_ASSERT_FALSE(s.enabled(2));
+        TEST_ASSERT_TRUE(s.mathIssue() == MathIssue::Inputs);
+    }
+    // One input: its own unit, whatever the other channel has.
+    const struct { Math math; const char *unit; } own[] = {{Math::Integral, "A\xc2\xb7s"}, {Math::Derivative, "A/s"}, {Math::Average, "A"}};
+    for (const auto &c : own) {
+        const auto o = with(c.math, 1);
+        Source s(mixed, o, st);
+        TEST_ASSERT_TRUE(s.enabled(2) && s.prepareMath(0, 4000, 13));
+        TEST_ASSERT_EQUAL_STRING(c.unit, s.mathUnit());
+    }
+}
 void test_integral_and_derivative_of_a_ramp() {
     // CH1 a ramp of one code (0.04 V) a sample at 1 MS/s: 40 kV/s. Then a flat 1 V, integrated from the left edge.
     const Record r(200, 1000000, [](uint32_t i) { return -100.0 + i; }, [](uint32_t) { return 0.0; });
@@ -319,6 +368,7 @@ void test_interleaved_math_at_interpolated_positions() {
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_product_and_quotient_in_their_units);
+    RUN_TEST(test_units_of_voltage_and_current_inputs);
     RUN_TEST(test_integral_and_derivative_of_a_ramp);
     RUN_TEST(test_filters_pass_and_stop);
     RUN_TEST(test_notch_removes_hum_and_keeps_the_signal);

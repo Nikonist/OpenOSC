@@ -182,9 +182,10 @@ bool WaveformWidget::previewWindow() {
     if (object_) lv_obj_invalidate(object_);
     return true;
 }
-void WaveformWidget::previewPositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger) {
-    if (model_.previewPositions(next, trigger) && object_)
-        lv_obj_invalidate(object_);
+bool WaveformWidget::previewPositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger) {
+    if (!model_.previewPositions(next, trigger)) return false;
+    if (object_) lv_obj_invalidate(object_);
+    return true;
 }
 void WaveformWidget::setFrame(const scope::FrameView &frame) {
     if (!object_)

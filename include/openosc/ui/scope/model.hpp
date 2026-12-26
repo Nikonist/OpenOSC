@@ -50,6 +50,10 @@ struct CursorReadout {
     bool frequencyValid=false;
     double deltaDecibels=0;
     bool decibelsValid=false;
+    // Each line's own value, valid with its difference, which is B - A of these. A and B: seconds from
+    // DrawnWindow::zeroQ16 (frequencyValid: hertz). a and b: in levelUnit, dBFS, dBV, dBu, V, Vpk or cnt.
+    double lineA = 0, lineB = 0, levelA = 0, levelB = 0;
+    const char *levelUnit = "cnt";
 };
 struct Statistics {
     uint32_t frames = 0, projections = 0, sourceReads = 0, columns = 0, drawBatches = 0, fftCalculations = 0;
@@ -171,6 +175,8 @@ public:
     }
     scope::SpectrumThd measureSpectrumThd(bool withNoise=true) const;
     double spectrumFrequency(unsigned permille) const;
+    // The shown FFT trace's column of a bin, between bins too; outside the plot for one off the zoomed span.
+    double spectrumColumn(double bin) const { return (bin-firstBin_)/binSpan_*(viewport_.width-1); }
     // The FFT waterfall's rows (GitHub #571) in the persistence bitmap, which that view borrows.
     // Model keeps no state of its own for them (its size is the stack budget's).
     WaterfallHistory waterfall() const { return {storage_.persistence.bytes(), storage_.persistence.byteCount()}; }

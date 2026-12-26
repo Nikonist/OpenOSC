@@ -583,6 +583,10 @@
         "msg_bode_stop_must_be_above_start": "Bode: Stop must be above Start",
         "msg_generator_state_unconfirmed_set_output_in_gen": "Generator state unconfirmed: set output in GEN",
         "msg_bode_cannot_start": "Bode: cannot start",
+        "msg_needs_voltage_probe": {
+            "full": "Not for a current probe: set Type to Voltage",
+            "note": "Bode, gain calibration and channel match measure volts; Type and Voltage are the channel menu's row and value"
+        },
         "msg_bode_no_csv_while_shutting_down": "Bode: no CSV while shutting down",
         "msg_bode_a_csv_is_being_saved": "Bode: a CSV is being saved",
         "msg_bode_nothing_finished_to_save": "Bode: nothing finished to save",
@@ -891,6 +895,15 @@
         "channel": "Channel",
         "coupling": "Coupling",
         "probe": "Probe",
+        "probe_type": {
+            "full": "Type",
+            "note": "Channel menu, above Probe: what the probe measures, Voltage or Current"
+        },
+        "probe_voltage": "Voltage",
+        "probe_current": {
+            "full": "Current",
+            "note": "Electric current, for a current probe (clamp)"
+        },
         "scale_per_division": "Scale / div",
         "analog_zero": "Analog zero",
         "invert": "Invert",
@@ -1060,6 +1073,10 @@
         "trigger_pretrigger": "Pretrigger",
         "trigger_center": "Center trigger",
         "trigger_noise_reject": "Noise reject",
+        "trigger_holdoff": {
+            "full": "Holdoff",
+            "note": "Trigger menu row: the shortest time from an accepted trigger to the next one, Off or a time"
+        },
         "trigger_low_level": "Low level",
         "trigger_time": "Time",
         "trigger_lower_limit": "Lower limit",
@@ -1231,6 +1248,9 @@
         "meter_reset_statistics": "Reset statistics",
         "meter_csv_logging": "CSV logging",
         "meter_session_log": "Session log",
+        "meter_temperature_sensor": "Sensor",
+        "meter_lead_resistance": "Lead resistance",
+        "meter_temperature_offset": "Temp offset",
         "meter_thermocouple_type": "Thermocouple type",
         "meter_junction_source": "Junction source",
         "meter_manual_junction": "Manual junction",
@@ -1310,6 +1330,9 @@
         "voltage_warning_color": "Reading color",
         "voltage_warning_notice": {"full": "Danger sign at or above a threshold", "note": "The DMM draws a high-voltage sign by the function sign at V DC/V AC readings at or above these thresholds"},
         "meter_current_clamp": {"full": "Current clamp", "note": "An external current clamp on the DMM voltage input; its value is the clamp's scale, for example 100 mV/A"},
+        "meter_dbm_reference": {"full": "dBm reference", "note": "The resistance the DMM's dBm reading is referred to; its value is in ohms, for example 600 Ω"},
+        "meter_dbm_custom": {"full": "Custom dBm ref.", "note": "The user's own dBm reference resistance, entered in ohms"},
+        "meter_dbm_custom_choice": {"full": "Custom", "note": "The choice of the user's own dBm reference resistance; agrees with 'resistance' in gender"},
         "current_loop_row": "4-20 mA loop",
         "current_loop_zero_row": "0-20 mA loop",
         "current_loop_title": "4-20 mA LOOP",
@@ -2074,6 +2097,10 @@
         "decoder_threshold": "{pair} thr",
         "decoder_hysteresis": "Hysteresis",
         "decoder_hysteresis_mv": "Hysteresis mV",
+        "decoder_hysteresis_ma": {
+            "full": "Hysteresis mA",
+            "note": "The same row for a current probe's channel"
+        },
         "decoder_min_pulse": "Min pulse",
         "decoder_detect_baud": "Detect baud",
         "decoder_point": "point {point}",
@@ -2112,11 +2139,19 @@
         "decoder_inverted_idle_low": "Inverted (idle low)",
         "decoder_normal_idle_high": "Normal (idle high)",
         "decoder_manual_millivolts": "Manual (mV)",
+        "decoder_manual_milliamperes": "Manual (mA)",
         "decoder_auto_floor": {
             "full": "Auto ({percent} %, min {volts} V)",
             "args": [
                 "percent",
                 "volts"
+            ]
+        },
+        "decoder_auto_floor_amperes": {
+            "full": "Auto ({percent} %, min {amperes} A)",
+            "args": [
+                "percent",
+                "amperes"
             ]
         },
         "decoder_auto_swing": "Auto ({percent} % of swing)",
@@ -2130,6 +2165,10 @@
         "decode_channel_off": "A source channel is off or not recorded",
         "decode_bit_time": "Bit time out of range at this Fs",
         "decode_unsupported": "Not decoded by this firmware",
+        "decode_probe_types": {
+            "full": "Lines in V and A: set one Type on CH1 and CH2",
+            "note": "Two lines read together need one probe type (channel menu: Type, Voltage or Current)"
+        },
         "decode_coupling": "Source AC coupled: set DC on CH1 and CH2",
         "gain_apply_to_tip": {
             "full": "Apply {volts} to the CH{channel} tip",

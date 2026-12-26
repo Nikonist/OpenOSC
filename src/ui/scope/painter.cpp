@@ -61,6 +61,7 @@ void Painter::draw() {
             if (thdOverlay) cursors();
         }
     }
+    if (plot) harmonicMarkers();
     layer_->_clip_area = saved;
 }
 uint32_t Painter::traceColor(unsigned channel) const {

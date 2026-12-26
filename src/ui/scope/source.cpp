@@ -21,7 +21,10 @@ Source::Source(const scope::FrameView &frame, const Options &options, Statistics
     const auto *c = frame.metadata().channels;
     for (unsigned i = 0; i < 2; ++i)
         enabled_[i] = read_[i] = c[i].enabled && options.channels[i].visible;
-    bool compatible = c[0].enabled && c[1].enabled && c[0].calibrated == c[1].calibrated;
+    // Volts and amperes never add up (GitHub #324). Their product is power, their ratio resistance or conductance.
+    const bool mixed = c[0].probeKind != c[1].probeKind;
+    bool compatible = c[0].enabled && c[1].enabled && c[0].calibrated == c[1].calibrated &&
+                      (!mixed || options.math == Math::Multiply || options.math == Math::Divide);
     if (compatible && c[0].calibrated) {
         const double ratio = c[1].voltsPerCode * c[1].probeNumerator * c[0].probeDenominator /
                              (c[0].voltsPerCode * c[0].probeNumerator * c[1].probeDenominator);
@@ -52,15 +55,15 @@ Source::Source(const scope::FrameView &frame, const Options &options, Statistics
     }
     if (options.showsMath() && !enabled_[2]) issue_ = MathIssue::Inputs;
     for (unsigned i = 0; i < 2; ++i) zeroQ8_[i] = c[i].enabled ? int32_t(std::lround(c[i].zeroCode * 256)) : 0;
-    // What one Q8 of the trace is worth: the reference input's volts at the probe tip (codes uncalibrated).
+    // What one Q8 of the trace is worth: the reference input's volts or amperes at the probe tip (codes uncalibrated).
     const auto &r = c[reference_];
     const bool volts = r.calibrated;
     const double u = volts ? r.voltsPerCode / 256 * r.probeNumerator / r.probeDenominator : 1.0 / 256;
     unitPerQ8_ = u;
-    unit_ = volts ? "V" : "cnt";
+    unit_ = volts ? r.unit() : "cnt";
     if (op_ == Math::Multiply || op_ == Math::Divide) scale_ = double(combination_.ratioQ24) / 16777216;
-    if (op_ == Math::Multiply) { unitPerQ8_ = 32768 * u * u; unit_ = volts ? "V\xc2\xb2" : "cnt\xc2\xb2"; }
-    else if (op_ == Math::Divide) { unitPerQ8_ = 1.0 / 4096; unit_ = ""; }
+    if (op_ == Math::Multiply) { unitPerQ8_ = 32768 * u * u; unit_ = mixed && volts ? "W" : inputUnit("V\xc2\xb2", "A\xc2\xb2", "cnt\xc2\xb2"); }
+    else if (op_ == Math::Divide) { unitPerQ8_ = 1.0 / 4096; unit_ = mixed ? inputUnit("\xce\xa9", "S", "") : ""; }
     // Channel > Filter: a channel drawn (and read) with its filter on. prepareFilters decides whether it applies.
     if (filters)
         for (unsigned i = 0; i < 2; ++i) {
@@ -73,6 +76,10 @@ Source::Source(const scope::FrameView &frame, const Options &options, Statistics
             filter.input = i;
             filter.hz = f.cutoffHz();
         }
+}
+const char *Source::inputUnit(const char *volts, const char *amperes, const char *codes) const {
+    const auto &input = frame_.metadata().channels[reference_];
+    return !input.calibrated ? codes : input.probeKind == scope::ProbeKind::Current ? amperes : volts;
 }
 namespace {
 constexpr double Pi = 3.14159265358979323846;
@@ -131,20 +138,19 @@ bool Source::prepareMath(uint32_t first, uint32_t last, double columnSamples, do
     started_ = false;
     if (!(fs > 0) || count_ < 2) { enabled_[2] = false; issue_ = MathIssue::Inputs; return false; }
     const double u = unitPerQ8_;
-    const bool volts = frame_.metadata().channels[reference_].calibrated;
     switch (op_) {
     case Math::Integral: { // The area from the screen's left edge, a whole screen of full scale at 32768.
         edge_ = std::clamp(edge >= 0 ? edge : double(first_), 0.0, double(count_ - 1));
         const double n = std::max<double>(1, last_ - first_);
         scale_ = 1 / n;
-        unitPerQ8_ = u * n / fs; unit_ = volts ? "V\xc2\xb7s" : "cnt\xc2\xb7s";
+        unitPerQ8_ = u * n / fs; unit_ = inputUnit("V\xc2\xb7s", "A\xc2\xb7s", "cnt\xc2\xb7s");
         break;
     }
     case Math::Derivative: { // The change across one column, centred: its noise follows the zoom.
         const double cs = std::max(1.0, columnSamples);
         half_ = std::max<uint32_t>(1, uint32_t(std::lround(cs / 2)));
         scale_ = cs / (2.0 * half_);
-        unitPerQ8_ = u * fs / cs; unit_ = volts ? "V/s" : "cnt/s";
+        unitPerQ8_ = u * fs / cs; unit_ = inputUnit("V/s", "A/s", "cnt/s");
         break;
     }
     case Math::LowPass: case Math::HighPass: case Math::Notch50: case Math::Notch60: {

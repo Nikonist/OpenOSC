@@ -3,6 +3,7 @@
 #include "openosc/measurement/meter_function.hpp"
 #include "openosc/measurement/dmm/current_clamp.hpp"
 #include "openosc/measurement/dmm/current_loop.hpp"
+#include "openosc/measurement/dmm/dbm_reference.hpp"
 #include "openosc/measurement/dmm/hold.hpp"
 #include "openosc/measurement/dmm/log_settings.hpp"
 #include "openosc/measurement/dmm/temperature.hpp"
@@ -11,6 +12,7 @@
 #include "openosc/acquisition/analysis.hpp"
 #include "openosc/acquisition/readouts.hpp"
 #include "openosc/acquisition/record_depths.hpp"
+#include "openosc/acquisition/probe_attenuation.hpp"
 #include "openosc/settings/meter_appearance.hpp"
 #include "openosc/settings/scope_appearance.hpp"
 #include "openosc/settings/screen_arrangement.hpp"
@@ -26,6 +28,7 @@ struct ScopePreferences {
     // The qualified triggers (GitHub #133, TriggerSettings): files without them read an edge trigger
     // with these defaults. Keep ADC codes, fractions and small choices at their natural widths.
     uint32_t triggerMinimumNs = scope::TriggerSettings{}.minimumNs, triggerMaximumNs = scope::TriggerSettings{}.maximumNs;
+    uint32_t triggerHoldoffUs = 0; // TriggerSettings::holdoffUs (GitHub #377); files without it: off.
     uint16_t triggerPosition = 250;
     int8_t triggerLevel = 0, triggerLevel2 = scope::TriggerSettings{}.level2;
     uint8_t triggerSource = 0, triggerEdge = 0, triggerMode = 0;
@@ -34,8 +37,7 @@ struct ScopePreferences {
     uint16_t triggerVideoLine = 1; // The Video trigger's line (GitHub #82), in the padding before `measurements`.
     scope::ReadoutSelection measurements;
     uint32_t runMode = 0; // Index into RunModes.
-    uint32_t rollAuto=1;
-    uint32_t longerRecord = 1;
+    uint8_t rollAuto = 1, longerRecord = 1; // Flags of one byte: the holdoff took the room, Preferences keeps its size.
     // InterleaveMode: Off/On/Auto. Defaults: ZT706S Auto (its factory rule), ZT703S Off (Auto: MKR's rule).
     uint32_t interleave = board::Current::Features.adcInterleave ? 2 : 0;
     // A service choice (FactoryRecordPolicy: 0 auto, 1 long, 2 compact, 3 mkr) for reading the factory record
@@ -56,6 +58,14 @@ struct ScopePreferences {
     uint8_t triggerVideoEvent() const { return triggerVideo & 7; }
     uint8_t triggerVideoStandard() const { return triggerVideo >> 3 & 1; }
     void triggerVideoMode(uint8_t standard, uint8_t event) { triggerVideo = uint8_t((standard & 1) << 3 | (event & 7)); }
+    // Each channel's scope::ProbeKind (GitHub #324): bit c set for a current probe on channel c, in the last
+    // byte of the tail padding. Files without it: Voltage.
+    uint8_t probeKindBits = 0;
+    scope::ProbeKind probeKind(unsigned channel) const { return scope::ProbeKind(probeKindBits >> (channel & 1) & 1); }
+    void probeKind(unsigned channel, scope::ProbeKind kind) {
+        const unsigned bit = 1u << (channel & 1);
+        probeKindBits = uint8_t(kind == scope::ProbeKind::Current ? probeKindBits | bit : probeKindBits & ~bit);
+    }
     bool valid() const;
 };
 struct MeterPreferences {
@@ -109,9 +119,13 @@ struct MeterPreferences {
     // The first LegacyTrendSpans (10 s .. 1 h) are those builds before 3..24 h read (GitHub #516).
     static constexpr uint8_t TrendSpans = 12, LegacyTrendSpans = 8, DefaultTrendSpan = 2;
     uint8_t trendSpan = DefaultTrendSpan;
+    // The dBm reference's preset (PresetCount: the user's own ohms) and those ohms, in the padding before
+    // and after `hold` so that Preferences does not grow: dbm().
+    uint8_t dbmPreset = uint8_t(dmm::DbmReference{}.preset());
     // How HOLD takes its reading (Measurement > Hold): Manual by default and in files before it. Only
     // the mode and its parameters are kept: a cycle or a snapshot never outlives a restart.
     dmm::HoldSettings hold;
+    uint16_t dbmCustom = dmm::DbmReference::DefaultCustom;
     dmm::TemperatureSettings temperature;
     // Measurement > Voltage warning (GitHub #327): the sign over a dangerous voltage, and the reading's
     // colour while it shows: a named colour (ColorCatalog), or ColorValue::Inherit for the reading's own,
@@ -122,6 +136,16 @@ struct MeterPreferences {
     // Measurement > 4-20 mA loop (GitHub #276): span endpoints in tenths, unit, input span, transfer,
     // NAMUR NE43 and which value the large digits show (dmm::CurrentLoopSettings).
     dmm::CurrentLoopSettings currentLoop;
+    // Measurement > dBm reference (GitHub #747), kept in dbmPreset and dbmCustom.
+    dmm::DbmReference dbm() const {
+        dmm::DbmReference reference;
+        reference.custom = dbmCustom; reference.choose(dbmPreset);
+        return reference;
+    }
+    void dbm(const dmm::DbmReference &reference) { // Ohms of no preset are the user's own.
+        dbmPreset = uint8_t(reference.preset());
+        dbmCustom = dbmPreset < dmm::DbmReference::PresetCount ? reference.custom : reference.ohms;
+    }
     static constexpr bool warningColorValid(uint8_t color) { return color < ColorCatalog::Swatches || color == ColorValue::Inherit; }
     bool analog() const { return display == AnalogDisplay; } // Which of the two orders shows.
     bool hybrid() const { return preset == HybridPreset; }
@@ -145,7 +169,7 @@ struct MeterPreferences {
         return display < Displays && statistics <= 1 && bar <= 1 && automatic <= 1 && range < 8 && face < Faces && palette < Palettes && preset < Presets &&
                rangeFunction <= MeterFunctionCount && trendSpan < TrendSpans && appearance.valid() && digitalArrangement.valid() && analogArrangement.valid() &&
                hold.valid() && temperature.valid() && log.valid() && voltageWarning.valid() && warningColorValid(voltageWarningColor) &&
-               currentLoop.valid() && (board::Current::Features.diodeTones || !diodeTones) && f2Priority < F2Priorities && clamp < dmm::CurrentClamp::Count;
+               currentLoop.valid() && dbmPreset <= dmm::DbmReference::PresetCount && dmm::DbmReference::inRange(dbmCustom) && (board::Current::Features.diodeTones || !diodeTones) && f2Priority < F2Priorities && clamp < dmm::CurrentClamp::Count;
     }
 };
 } // namespace openosc

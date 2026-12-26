@@ -1,7 +1,9 @@
 #pragma once
 #include "openosc/measurement/dmm/display_prefix.hpp"
 #include "openosc/i18n/text.hpp"
+#include "openosc/measurement/dmm/function.hpp"
 #include "openosc/measurement/dmm/result.hpp"
+#include "openosc/measurement/meter_function.hpp"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -111,6 +113,11 @@ struct MeterText {
                                    : std::snprintf(output, capacity, "%s%lu%s", sign, whole, suffix);
         if (written < 0 || size_t(written) >= capacity) { output[0] = 0; return false; } // Never a cut number.
         return true;
+    }
+    // A DMM function by its name; a temperature by its platinum sensor's ("Pt1000").
+    static const char *functionName(dmm::Function function, dmm::TemperatureSensor sensor) {
+        if (function == dmm::Function::Temperature && dmm::Rtd::rtd(sensor)) return dmm::Rtd::name(sensor);
+        return unsigned(function) < MeterFunctionCount ? tr(MeterFunctions[unsigned(function)].name) : "?";
     }
     static const char *function(const dmm::Result &result) {
         if (result.primary.quantity == Quantity::Temperature) return tr(TextId::Temperature);

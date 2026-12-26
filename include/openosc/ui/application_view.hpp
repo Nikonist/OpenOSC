@@ -38,6 +38,9 @@ public:
     bool scopeReadouts(const scope::ReadoutResult &result, const ui::ReadoutState &state) { return scope_.readouts(result, state); }
     bool scopeReadoutsPainted() const { return scope_.readoutsPainted(); }
     void scopeFooterPage() { scope_.nextFooterPage(); }
+    // The cursor lines and the active one: the plot and the values in the footer take them at once.
+    void cursorLines(const plot::CursorOptions &cursors);
+    void cursorFocus(plot::CursorLine line);
     const ui::ScopeFooter &scopeFooter() const { return host_.scopeFooter(); } // Its pages and basis indicator.
     void scopeAutoSetup(bool active) { scope_.autoSetup(active); refreshIndicators(); }
     void scopeCalibrating(bool active) { scope_.calibrating(active); refreshIndicators(); }
@@ -56,6 +59,8 @@ public:
     void scopeSettings(const scope::FrameMetadata &metadata, unsigned channel) { scope_.settings(metadata, channel); }
     // A changed view that no stored record can redraw: the trace on show, its cards and the overview follow it.
     void previewScopeWindow();
+    // Then the channels' and the trigger's next positions (plot::Model::previewPositions).
+    void previewScopePositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger);
     void scopeContext(unsigned channel, plot::Focus focus, bool panReverse = false, bool math = false) {
         scope_.context(channel, focus, panReverse, math);
     }
@@ -161,8 +166,9 @@ public:
     void menuContrast(MenuContrast contrast) { menuContrast_ = contrast; }
     MenuContrast menuContrast() const { return menuContrast_; }
     const ui::MenuPalette &menuPalette() const { return menuPalette_; } // Of the menu drawn last (tests).
-    // Settings > Display > Swap CH1/CH2 (plot::ChannelView): the Scope's plot, footer, cards and top
-    // bar trigger tag follow at once, a held record included; nothing is captured or recomputed.
+    // Settings > Keys & tips > Scope shortcuts > Swap CH1/CH2 (plot::ChannelView): the Scope's plot,
+    // footer, cards and top bar trigger tag follow at once, a held record included; nothing is captured
+    // or recomputed.
     void channelView(const plot::ChannelView &view);
     const plot::ChannelView &channelView() const { return host_.channelView(); }
     lv_obj_t *menu() const { return menu_; } // Tests: the menu's box.

@@ -10,10 +10,13 @@ struct ScopeKeys {
     // resets the pan (or cancels Auto Setup), a 2 s hold starts Auto Setup.
     enum class Auto : uint8_t { Quick, Classic, Count };
     enum Function : uint8_t { F1, F2, F3, F4, FunctionCount };
-    // Interleave stays last so the UI and remote settings can omit it on boards without the control.
+    // An action's place here is its number in the Settings list and in SYST:SET:KEYS?: new actions go last,
+    // so the numbers in use stay. Boards without the Interleave control skip it (shortcutAt).
     // Recorder opens the Recorder with one key (GitHub #681). HOLD + MODE opens it whatever is assigned.
+    // Decoder opens the Protocol decoder menu, as from Analyze (GitHub #598).
     enum class Shortcut : uint8_t {
-        Probe, Coupling, Home, ZoomPan, Midpoint, Cursors, Measurements, Acquisition, RecordMemory, Recorder, Interleave, Count
+        Probe, Coupling, Home, ZoomPan, Midpoint, Cursors, Measurements, Acquisition, RecordMemory, Recorder, Interleave, Decoder,
+        Count
     };
     static constexpr std::array<Shortcut, FunctionCount> Defaults{
         Shortcut::Probe, Shortcut::Home, Shortcut::Midpoint, Shortcut::Cursors};
@@ -29,10 +32,20 @@ struct ScopeKeys {
     bool channelMenuCycle : 1; // Short MENU cycles Channel, Coupling and common Probe ratios (#595).
     // V/div keys (#649): off steps 1-2-5 (VoltageRanges::step), on also stops at 40 mV and 2.5 V.
     bool allScaleSteps : 1;
-    static constexpr unsigned shortcutCount() {
-        return unsigned(board::Current::Features.interleaveControl() ? Shortcut::Count : Shortcut::Interleave);
+    // The actions the board offers, numbered without gaps. `interleave`: it has the Interleave control.
+    static constexpr bool InterleaveControl = board::Current::Features.interleaveControl();
+    static constexpr unsigned shortcutCount(bool interleave = InterleaveControl) {
+        return unsigned(Shortcut::Count) - (interleave ? 0U : 1U);
     }
-    static constexpr bool available(Shortcut s) { return unsigned(s) < shortcutCount(); }
+    static constexpr bool available(Shortcut s, bool interleave = InterleaveControl) {
+        return s < Shortcut::Count && (interleave || s != Shortcut::Interleave);
+    }
+    static constexpr Shortcut shortcutAt(unsigned index, bool interleave = InterleaveControl) { // index < shortcutCount().
+        return Shortcut(index + (!interleave && index >= unsigned(Shortcut::Interleave) ? 1U : 0U));
+    }
+    static constexpr unsigned shortcutIndex(Shortcut s, bool interleave = InterleaveControl) { // An available one.
+        return unsigned(s) - (!interleave && s > Shortcut::Interleave ? 1U : 0U);
+    }
     Shortcut destination(unsigned key) const { return available(holds[key]) ? holds[key] : Defaults[key]; }
     bool valid() const {
         for (const auto shortcut : holds) if (!available(shortcut)) return false;

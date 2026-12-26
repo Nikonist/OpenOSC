@@ -3,6 +3,7 @@
 #include "openosc/settings/color_value.hpp"
 #include "openosc/settings/scope_appearance_json.hpp"
 #include "openosc/acquisition/bode.hpp"
+#include <cstdio>
 #include <cstring>
 
 namespace openosc {
@@ -28,6 +29,8 @@ template<class T, size_t N> bool choice(JsonObjectConst object, const char *name
     return false;
 }
 constexpr const char *couplings[] = {"dc", "ac"}, *edges[] = {"rising", "falling"};
+constexpr const char *probeKinds[] = {"voltage", "current"};
+static_assert(sizeof probeKinds / sizeof *probeKinds == unsigned(scope::ProbeKind::Count), "a key per probe type");
 constexpr const char *triggerModes[] = {"auto", "normal", "single"};
 constexpr const char *triggerTypes[] = {"edge", "width", "runt", "transition", "video"};
 constexpr const char *videoStandards[] = {"pal", "ntsc"};
@@ -36,6 +39,9 @@ constexpr const char *triggerConditions[] = {"any", "less", "greater", "inside",
 constexpr const char *junctionSources[] = {"manual", "startup", "live"};
 constexpr const char *thermocoupleTypes[] = {"b", "e", "j", "k", "n", "r", "s", "t"};
 static_assert(sizeof thermocoupleTypes / sizeof *thermocoupleTypes == unsigned(dmm::ThermocoupleType::Count), "a key per thermocouple type");
+// GitHub #641: "thermocouple" is the key absent.
+constexpr const char *temperatureSensors[] = {"thermocouple", "pt100", "pt200", "pt500", "pt1000", "pt2000"};
+static_assert(sizeof temperatureSensors / sizeof *temperatureSensors == unsigned(dmm::TemperatureSensor::Count), "a key per sensor");
 constexpr const char *factoryRecordFormats[] = {"auto", "long", "compact", "mkr"}; // FactoryRecordPolicy.
 constexpr const char *displays[] = {"primary", "statistics", "trend", "analog"};
 constexpr const char *faces[] = {"ibm", "mono", "segment"}, *palettes[] = {"dark", "amber", "paper"};
@@ -54,7 +60,7 @@ constexpr const char *autoKeys[] = {"quick", "classic"};
 constexpr const char *holdNames[] = {"f1_hold", "f2_hold", "f3_hold", "f4_hold"};
 constexpr const char *shortcuts[] = {"probe", "coupling", "home_view", "reset_zoom_pan", "trigger_midpoint",
                                      "cursor_settings", "measurements", "acquisition", "record_memory", "recorder",
-                                     "interleave_ch1"};
+                                     "interleave_ch1", "decoder"};
 static_assert(sizeof autoKeys / sizeof *autoKeys == unsigned(ScopeKeys::Auto::Count) &&
               sizeof holdNames / sizeof *holdNames == ScopeKeys::FunctionCount &&
               sizeof shortcuts / sizeof *shortcuts == unsigned(ScopeKeys::Shortcut::Count));
@@ -89,25 +95,53 @@ void color(JsonObject object, const ColorValue &value) {
 }
 // meter.appearance: {"<role key>": {"color": "<swatch>|#rrggbb", "font": "<font>", "style": "<style>"}}, only the
 // overrides. Each field stands alone: an unknown role, value or type is left out (inherited), never
-// the reason to drop the rest of the file (older or newer firmware wrote it).
+// the reason to drop the rest of the file (older or newer firmware wrote it). Packed: the same names in one
+// text, "<role key>": "<swatch>|#rrggbb,<font>,<style>", without the inherited ones. The lists share no name,
+// so each says what it is.
+MeterRoleStyle packedLook(const char *text, const MeterRoleInfo &info) {
+    MeterRoleStyle look;
+    for (size_t length; *text; text += length + (text[length] == ',')) {
+        length = std::strcspn(text, ",");
+        char name[ColorText::Capacity];
+        if (length >= sizeof name) continue;
+        std::memcpy(name, text, length);
+        name[length] = 0;
+        const uint8_t font = MeterAppearanceCatalog::find(info.fontKeys, info.fonts, name),
+                      style = MeterAppearanceCatalog::find(info.styleKeys, info.styles, name);
+        if (font != MeterRoleStyle::Inherit) look.font = font;
+        else if (style != MeterRoleStyle::Inherit) look.style = style;
+        else if (const auto value = ColorText::parse(name); !value.inherit()) look.setColor(value);
+    }
+    return look;
+}
 void appearance(JsonObjectConst object, MeterAppearance &output) {
     for (unsigned i = 0; i < MeterAppearance::Roles; ++i) {
         const auto &info = MeterAppearanceCatalog::role(MeterRole(i));
         const auto role = object[info.key];
-        if (!role.is<JsonObjectConst>()) continue;
         auto &style = output.roles[i];
+        if (role.is<const char *>()) style = packedLook(role.as<const char *>(), info);
+        if (!role.is<JsonObjectConst>()) continue;
         style.setColor(ColorText::parse(role["color"].as<const char *>())); // A key, "#rrggbb", else Inherit.
         style.font = MeterAppearanceCatalog::find(info.fontKeys, info.fonts, role["font"].as<const char *>());
         style.style = MeterAppearanceCatalog::find(info.styleKeys, info.styles, role["style"].as<const char *>());
     }
 }
-void appearance(JsonObject meter, const MeterAppearance &values) {
+void appearance(JsonObject meter, const MeterAppearance &values, bool packed) {
     if (!values.custom()) return; // Files without overrides stay as they were.
     auto object = meter.createNestedObject("appearance");
     for (unsigned i = 0; i < MeterAppearance::Roles; ++i) {
         const auto &style = values.roles[i];
         if (style == MeterRoleStyle{}) continue;
         const auto &info = MeterAppearanceCatalog::role(MeterRole(i));
+        if (packed) {
+            char text[ColorText::Capacity + 24];
+            size_t used = ColorText::format(style.colorValue(), text, ColorText::Capacity) ? std::strlen(text) : 0;
+            const auto add = [&](const char *name) { used += size_t(std::snprintf(text + used, sizeof text - used, "%s%s", used ? "," : "", name)); };
+            if (style.font != MeterRoleStyle::Inherit) add(info.fontKeys[style.font]);
+            if (style.style != MeterRoleStyle::Inherit) add(info.styleKeys[style.style]);
+            object[info.key] = text; // Copied by the document (a char array).
+            continue;
+        }
         auto role = object.createNestedObject(info.key);
         color(role, style.colorValue());
         if (style.font != MeterRoleStyle::Inherit) role["font"] = info.fontKeys[style.font];
@@ -235,6 +269,24 @@ dmm::CurrentClamp::Scale clamp(JsonVariantConst value) {
         if (value.is<unsigned>() && value.as<unsigned>() == dmm::CurrentClamp::millivoltsPerAmpere(scale)) return scale;
     }
     return dmm::CurrentClamp::Off;
+}
+// meter.dbm_ohms (GitHub #747) as [in force, the user's own], absent at the defaults; one key for both keeps
+// the file short (PreferencesJson::MaxBytes). Each element stands alone: anything but whole ohms in the range
+// keeps its default.
+void dbmReference(JsonArrayConst array, MeterPreferences &output) {
+    dmm::DbmReference value;
+    auto take = [&](unsigned index, uint16_t &ohms) {
+        if (array[index].is<uint32_t>() && dmm::DbmReference::inRange(array[index].as<uint32_t>())) ohms = uint16_t(array[index].as<uint32_t>());
+    };
+    take(0, value.ohms);
+    take(1, value.custom);
+    output.dbm(value);
+}
+void dbmReference(JsonObject meter, const MeterPreferences &values) {
+    const auto value = values.dbm();
+    if (value == dmm::DbmReference{}) return;
+    auto array = meter.createNestedArray("dbm_ohms");
+    array.add(value.ohms); array.add(value.custom);
 }
 // scope.decoder: every field optional; an invalid one (type, name, range) keeps the decoder's
 // defaults whole, never rejects the file (the decoder is not worth losing the Scope's settings).
@@ -510,6 +562,7 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
     if (meter["voltage_warning"].is<JsonArrayConst>()) voltageWarning(meter["voltage_warning"].as<JsonArrayConst>(), output.meter);
     if (meter["current_loop"].is<JsonArrayConst>()) currentLoop(meter["current_loop"].as<JsonArrayConst>(), output.meter.currentLoop);
     output.meter.clamp = clamp(meter["clamp_mv_per_a"]);
+    dbmReference(meter["dbm_ohms"].as<JsonArrayConst>(), output.meter);
     // meter.diode_tones (GitHub #49): only on a board with the capability; a wrong type keeps it off.
     if (board::Current::Features.diodeTones && meter["diode_tones"].is<bool>()) output.meter.diodeTones = meter["diode_tones"].as<bool>();
     if (const auto temperature = meter["temperature"].as<JsonObjectConst>(); !temperature.isNull()) {
@@ -538,6 +591,16 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
             settings.fahrenheit = fahrenheit != 0;
             settings.source = dmm::JunctionSource(source);
             settings.type = dmm::ThermocoupleType(type);
+            // The RTD (GitHub #641), absent in older files: an unknown sensor or lead resistance is
+            // dropped (a thermocouple, no lead), the rest still loads.
+            uint32_t sensor = unsigned(dmm::TemperatureSensor::Thermocouple);
+            if (choice(temperature, "sensor", sensor, temperatureSensors)) settings.sensor = dmm::TemperatureSensor(sensor);
+            uint8_t lead = 0;
+            if (number(temperature, "lead_centi_ohm", lead)) settings.leadCentiOhms = lead;
+            // The reading offset (GitHub #608): a wrong type or a value out of its range is no offset.
+            int32_t offset = 0;
+            if (number(temperature, "offset_deci_c", offset) && dmm::TemperatureSettings::offsetInRange(offset))
+                settings.offsetDeciC = int8_t(offset);
             output.meter.temperature = settings;
         }
     }
@@ -559,6 +622,9 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
             if (!boolean(channel, "enabled", s.enabled[c]) || !choice(channel, "coupling", s.coupling[c], couplings) ||
                 !number(channel, "position", s.position[c]) || !number(channel, "probe_numerator", s.probeNumerator[c]) ||
                 !number(channel, "probe_denominator", s.probeDenominator[c])) return false;
+            auto kind = scope::ProbeKind::Voltage;
+            option(channel, "probe_type", kind, probeKinds); // Unknown (a newer type): Voltage.
+            s.probeKind(c, kind);
         }
     }
     if (scope.containsKey("trigger")) {
@@ -570,7 +636,7 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
             !choice(trigger, "edge", s.triggerEdge, edges) || !choice(trigger, "mode", s.triggerMode, triggerModes) ||
             !choice(trigger, "type", s.triggerType, triggerTypes) || !choice(trigger, "condition", s.triggerCondition, triggerConditions) ||
             !number(trigger, "level_2_codes", s.triggerLevel2) || !number(trigger, "minimum_ns", s.triggerMinimumNs) ||
-            !number(trigger, "maximum_ns", s.triggerMaximumNs) ||
+            !number(trigger, "maximum_ns", s.triggerMaximumNs) || !number(trigger, "holdoff_us", s.triggerHoldoffUs) ||
             !choice(trigger, "video_standard", videoStandard, videoStandards) ||
             !choice(trigger, "video_event", videoEvent, videoEvents) || !number(trigger, "video_line", s.triggerVideoLine))
             return false;
@@ -606,7 +672,7 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
     if (legacy) s.recordPoints = scope::RecordBudget::covering(legacySamples, scope::RecordBudget::channels(s.enabled[0], s.enabled[1]));
     return s.valid() && output.meter.valid();
 }
-void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preferences &values) {
+void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preferences &values, bool packed) {
     const auto &s = values.scope;
     scope["record_points"] = s.recordPoints;
 #ifdef OPENOSC_GD32H737
@@ -626,6 +692,7 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
         channel["enabled"] = bool(s.enabled[c]); channel["coupling"] = couplings[s.coupling[c]];
         channel["position"] = s.position[c]; channel["probe_numerator"] = s.probeNumerator[c];
         channel["probe_denominator"] = s.probeDenominator[c];
+        if (s.probeKind(c) != scope::ProbeKind::Voltage) channel["probe_type"] = probeKinds[unsigned(s.probeKind(c))]; // Absent: voltage.
     }
     auto trigger = scope.createNestedObject("trigger");
     trigger["source"] = s.triggerSource; trigger["edge"] = edges[s.triggerEdge];
@@ -635,6 +702,7 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
     trigger["type"] = triggerTypes[s.triggerType]; trigger["condition"] = triggerConditions[s.triggerCondition];
     trigger["level_2_codes"] = s.triggerLevel2;
     trigger["minimum_ns"] = s.triggerMinimumNs; trigger["maximum_ns"] = s.triggerMaximumNs;
+    if (s.triggerHoldoffUs) trigger["holdoff_us"] = s.triggerHoldoffUs; // Off is not written.
     if (s.triggerVideo || s.triggerVideoLine != 1) { // Written only when changed from the defaults.
         trigger["video_standard"] = videoStandards[s.triggerVideoStandard()]; trigger["video_event"] = videoEvents[s.triggerVideoEvent() % 5];
         trigger["video_line"] = s.triggerVideoLine;
@@ -682,12 +750,13 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
     arrangement(meter, "arrangement_digital", values.meter.digitalArrangement);
     arrangement(meter, "arrangement_analog", values.meter.analogArrangement);
     if (values.meter.rangeFunction < MeterFunctionCount) writeFunction(meter, "range_function", "range_function_exact", values.meter.rangeFunction);
-    appearance(meter, values.meter.appearance);
+    appearance(meter, values.meter.appearance, packed);
     hold(meter, values.meter.hold);
     sessionLog(meter, values.meter.log);
     voltageWarning(meter, values.meter);
     currentLoop(meter, values.meter.currentLoop);
     if (values.meter.clamp != dmm::CurrentClamp::Off) meter["clamp_mv_per_a"] = dmm::CurrentClamp::millivoltsPerAmpere(values.meter.clamp);
+    dbmReference(meter, values.meter);
     if (board::Current::Features.diodeTones && values.meter.diodeTones) meter["diode_tones"] = true; // Absent while off.
     const auto &temperature = values.meter.temperature;
     if (!(temperature == dmm::TemperatureSettings{})) {
@@ -698,6 +767,9 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
             object["source"] = junctionSources[unsigned(temperature.source)];
         if (temperature.type != dmm::ThermocoupleType::K)
             object["type"] = thermocoupleTypes[unsigned(temperature.type)];
+        if (temperature.rtd()) object["sensor"] = temperatureSensors[unsigned(temperature.sensor)];
+        if (temperature.leadCentiOhms) object["lead_centi_ohm"] = temperature.leadCentiOhms;
+        if (temperature.offsetDeciC) object["offset_deci_c"] = int(temperature.offsetDeciC); // Absent at 0.
     }
 }
 void InstrumentJson::writeFunction(JsonObject meter, const char *key, const char *exactKey, unsigned function) {

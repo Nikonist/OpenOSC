@@ -60,12 +60,15 @@ FrameView TriggerRecord::select(const FrameView &ring, const TriggerSettings &se
     // The edges the record fits around at its pretrigger point (pre .. samples-count+pre), from no
     // earlier than the gate's slack before the event: not an older burst out of a long wait.
     const uint32_t reach=count/SlackDivisor;
-    const uint32_t lowest=std::max<uint32_t>({pre,1U,!videoSearch && target>reach ? target-reach : 0U});
+    // With a holdoff, from no earlier than the arming either: the points before it can lie inside the
+    // holdoff, and a pulse of the train being held off is among them.
+    const uint32_t earliest=settings.holdoffUs && !forced && armed<samples ? std::max<uint32_t>(1,armed) : 1;
+    const uint32_t lowest=std::max<uint32_t>({pre,earliest,!videoSearch && target>reach ? target-reach : 0U});
     const uint32_t fitEnd = samples - count + pre;
     const uint32_t highest = automatic && comparatorEvent ? std::min(fitEnd, target + reach) : fitEnd;
     uint32_t index=0;
     if (settings.qualified()) { // One pass for both windows: the record's fit and, for a fallback, the whole ring.
-        TriggerQualifier::Window windows[2] = {{lowest, highest}, {1, samples - 1}};
+        TriggerQualifier::Window windows[2] = {{lowest, highest}, {earliest, samples - 1}};
         TriggerQualifier::nearest(ring, settings, target, windows, automatic || (videoSearch && !forced) ? 1 : 2);
         if (windows[0].found) {
             index = windows[0].index;
@@ -123,7 +126,7 @@ FrameView TriggerRecord::select(const FrameView &ring, const TriggerSettings &se
     if (automatic) {
         const uint32_t radius = autoEventRadius(ring.metadata(), reach);
         if (!comparatorEvent ||
-            !TriggerSearch::nearest(ring, settings, target, target > radius ? target - radius : 1, target + radius, index)) {
+            !TriggerSearch::nearest(ring, settings, target, std::max<uint32_t>(earliest, target > radius ? target - radius : 1), target + radius, index)) {
             // GitHub #252: a comparator event with no edge near it (on a slow edge it can fire on the opposite
             // slope) is a false candidate. As for a qualified trigger, Auto rearms until its wait is over.
             if (comparatorEvent && !untriggered) return {};
@@ -131,9 +134,9 @@ FrameView TriggerRecord::select(const FrameView &ring, const TriggerSettings &se
         }
         if (suspect(index)) return {};
         found = true;
-    } else if (lowest>highest) nearestIn(ring,settings,target,1,samples-1,found,index);
+    } else if (lowest>highest) nearestIn(ring,settings,target,earliest,samples-1,found,index);
     else {
-        nearestIn(ring,settings,target,1,lowest-1,found,index);
+        nearestIn(ring,settings,target,earliest,lowest-1,found,index);
         nearestIn(ring,settings,target,highest+1,samples-1,found,index);
     }
     if (!found && !forced) return {};
