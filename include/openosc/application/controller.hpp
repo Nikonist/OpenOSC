@@ -247,9 +247,10 @@ private:
     void confirmationKeys(uint32_t keys, uint32_t now);
     void requestShutdown(uint32_t now);
     void serviceShutdown(uint32_t now);
-    // `measured`: an instrument's own event (measurementActivity) counts as activity as a key does,
-    // without waking a key (wakeTakesKey) and never against a low-battery or other shutdown.
-    bool servicePower(uint32_t keys,uint32_t now,bool measured=false);
+    // `keys`: down now or changed since the last pass. Returns those whose strokes only woke the screen
+    // (IdleSettings::wakeTakes). `measured`: an instrument's own event (measurementActivity) counts as
+    // activity as a key does, takes no key and never acts against a low-battery or other shutdown.
+    uint32_t servicePower(uint32_t keys,uint32_t now,bool measured=false);
     // Settings > Files & USB > USB controller (usb_auto.cpp, GitHub #170): applyUsbController puts the
     // chosen mode in force once (boot, reload, Settings); serviceUsbAuto runs Auto's policy each pass.
     void applyUsbController(uint32_t now);

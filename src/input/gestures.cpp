@@ -104,4 +104,15 @@ void KeyGestures::holdOnly(uint32_t bit, uint32_t now) {
     if (!b.down) return;
     b.armed = true; b.emitted = false; b.pressedAt = now; b.shortless = true;
 }
+void KeyGestures::take(uint32_t bits, uint32_t keys, uint32_t now) {
+    for (unsigned i = 0; i < sizeof buttons_ / sizeof *buttons_; ++i) {
+        if (!(bits & (1U << i))) continue;
+        auto &b = buttons_[i];
+        const bool pressed = keys & (1U << i);
+        if (b.candidate != pressed) { b.candidate = pressed; b.changedAt = now; }
+        if (!pressed && !b.down && now - b.changedAt >= DebounceMs) continue; // Its release is debounced: over.
+        b.down = true; // Not armed: poll() ends it DebounceMs after its last contact, without an event.
+        b.armed = b.qualified = false;
+    }
+}
 }

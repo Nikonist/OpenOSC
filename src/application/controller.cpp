@@ -222,11 +222,10 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
             displayData(now);
             performance_.ui(DWT->CYCCNT-start);
         }
-        const bool activity=InputService::activity();
-        const bool wake=servicePower(InputService::keys() || activity,now,measurementActivity());
-        if (wake) {
-            InputService::wake();
-            autoKey_.cancel();
+        const uint32_t changed=InputService::activity(); // Also a tap that began and ended since the last pass.
+        if (const uint32_t taken=servicePower(changed | InputService::keys(),now,measurementActivity())) {
+            InputService::wake(taken);
+            if (taken & Keypad::AutoRange) autoKey_.cancel();
         }
         if (InputService::overflowed()) {
             InputService::suppress();

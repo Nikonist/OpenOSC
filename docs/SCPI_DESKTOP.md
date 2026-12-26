@@ -1137,6 +1137,10 @@ DEC:RES?
 These set the same values as the local settings menu. A USB host keeps
 idle dimming and automatic power-off suspended.
 
+The first key pressed on a dark screen (`DIM` 0) only wakes it. On a dimmed screen this applies to
+MENU, held or tapped, and the other keys wake it and act at once. If `DIM` is not below the working
+brightness, MENU acts at once too. Keys sent with `SYST:KEY` follow the same rule.
+
 The menu shows 300, 600 and 1800 seconds as 5, 10 and 30 minutes.
 Both `SYST:DISP:TIM?` and `SYST:SET? "display.backlight_timeout_s"` return seconds.
 For these longer timeouts, `settings.json` stores 120 seconds for older firmware
