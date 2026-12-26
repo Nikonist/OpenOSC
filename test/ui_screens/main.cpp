@@ -1844,7 +1844,7 @@ int main(int argc, char **argv) {
             view.capture(scope::FrameView(g, gameBanks, Points), false, 0, DataStatus::Ok);
             shot(display);
         }
-        // The same game in PAL colour at 25 MS/s over 512K points, its burst switching each line: a green court,
+        // The same game in PAL colour at 25 MS/s over 512K points of CH1 alone, its burst switching each line: a green court,
         // a blue and a red paddle, a yellow ball, the Colour option on.
         begin("scope-map-colour");
         {
@@ -1881,6 +1881,7 @@ int main(int argc, char **argv) {
             g.triggerIndex = 0;
             g.sequence = 7200;
             for (auto &channel : g.channels) channel.millivoltsPerDivision = 400;
+            g.channels[1].enabled = false; // One channel: all 512K points of the record memory, as on the meter.
             const uint16_t *gameBanks[] = {game, nullptr, nullptr, nullptr};
             auto map = waterfall;
             map.mapRows(plot::MapRows::Pal);
