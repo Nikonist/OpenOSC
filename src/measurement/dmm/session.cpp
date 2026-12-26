@@ -347,6 +347,43 @@ bool OverloadSettle::skip(const Result &result, bool held) {
     --left_;
     return true;
 }
+bool VoltageSettle::shifted(const Result &packet, const Result &previous) {
+    unsigned from = 0, to = 0;
+    if (!previous.primary.valid() || previous.peerRelative || Functions::identify(previous) != Functions::identify(packet) ||
+        !Ranges::current(previous, &from) || !Ranges::current(packet, &to)) return false;
+    // Neighbours in a voltage table are one decimal apart.
+    if ((from > to ? from - to : to - from) != 1 || std::signbit(previous.primary.si) != std::signbit(packet.primary.si)) return false;
+    const uint32_t before = previous.rawMagnitude, now = packet.rawMagnitude;
+    return before >= ShiftMinimumCounts && (before > now ? before - now : now - before) * ShiftTolerance <= before;
+}
+VoltageSettle::Verdict VoltageSettle::observe(const Result &packet, const Result &previous) {
+    const bool waiting = deferred_;
+    deferred_ = false;
+    const auto function = Functions::identify(packet);
+    if (function == Function::Unknown) return Verdict::Count;
+    unsigned index = None;
+    Ranges::current(packet, &index);
+    const bool switched = function_ != None && unsigned(function) != function_;
+    const bool ranged = !switched && index != None && range_ != None && index != range_;
+    if (switched || index != None) range_ = uint8_t(index);
+    function_ = uint8_t(function);
+    if (Functions::quantity(function) != Quantity::Voltage) { left_ = 0; return Verdict::Count; }
+    // Under the controller's REL a zero is the reference itself.
+    const bool zero = packet.primary.valid() && packet.primary.si == 0 && !packet.peerRelative;
+    const bool confirmed = waiting && zero && index != None && !switched && !ranged;
+    if (switched || ranged || confirmed) left_ = Skipped;
+    if (!left_ || !packet.primary.valid()) return Verdict::Count; // OL and dashes are no number: the zeros may follow.
+    if (!zero) {
+        left_ = 0;
+        deferred_ = ranged && !packet.peerRelative && shifted(packet, previous);
+        return deferred_ ? Verdict::Defer : Verdict::Count;
+    }
+    --left_;
+    return confirmed ? Verdict::SkipBoth : Verdict::Skip;
+}
+bool Session::accumulate(const Result &reading) {
+    return stats_.push(reading.primary, DisplayPrefix::exponent(Resolution::of(reading).quantum()));
+}
 void Session::reselect() {
     resetStatistics(); // The charge stays: only a confirmed packet of another function resets it.
     settle_.clear();
@@ -371,7 +408,12 @@ bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, 
     candidate.sequence = ++sequence_;
     rawBytes_ = uint8_t(bytes < sizeof raw_ ? bytes : sizeof raw_);
     std::memcpy(raw_, packet, rawBytes_);
+    auto verdict = voltageSettle_.observe(candidate, latest_);
+    if (thermocouple_) verdict = VoltageSettle::Verdict::Count;
     latest_ = candidate;
+    // The deferred reading was taken before this packet, so it joins the period before any change below.
+    if (deferred_ && verdict != VoltageSettle::Verdict::SkipBoth) accumulate(shown_);
+    deferred_ = false;
     trendClock(timestampUs); // The DMM's own HOLD starts or ends with this packet.
     // Keep the wire result for DMM command confirmation. The rest of the session works in the
     // displayed quantity: HOLD, REL, statistics and history see the temperature of a thermocouple and
@@ -424,7 +466,9 @@ bool Session::accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, 
     }
     if (!candidate.primary.valid()) return true;
     if (trendQuantity_ != candidate.primary.quantity) { resetTrend(); trendQuantity_ = candidate.primary.quantity; }
-    if (stats_.push(candidate.primary, DisplayPrefix::exponent(Resolution::of(candidate).quantum()))) {
+    // What VoltageSettle keeps out of the statistics is shown and drawn like any reading.
+    deferred_ = verdict == VoltageSettle::Verdict::Defer;
+    if (verdict != VoltageSettle::Verdict::Count || accumulate(candidate)) {
         history_.push(candidate.primary.si, trendTime(timestampUs));
         if (kept_) kept_->history.push(candidate.primary.si, trendTime(timestampUs));
     }

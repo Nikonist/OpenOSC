@@ -157,6 +157,31 @@ private:
     static constexpr unsigned NoRange = ~0U;
     unsigned left_ = 0, previous_ = NoRange; // previous_: the last packet's resistance range index.
 };
+// The zeros a voltage function starts with: after a switch to it, or of its range, the controller sends
+// up to three readings of exactly 0 before it has measured the input (seen on a ZT703S and a ZT706S).
+// They are ordinary numeric packets, so only their place tells them apart: at most Skipped exact zeros
+// that open the new function or range stay out of the statistics. The first other number ends it, and a
+// zero that lasts counts from the next reading on. It follows the packets themselves, HOLD or not, so
+// neither a resume nor a reset, REL or a view of the same input (clamp, thermocouple) starts it.
+// After a step to the next range one number can come before these zeros: the old range's digits with the
+// new range's point, ten times off (014.84 mV, 01.481, 00.000, 14.779). Its digits only make it suspect,
+// so it is deferred for one packet: a zero right behind it in the same range drops it, anything else
+// counts it.
+class VoltageSettle {
+public:
+    static constexpr unsigned Skipped = 3;
+    // What the statistics do with this packet's reading. SkipBoth: neither it nor the deferred one counts.
+    enum class Verdict : uint8_t { Count, Skip, Defer, SkipBoth };
+    Verdict observe(const Result &packet, const Result &previous); // previous: the packet decoded before it.
+    void forget() { left_ = 0; function_ = range_ = None; deferred_ = false; }
+private:
+    // The digits agree within 1/ShiftTolerance (1.3 % at most in the records) and are enough to compare.
+    static constexpr unsigned ShiftTolerance = 50, ShiftMinimumCounts = 100;
+    static bool shifted(const Result &packet, const Result &previous);
+    static constexpr uint8_t None = 255;
+    uint8_t left_ = 0, function_ = None, range_ = None; // The last known Function and its range index.
+    bool deferred_ = false; // The last packet's verdict was Defer.
+};
 class Session {
 public:
     bool accept(const uint8_t *packet, size_t bytes, uint64_t timestampUs, bool functionPending = false);
@@ -165,7 +190,7 @@ public:
     bool userHeld() const { return userHold_; }
     DataStatus status(uint64_t nowUs, uint64_t staleAfterUs) const;
     // Readings before nowUs are stale (an activation, a resume): the charge's run ends there too.
-    void expire(uint64_t nowUs) { freshFromUs_ = nowUs; charge_.interrupt(); settle_.forget(); }
+    void expire(uint64_t nowUs) { freshFromUs_ = nowUs; charge_.interrupt(); settle_.forget(); voltageSettle_.forget(); }
     // The last packet as decoded: its function, range, HOLD and REL flags for the commands, and the
     // raw stream (log, serial output). Settling readings (OverloadSettle) are here too.
     const Result &latest() const { return latest_; }
@@ -279,6 +304,7 @@ public:
     }
     void resetStatistics() {
         stats_.reset();
+        deferred_ = false;
         resetTrend();
     }
     // An accepted function selection: the statistics restart, and only readings of `function`
@@ -295,6 +321,7 @@ public:
 private:
     void resetTemperatureReading(uint64_t nowUs);
     Result view(const Result &packet) const; // The packet in the quantity the screen shows.
+    bool accumulate(const Result &reading);
     void trendClock(uint64_t nowUs) {
         // A manual HOLD that ended before this pass (both in one SCPI line) still breaks the trend.
         if (trendHoldSeen_ && !trendPaused_) trendPause(true, nowUs);
@@ -315,6 +342,7 @@ private:
     Result latest_, shown_, held_;
     uint8_t raw_[18]{}, rawBytes_ = 0; // Packet::Bytes.
     OverloadSettle settle_;
+    VoltageSettle voltageSettle_;
     HoldDetector detector_;
     Statistics stats_;
     void resetTrend() {
@@ -343,6 +371,7 @@ private:
     TrendArchive *released_ = nullptr; // Lent memory to give back (releasedTrend).
     uint64_t liveAnchorUs_ = 0, trendAnchorUs_ = 0; // trendClock: the live and trend time of the last change.
     bool trendPaused_ = false, trendHoldSeen_ = false; // trendHoldSeen_: a manual HOLD since the last trendClock.
+    bool deferred_ = false; // shown_ is not in stats_ yet: the next packet decides (VoltageSettle).
 };
 // The controller's two-byte commands. AUTO/RANGE is the factory's KEY5 stroke (RangeStroke): NextRange
 // 20 20 (press), RangeRelease 21 21 (short release), AutoRange 22 22 (hold).
