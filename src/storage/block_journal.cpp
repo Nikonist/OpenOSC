@@ -228,8 +228,8 @@ bool BlockJournal::prepareFormat() {
     marker.crc = recordCrc(marker);
     if (!nor_.programPage(MarkerAddress, reinterpret_cast<const uint8_t*>(&marker), sizeof marker))
         return fail("CANNOT MARK FAT FORMAT");
-    // Invalidate both generations even when a new format happens to produce an identical BPB.
-    for (unsigned i = 0; i < 2; ++i) if (!clearMetadata(bank(i))) return false;
+    // The checkpoint seal went with the marker: VolumeGuard discards both generations before it seals
+    // the banks again, even when a new format happens to produce an identical BPB.
     error_ = nullptr;
     return true;
 }
