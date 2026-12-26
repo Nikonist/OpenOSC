@@ -27,15 +27,20 @@ public:
     const char* error() const { return journal_.error() ? journal_.error() : nor_.error(); }
     bool journaled() const { return journal_.active(); }
     bool changed() const { return changed_; }
-    bool readOnly() const { return readOnly_; }
+    // Local writes wait for a clean check. On request the host alone may write to repair the FAT.
+    bool readOnly(MediaOwner requester = MediaOwner::Local) const {
+        return readOnly_ && !(hostRepair_ && requester == MediaOwner::Host);
+    }
     void protect() { readOnly_ = true; }
+    void allowHostRepair() { hostRepair_ = true; }
+    bool endHostRepair() { const bool allowed = hostRepair_; hostRepair_ = false; return allowed; }
     bool prepareFormat();
     bool completeFormat();
     unsigned formatFatCopies() const { return protectedFormat_ ? 1U : 2U; }
 private:
     friend class VolumeGuard;
     friend class FatCheckOperation;
-    bool readOnly_ = false, changed_ = true;
+    bool readOnly_ = false, changed_ = true, hostRepair_ = false;
     bool valid(uint32_t lba, uint32_t count, MediaOwner requester) const;
     bool writeBlock(uint32_t physical);
     NorFlash& nor_;

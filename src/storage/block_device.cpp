@@ -83,7 +83,7 @@ bool BlockDevice::writeBlock(uint32_t physical) {
 }
 bool BlockDevice::flush() {
     if (!cacheValid_ || !dirty_) return true;
-    if (readOnly_) return false;
+    if (readOnly(owner_)) return false;
     if (!writeBlock(cached_)) {
         failedFlush_ = journal_.active();
         return false;
@@ -137,7 +137,7 @@ bool BlockDevice::readBytes(uint32_t address, uint32_t bytes, uint8_t* data, Med
 }
 bool BlockDevice::write(uint32_t lba, uint32_t count, const uint8_t* data, MediaOwner requester) {
     if (!valid(lba, count, requester) || (!data && count)) return false;
-    if (readOnly_) return false;
+    if (readOnly(requester)) return false;
     if (count) changed_ = true;
     // A committed record owns this exact cache image until its retry finishes.
     if (failedFlush_ && count && !flush()) return false;
