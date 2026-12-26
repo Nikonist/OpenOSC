@@ -27,7 +27,7 @@ PropertyKind MeterProperties::kind(unsigned row) const {
     switch (row) {
     case Range: case Display: case Colors: case Digits: case TemperatureSensor: case ThermocoupleType: case JunctionSource:
     case TemperatureUnit: case ReadingSize: case F2Priority: case CurrentClamp: case DbmReference: return PropertyKind::Choice;
-    case ColdJunction: case LeadResistance: case DbmCustom: return PropertyKind::Number;
+    case ColdJunction: case LeadResistance: case TemperatureOffset: case DbmCustom: return PropertyKind::Number;
     case ResetStatistics: return PropertyKind::Action;
     case Appearance: case Layout: case Hold: case VoltageWarning: case CurrentLoop: case SessionLog:
         return PropertyKind::Page; // Own lists (MeterAppearance/MeterHold/MeterVoltageWarning/MeterCurrentLoop/MeterLog/ArrangementProperties).
@@ -40,7 +40,7 @@ TextId MeterProperties::nameId(unsigned row) const {
                                   T::MeterStatistics, T::MeterBarGraph, T::MeterBarUnit, T::MeterRelative, T::HoldRow, T::VoltageWarningRow,
                                   T::CurrentLoopRow, T::MeterResetStatistics,
                                   T::MeterCsvLogging, T::MeterSessionLog, T::MeterTemperatureSensor, T::MeterThermocoupleType, T::MeterJunctionSource,
-                                  T::MeterManualJunction, T::MeterLeadResistance, T::MeterTemperatureUnits, T::SettingsReadingDigitsSize, T::MeterRememberFunction, T::MeterF2Priority,
+                                  T::MeterManualJunction, T::MeterLeadResistance, T::MeterTemperatureOffset, T::MeterTemperatureUnits, T::SettingsReadingDigitsSize, T::MeterRememberFunction, T::MeterF2Priority,
                                   T::MeterF4Temperature, T::MeterF4Loop, T::MeterCurrentClamp, T::MeterDbmReference, T::MeterDbmCustom,
                                   T::MeterSerial, T::MeterDiodeTones};
     static_assert(sizeof names / sizeof *names == Count);
@@ -166,9 +166,39 @@ void MeterProperties::value(unsigned row, char *output, size_t capacity) const {
         Decimal::fixed(temperature_.leadOhms(), 2, value, sizeof value);
         std::snprintf(output, capacity, "%s Ω", value);
     }
+    else if (row == TemperatureOffset) { // Always degC, as the junction: what is added to the reading.
+        char value[16]{};
+        Decimal::fixed(temperature_.offsetCelsius(), 1, value, sizeof value);
+        std::snprintf(output, capacity, "%s%s °C", temperature_.offsetDeciC > 0 ? "+" : "", value);
+    }
     else if (row == DbmReference || row == DbmCustom) // Custom in force: its ohms.
         std::snprintf(output, capacity, "%u Ω", unsigned(row == DbmReference ? dbm_.ohms : dbm_.custom));
     else PropertyList::value(row, output, capacity);
+}
+void MeterProperties::temperatureLine(char *output, size_t capacity) const {
+    const char *function = MeterText::function(result_);
+    char value[16];
+    if (result_.primary.valid() && result_.primary.quantity == Quantity::Temperature && !result_.peerRelative) {
+        const char *unit = dmm::TemperatureUnits::unit(temperature_.fahrenheit);
+        const double celsius = result_.primary.si + (temperature_.offsetDeciC - readingOffsetDeciC_) / 10.0;
+        if (Decimal::fixed(dmm::TemperatureUnits::display(celsius, unit), 1, value, sizeof value)) {
+            std::snprintf(output, capacity, "%s: %s %s", function, value, MeterText::unit(unit));
+            return;
+        }
+    }
+    utf8::copy(output, capacity, function);
+}
+bool MeterProperties::reading(const dmm::Result &result, DataStatus status, int8_t offsetDeciC) {
+    if (status == DataStatus::Ok) status = result.primary.status;
+    if (result.sequence == result_.sequence && result.primary.si == result_.primary.si &&
+        status == result_.primary.status && offsetDeciC == readingOffsetDeciC_) return false;
+    char before[TemperatureLineBytes], after[TemperatureLineBytes];
+    temperatureLine(before, sizeof before);
+    result_ = result;
+    result_.primary.status = status;
+    readingOffsetDeciC_ = offsetDeciC;
+    temperatureLine(after, sizeof after);
+    return std::strcmp(before, after) != 0;
 }
 // The choices are taken at once by the controller (meterChanged), one changed row at a time; it
 // reports what it could not apply.
@@ -206,12 +236,20 @@ bool MeterProperties::choose(unsigned row, unsigned index) {
     return true;
 }
 int32_t MeterProperties::number(unsigned row) const {
-    return row == ColdJunction ? temperature_.junctionDeciC : row == LeadResistance ? temperature_.leadCentiOhms : row == DbmCustom ? dbm_.custom : 0;
+    switch (row) {
+    case ColdJunction: return temperature_.junctionDeciC;
+    case LeadResistance: return temperature_.leadCentiOhms;
+    case TemperatureOffset: return temperature_.offsetDeciC;
+    case DbmCustom: return dbm_.custom;
+    default: return 0;
+    }
 }
 void MeterProperties::setNumber(unsigned row, int32_t value) {
     if (row == ColdJunction) // Beyond 16 bits stays out of range (not configured), never wraps into it.
         temperature_.junctionDeciC = int16_t(std::clamp<int32_t>(value, INT16_MIN, INT16_MAX));
     else if (row == LeadResistance) temperature_.leadCentiOhms = uint8_t(std::clamp<int32_t>(value, 0, UINT8_MAX));
+    else if (row == TemperatureOffset)
+        temperature_.offsetDeciC = int8_t(std::clamp(value, -dmm::TemperatureSettings::OffsetLimit, dmm::TemperatureSettings::OffsetLimit));
     else if (row == DbmCustom) dbm_.custom = uint16_t(std::clamp<int32_t>(value, dmm::DbmReference::Minimum, dmm::DbmReference::Maximum));
 }
 void MeterProperties::beginEdit(unsigned row) {
@@ -220,7 +258,7 @@ void MeterProperties::beginEdit(unsigned row) {
 void MeterProperties::adjust(unsigned row, int step) {
     if (row == ColdJunction)
         setNumber(row, std::clamp(number(row) + step, dmm::TemperatureSettings::Minimum, dmm::TemperatureSettings::Maximum));
-    else if (row == LeadResistance || row == DbmCustom) setNumber(row, number(row) + step); // setNumber clamps.
+    else if (row == LeadResistance || row == TemperatureOffset || row == DbmCustom) setNumber(row, number(row) + step); // setNumber clamps.
 }
 bool MeterProperties::ranged() const { return dmm::Ranges::selectable(dmm::Functions::identify(result_)); }
 bool MeterProperties::optionSwatch(unsigned row, unsigned index, uint32_t &rgb) const {

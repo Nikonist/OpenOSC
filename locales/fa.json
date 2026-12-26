@@ -2479,6 +2479,7 @@
         },
         "meter_temperature_sensor": {"full": "حسگر"},
         "meter_lead_resistance": {"full": "مقاومت سیم"},
+        "meter_temperature_offset": {"full": "تصحیح دما"},
         "meter_thermocouple_type": {
             "full": "نوع ترموکوپل"
         },

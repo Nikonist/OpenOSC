@@ -12,6 +12,7 @@ enum class JunctionSource : uint8_t { Manual, McuStartup, McuLive, Count };
 struct TemperatureSettings {
     static constexpr int32_t Minimum = -500, Maximum = 1000, Unset = Minimum - 1;
     static constexpr int32_t DefaultJunction = 250;
+    static constexpr int32_t OffsetLimit = 100;
     // Tenths of a degree C: Unset or Minimum..Maximum, so 16 bits hold it (MeterPreferences sits in the
     // Preferences stack budget).
     int16_t junctionDeciC = DefaultJunction;
@@ -24,6 +25,11 @@ struct TemperatureSettings {
     // The test leads' resistance in hundredths of an ohm (0..2.55 ohm), taken off an RTD's reading: the
     // DMM reads two wires, so with a Pt100 every 0.39 ohm of lead is 1 degC.
     uint8_t leadCentiOhms = 0;
+    // The reading offset (GitHub #608) in tenths of a degree C, -OffsetLimit..OffsetLimit: added to every
+    // absolute temperature, whichever sensor gives it, after its input is converted.
+    int8_t offsetDeciC = 0;
+    static constexpr bool offsetInRange(int32_t deciC) { return deciC >= -OffsetLimit && deciC <= OffsetLimit; }
+    constexpr double offsetCelsius() const { return offsetDeciC / 10.0; }
     constexpr bool rtd() const { return Rtd::rtd(sensor); }
     constexpr double leadOhms() const { return leadCentiOhms / 100.0; }
     constexpr bool manualConfigured() const { return junctionDeciC >= Minimum && junctionDeciC <= Maximum; }
@@ -31,14 +37,14 @@ struct TemperatureSettings {
     constexpr bool configured() const { return rtd() || source != JunctionSource::Manual || manualConfigured(); }
     constexpr bool valid() const {
         return source < JunctionSource::Count && type < ThermocoupleType::Count && sensor < TemperatureSensor::Count &&
-               (manualConfigured() || junctionDeciC == Unset);
+               (manualConfigured() || junctionDeciC == Unset) && offsetInRange(offsetDeciC);
     }
     constexpr bool operator==(const TemperatureSettings &other) const {
         return junctionDeciC == other.junctionDeciC && fahrenheit == other.fahrenheit && source == other.source &&
-               type == other.type && sensor == other.sensor && leadCentiOhms == other.leadCentiOhms;
+               type == other.type && sensor == other.sensor && leadCentiOhms == other.leadCentiOhms && offsetDeciC == other.offsetDeciC;
     }
-    // A packet reads the same temperature under both: what only the other kind of sensor uses does not count.
-    constexpr bool sameReading(const TemperatureSettings &other) const {
+    // Both convert a packet alike, before the offset: what only the other kind of sensor uses does not count.
+    constexpr bool sameConversion(const TemperatureSettings &other) const {
         if (sensor != other.sensor) return false;
         if (rtd()) return leadCentiOhms == other.leadCentiOhms;
         return source == other.source && type == other.type &&

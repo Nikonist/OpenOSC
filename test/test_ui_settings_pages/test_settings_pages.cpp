@@ -1015,6 +1015,104 @@ void test_rtd_settings_round_trip() {
     TEST_ASSERT_EQUAL_UINT8(35, decoded.meter.temperature.leadCentiOhms);
 }
 
+// GitHub #608: the temperature offset is kept over its whole range, absent at 0 (a file older builds read as
+// before), and a damaged one is no offset while the rest of the file still loads.
+void test_temperature_offset_round_trip() {
+    using dmm::TemperatureSettings;
+    constexpr int Limit = TemperatureSettings::OffsetLimit;
+    Preferences settings, decoded;
+    static char json[PreferencesJson::MaxBytes + 1];
+    settings.meter.temperature.fahrenheit = true; // An object to write in: the defaults write none.
+    size_t bytes = PreferencesJson::encode(settings, json, sizeof json);
+    TEST_ASSERT_NOT_NULL(std::strstr(json, "\"temperature\":"));
+    TEST_ASSERT_NULL(std::strstr(json, "\"offset_deci_c\""));
+    settings.meter.temperature = {};
+    for (const int offset : {-Limit, -1, 1, 20, Limit}) { // The offset alone writes the object too.
+        settings.meter.temperature.offsetDeciC = int8_t(offset);
+        TEST_ASSERT_TRUE(settings.valid());
+        bytes = PreferencesJson::encode(settings, json, sizeof json);
+        TEST_ASSERT_GREATER_THAN_UINT(0, bytes);
+        TEST_ASSERT_NOT_NULL(std::strstr(json, "\"offset_deci_c\""));
+        TEST_ASSERT_TRUE(PreferencesJson::parse(json, bytes, decoded));
+        TEST_ASSERT_TRUE(decoded.meter.temperature == settings.meter.temperature);
+    }
+    settings.meter.temperature.offsetDeciC = int8_t(Limit + 1);
+    TEST_ASSERT_FALSE(settings.meter.temperature.valid());
+    for (const char *damage : {"101", "-101", "276", "1.5", "\"20\"", "null", "true", "{}"}) {
+        const int length = std::snprintf(json, sizeof json,
+            "{\"schema\":1,\"display\":{\"brightness\":41},\"multimeter\":{\"temperature\":{\"junction_deci_c\":-120,"
+            "\"fahrenheit\":true,\"sensor\":\"pt100\",\"lead_centi_ohm\":35,\"offset_deci_c\":%s}}}", damage);
+        TEST_ASSERT_TRUE_MESSAGE(PreferencesJson::parse(json, length, decoded), damage);
+        const auto &temperature = decoded.meter.temperature;
+        TEST_ASSERT_EQUAL_INT_MESSAGE(0, temperature.offsetDeciC, damage);
+        TEST_ASSERT_EQUAL_UINT(41, decoded.brightness);
+        TEST_ASSERT_TRUE(temperature.fahrenheit && temperature.sensor == dmm::TemperatureSensor::Pt100);
+        TEST_ASSERT_EQUAL_INT(-120, temperature.junctionDeciC);
+        TEST_ASSERT_EQUAL_UINT8(35, temperature.leadCentiOhms);
+    }
+}
+
+// Measurement > Temperature > Temp offset: its steps and text, and the line over the rows, which shows the reading
+// with the offset being edited while the meter still has the one before.
+void test_temperature_offset_row() {
+    using Row = ui::MeterProperties;
+    dmm::Result reading;
+    reading.sequence = 1;
+    reading.primary = {25, Quantity::Temperature, DataStatus::Ok};
+    std::strcpy(reading.unit, "degC");
+    dmm::TemperatureSettings settings;
+    settings.offsetDeciC = 20;
+    Row menu(reading);
+    menu.temperature(settings);
+    char text[Row::TemperatureLineBytes];
+    const auto value = [&] { menu.value(Row::TemperatureOffset, text, sizeof text); return text; };
+    const auto line = [&] { menu.temperatureLine(text, sizeof text); return text; };
+    TEST_ASSERT_EQUAL(int(ui::PropertyKind::Number), int(menu.kind(Row::TemperatureOffset)));
+    TEST_ASSERT_EQUAL_STRING("+2.0 °C", value());
+    TEST_ASSERT_EQUAL_STRING("Temperature: 25.0 °C", line()); // The reading has its 2.0 in it already.
+    menu.adjust(Row::TemperatureOffset, 1);
+    TEST_ASSERT_EQUAL_STRING("+2.1 °C", value());
+    TEST_ASSERT_EQUAL_STRING("Temperature: 25.1 °C", line());
+    menu.adjust(Row::TemperatureOffset, -3 * menu.coarseStep(Row::TemperatureOffset));
+    TEST_ASSERT_EQUAL_STRING("-0.9 °C", value());
+    TEST_ASSERT_EQUAL_STRING("Temperature: 22.1 °C", line());
+    // Readings go on under the edit.
+    TEST_ASSERT_FALSE(menu.reading(reading, DataStatus::Ok, 20));
+    ++reading.sequence;
+    TEST_ASSERT_FALSE(menu.reading(reading, DataStatus::Ok, 20)); // The same line: nothing to draw.
+    ++reading.sequence;
+    reading.primary.si = 26;
+    TEST_ASSERT_TRUE(menu.reading(reading, DataStatus::Ok, 20));
+    TEST_ASSERT_EQUAL_STRING("Temperature: 23.1 °C", line());
+    TEST_ASSERT_EQUAL_STRING("-0.9 °C", value());
+    reading.primary.si = 23.1; // The edit is applied: the reading comes with it, and the line stays.
+    TEST_ASSERT_FALSE(menu.reading(reading, DataStatus::Ok, -9));
+    TEST_ASSERT_EQUAL_STRING("Temperature: 23.1 °C", line());
+    TEST_ASSERT_TRUE(menu.choose(Row::TemperatureUnit, 1));
+    TEST_ASSERT_EQUAL_STRING("Temperature: 73.6 °F", line());
+    TEST_ASSERT_EQUAL_STRING("-0.9 °C", value());
+    // Without an absolute temperature: the function alone.
+    TEST_ASSERT_TRUE(menu.reading(reading, DataStatus::Stale, -9));
+    TEST_ASSERT_EQUAL_STRING("Temperature", line());
+    TEST_ASSERT_TRUE(menu.reading(reading, DataStatus::Ok, -9));
+    reading.primary.status = DataStatus::Overload;
+    TEST_ASSERT_TRUE(menu.reading(reading, DataStatus::Overload, -9));
+    TEST_ASSERT_EQUAL_STRING("Temperature", line());
+    reading.primary.status = DataStatus::Ok;
+    reading.peerRelative = true;
+    TEST_ASSERT_FALSE(menu.reading(reading, DataStatus::Ok, -9));
+    TEST_ASSERT_EQUAL_STRING("Temperature", line());
+    // The ends.
+    menu.adjust(Row::TemperatureOffset, 1000);
+    TEST_ASSERT_EQUAL_STRING("+10.0 °C", value());
+    menu.adjust(Row::TemperatureOffset, -1000);
+    TEST_ASSERT_EQUAL_STRING("-10.0 °C", value());
+    menu.setNumber(Row::TemperatureOffset, 256);
+    TEST_ASSERT_EQUAL_INT(100, menu.number(Row::TemperatureOffset));
+    menu.setNumber(Row::TemperatureOffset, 0);
+    TEST_ASSERT_EQUAL_STRING("0.0 °C", value());
+}
+
 void test_voltage_warning_settings_round_trip() {
     static char json[PreferencesJson::MaxBytes + 1];
     Preferences settings, decoded;
@@ -1149,6 +1247,8 @@ int main() {
     RUN_TEST(test_backlight_timeout_minutes_round_trip);
     RUN_TEST(test_thermocouple_settings_keep_the_selected_curve);
     RUN_TEST(test_rtd_settings_round_trip);
+    RUN_TEST(test_temperature_offset_round_trip);
+    RUN_TEST(test_temperature_offset_row);
     RUN_TEST(test_voltage_warning_settings_round_trip);
     RUN_TEST(test_diode_tones_settings_round_trip);
     return UNITY_END();

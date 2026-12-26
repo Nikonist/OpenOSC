@@ -1474,6 +1474,10 @@
         },
         "meter_temperature_sensor": "Sensor",
         "meter_lead_resistance": "Resistencia de cables",
+        "meter_temperature_offset": {
+            "full": "Corrección de temperatura",
+            "short": "Corrección temp."
+        },
         "meter_thermocouple_type": "Tipo de termopar",
         "meter_junction_source": {
             "full": "Fuente de unión fría",

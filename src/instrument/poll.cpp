@@ -104,10 +104,12 @@ void DataAccess::poll(uint32_t now) {
                 reportMeterStatus(meter_.latest().primary.status);
                 const auto &reading = meter_.recorded();
                 if (logger_.active())
-                    logger_.append(reading, meter_.userHeld(), meter_.currentLoop() ? &meter_.currentLoopSettings() : nullptr);
+                    logger_.append(reading, meter_.userHeld(), meter_.currentLoop() ? &meter_.currentLoopSettings() : nullptr,
+                                   &meter_.temperatureSettings());
                 // The session log summarises readings, so it takes the settled ones; the log above has every packet.
-                if (meter_.released()) session_.observe(previous, previousFunction, thermocoupleType(), temperatureSensor());
-                if (meter_.settled()) session_.observe(reading, meterFunction(), thermocoupleType(), temperatureSensor());
+                const auto offset = meter_.temperatureSettings().offsetDeciC;
+                if (meter_.released()) session_.observe(previous, previousFunction, thermocoupleType(), temperatureSensor(), offset);
+                if (meter_.settled()) session_.observe(reading, meterFunction(), thermocoupleType(), temperatureSensor(), offset);
             }
         }
         meter_.service(timeUs_); // The hold mode's countdown and freshness, with or without packets.

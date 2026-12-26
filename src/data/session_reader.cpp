@@ -35,7 +35,7 @@ bool quoted(const char *&p, const char *end, char *out, size_t capacity) {
 }
 } // namespace
 
-bool CsvReadings::Row::parse(const char *text, size_t length, bool loopColumns) {
+bool CsvReadings::Row::parse(const char *text, size_t length, bool loopColumns, bool temperatureColumns) {
     const char *p = text, *end = text + length;
     timestampUs = 0;
     while (p < end && *p >= '0' && *p <= '9') {
@@ -76,7 +76,16 @@ bool CsvReadings::Row::parse(const char *text, size_t length, bool loopColumns) 
     if (p < end && *p == '"') {
         if (!quoted(p, end, loopUnit, sizeof loopUnit)) return false;
     } else if (p == end || *p++ != ',') return false;
-    return !std::memchr(p, ',', size_t(end - p)); // loop_state, possibly empty
+    const auto *next = static_cast<const char *>(std::memchr(p, ',', size_t(end - p))); // After loop_state, possibly empty.
+    for (unsigned i = 0; temperatureColumns && i < 2; ++i) { // temp_raw_si, temp_offset_c: numbers or empty
+        if (!next) return false;
+        p = next + 1;
+        next = static_cast<const char *>(std::memchr(p, ',', size_t(end - p)));
+        const char *stop = next ? next : end;
+        double number;
+        if (p != stop && !SessionParser::number(p, size_t(stop - p), number)) return false;
+    }
+    return !next;
 }
 
 bool SessionScan::fail(const char *message) {
@@ -156,14 +165,16 @@ void SessionScan::csvLine(const char *text, size_t length, uint32_t offset) {
     if (!offset) {
         constexpr std::string_view header(Csv::DmmHeader);
         constexpr auto legacy = header.substr(0, header.find(",loop_percent"));
+        constexpr auto loop = header.substr(0, header.find(",temp_raw_si"));
         const std::string_view line(text, length);
-        loopColumns_ = line == header.substr(0, header.size() - 2); // LF or CRLF
+        temperatureColumns_ = line == header.substr(0, header.size() - 2); // LF or CRLF
+        loopColumns_ = temperatureColumns_ || line == loop;
         info_.header = loopColumns_ || line == legacy;
         return;
     }
     if (!info_.header || !length) return;
     CsvReadings::Row reading;
-    if (!reading.parse(text, length, loopColumns_)) {
+    if (!reading.parse(text, length, loopColumns_, temperatureColumns_)) {
         if (state_ == State::Indexing) ++invalid_;
         return;
     }

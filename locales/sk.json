@@ -1086,6 +1086,7 @@
         "meter_session_log": "Záznam relácie",
         "meter_temperature_sensor": "Snímač",
         "meter_lead_resistance": "Odpor vodičov",
+        "meter_temperature_offset": "Korekcia teploty",
         "meter_thermocouple_type": "Typ termočlánku",
         "meter_junction_source": {
             "full": "Zdroj studeného konca",

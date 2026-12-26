@@ -30,7 +30,8 @@ struct Wire {
         if (negative) p[4] |= 0x10;
         p[10] = uint8_t((kind == Kind::Dc ? 0x10 : kind == Kind::Ac ? 0x40 : 0) | (flags & Automatic ? 4 : 0) | (flags & Hold ? 0x80 : 0));
         p[9] = flags & Relative ? 0x20 : 0;
-        for (const char *c = unit; *c; ++c) p[15] |= *c == 'm' ? 8 : *c == 'V' ? 2 : *c == 'A' ? 1 : *c == '&' ? 0x40 : 0;
+        for (const char *c = unit; *c; ++c) p[15] |= *c == 'm' ? 8 : *c == 'V' ? 2 : *c == 'A' ? 1 : *c == '&' ? 0x40 : *c == 'K' ? 0x20 : 0;
+        if (*unit == 'x') p[14] = 0x10; // The controller's own temperature.
         unsigned checksum = 255;
         for (unsigned i = 1; i <= 15; ++i) {
             checksum += bytes[i];

@@ -236,6 +236,8 @@ public:
         default: return {};
         }
     }
+    // A new unit or conversion starts the reading again. A new offset (GitHub #608) shows on the last
+    // reading at once, and what was kept with the old one (HOLD, REL, the statistics, the trend) restarts.
     void configureTemperature(TemperatureSettings settings, uint64_t nowUs);
     void thermocouple(bool enabled, uint64_t nowUs);
     // The selected view of the packet. Hardware commands always use Functions::identify directly.
@@ -347,6 +349,7 @@ public:
 
 private:
     void resetTemperatureReading(uint64_t nowUs);
+    void showAgain();
     Result view(const Result &packet) const; // The packet in the quantity the screen shows.
     void accumulate(const Result &reading, bool counts); // In the trend, and in the statistics when it counts.
     void trendClock(uint64_t nowUs) {

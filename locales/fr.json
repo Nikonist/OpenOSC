@@ -1060,6 +1060,7 @@
         "meter_session_log": "Journal session",
         "meter_temperature_sensor": "Capteur",
         "meter_lead_resistance": "Résistance des fils",
+        "meter_temperature_offset": "Décalage temp.",
         "meter_thermocouple_type": "Type thermocouple",
         "meter_junction_source": "Source jonction",
         "meter_manual_junction": "Jonction manuelle",

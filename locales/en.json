@@ -1250,6 +1250,7 @@
         "meter_session_log": "Session log",
         "meter_temperature_sensor": "Sensor",
         "meter_lead_resistance": "Lead resistance",
+        "meter_temperature_offset": "Temp offset",
         "meter_thermocouple_type": "Thermocouple type",
         "meter_junction_source": "Junction source",
         "meter_manual_junction": "Manual junction",

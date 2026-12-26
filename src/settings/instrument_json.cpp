@@ -597,6 +597,10 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
             if (choice(temperature, "sensor", sensor, temperatureSensors)) settings.sensor = dmm::TemperatureSensor(sensor);
             uint8_t lead = 0;
             if (number(temperature, "lead_centi_ohm", lead)) settings.leadCentiOhms = lead;
+            // The reading offset (GitHub #608): a wrong type or a value out of its range is no offset.
+            int32_t offset = 0;
+            if (number(temperature, "offset_deci_c", offset) && dmm::TemperatureSettings::offsetInRange(offset))
+                settings.offsetDeciC = int8_t(offset);
             output.meter.temperature = settings;
         }
     }
@@ -765,6 +769,7 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
             object["type"] = thermocoupleTypes[unsigned(temperature.type)];
         if (temperature.rtd()) object["sensor"] = temperatureSensors[unsigned(temperature.sensor)];
         if (temperature.leadCentiOhms) object["lead_centi_ohm"] = temperature.leadCentiOhms;
+        if (temperature.offsetDeciC) object["offset_deci_c"] = int(temperature.offsetDeciC); // Absent at 0.
     }
 }
 void InstrumentJson::writeFunction(JsonObject meter, const char *key, const char *exactKey, unsigned function) {

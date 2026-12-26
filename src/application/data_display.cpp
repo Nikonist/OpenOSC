@@ -433,6 +433,7 @@ void ApplicationController::displayData(uint32_t now) {
         } else if (std::strcmp(word, lastMeterHoldWord_))
             view_.multimeterStatus(reading, meter.holding(), status, meter.relative().matches(reading), word);
         std::snprintf(lastMeterHoldWord_, sizeof lastMeterHoldWord_, "%s", word);
+        showTemperatureLine(reading, status);
     } else {
         dataAt_ = now;
         const auto output = data_.generator().snapshot();

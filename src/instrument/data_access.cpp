@@ -428,7 +428,8 @@ dmm::Function DataAccess::meterFunction() const {
 }
 bool DataAccess::startMeterSession(const dmm::LogSettings &settings) {
     if (!active_ || stopping_ || !meterEnabled()) return false;
-    return session_.begin(settings, meter_.recorded(), meterFunction(), timeUs_, board::Current::Name, thermocoupleType(), temperatureSensor());
+    return session_.begin(settings, meter_.recorded(), meterFunction(), timeUs_, board::Current::Name, thermocoupleType(), temperatureSensor(),
+                          meter_.temperatureSettings().offsetDeciC);
 }
 dmm::ThermocoupleType DataAccess::thermocoupleType() const {
     return meter_.thermocouple() ? meter_.temperatureSettings().curve() : dmm::ThermocoupleType::Count;

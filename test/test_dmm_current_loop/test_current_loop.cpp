@@ -301,45 +301,45 @@ void test_presets() {
 void test_csv_loop_columns() {
     char line[320];
     const std::string header = Csv::DmmHeader;
-    TEST_ASSERT_NOT_EQUAL(std::string::npos, header.find(",peer_relative,loop_percent,loop_value,loop_unit,loop_state\r\n"));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, header.find(",peer_relative,loop_percent,loop_value,loop_unit,loop_state,temp_raw_si,temp_offset_c\r\n"));
 
-    // Outside the loop mode: four empty columns.
+    // Outside the loop mode: four empty columns, then the temperature's two (GitHub #608).
     auto reading = milliampsDc(12.0);
     reading.timestampUs = 1000; reading.sequence = 7;
     std::strcpy(reading.mainText, "12.000");
     TEST_ASSERT_GREATER_THAN_UINT(0, Csv::dmm(reading, false, line, sizeof line));
-    TEST_ASSERT_NOT_EQUAL(std::string::npos, std::string(line).find(",0,0,0,,,,\r\n"));
+    TEST_ASSERT_NOT_EQUAL(std::string::npos, std::string(line).find(",0,0,0,,,,,,\r\n"));
 
     const CurrentLoopSettings f{320, 2120, LoopUnit::Fahrenheit, CurrentLoopSettings::Namur};
     TEST_ASSERT_GREATER_THAN_UINT(0, Csv::dmm(reading, false, line, sizeof line, &f));
-    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, std::string(line).find(",0,0,0,50.0,122.0,\"°F\",in_span\r\n"), line);
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, std::string(line).find(",0,0,0,50.0,122.0,\"°F\",in_span,,\r\n"), line);
 
     // An open 4-20 mA loop (< 1.0 mA): the state alone, whether NAMUR NE43 is on or off (also with residual microamps).
     const CurrentLoopSettings plainF{320, 2120, LoopUnit::Fahrenheit, 0};
     for (const auto *cfg : {&f, &plainF}) {
         for (const double ma : {0.0, 0.001}) {
             TEST_ASSERT_GREATER_THAN_UINT(0, Csv::dmm(milliampsDc(ma), false, line, sizeof line, cfg));
-            TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, std::string(line).find(",0,0,0,,,,open\r\n"), line);
+            TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, std::string(line).find(",0,0,0,,,,open,,\r\n"), line);
         }
     }
 
     // Between 1.0 and 4.0 mA without NAMUR: below the span, rounded to the screen's resolution (not -12.4938).
     TEST_ASSERT_GREATER_THAN_UINT(0, Csv::dmm(milliampsDc(2.001), false, line, sizeof line, &plainF));
-    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, std::string(line).find(",-12.5,9.5,\"°F\",low\r\n"), line);
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, std::string(line).find(",-12.5,9.5,\"°F\",low,,\r\n"), line);
 
     // Whole units: the value without a decimal; a hair under 4 mA rounds to 0.0 %, not -0.0.
     CurrentLoopSettings ppm{0, 20000, LoopUnit::Ppm, CurrentLoopSettings::WholeNumbers};
     TEST_ASSERT_GREATER_THAN_UINT(0, Csv::dmm(milliampsDc(3.9999), false, line, sizeof line, &ppm));
-    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, std::string(line).find(",0.0,0,\"ppm\",low\r\n"), line);
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, std::string(line).find(",0.0,0,\"ppm\",low,,\r\n"), line);
 
     // Square root: loop_percent is the flow's, as the value (8 mA on 0..1000 GPM: 50.0 %, 500 GPM).
     const CurrentLoopSettings flow{0, 10000, LoopUnit::Gpm, CurrentLoopSettings::SquareRoot | CurrentLoopSettings::WholeNumbers};
     TEST_ASSERT_GREATER_THAN_UINT(0, Csv::dmm(milliampsDc(8.0), false, line, sizeof line, &flow));
-    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, std::string(line).find(",50.0,500,\"GPM\",in_span\r\n"), line);
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, std::string(line).find(",50.0,500,\"GPM\",in_span,,\r\n"), line);
 
     const auto ol = milliampsDc(0.0, DataStatus::Overload);
     TEST_ASSERT_GREATER_THAN_UINT(0, Csv::dmm(ol, false, line, sizeof line, &f));
-    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, std::string(line).find(",,,,overload\r\n"), line);
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(std::string::npos, std::string(line).find(",,,,overload,,\r\n"), line);
 }
 
 int main() {

@@ -55,7 +55,8 @@ const char *Csv::loopState(dmm::LoopSpanState state) {
     default: return "";
     }
 }
-size_t Csv::dmm(const dmm::Result &result, bool hold, char *out, size_t capacity, const dmm::CurrentLoopSettings *loop) {
+size_t Csv::dmm(const dmm::Result &result, bool hold, char *out, size_t capacity, const dmm::CurrentLoopSettings *loop,
+                const dmm::TemperatureSettings *temperature) {
     if (!out || !capacity)
         return 0;
     char unit[28], text[36], number[40]{};
@@ -82,11 +83,18 @@ size_t Csv::dmm(const dmm::Result &result, bool hold, char *out, size_t capacity
                 return 0;
         }
     }
-    const int n = std::snprintf(out, capacity, "%s,%lu,%u,%s,%s,%s,%s,%u,%u,%u,%s,%s,%s,%s\r\n", timestamp,
+    char raw[40]{}, offset[8]{};
+    if (temperature && result.primary.quantity == Quantity::Temperature && !result.peerRelative) {
+        const double celsius = temperature->offsetCelsius();
+        if (!Decimal::fixed(celsius, 1, offset, sizeof offset) ||
+            (result.primary.valid() && !Decimal::number(result.primary.si - celsius, raw, sizeof raw)))
+            return 0;
+    }
+    const int n = std::snprintf(out, capacity, "%s,%lu,%u,%s,%s,%s,%s,%u,%u,%u,%s,%s,%s,%s,%s,%s\r\n", timestamp,
                                 static_cast<unsigned long>(result.sequence), unsigned(result.primary.status),
                                 quantity(result.primary.quantity), number, unit, text,
                                 unsigned(result.packetHold), unsigned(hold), unsigned(result.peerRelative),
-                                loopPercent, loopValue, loopUnit, loopWord);
+                                loopPercent, loopValue, loopUnit, loopWord, raw, offset);
     return n > 0 && size_t(n) < capacity ? size_t(n) : 0;
 }
 size_t Csv::scope(const scope::FrameView &frame, size_t index, char *out, size_t capacity) {

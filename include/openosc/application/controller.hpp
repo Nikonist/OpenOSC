@@ -556,6 +556,7 @@ private:
     uint32_t logShownAt_ = 0;
     bool liveJunction() const; // The DMM runs with the MCU's live temperature as its cold junction.
     void serviceMcuTemperature(uint32_t now);
+    [[gnu::noinline]] void showTemperatureLine(const dmm::Result &reading, DataStatus status); // On its open page.
     void serviceUsbSupply(uint32_t now);
     // The HOLD key in the DMM by the mode (docs/DMM_AUTO_HOLD.md): a manual or the DMM's own HOLD
     // released first; Manual: HOLD now; the others: the cycle armed, or (armed) cancelled.

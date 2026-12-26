@@ -1037,6 +1037,7 @@
         "meter_session_log": "Rejestr sesji",
         "meter_temperature_sensor": "Czujnik",
         "meter_lead_resistance": "Rezystancja przewodów",
+        "meter_temperature_offset": "Korekta temp.",
         "meter_thermocouple_type": "Typ termopary",
         "meter_junction_source": "Źródło spoiny",
         "meter_manual_junction": "Spoina ręczna",

@@ -977,6 +977,7 @@
         "meter_session_log": "会话记录",
         "meter_temperature_sensor": "探头",
         "meter_lead_resistance": "引线电阻",
+        "meter_temperature_offset": "温度校正",
         "meter_thermocouple_type": "热电偶类型",
         "meter_junction_source": "冷端来源",
         "meter_manual_junction": "手动冷端",

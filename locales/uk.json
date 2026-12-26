@@ -1167,6 +1167,10 @@
         "meter_session_log": "Журнал сеансу",
         "meter_temperature_sensor": "Датчик",
         "meter_lead_resistance": "Опір щупів",
+        "meter_temperature_offset": {
+            "full": "Поправка температури",
+            "short": "Поправка темп."
+        },
         "meter_thermocouple_type": "Тип термопари",
         "meter_junction_source": {
             "full": "Джерело холодного спаю",

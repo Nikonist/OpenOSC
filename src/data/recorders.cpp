@@ -231,15 +231,16 @@ bool DmmCsvLogger::begin(uint64_t maximum, HeldPolicy policy) {
     status_ = DataStatus::Ok;
     return true;
 }
-bool DmmCsvLogger::append(const dmm::Result &result, bool held, const dmm::CurrentLoopSettings *loop) {
+bool DmmCsvLogger::append(const dmm::Result &result, bool held, const dmm::CurrentLoopSettings *loop,
+                          const dmm::TemperatureSettings *temperature) {
     if (!active_ || finishing_)
         return false;
     if (hasSequence_ && sequence_ == result.sequence)
         return true;
     if ((held || result.packetHold) && heldPolicy_ == HeldPolicy::Exclude)
         return true;
-    char line[320]; // Up to the loop_* columns (GitHub #276) at full precision.
-    const size_t bytes = Csv::dmm(result, held, line, sizeof line, loop);
+    char line[320]; // With the loop_* (GitHub #276) or the temp_* (GitHub #608) columns at full precision: a reading fills one set.
+    const size_t bytes = Csv::dmm(result, held, line, sizeof line, loop, temperature);
     if (!bytes) {
         status_ = DataStatus::InvalidArgument;
         return false;
@@ -280,11 +281,12 @@ void DmmCsvLogger::cancel(bool keep) {
 }
 
 bool DmmSessionRecorder::begin(const dmm::LogSettings &settings, const dmm::Result &latest, dmm::Function function,
-                               uint64_t nowUs, const char *board, dmm::ThermocoupleType thermocouple, dmm::TemperatureSensor sensor) {
+                               uint64_t nowUs, const char *board, dmm::ThermocoupleType thermocouple, dmm::TemperatureSensor sensor,
+                               int8_t offsetDeciC) {
     if (active_) return false;
     dmm::LogContext context;
     if (!settings.valid() || !settings.fits()) { status_ = DataStatus::InvalidArgument; return false; }
-    if (!latest.sequence || !dmm::LogContext::of(latest, function, context, thermocouple, sensor)) { status_ = DataStatus::NoData; return false; }
+    if (!latest.sequence || !dmm::LogContext::of(latest, function, context, thermocouple, sensor, offsetDeciC)) { status_ = DataStatus::NoData; return false; }
     char line[dmm::SessionCsv::LineBytes * 2];
     const size_t header = dmm::SessionCsv::metadata(settings, context, board, line, sizeof line);
     if (!header) { status_ = DataStatus::InvalidArgument; return false; }
@@ -319,9 +321,9 @@ void DmmSessionRecorder::settle() {
     finishing_ = true;
 }
 void DmmSessionRecorder::observe(const dmm::Result &result, dmm::Function function, dmm::ThermocoupleType thermocouple,
-                                 dmm::TemperatureSensor sensor) {
+                                 dmm::TemperatureSensor sensor, int8_t offsetDeciC) {
     if (!recording()) return;
-    log_.observe(result, function, *this, thermocouple, sensor);
+    log_.observe(result, function, *this, thermocouple, sensor, offsetDeciC);
     settle();
 }
 void DmmSessionRecorder::stop(uint64_t nowUs, dmm::LogEnd end) {

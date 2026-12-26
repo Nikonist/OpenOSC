@@ -983,6 +983,7 @@
         "meter_session_log": "Log sessione",
         "meter_temperature_sensor": "Sensore",
         "meter_lead_resistance": "Resistenza cavi",
+        "meter_temperature_offset": "Offset temp.",
         "meter_thermocouple_type": "Tipo termocoppia",
         "meter_junction_source": "Sorgente giunzione",
         "meter_manual_junction": "Giunzione manuale",

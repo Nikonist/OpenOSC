@@ -23,7 +23,7 @@ public:
     // board has them.
     enum Row { Range, Display, Colors, Digits, Appearance, Layout, Statistics, BarGraph, BarUnit, Relative, Hold, VoltageWarning,
                CurrentLoop, ResetStatistics, Logging, SessionLog, TemperatureSensor, ThermocoupleType, JunctionSource, ColdJunction,
-               LeadResistance, TemperatureUnit, ReadingSize, RememberFunction, F2Priority, F4Temperature, F4CurrentLoop, CurrentClamp, DbmReference, DbmCustom,
+               LeadResistance, TemperatureOffset, TemperatureUnit, ReadingSize, RememberFunction, F2Priority, F4Temperature, F4CurrentLoop, CurrentClamp, DbmReference, DbmCustom,
                SerialOutput, DiodeTones, Count };
     static constexpr auto Features = board::Current::Features;
     static_assert(!Features.diodeTones || Features.dmmSerialOutput, "the shown rows are a prefix of Row");
@@ -72,7 +72,18 @@ public:
     MeterProperties &tonesSilent(bool silent) { tonesSilent_ = silent; return *this; }
     bool serial() const { return serial_; }
     dmm::TemperatureSettings temperature() const { return temperature_; }
-    MeterProperties &temperature(dmm::TemperatureSettings settings) { temperature_ = settings; return *this; }
+    MeterProperties &temperature(dmm::TemperatureSettings settings) {
+        temperature_ = settings;
+        readingOffsetDeciC_ = settings.offsetDeciC;
+        return *this;
+    }
+    static constexpr size_t TemperatureLineBytes = 48;
+    // The line over the Temperature rows (GitHub #608): the reading in the unit chosen here, with the offset being
+    // edited in place of its own; the function's name alone without an absolute temperature.
+    void temperatureLine(char *output, size_t capacity) const;
+    // A newer reading for that line, `status` the DMM's (Session::status), with the offset already in it. The rows and
+    // an edit under way stay. True: the line reads differently.
+    bool reading(const dmm::Result &result, DataStatus status, int8_t offsetDeciC);
     MeterProperties &mcuJunction(std::optional<int16_t> reading) { mcuJunction_ = reading; return *this; }
     const char *notice() const override { return MeterText::function(result_); }
     const char *title() const override { return tr(TextId::MeasurementTitle); }
@@ -101,6 +112,7 @@ private:
     bool statistics_, relative_, logging_,serial_,jackBusy_, bar_ = true, barUnit_ = true, session_ = false, warning_ = true, diodeTones_ = false, qc_ = false;
     bool large_ = true, remember_ = false, tonesSilent_ = false;
     uint8_t f2Priority_ = 0;
+    int8_t readingOffsetDeciC_ = 0; // The offset result_ includes; temperature_ may hold another, being edited.
     dmm::CurrentClamp::Scale clamp_ = dmm::CurrentClamp::Off;
     dmm::DbmReference dbm_;
     MeterF4 f4_;

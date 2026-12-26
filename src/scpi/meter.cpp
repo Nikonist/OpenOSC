@@ -179,6 +179,23 @@ bool Engine::meterSystemCommand(const Command &c) {
         }
         return true;
     }
+    if (match("SYSTem:DMM:TEMPerature:OFFSet")) { // GitHub #608: in degC, whatever unit the screen shows.
+        auto settings = backend_.meterTemperature();
+        if (c.query) number(settings.offsetCelsius());
+        else {
+            double value;
+            if (argument(c, value)) {
+                const double deciC = std::round(value * 10);
+                if (!std::isfinite(deciC) || std::fabs(deciC) > dmm::TemperatureSettings::OffsetLimit ||
+                    std::fabs(value * 10 - deciC) > 1e-8) error(-222);
+                else {
+                    settings.offsetDeciC = int8_t(deciC);
+                    if (!backend_.meterTemperature(settings)) error(-221);
+                }
+            }
+        }
+        return true;
+    }
     if (match("SYSTem:DMM:PACKet")) { // The newest raw packet in hex, for decoding annunciators.
         const uint8_t *data = nullptr;
         const size_t bytes = backend_.meterPacket(data);

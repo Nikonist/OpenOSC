@@ -53,6 +53,9 @@ Result asTemperature(const Result &packet, const TemperatureSettings &settings, 
             return result;
         }
     }
+    // The offset, once, on a temperature the input really gave: an overload or no reading was returned above.
+    // The meter's own REL is a difference, which an offset does not change.
+    if (!result.peerRelative) celsius += settings.offsetCelsius();
     result.decimals = 1;
     result.primary.si = celsius;
     const double shown = TemperatureUnits::display(celsius, unit, result.peerRelative);
@@ -115,10 +118,21 @@ void Session::resetTemperatureReading(uint64_t nowUs) {
 void Session::configureTemperature(TemperatureSettings settings, uint64_t nowUs) {
     if (!settings.valid()) return;
     const bool changed = settings.fahrenheit != temperatureSettings_.fahrenheit ||
-        (thermocouple_ && !settings.sameReading(temperatureSettings_));
+        (thermocouple_ && !settings.sameConversion(temperatureSettings_));
+    const bool offset = settings.offsetDeciC != temperatureSettings_.offsetDeciC;
     temperatureSettings_ = settings;
-    if (thermocouple_ && !settings.configured()) thermocouple(false, nowUs);
-    else if (changed && (thermocouple_ || shown_.primary.quantity == Quantity::Temperature)) resetTemperatureReading(nowUs);
+    if (thermocouple_ && !settings.configured()) { thermocouple(false, nowUs); return; }
+    if (!thermocouple_ && shown_.primary.quantity != Quantity::Temperature) return;
+    if (changed) resetTemperatureReading(nowUs);
+    else if (offset && shown_.sequence) showAgain(); // Without a packet yet there is nothing to move.
+}
+// The last packet at once in the view it has now. What was kept of the view before restarts: HOLD, REL, the
+// statistics and the trend.
+void Session::showAgain() {
+    userHold_ = frozen_ = false;
+    relative_.clear();
+    reselect();
+    shown_ = view(latest_);
 }
 void Session::thermocouple(bool enabled, uint64_t nowUs) {
     if (enabled == thermocouple_ || (enabled && !temperatureSettings_.configured())) return;
@@ -135,10 +149,7 @@ void Session::configureClamp(CurrentClamp::Scale scale) {
     if (scale >= CurrentClamp::Count || scale == clamp_) return;
     clamp_ = scale;
     if (thermocouple_ || Functions::quantity(Functions::identify(latest_)) != Quantity::Voltage) return;
-    userHold_ = frozen_ = false;
-    relative_.clear();
-    reselect();
-    shown_ = view(latest_);
+    showAgain();
 }
 Function Session::reported(const Result &reading) const { return Functions::reported(reading, functionOf(reading)); }
 Function Session::functionOf(const Result &reading) const {

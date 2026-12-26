@@ -672,10 +672,11 @@ Writing the value `DBMCUSTOM` already holds changes nothing. Send `SYST:DMM:CONT
 | `SYST:DMM:TEMP:LEAD[?]` | RTD lead resistance in ohms, 0 to 2.55 in steps of 0.01 |
 | `SYST:DMM:TEMP:TYPE[?]` | Thermocouple type: `B`, `E`, `J`, `K`, `N`, `R`, `S` or `T` |
 | `SYST:DMM:TEMP:CJUN[?]` | Manual cold junction in °C, -50 to 100 in steps of 0.1, or `NONE` |
+| `SYST:DMM:TEMP:OFFS[?]` | Reading offset in °C, -10 to 10 in steps of 0.1 (default 0) |
 | `SYST:DMM:TEMP:UNIT[?]` | `C` or `F` on the screen; readings over SCPI are always in °C |
 
 Under **Measurement → Temperature**, these commands set **Thermocouple type**,
-**Manual junction** and **Temp units**. A `CJUN` value or
+**Manual junction**, **Temp offset** and **Temp units**. A `CJUN` value or
 `NONE` also sets **Junction source** to Manual. The type selects the curve
 the temperature reading uses, so a client reading temperature should query
 it. `CJUN` accepts the whole -50 to 100 range for every type. A junction
@@ -685,10 +686,19 @@ temperature until it is back inside: `MEAS?`, `READ?` and `FETC?` reply `NAN`
 and the error queue reports `-230`. Without a manual junction, `CJUN?` replies `NAN`
 and the error queue reports `-230`.
 
+The offset is added to every temperature: from a thermocouple, from a platinum RTD and from the
+meter itself, on the screen, in statistics and logs and over SCPI. It corrects a probe or a cold
+junction that reads consistently high or low. It is always set in °C, also while the screen shows °F.
+The input is judged before the offset, so an overload, a missing reading and the ends of a sensor's
+range are the same with any offset. A reading taken with the meter's own REL is a difference and
+stays as it is. A new offset shows on the last reading at once and restarts HOLD, REL, statistics
+and the trend.
+
 The measuring junction has its own range. Type B covers approximately 250 to 1820 °C,
 and the type N and T curves start at approximately -250 °C. Inputs beyond the fitted
 voltage range report overload. Firmware releases with only type K use the K curve
-when loading a settings file from a newer release.
+when loading a settings file from a newer release. Releases without the offset load such a file
+without it.
 
 ### Platinum RTDs
 
@@ -715,7 +725,8 @@ The meter's own REL gives no temperature, as it does for a thermocouple. The low
 the warming of the probe by the test current stay in the reading.
 
 The same settings are the `TEMPSENSOR` and `LEADRESISTANCE` rows of `SYST:DMM:CONT`; the latter is in
-hundredths of an ohm, 0 to 255.
+hundredths of an ohm, 0 to 255. The offset is `TEMPOFFSET`, in tenths of a degree Celsius, -100 to 100,
+with either kind of sensor.
 
 ## Files
 

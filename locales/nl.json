@@ -1013,6 +1013,7 @@
         "meter_session_log": "Sessielog",
         "meter_temperature_sensor": "Sensor",
         "meter_lead_resistance": "Kabelweerstand",
+        "meter_temperature_offset": "Temp.-offset",
         "meter_thermocouple_type": "Thermokoppeltype",
         "meter_junction_source": "Junctiebron",
         "meter_manual_junction": "Handmatige junctie",

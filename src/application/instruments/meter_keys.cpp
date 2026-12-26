@@ -245,6 +245,12 @@ void ApplicationController::refreshMeterPanel() {
     meterEditor_ = meterProperties();
     view_.properties(meterMenu_, navigator_);
 }
+// Measurement > Temperature: the line over its rows follows the reading with the offset being edited (GitHub #608).
+// The page is drawn again only when that line changes.
+void ApplicationController::showTemperatureLine(const dmm::Result &reading, DataStatus status) {
+    if (panel_ != Panel::Meter || meterMenu_.page() != ui::MeterMenu::Page::Temperature) return;
+    if (meterEditor_.reading(reading, status, data_.meter().temperatureSettings().offsetDeciC)) view_.properties(meterMenu_, navigator_);
+}
 // The theme in force and the DMM cards' colour, as MeterScreen styles with: Default/Base show the real base.
 ui::MeterAppearanceProperties ApplicationController::meterAppearance() const {
     const auto &theme = activeTheme();
@@ -466,7 +472,7 @@ bool ApplicationController::meterChanged(unsigned row, uint32_t now) {
         if (meterEditor_.palette() == prefs_.meter.shownPalette()) return true;
         prefs_.meter.custom(); prefs_.meter.palette=meterEditor_.palette(); break;
     case Row::TemperatureSensor: case Row::ThermocoupleType: case Row::JunctionSource: case Row::ColdJunction:
-    case Row::LeadResistance: case Row::TemperatureUnit:
+    case Row::LeadResistance: case Row::TemperatureOffset: case Row::TemperatureUnit:
         meterTemperatureSettings(meterEditor_.temperature(), now);
         meterEditor_ = meterProperties();
         notifyJunctionWindow(now);

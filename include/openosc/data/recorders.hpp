@@ -56,7 +56,9 @@ public:
     explicit DmmCsvLogger(Filesystem &fs) : file_(fs) {}
     bool begin(uint64_t maximumBytes, HeldPolicy policy = HeldPolicy::Exclude);
     // `loop`: the 4-20 mA loop's mapping while that mode shows (Csv::dmm's loop_* columns), else null.
-    bool append(const dmm::Result &result, bool userHold, const dmm::CurrentLoopSettings *loop = nullptr);
+    // `temperature`: the meter's temperature settings (Csv::dmm's temp_* columns), else null.
+    bool append(const dmm::Result &result, bool userHold, const dmm::CurrentLoopSettings *loop = nullptr,
+                const dmm::TemperatureSettings *temperature = nullptr);
     void finish() { finishing_ = active_; }
     void service();
     void cancel(bool keep = false);
@@ -83,14 +85,14 @@ public:
     static constexpr const char *Prefix = "SES";
     static constexpr uint32_t SyncMs = 60000; // As DmmCsvLogger: each sync erases the directory and FAT blocks again.
     explicit DmmSessionRecorder(Filesystem &fs) : file_(fs) {}
-    // A session of `settings` measuring what `latest` (of `function`, with the thermocouple type or the RTD
-    // sensor when it is Temperature) measures, from nowUs. False with nothing started: invalid or unfitting settings
+    // A session of `settings` measuring what `latest` (of `function`, with the thermocouple type or the RTD sensor
+    // and the reading offset when it is Temperature) measures, from nowUs. False with nothing started: invalid or unfitting settings
     // (InvalidArgument), no reading of a known function (NoData), the volume (the file's status: NoSpace, IoError).
     bool begin(const dmm::LogSettings &settings, const dmm::Result &latest, dmm::Function function, uint64_t nowUs, const char *board,
                dmm::ThermocoupleType thermocouple = dmm::ThermocoupleType::Count,
-               dmm::TemperatureSensor sensor = dmm::TemperatureSensor::Thermocouple);
+               dmm::TemperatureSensor sensor = dmm::TemperatureSensor::Thermocouple, int8_t offsetDeciC = 0);
     void observe(const dmm::Result &result, dmm::Function function, dmm::ThermocoupleType thermocouple = dmm::ThermocoupleType::Count,
-                 dmm::TemperatureSensor sensor = dmm::TemperatureSensor::Thermocouple);
+                 dmm::TemperatureSensor sensor = dmm::TemperatureSensor::Thermocouple, int8_t offsetDeciC = 0);
     void service(uint64_t nowUs); // Time (intervals, silence, the duration), the periodic sync, the commit.
     void stop(uint64_t nowUs, dmm::LogEnd end); // The session ends now; its file is committed by service().
     void cancel(bool keep = false);

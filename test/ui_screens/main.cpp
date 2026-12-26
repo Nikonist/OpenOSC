@@ -2429,6 +2429,20 @@ int main(int argc, char **argv) {
         begin("dmm-rtd-lead");
         view.properties(meterMenu, meterMenu.row(ui::MeterProperties::LeadResistance));
         shot(display);
+        // The reading offset (GitHub #608) being edited, and the reading with it over the rows.
+        dmm::Result celsius;
+        celsius.primary = {1234.5, Quantity::Temperature, DataStatus::Ok};
+        std::strcpy(celsius.unit, "degC");
+        meter.reading(celsius, DataStatus::Ok, 0);
+        {
+            ui::PropertyNavigator offset;
+            offset.reset(meterMenu.row(ui::MeterProperties::TemperatureOffset));
+            offset.keys(Keypad::Menu, meterMenu);
+            offset.keys(Keypad::Down, meterMenu);
+            begin("dmm-temperature-offset");
+            view.properties(meterMenu, offset);
+        }
+        shot(display);
         // The generator and its Wave panel.
         fresh();
         begin("generator");
