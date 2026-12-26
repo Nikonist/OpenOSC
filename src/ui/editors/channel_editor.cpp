@@ -12,6 +12,7 @@ PropertyKind ChannelEditor::kind(unsigned row) const {
     switch (row) {
     case Enabled: case Invert: case Visible: return PropertyKind::Toggle;
     case Zero: case DigitalGain: case DigitalOffset: return PropertyKind::Number;
+    case Cutoff: return PropertyKind::Action; // MENU: the frequency keypad.
     default: return PropertyKind::Choice;
     }
 }
@@ -20,6 +21,8 @@ TextId ChannelEditor::nameId(unsigned row) const {
                                        TextId::AnalogZero, TextId::Invert, TextId::TraceBrightness, TextId::Density};
     if (row == DensityDetail)
         return plot_.channels[channel_].grade == plot::Grade::Colors ? TextId::DensityDuration : TextId::DensityColor;
+    if (row == Filter) return TextId::ChannelFilter;
+    if (row == Cutoff) return TextId::ControlsMathCutoff;
     return row < DensityDetail ? names[row] : TextId::Count; // Visible and the digital rows: name().
 }
 namespace {
@@ -55,6 +58,7 @@ unsigned ChannelEditor::options(unsigned row) const {
     case Scale: return scope::VoltageRanges::Count;
     case TraceBrightness: return plot::Brightness::choices(plot::Brightness::LowestTrace);
     case Density: return unsigned(plot::Grade::Count);
+    case Filter: return unsigned(plot::FilterKind::Count);
     case DensityDetail:
         if (plot_.channels[channel_].grade == plot::Grade::Colors) return plot::DensityDuration::Count;
         return plot_.channels[channel_].singleColor() ? 1 + ColorCatalog::Swatches : 0;
@@ -86,6 +90,7 @@ unsigned ChannelEditor::option(unsigned row) const {
     case Visible: return plot_.channels[channel_].visible;
     case TraceBrightness: return plot::Brightness::choice(plot_.channels[channel_].brightness, plot::Brightness::LowestTrace);
     case Density: return unsigned(plot_.channels[channel_].grade);
+    case Filter: return unsigned(filter().kind());
     case DensityDetail: {
         const auto &channel = plot_.channels[channel_];
         if (channel.grade == plot::Grade::Colors) return channel.densityDuration;
@@ -115,6 +120,12 @@ void ChannelEditor::optionName(unsigned row, unsigned index, char *output, size_
                                             TextId::DensityPhosphor, TextId::DensityPhosphorAuto, TextId::DensityPhosphorSoft};
         static_assert(sizeof grades / sizeof *grades == unsigned(plot::Grade::Count));
         i18n::copy(output, capacity, grades[index % unsigned(plot::Grade::Count)]);
+        break;
+    }
+    case Filter: {
+        plot::ChannelFilter shown;
+        shown.kind(plot::FilterKind(index % unsigned(plot::FilterKind::Count)));
+        plot::describeFilter(shown, output, capacity, false);
         break;
     }
     case DensityDetail:
@@ -152,6 +163,7 @@ void ChannelEditor::value(unsigned row, char *output, size_t capacity) const {
     case Probe: std::snprintf(output, capacity, "%lu:%lu", (unsigned long)request_.probeNumerator[channel_],
                               (unsigned long)request_.probeDenominator[channel_]); break;
     case Zero: std::snprintf(output, capacity, "%d/160", f.position[channel_]); break;
+    case Cutoff: plot::formatCutoff(filter().cutoffHz(), output, capacity); break;
     case DigitalGain: case DigitalOffset: plot::Controls::channelValue(plot_.channels[channel_], viewRow(row), output, capacity); break;
     default: PropertyList::value(row, output, capacity); break;
     }
@@ -167,6 +179,7 @@ bool ChannelEditor::choose(unsigned row, unsigned index) {
     if (row == Scale) { request_.frontend.range[channel_] = index; return true; }
     if (row == TraceBrightness) { plot_.channels[channel_].brightness = plot::Brightness::percent(index, plot::Brightness::LowestTrace); return true; }
     if (row == Density) { plot_.channels[channel_].grade = plot::Grade(index); return true; }
+    if (row == Filter) { filters_.channels[channel_].kind(plot::FilterKind(index)); return true; }
     if (row == DensityDetail) {
         auto &channel = plot_.channels[channel_];
         if (channel.grade == plot::Grade::Colors) channel.densityDuration = uint8_t(index);

@@ -290,8 +290,6 @@
         "shortcut_cursor_settings": "Réglages curseurs",
         "shortcut_measurements": "Mesures",
         "shortcut_acquisition": "Acquisition",
-        "usb_auto_only": "Auto ({mhz} MHz seul)",
-        "usb_enabled_only": "Activé ({mhz} MHz uniquement)",
         "disabled": "Désactivé",
         "enabled": "Activé",
         "auto": "Auto",
@@ -316,11 +314,8 @@
         "measuring": "Mesure...",
         "not_measured": "Non mesuré",
         "adc_codes": "{value} codes",
-        "usb_off_at": {
-            "full": "{mode}, inactif à {mhz}"
-        },
         "usb_off_on_hsi": "{mode}, inactif sur HSI",
-        "header_performance": "Données USB à 200 MHz seul, sans redémarrage",
+        "header_performance": "Appliqué sans redémarrage",
         "header_power": "USB / sortie active empêchent l'arrêt auto",
         "header_calibration": "Zéro : entrées à la masse. Gain : réf. DC",
         "header_gain": "Volts en pointe de sonde, rapport une fois",
@@ -2098,6 +2093,20 @@
         "theme_delete_title": "Supprimer le thème",
         "msg_theme_deleted": "Thème supprimé",
         "msg_cannot_delete_theme": "Thème non supprimé",
-        "msg_themes_truncated": "{shown} thèmes affichés sur {total}"
+        "msg_themes_truncated": "{shown} thèmes affichés sur {total}",
+        "channel_filter": "Filtre",
+        "channel_filter_hint": "Modifie le tracé et ses mesures à l'écran. Déclenchement, FFT, MATH et enregistrements restent non filtrés.",
+        "controls_filter_details": "Afficher les détails du filtre",
+        "channel_filter_cutoff_title": "CH{channel} fréquence de coupure",
+        "channel_filter_range": "Coupure : de 10 Hz à 50 MHz",
+        "keypad_enter": "Valider",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} non filtré : échantillonnage insuffisant",
+            "short": "CH{channel} non filtré : fe trop basse"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} non filtré : une période secteur requise",
+            "short": "CH{channel} non filtré : augmentez temps/div"
+        }
     }
 }

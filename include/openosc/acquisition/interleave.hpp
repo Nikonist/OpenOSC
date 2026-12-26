@@ -50,7 +50,7 @@ struct InterleavePolicy {
     }
 };
 // The ZT703S's selectable interleave: on every run mode whose timer the ADC clock divides, at twice
-// that profile's ADC rate (200/100 -> 200 MS/s, 280/140 -> 280 MS/s, 360/90 -> 180 MS/s) at the
+// that profile's ADC rate (200/100 -> 200 MS/s, 250/125 -> 250, 280/140 -> 280, 360/90 -> 180) at the
 // profile's ordinary DMA word rate. Not on the HSI fallback (no profile).
 struct SelectableInterleave {
     static constexpr bool profile(uint32_t timerHz) {
@@ -64,8 +64,8 @@ struct SelectableInterleave {
     }
 };
 // The ZT703S's Auto, as MKR-MK-O2 V1.6.12 enables it (updater 08048E9C, called before each frame is
-// used: timebase index < 2 and CH2 off, on either run mode): CH1 alone at 10/25 ns/div on the 200 and
-// 280 MHz profiles (MKR has no 360 MHz one), with the capture blockers every automatic interleave has
+// used: timebase index < 2 and CH2 off, on either run mode): CH1 alone at 10/25 ns/div on the 200, 250
+// and 280 MHz profiles (MKR has the first and the last), with the capture blockers every automatic interleave has
 // here (no Roll, internal capture or DAC stream). Explicit On stays SelectableInterleave's.
 struct MkrInterleavePolicy {
     // Auto uses profiles with a symmetric two-tick ADC clock. Explicit On can also use four ticks.

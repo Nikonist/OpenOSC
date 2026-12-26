@@ -297,8 +297,6 @@
         "shortcut_cursor_settings": "Nastavenia kurzora",
         "shortcut_measurements": "Meranie",
         "shortcut_acquisition": "Zber dát (Akvizícia)",
-        "usb_auto_only": "Auto (iba {mhz} MHz)",
-        "usb_enabled_only": "Povolené (iba {mhz} MHz)",
         "disabled": "Zakázaný",
         "enabled": "Povolený",
         "auto": {
@@ -327,11 +325,8 @@
         "measuring": "Prebieha meranie...",
         "not_measured": "Nenamerané",
         "adc_codes": "{value} kódov",
-        "usb_off_at": {
-            "full": "{mode}, vypnuté pri {mhz}"
-        },
         "usb_off_on_hsi": "{mode}, vypnuté pri HSI",
-        "header_performance": "USB dáta len pri 200 MHz, bez reštartu",
+        "header_performance": "Použije sa bez reštartu",
         "header_power": "USB / aktívny výstup blokuje aut. vypnutie",
         "header_calibration": "Nula: uzemniť vstupy. Zisk: DC referencia",
         "header_gain": "Volty na hrote sondy, pomer raz",
@@ -2136,6 +2131,17 @@
         "theme_delete_title": "Odstrániť tému",
         "msg_theme_deleted": "Téma odstránená",
         "msg_cannot_delete_theme": "Tému nemožno odstrániť",
-        "msg_themes_truncated": "Zobrazených {shown} z {total} tém"
+        "msg_themes_truncated": "Zobrazených {shown} z {total} tém",
+        "channel_filter": "Filter",
+        "channel_filter_hint": "Mení priebeh a jeho merania na obrazovke. Trigger, FFT, MATH a uložené záznamy ostávajú bez filtra.",
+        "controls_filter_details": "Zobraziť detaily filtra",
+        "channel_filter_cutoff_title": "CH{channel} medzná frekvencia",
+        "channel_filter_range": "Medzná: 10 Hz až 50 MHz",
+        "keypad_enter": "Potvrdiť",
+        "plot_filter_cutoff": "CH{channel} bez filtra: nízke vzorkovanie",
+        "plot_filter_period": {
+            "full": "CH{channel} bez filtra: treba periódu siete na obrazovke",
+            "short": "CH{channel} bez filtra: zväčšite čas/dielik"
+        }
     }
 }

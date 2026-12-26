@@ -118,19 +118,21 @@ struct DacCapabilities {
     // of polls, every 21 and 20 ticks (9.5, 10 MS/s) underran (DAC2 SR DMAUDR1); with 280 MHz every 28
     // ticks (10 MS/s) streams. A short observation, not a silicon limit: an update takes at least
     // MinimumTimerTicks and the rate stays at most MaximumSamplesPerSecond (nothing faster was measured).
-    // The 200 MHz profile takes SlowProfileTimerTicks (32, 6.25 MS/s) in their place (GitHub #128):
+    // The 200 MHz profile takes SlowSamplesPerSecond (32 ticks) in their place (GitHub #128):
     // with a capture at 25 or 50 MSa/s and the Screen readouts repainting, 800 points every 25 ticks
     // underran within 4 to 14 s, every 26 ticks in 3 s and every 27 in 25 s, while 31 and 32 streamed
-    // for about a minute (build/reviews/issues-127-130). TIM6 runs at the core clock on every run mode
-    // (APB1 = HCLK/2, timer x2).
-    static constexpr uint32_t MaximumSamplesPerSecond = 10000000, MinimumTimerTicks = 25, SlowProfileTimerTicks = 32;
+    // for about a minute (build/reviews/issues-127-130). The buses scale with the core clock, so 25
+    // ticks have no more room at 250 MHz, though they streamed there for a minute: it keeps the rate of
+    // the 200 MHz profile (40 ticks) and with it the sweep's highest bound (Program::Hertz). TIM6 runs
+    // at the core clock on every run mode (APB1 = HCLK/2, timer x2).
+    static constexpr uint32_t MaximumSamplesPerSecond = 10000000, SlowSamplesPerSecond = 6250000, MinimumTimerTicks = 25;
     static constexpr unsigned MinimumPoints = 28, MaximumPoints = 1024;
-    // The fewest timer ticks per DAC update at `timerHz`: 32 on the 200 MHz profile; on the others the
-    // 10 MS/s ceiling, at least MinimumTimerTicks (280 MHz: 28, 360 MHz: 36).
+    // The fewest timer ticks per DAC update at `timerHz`: the 6.25 MS/s ceiling up to 250 MHz (200 MHz: 32,
+    // 250 MHz: 40), above it 10 MS/s, at least MinimumTimerTicks (280 MHz: 28, 360 MHz: 36).
     static constexpr uint32_t minimumDivider(uint32_t timerHz) {
-        if (timerHz == 200000000u) return SlowProfileTimerTicks;
-        const uint32_t rate = uint32_t((uint64_t(timerHz) + MaximumSamplesPerSecond - 1) / MaximumSamplesPerSecond);
-        return rate > MinimumTimerTicks ? rate : MinimumTimerTicks;
+        const uint32_t ceiling = timerHz <= 250000000u ? SlowSamplesPerSecond : MaximumSamplesPerSecond;
+        const uint32_t ticks = uint32_t((uint64_t(timerHz) + ceiling - 1) / ceiling);
+        return ticks > MinimumTimerTicks ? ticks : MinimumTimerTicks;
     }
     // The highest frequency of a shape and level with the DAC timer at `timerHz`: the shape's own
     // maximum, and for a DAC output at most MinimumPoints samples per period at the fastest update
@@ -178,7 +180,7 @@ struct DacCapabilities {
 // SRAM4 has no other room), so a waveform holds MinimumPoints..MaximumPoints unscaled DAC codes
 // 0..MaximumCode. One DAC update a sample: the waveform repeats at rate / points. The rate is at least
 // MinimumSamplesPerSecond and at most the DAC stream's ceiling at the clock that runs (6.25 MS/s on
-// the 200 MHz profile, 10 MS/s on the others: DacCapabilities::minimumDivider).
+// the 200 and 250 MHz profiles, 10 MS/s on the others: DacCapabilities::minimumDivider).
 struct DacArbitraryLimits {
     static constexpr unsigned MinimumPoints = 2, MaximumPoints = 1024;
     static constexpr uint16_t MaximumCode = 4095;

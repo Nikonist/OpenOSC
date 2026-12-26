@@ -347,8 +347,6 @@
         "shortcut_cursor_settings": "Настройки курсоров",
         "shortcut_measurements": "Измерения",
         "shortcut_acquisition": "Сбор данных",
-        "usb_auto_only": "Авто (только {mhz} MHz)",
-        "usb_enabled_only": "Вкл (только {mhz} MHz)",
         "disabled": "Выключен",
         "enabled": "Включён",
         "auto": "Авто",
@@ -369,12 +367,8 @@
         "measuring": "Измерение...",
         "not_measured": "Не измерено",
         "adc_codes": "{value} ед. АЦП",
-        "usb_off_at": "{mode}, выкл. при {mhz}",
         "usb_off_on_hsi": "{mode}, выкл. на HSI",
-        "header_performance": {
-            "full": "Данные USB только при 200 MHz, без перезапуска",
-            "short": "USB только при 200 MHz"
-        },
+        "header_performance": "Применяется без перезапуска",
         "header_power": {
             "full": "USB и включённый выход блокируют автовыключение",
             "short": "USB/выход блокируют автовыкл."
@@ -2128,6 +2122,20 @@
         "theme_delete_title": "Удалить тему",
         "msg_theme_deleted": "Тема удалена",
         "msg_cannot_delete_theme": "Тема не удалена",
-        "msg_themes_truncated": "Показано тем: {shown} из {total}"
+        "msg_themes_truncated": "Показано тем: {shown} из {total}",
+        "channel_filter": "Фильтр",
+        "channel_filter_hint": "Меняет луч и его экранные измерения. Запуск, FFT, MATH и сохранённые записи остаются без фильтра.",
+        "controls_filter_details": "Подробности фильтра",
+        "channel_filter_cutoff_title": "CH{channel} частота среза",
+        "channel_filter_range": "Срез: от 10 Гц до 50 МГц",
+        "keypad_enter": "Ввод",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} без фильтра: мала частота выборки",
+            "short": "CH{channel} без фильтра: мала fs"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} без фильтра: нужен период сети на экране",
+            "short": "CH{channel} без фильтра: увеличьте время/дел"
+        }
     }
 }

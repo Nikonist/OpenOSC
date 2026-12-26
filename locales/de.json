@@ -254,8 +254,6 @@
     "output_off": "AUS",
     "measuring": "Messung läuft …",
     "not_measured": "Nicht gemessen",
-    "usb_auto_only": "Auto (nur {mhz} MHz)",
-    "usb_enabled_only": "Aktiviert (nur {mhz} MHz)",
     "minutes_old": "{minutes} min (alt)",
     "restore_last_state": "Letzten Zustand wiederherstellen ({state})",
     "msg_delete_selected_waveform": "Ausgewählten Signalverlauf löschen",
@@ -848,11 +846,8 @@
     "interleave_wait_trial": "Testlauf",
     "interleave_wait_run_mode": "Betriebsmodus",
     "adc_codes": "{value} Codes",
-    "usb_off_at": {
-      "full": "{mode}, aus bei {mhz}"
-    },
     "usb_off_on_hsi": "{mode}, aus bei HSI",
-    "header_performance": "USB-Daten nur bei 200 MHz, kein Neustart",
+    "header_performance": "Gilt sofort, ohne Neustart",
     "header_power": "USB oder aktiver Ausgang sperrt Auto-Aus",
     "header_calibration": "Nullpunkt: Eingänge an Masse. Gain: DC-Referenz",
     "header_gain": "Spannung an der Tastkopfspitze, Verhältnis einmalig",
@@ -2045,6 +2040,17 @@
         "theme_delete_title": "Design löschen",
         "msg_theme_deleted": "Design gelöscht",
         "msg_cannot_delete_theme": "Design nicht löschbar",
-        "msg_themes_truncated": "{shown} von {total} Designs angezeigt"
+        "msg_themes_truncated": "{shown} von {total} Designs angezeigt",
+        "channel_filter": "Filter",
+        "channel_filter_hint": "Ändert Kurve und Bildschirm-Messungen. Trigger, FFT, MATH und Aufzeichnungen bleiben ungefiltert.",
+        "controls_filter_details": "Filterdetails anzeigen",
+        "channel_filter_cutoff_title": "CH{channel} Grenzfrequenz",
+        "channel_filter_range": "Grenzfrequenz: 10 Hz bis 50 MHz",
+        "keypad_enter": "Eingabe",
+        "plot_filter_cutoff": "CH{channel} ungefiltert: Abtastrate zu niedrig",
+        "plot_filter_period": {
+            "full": "CH{channel} ungefiltert: Kerbfilter braucht eine Netzperiode",
+            "short": "CH{channel} ungefiltert: Zeit/Div vergrößern"
+        }
     }
 }

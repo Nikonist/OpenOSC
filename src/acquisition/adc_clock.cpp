@@ -1,4 +1,5 @@
 #include "openosc/acquisition/adc_clock.hpp"
+#include "openosc/acquisition/soft_start.hpp"
 #include "openosc/platform/board.hpp"
 #include "openosc/platform/usb_trace.hpp"
 #include "openosc/settings/run_mode.hpp"
@@ -60,6 +61,16 @@ void AdcClock::configure(uint16_t prescaler, uint16_t period, uint32_t timerHz, 
     TIM1->PSC = prescaler; TIM1->ARR = period - 1u;
     TIM1->EGR = TIM_EGR_UG;                          // Now; TIM3 does not take TRGO yet (SMCR 0).
     settle(prescaler, period);
+}
+void AdcClock::climb(uint16_t period) {
+    if (!running_) return;
+    TIM1->PSC = 0;
+    for (uint32_t step = 1; step < SoftStart::Steps; ++step) {
+        const uint32_t ticks = SoftStart::period(period, 1, step);
+        TIM1->CCR1 = TIM1->CCR3 = ticks / 2; TIM1->ARR = ticks - 1;
+        TIM1->EGR = TIM_EGR_UG;
+        SoftStart::hold();
+    }
 }
 void AdcClock::stop() {
     if (!running_) return;

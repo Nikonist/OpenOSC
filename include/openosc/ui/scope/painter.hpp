@@ -56,6 +56,7 @@ private:
     void recordEdges(const RecordGaps &gaps);     // Their dashed edges, over the grid.
     void recordGapLabels(const RecordGaps &gaps);
     void traces();
+    void filterTags(); // Channel > Filter over the bottom left (traces.cpp).
     void glow(unsigned channel);
     void density(unsigned channel); // A graded channel's density plane, from its own palette (GitHub #85).
     bool densityShown(unsigned channel) const; // Graded with levels to draw: no trace, no glow over it.
@@ -70,11 +71,11 @@ private:
     void markers();
     void cursors();
     void scales();
-    // `at`: the columns' places in the window on show; the FFT's trace has an axis of its own.
+    // `at`, `rows`: the columns' places on show (Model::columnMap, Model::rowMap); the FFT's trace has axes of its own.
     void trace(const Trace &trace, uint32_t color, uint8_t opacity, unsigned width, Style style,
-               int offset = 0, bool center = false, const ColumnMap &at = {});
+               int offset = 0, bool center = false, const ColumnMap &at = {}, const RowMap &rows = {});
     void queueTrace(const Trace &trace, uint32_t color, uint8_t opacity, unsigned width, Style style, int offset, bool center,
-                    const ColumnMap &at);
+                    const ColumnMap &at, const RowMap &rows);
     void xy(const Point *points, unsigned count, uint32_t color, uint8_t opacity, unsigned width,
             Style style);
     void text(const char *text, int x, int y, uint32_t color, int width = 90, bool solid = false, unsigned size = 12);
@@ -94,6 +95,7 @@ private:
     uint8_t bottomInset_;
     int counterHeight_, noteHeight_;
     SpectrumLabels spectrumLabels_{}; // The FFT view's labels, set by spectrum() before its cursors().
+    int filterTop_ = INT16_MAX; // The highest channel filter tag, set by traces() before cursors(); none: below any plot.
 };
 class Path {
 public:

@@ -18,7 +18,7 @@ template <class T, size_t N> unsigned indexOf(T value, const T (&choices)[N]) {
 Kind Controls::kind(unsigned row) const {
     switch (row) {
     case PeakHold: case Glow: case Visible: case Invert: case TimeCursors: case VoltageCursors: case PairedCursors:
-    case FftDc: case FftFullRate: case SquareGrid: case GeneratorDetails: return Kind::Toggle;
+    case FftDc: case FftFullRate: case SquareGrid: case GeneratorDetails: case FilterDetails: return Kind::Toggle;
     case Pan: case Gain: case Position: case CursorAX: case CursorBX: case CursorAY: case CursorBY: case CounterPpm: return Kind::Number;
     case CenterTrigger: case Reference: case Clear: case ResetPan: return Kind::Action;
     default: return Kind::Choice;
@@ -30,6 +30,7 @@ TextId Controls::nameId(unsigned row) const {
     switch (row) {
     case Section: return T::ControlsSection;
     case GeneratorDetails: return T::ControlsGeneratorDetails;
+    case FilterDetails: return T::ControlsFilterDetails;
     case Channel: return T::Channel;
     case View: return T::ControlsView;
     case TraceStyle: return T::ScopeTraceStyle;
@@ -155,6 +156,7 @@ unsigned Controls::choice(unsigned row) const {
     case FftWindow: return unsigned(o.spectrum.window);
     case FftScale: return unsigned(o.spectrum.scale);
     case GeneratorDetails: return o.showGeneratorDetails;
+    case FilterDetails: return filters.details();
     case PeakHold: return o.peakHold;
     case Glow: return o.glow;
     case Visible: return c.visible;

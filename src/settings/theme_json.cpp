@@ -26,6 +26,7 @@ size_t ThemeJson::encode(const Theme& theme, char* output, size_t capacity) {
     document["layout"] = layouts[unsigned(theme.layout)];
     const auto defaults = Theme::defaults(theme.layout);
     PlotJson::encode(document.createNestedObject("plot"),theme.plot);
+    if (theme.filters.any() || !theme.filters.details()) PlotJson::encodeFilters(document.createNestedObject("filters"), theme.filters);
     auto colors = document.createNestedObject("colors");
     color(colors, "background", theme.background); color(colors, "foreground", theme.foreground);
     color(colors, "accent", theme.accent); color(colors, "grid", theme.grid);

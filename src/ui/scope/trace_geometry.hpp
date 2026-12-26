@@ -1,11 +1,13 @@
 #pragma once
 #include "openosc/ui/scope/column_map.hpp"
+#include "openosc/ui/scope/row_map.hpp"
 #include <algorithm>
 
 namespace openosc::plot {
-// `at`: where each column goes in the window on show (Model::columnMap).
+// `at`, `rows`: where each column and its rows go on show (Model::columnMap, Model::rowMap).
 template <class Path>
-void traceGeometry(const Trace &trace, unsigned width, Style style, bool center, const ColumnMap &at, Path &path, Path &extrema) {
+void traceGeometry(const Trace &trace, unsigned width, Style style, bool center, const ColumnMap &at, const RowMap &rows,
+                   Path &path, Path &extrema) {
     int previous = Missing;
     for (unsigned column = 0; column < width; ++column) {
         const auto &p = trace.columns[column];
@@ -15,27 +17,28 @@ void traceGeometry(const Trace &trace, unsigned width, Style style, bool center,
             previous = Missing;
             continue;
         }
+        const int a = rows(p.a), b = rows(p.b), last = rows(p.last);
         if (style == Style::Points) {
-            path.vertex(x, p.last);
-            path.vertex(x, p.last + 1);
+            path.vertex(x, last);
+            path.vertex(x, last + 1);
             path.gap();
         } else if (center) {
-            path.vertex(x, (int(p.a) + p.b) / 2);
+            path.vertex(x, (a + b) / 2);
         } else {
-            const int lo = std::min(p.a, p.b), hi = std::max(p.a, p.b);
+            const int lo = std::min(a, b), hi = std::max(a, b);
             if (style == Style::Envelope) {
                 path.vertex(x, lo);
                 path.vertex(x, hi + 1);
                 path.gap();
             } else {
-                path.vertex(x, p.last);
-                const int before = previous == Missing ? p.first : previous;
-                if (lo < std::min(before, int(p.last)) || hi > std::max(before, int(p.last))) {
+                path.vertex(x, last);
+                const int before = previous == Missing ? rows(p.first) : previous;
+                if (lo < std::min(before, last) || hi > std::max(before, last)) {
                     extrema.vertex(x, lo);
                     extrema.vertex(x, hi + 1);
                     extrema.gap();
                 }
-                previous = p.last;
+                previous = last;
             }
         }
     }

@@ -35,6 +35,6 @@ void ApplicationController::serviceUsbAuto(uint32_t now) {
     in.remote = remote_;
     usb_->enable(usbAuto_.poll(in), now);
 }
-// Remote needs the link itself: a Host with a forbidden profile or an attach still waiting is off the bus.
+// Remote needs the link itself: a Host on the HSI fallback or with an attach still waiting is off the bus.
 bool ApplicationController::usbAutoOff() const { return usbApplied_ == Preferences::UsbAuto && !(usb_ && usb_->onBus()); }
 } // namespace openosc

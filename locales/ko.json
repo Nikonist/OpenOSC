@@ -241,8 +241,6 @@
     "shortcut_cursor_settings": "커서 설정",
     "shortcut_measurements": "측정",
     "shortcut_acquisition": "수집",
-    "usb_auto_only": "자동 ({mhz} MHz만)",
-    "usb_enabled_only": "사용 ({mhz} MHz만)",
     "disabled": "사용 안 함",
     "enabled": "사용",
     "auto": "자동",
@@ -263,9 +261,8 @@
     "measuring": "측정 중...",
     "not_measured": "측정 안 됨",
     "adc_codes": "{value} 코드",
-    "usb_off_at": {"full": "{mode}, {mhz}에서 꺼짐"},
     "usb_off_on_hsi": "{mode}, HSI에서 꺼짐",
-    "header_performance": "USB 데이터는 200 MHz에서만, 재시작 없음",
+    "header_performance": "재시작 없이 적용",
     "header_power": "USB / 출력 켜짐 중에는 자동 꺼짐 안 함",
     "header_calibration": "영점: 입력 접지. 게인: DC 기준",
     "header_gain": "프로브 팁 전압, 비율은 한 번",
@@ -1859,6 +1856,17 @@
         "theme_delete_title": "테마 삭제",
         "msg_theme_deleted": "테마 삭제됨",
         "msg_cannot_delete_theme": "테마를 삭제할 수 없음",
-        "msg_themes_truncated": "테마 {total}개 중 {shown}개 표시"
+        "msg_themes_truncated": "테마 {total}개 중 {shown}개 표시",
+        "channel_filter": "필터",
+        "channel_filter_hint": "트레이스와 화면 측정만 변경. 트리거, FFT, MATH, 저장 기록은 필터 없이 유지.",
+        "controls_filter_details": "필터 정보 표시",
+        "channel_filter_cutoff_title": "CH{channel} 차단 주파수",
+        "channel_filter_range": "차단 주파수: 10 Hz ~ 50 MHz",
+        "keypad_enter": "입력",
+        "plot_filter_cutoff": "CH{channel} 필터 미적용: 샘플 속도 너무 낮음",
+        "plot_filter_period": {
+            "full": "CH{channel} 필터 미적용: 화면에 전원 한 주기 필요",
+            "short": "CH{channel} 필터 미적용: 시간/div 늘리기"
+        }
     }
 }

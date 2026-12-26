@@ -477,8 +477,6 @@
         },
         "shortcut_measurements": "Mediciones",
         "shortcut_acquisition": "Adquisición",
-        "usb_auto_only": "Auto (solo {mhz} MHz)",
-        "usb_enabled_only": "Activado (solo {mhz} MHz)",
         "disabled": "Desactivado",
         "enabled": "Activado",
         "auto": "Auto",
@@ -499,12 +497,8 @@
         "measuring": "Midiendo...",
         "not_measured": "No medido",
         "adc_codes": "{value} códigos",
-        "usb_off_at": "{mode}, inactivo a {mhz}",
         "usb_off_on_hsi": "{mode}, inactivo en HSI",
-        "header_performance": {
-            "full": "Datos USB solo a 200 MHz, sin reinicio",
-            "short": "USB solo a 200 MHz"
-        },
+        "header_performance": "Se aplica sin reiniciar",
         "header_power": {
             "full": "USB / salida activa impiden autoapagado",
             "short": "USB/salida impiden autoapagado"
@@ -2973,6 +2967,17 @@
         "theme_delete_title": "Eliminar tema",
         "msg_theme_deleted": "Tema eliminado",
         "msg_cannot_delete_theme": "No se puede eliminar el tema",
-        "msg_themes_truncated": "Se muestran {shown} de {total} temas"
+        "msg_themes_truncated": "Se muestran {shown} de {total} temas",
+        "channel_filter": "Filtro",
+        "channel_filter_hint": "Cambia la traza y sus medidas en pantalla. Disparo, FFT, MATH y registros usan la entrada sin filtrar.",
+        "controls_filter_details": "Mostrar detalles del filtro",
+        "channel_filter_cutoff_title": "CH{channel} frecuencia de corte",
+        "channel_filter_range": "Corte: de 10 Hz a 50 MHz",
+        "keypad_enter": "Aceptar",
+        "plot_filter_cutoff": "CH{channel} sin filtrar: muestreo insuficiente",
+        "plot_filter_period": {
+            "full": "CH{channel} sin filtrar: falta un periodo de red en pantalla",
+            "short": "CH{channel} sin filtrar: aumente tiempo/div"
+        }
     }
 }

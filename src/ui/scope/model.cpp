@@ -1,4 +1,5 @@
 #include "openosc/ui/scope/model.hpp"
+#include "openosc/ui/scope/display_scale.hpp"
 #include "openosc/ui/scope/trigger_phase.hpp"
 #include <algorithm>
 #include <cmath>
@@ -86,6 +87,18 @@ bool Model::configure(const Options &options) {
     const bool time = options.mode == Mode::Time || options.mode == Mode::SpectrumOverlay;
     storage_.persistence.grade(time ? uint8_t(options.channels[0].graded() | options.channels[1].graded() << 1) : 0,
                                uint8_t(options.channels[0].phosphor() | options.channels[1].phosphor() << 1));
+    dirty_ = true;
+    return true;
+}
+bool Model::filters(const ChannelFilters &filters) {
+    if (filters == filters_) return false;
+    const bool refilter = !filters.sameFiltering(filters_);
+    for (unsigned c = 0; c < 2; ++c) // The trace on show is still the earlier filter's: no tag until it is projected.
+        if (filters.channels[c] != filters_.channels[c]) { filtered_[c] = false; filterIssues_[c] = MathIssue::None; }
+    filters_ = filters;
+    if (!refilter) return true; // Only the tags: a repaint.
+    // The traces' trails and averages were of the other values (the waterfall and the eye keep theirs).
+    if (options_.mode == Mode::Time || options_.mode == Mode::SpectrumOverlay) clearHistory();
     dirty_ = true;
     return true;
 }
@@ -279,6 +292,14 @@ bool Model::previewWindow() {
     projectedTriggerX_ = int16_t(x);
     return true;
 }
+Axis Model::shownAxis(unsigned channel) const {
+    Axis axis = axes_[channel];
+    if (dirty_ && windowFollows() &&
+        !axis.configure(metadata_.channels[channel], options_.channels[channel], viewport_.height, projectedDivisions_))
+        axis = axes_[channel];
+    axis.origin = int16_t(axes_[channel].origin + positionOffsets_[channel]);
+    return axis;
+}
 bool Model::previewPositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger) {
     const bool time = options_.timeView();
     // Repeated edits can rearm capture faster than a record completes. Move only the
@@ -297,8 +318,8 @@ bool Model::previewPositions(const scope::FrameMetadata *next, const scope::Trig
             const auto &target = next->channels[c];
             if (shown.enabled && target.enabled && shown.calibrated && target.calibrated &&
                 shown.calibrationCrc == target.calibrationCrc && shown.coupling == target.coupling &&
-                shown.millivoltsPerDivision == target.millivoltsPerDivision && shown.voltsPerCode == target.voltsPerCode &&
-                shown.probeNumerator == target.probeNumerator && shown.probeDenominator == target.probeDenominator) {
+                (Axis::held(shown, options_.channels[c]) || shown.voltsPerCode == target.voltsPerCode) &&
+                !DisplayScale::voltsPending(metadata_, options_, *next, c)) { // On show at the next V/div.
                 const int position = Axis::base(target) + options_.channels[c].positionPermille - 500;
                 offset = Axis::positionOrigin(position, viewport_.height, projectedDivisions_) - axes_[c].origin;
             }

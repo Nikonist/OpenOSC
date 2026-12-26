@@ -13,6 +13,7 @@
 #include "openosc/ui/editors/frequency_editor.hpp"
 #include "openosc/ui/editors/text_keyboard.hpp"
 #include "openosc/ui/format/qc_statistics_view.hpp"
+#include "openosc/ui/editors/cutoff_keypad.hpp"
 #include "openosc/ui/editors/property_list.hpp"
 #include "openosc/ui/settings/view.hpp"
 #include "openosc/ui/components/choice_popup.hpp"
@@ -129,6 +130,8 @@ public:
     void qcStatistics(const ui::QcStatisticsView &view);
     // Settings > Display > Appearance > Theme while the themes are read: "Loading themes  12/34" over a gauge.
     void themesLoading(const char *title, unsigned done, unsigned total);
+    // Channel > Filter > Cutoff (ui::CutoffKeypad): the number typed and its unit, the keys, the range.
+    void cutoffKeypad(const char *title, const ui::CutoffKeypad &keypad);
     void settings(const ui::SettingsMenu &menu, const ui::SettingsProperties &rows, const ui::PropertyNavigator &navigator,
                   const char *persistence);
     void information(const ui::SettingsMenu &menu, const DeviceInfo &info);

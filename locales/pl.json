@@ -286,8 +286,6 @@
         "shortcut_cursor_settings": "Ustawienia kursorów",
         "shortcut_measurements": "Pomiary",
         "shortcut_acquisition": "Akwizycja",
-        "usb_auto_only": "Auto (tylko {mhz} MHz)",
-        "usb_enabled_only": "Włączony (tylko {mhz} MHz)",
         "disabled": "Wyłączony",
         "enabled": "Włączony",
         "auto": "Auto",
@@ -308,9 +306,8 @@
         "measuring": "Pomiar...",
         "not_measured": "Nie zmierzono",
         "adc_codes": "kody: {value}",
-        "usb_off_at": "{mode}, wył. przy {mhz}",
         "usb_off_on_hsi": "{mode}, wył. na HSI",
-        "header_performance": "Dane USB tylko przy 200 MHz, bez restartu",
+        "header_performance": "Działa od razu, bez restartu",
         "header_power": "USB / aktywne wyjście blokuje auto wył.",
         "header_calibration": "Zero: zewrzyj wejścia. Wzmocn.: wzorzec DC",
         "header_gain": "Napięcie na końcówce sondy, dzielnik raz",
@@ -2021,6 +2018,17 @@
         "theme_delete_title": "Usuń motyw",
         "msg_theme_deleted": "Motyw usunięty",
         "msg_cannot_delete_theme": "Nie można usunąć motywu",
-        "msg_themes_truncated": "Pokazano {shown} z {total} motywów"
+        "msg_themes_truncated": "Pokazano {shown} z {total} motywów",
+        "channel_filter": "Filtr",
+        "channel_filter_hint": "Zmienia przebieg i jego pomiary ekranowe. Wyzwalanie, FFT, MATH i zapisy pozostają bez filtra.",
+        "controls_filter_details": "Pokaż szczegóły filtra",
+        "channel_filter_cutoff_title": "CH{channel} częstotliwość odcięcia",
+        "channel_filter_range": "Odcięcie: od 10 Hz do 50 MHz",
+        "keypad_enter": "Zatwierdź",
+        "plot_filter_cutoff": "CH{channel} bez filtra: za małe próbkowanie",
+        "plot_filter_period": {
+            "full": "CH{channel} bez filtra: potrzebny okres sieci na ekranie",
+            "short": "CH{channel} bez filtra: zwiększ czas/dz"
+        }
     }
 }

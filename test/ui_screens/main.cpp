@@ -6,6 +6,7 @@
 // not fit: ui::TextDiagnostics), no label clipped (one ending in an ellipsis is a name and allowed) or
 // outside its parent or the screen, no text shortened by its buffer (i18n::truncations).
 // argv[1]: the output directory (report.tsv; with --screenshots, <code>-<screen>.bmp).
+#include "channel_filters.hpp"
 #include <cassert>
 #include "openosc/ui/components/recorder_view.hpp"
 #include "openosc/ui/editors/meter_qc_properties.hpp"
@@ -33,6 +34,8 @@
 #include "openosc/ui/editors/trigger_editor.hpp"
 #include "openosc/ui/editors/theme_list.hpp"
 #include "openosc/ui/editors/scope_appearance_properties.hpp"
+#include "openosc/ui/editors/scope_editor.hpp"
+#include "openosc/ui/editors/cutoff_keypad.hpp"
 #include "openosc/ui/screens/meter_screen.hpp"
 #include "openosc/ui/scope/controls.hpp"
 #include "openosc/ui/scope/display_properties.hpp"
@@ -213,6 +216,114 @@ bool spectrumNote(ApplicationView &view, const char *expected) {
     }
     return false;
 }
+// Channel > Filter's tags (Painter::filterTags): both channels, with and without Show filter details, a refusal,
+// AVG, Swap CH1/CH2, cursors, and the views that filter nothing. Leaves the filters on.
+bool channelFilterTags(ApplicationView &view, lv_display_t *display, const scope::FrameView &frame) {
+    auto &wave = view.waveform();
+    const auto &model = wave.model();
+    const Theme &theme = Theme::builtin();
+    const auto options = [&](plot::Mode mode, unsigned averaging, bool cursors = false, plot::Math math = plot::Math::Off) {
+        auto o = wave.options();
+        o.mode = mode; o.averaging = uint8_t(averaging); o.math = math;
+        o.cursors.time = o.cursors.voltage = cursors;
+        wave.configure(o);
+        wave.setFrame(frame);
+    };
+    const auto filter = [&](plot::FilterKind one, double hz1, plot::FilterKind two, double hz2, bool details) {
+        plot::ChannelFilters f;
+        f.channels[0].kind(one); f.channels[0].cutoffHz(hz1);
+        f.channels[1].kind(two); f.channels[1].cutoffHz(hz2);
+        f.details(details);
+        wave.filters(f);
+        wave.setFrame(frame);
+    };
+    // The tag row `row` from the plot's bottom: the pixels of `colour` in its first `width` columns.
+    const auto count = [&](unsigned row, uint32_t colour, int width) {
+        const auto area = wave.plotArea();
+        const uint16_t wanted = lv_color_to_u16(lv_color_hex(colour));
+        unsigned n = 0;
+        for (int y = area.y2 + 1 - 14 * int(row + 1); y <= area.y2 - 14 * int(row); ++y)
+            for (int x = area.x1 + 8; x < area.x1 + 8 + width; ++x) n += front[y * 320 + x] == wanted;
+        return n;
+    };
+    constexpr int Tag = 40; // Within the shortest tag.
+    constexpr unsigned Fill = 14 * Tag / 2; // Refused: more than half is the colour. Applied: glyphs only.
+    const auto draw = [&](const char *name) { begin(name); shot(display); };
+    const auto applied = [&](unsigned row, uint32_t colour) { const auto n = count(row, colour, Tag); return n > 5 && n < Fill; };
+    const auto refused = [&](unsigned row, uint32_t colour) { return count(row, colour, Tag) > Fill; };
+    const auto reason = [&](unsigned row, uint32_t colour) { return count(row, colour, 3 * Tag) > 3 * Fill; }; // Far wider than "CH1 RAW".
+    const auto check = [](bool ok, const char *what) { if (!ok) std::printf("Channel filter tags FAILED: %s, %s\n", language.c_str(), what); return ok; };
+    using K = plot::FilterKind;
+    using S = plot::FilterState;
+    bool ok = true;
+    options(plot::Mode::Time, 1);
+    for (const bool details : {true, false}) {
+        filter(K::LowPass, 5000, K::HighPass, 2000, details);
+        draw(details ? "scope-channel-filters" : "scope-channel-filters-short");
+        ok &= check(model.filterState(0) == S::Applied && model.filterState(1) == S::Applied, "both applied");
+        ok &= check(applied(1, theme.channel1) && applied(0, theme.channel2), "CH1 above CH2");
+        filter(K::HighPass, 2e6, K::LowPass, 2000, details); // CH1 above half the rate, CH2 filtered.
+        draw(details ? "scope-channel-filters-refused" : "scope-channel-filters-refused-short");
+        ok &= check(model.filterState(0) == S::Refused && model.filterState(1) == S::Applied, "one refused");
+        ok &= check(refused(1, theme.channel1) && applied(0, theme.channel2), "a refusal is filled, details or not");
+    }
+    // Both reasons on a full plot, on one for the short texts and on one too narrow for a reason ("CH1 RAW") and a
+    // filter's name ("CH2 LPF").
+    auto *box = view.element(ElementId::Waveform);
+    const int full = lv_obj_get_width(box);
+    for (const int width : {full, 230, 130}) {
+        lv_obj_set_width(box, width);
+        const std::string size = width == full ? "" : width == 230 ? "-short" : "-narrow";
+        filter(K::Notch50, 1000, K::LowPass, 2000, true); // The record is shorter than a mains period.
+        draw(("scope-channel-filters-period" + size).c_str());
+        ok &= check(model.filterIssue(0) == plot::MathIssue::Period && refused(1, theme.channel1) && applied(0, theme.channel2), "no mains period");
+        if (width == full) ok &= check(reason(1, theme.channel1), "the period's reason fits the plot");
+        filter(K::HighPass, 2e6, K::LowPass, 2000, true);
+        draw(("scope-channel-filters-cutoff" + size).c_str());
+        ok &= check(model.filterIssue(0) == plot::MathIssue::Cutoff && refused(1, theme.channel1) && applied(0, theme.channel2), "above half the rate");
+        if (width == full) ok &= check(reason(1, theme.channel1), "the sample rate's reason fits the plot");
+    }
+    lv_obj_set_width(box, full);
+    filter(K::HighPass, 2e6, K::LowPass, 2000, false);
+    options(plot::Mode::Time, 4); // AVG keeps the bottom row.
+    draw("scope-channel-filters-avg");
+    ok &= check(refused(2, theme.channel1) && applied(1, theme.channel2), "over AVG");
+    options(plot::Mode::Time, 1, true); // The cursors' readouts go above the tags.
+    draw("scope-channel-filters-cursors");
+    ok &= check(refused(1, theme.channel1) && applied(0, theme.channel2), "under the cursor readouts");
+    options(plot::Mode::Time, 1);
+    wave.channelView({true}); // Input 2 is the on-screen CH1.
+    draw("scope-channel-filters-swapped");
+    ok &= check(applied(1, theme.channel1) && refused(0, theme.channel2), "swapped");
+    wave.channelView({});
+    // MATH draws the raw inputs: the same columns with the channels filtered and not.
+    for (const auto math : {plot::Math::Add, plot::Math::Multiply, plot::Math::LowPass}) {
+        options(plot::Mode::Time, 1, false, math);
+        filter(K::Off, 1000, K::Off, 1000, false);
+        const auto raw = model.storage().traces[plot::MathView::TraceIndex];
+        const auto channel = model.storage().traces[0];
+        filter(K::LowPass, 5000, K::HighPass, 2000, false);
+        const auto &traces = model.storage().traces;
+        const size_t bytes = model.viewport().width * sizeof raw.columns[0];
+        ok &= check(raw.enabled && !std::memcmp(raw.columns, traces[plot::MathView::TraceIndex].columns, bytes), "MATH of the raw inputs");
+        ok &= check(std::memcmp(channel.columns, traces[0].columns, bytes) != 0, "CH1 filtered beside MATH");
+    }
+    // Views that filter nothing, and a hidden channel, claim nothing.
+    for (const auto mode : {plot::Mode::XY, plot::Mode::Spectrum, plot::Mode::Waterfall, plot::Mode::Eye}) {
+        options(mode, 1);
+        ok &= check(model.filterState(0) == S::Off && model.filterState(1) == S::Off, "no filter in this view");
+    }
+    options(plot::Mode::Time, 1);
+    auto hidden = wave.options();
+    hidden.channels[0].visible = false;
+    wave.configure(hidden);
+    wave.setFrame(frame);
+    ok &= check(model.filterState(0) == S::Off && model.filterState(1) == S::Applied, "a hidden channel");
+    hidden.channels[0].visible = true;
+    wave.configure(hidden);
+    wave.setFrame(frame);
+    return ok;
+}
 std::string cell(const char *text) {
     std::string out;
     for (const char *p = text; *p; ++p) out += *p == '\n' ? "\\n" : *p == '\t' ? "\\t" : std::string(1, *p);
@@ -243,6 +354,32 @@ bool trendOverloads() {
     return check(true) &&
         history.span(dmm::History::DefaultSpan - 1) && check(true) &&
         history.span(dmm::History::DefaultSpan + 1) && check(false);
+}
+// QC check's rows in both methods: Beep only where the board has tones (GitHub #752), Results and Statistics
+// only while the check is on, every other row always, each found again by its index.
+bool qcRows(dmm::QcSettings settings) {
+    using Row = ui::MeterQcProperties::Row;
+    for (const auto mode : {dmm::QcMode::Tolerance, dmm::QcMode::Limits}) {
+        settings.mode = mode;
+        const bool limits = mode == dmm::QcMode::Limits;
+        const ui::MeterQcProperties list(settings);
+        unsigned index = 0;
+        for (const Row row : {Row::Method, limits ? Row::Low : Row::Nominal, limits ? Row::High : Row::Tolerance, Row::Beep, Row::Display,
+                              Row::CpkOnScreen, Row::Results, Row::Statistics, Row::Reset, Row::Files}) {
+            if (row == Row::Beep && !board::Current::Features.diodeTones) continue;
+            if ((row == Row::Results || row == Row::Statistics) && !settings.enabled) continue;
+            if (list.row(index) != row || list.index(row) != index) {
+                std::printf("QC check FAILED: row %u, method %u, check %s\n", index, unsigned(mode), settings.enabled ? "on" : "off");
+                return false;
+            }
+            ++index;
+        }
+        if (list.count() != index || list.row(index) != Row::Count) {
+            std::printf("QC check FAILED: %u rows, expected %u\n", list.count(), index);
+            return false;
+        }
+    }
+    return true;
 }
 // The DMM's Base colors on the shell (GitHub #342): the top bar (its background as styled and as
 // drawn, the FPS counter) and the F1-F4 cards on show.
@@ -905,6 +1042,7 @@ int main(int argc, char **argv) {
         std::puts("Menu rows clip tall glyphs");
         return 1;
     }
+    if (!filteredClipWindow() || !filteredColumns()) return 1;
     if (!trendOverloads()) {
         std::puts("DMM trend overload and span changes FAILED");
         return 1;
@@ -1351,6 +1489,68 @@ int main(int argc, char **argv) {
             if (mathControls.count() != 3 || mathControls.row(1) != plot::Controls::MathInput) return 1;
             mathControls.options.math = plot::Math::Multiply;
             if (mathControls.count() != 2 || mathControls.row(1) != plot::Controls::MathCoupling) return 1;
+            // Channel > Filter: CH1's own low-pass over the same record and its tag, a cutoff it cannot take,
+            // the Channel menu's Filter and Cutoff rows and the cutoff keypad.
+            const auto filterShot = [&](const char *screen, plot::FilterKind kind, double hz) {
+                fresh();
+                begin(screen);
+                view.measurement(state);
+                auto shown = view.waveform().options();
+                shown.mode = plot::Mode::Time;
+                shown.math = plot::Math::Off;
+                view.waveform().configure(shown);
+                plot::ChannelFilters filters;
+                filters.channels[0].kind(kind);
+                filters.channels[0].cutoffHz(hz);
+                view.waveform().filters(filters);
+                view.scopeContext(0, plot::Focus::Scale, false, true);
+                view.capture(scope::FrameView(m, lane, Samples), true, 0, DataStatus::Ok);
+                shot(display);
+            };
+            filterShot("scope-channel-filter", plot::FilterKind::LowPass, 5000);
+            if (!view.waveform().model().filters().channels[0].on() || view.waveform().model().filterIssue(0) != plot::MathIssue::None) return 1;
+            filterShot("scope-channel-filter-cutoff", plot::FilterKind::HighPass, 2e6);
+            if (view.waveform().model().filterIssue(0) != plot::MathIssue::Cutoff) return 1;
+            plot::Controls filterControls;
+            filterControls.filters = view.waveform().filters();
+            const ui::DisplayProperties displayList(filterControls);
+            const unsigned detailsRow = unsigned(ui::DisplayProperties::Entry::FilterDetails);
+            if (displayList.row(detailsRow) != plot::Controls::FilterDetails || displayList.option(detailsRow) != 1) return 1;
+            filterControls.adjust(plot::Controls::FilterDetails, 1, true);
+            if (filterControls.filters.details() || !filterControls.filters.sameFiltering(view.waveform().filters())) return 1;
+            begin("scope-channel-filter-no-details"); // Show filter details off: the refusal keeps its reason.
+            view.waveform().filters(filterControls.filters);
+            shot(display);
+            if (!channelFilterTags(view, display, scope::FrameView(m, lane, Samples))) return 1;
+            panel("display-filter-details", displayList);
+            view.waveform().filters({});
+            ui::ChannelEditor channelEditor;
+            channelEditor.begin(ScopeRequest{}, view.waveform().options(), 0);
+            plot::ChannelFilters lowPass;
+            lowPass.channels[0].kind(plot::FilterKind::LowPass);
+            lowPass.channels[0].cutoffHz(12500);
+            channelEditor.filters(lowPass);
+            const ui::ChannelMenu channelMenu(channelEditor, ui::ChannelMenu::Page::Root);
+            if (channelMenu.count() != 11 || channelMenu.map(7) != ui::ChannelEditor::Filter || channelMenu.map(8) != ui::ChannelEditor::Cutoff) return 1;
+            panel("channel-filter", channelMenu);
+            for (const unsigned row : {7U, 8U}) { // Selected, each says over the rows what the filter reaches.
+                ui::PropertyNavigator onFilter;
+                onFilter.reset(row);
+                const ui::ChannelMenu selected(channelEditor, ui::ChannelMenu::Page::Root, &onFilter);
+                if (selected.notice() != tr(TextId::ChannelFilterHint)) return 1;
+                begin(row == 7 ? "channel-filter-hint" : "channel-filter-hint-cutoff");
+                view.properties(selected, onFilter);
+                shot(display);
+            }
+            channelEditor.filters({});
+            if (channelMenu.count() != 10 || channelMenu.map(8) != ui::ChannelMenu::TracePage) return 1;
+            ui::CutoffKeypad keypad;
+            keypad.begin(12500);
+            begin("channel-filter-keypad");
+            char keypadTitle[64];
+            i18n::format<TextId::ChannelFilterCutoffTitle>(keypadTitle, sizeof keypadTitle, i18n::Integer(1));
+            view.cutoffKeypad(keypadTitle, keypad);
+            shot(display);
         }
         // Settings > Display > Appearance > Theme: Built-in, a theme pack's folders (one in force, one not a
         // theme), a theme file of its own, then Reload theme JSON.
@@ -1667,12 +1867,10 @@ int main(int argc, char **argv) {
                 }
                 dmm::QcSettings on;
                 on.enabled = true; on.function = dmm::Function::Resistance; on.nominal = 1000; on.nominalSet = true;
-                const ui::MeterQcProperties menu(on);
-                if (menu.count() != 10 || menu.row(5) != ui::MeterQcProperties::Row::CpkOnScreen || menu.row(7) != ui::MeterQcProperties::Row::Statistics) return 1;
                 dmm::QcSettings off = on;
-                off.enabled = false; // Cpk on DMM is there with the check off too; Results and Statistics are not.
-                const ui::MeterQcProperties offMenu(off);
-                if (offMenu.count() != 8 || offMenu.row(5) != ui::MeterQcProperties::Row::CpkOnScreen || offMenu.row(6) != ui::MeterQcProperties::Row::Reset) return 1;
+                off.enabled = false;
+                if (!qcRows(on) || !qcRows(off)) return 1;
+                const ui::MeterQcProperties menu(on), offMenu(off);
                 panel("qc-menu-statistics", menu);
                 panel("qc-menu-off", offMenu);
                 fresh();
@@ -1757,6 +1955,23 @@ int main(int argc, char **argv) {
                 shot(display);
                 editor.focus(0);
             }
+            if (board::Current::Features.diodeTones) { // No Wireless Module buzzer: said beside the Beep switch, which still works.
+                using Row = ui::MeterQcProperties::Row;
+                ui::MeterQcProperties silent(settings);
+                silent.tonesSilent(true);
+                const unsigned beep = silent.index(Row::Beep);
+                const auto expected = std::string(tr(TextId::QcBeep)) + ": " + tr(TextId::MeterTonesNoModule);
+                begin("dmm-qc-beep-silent");
+                view.properties(silent, beep);
+                shot(display);
+                auto *name = findLabel(view.menu(), expected.c_str());
+                const bool said = name && visible(name) && silent.kind(beep) == ui::PropertyKind::Toggle;
+                if (!said || !silent.choose(beep, 0) || silent.settings().beep || silent.nameId(beep) != TextId::QcBeep ||
+                    !silent.choose(beep, 1) || !silent.settings().beep) {
+                    std::printf("%s %s FAILED: expected a working switch named %s\n", language.c_str(), screen.c_str(), expected.c_str());
+                    return 1;
+                }
+            }
             ui::MeterQcProperties live(settings);
             live.counts(12, 3).capture(ui::MeterQcProperties::Row::Nominal, true, 1003.5);
             begin("dmm-qc-capture");
@@ -1770,8 +1985,8 @@ int main(int argc, char **argv) {
             shot(display);
             settings.enabled = false;
             ui::MeterQcProperties off(settings);
-            begin("dmm-qc-menu-off");
-            view.properties(off, navigator);
+            begin("dmm-qc-menu-off"); // Its last page: the first is the same with the check on.
+            view.properties(off, off.index(ui::MeterQcProperties::Row::Files));
             shot(display);
             begin("dmm-qc-files");
             ui::ImageList list;
@@ -1788,8 +2003,13 @@ int main(int argc, char **argv) {
             list.visible = 4; list.total = 14; list.first = 0; list.selected = 1; list.location = "";
             view.sessions(list, "QC00007.CSV");
             shot(display);
+            view.measurement(state); // The list closed: the DMM again.
         }
         begin("dmm-high-voltage-analog"); // The default: the sign only.
+        if (view.overlayActive()) { // It would stand in for this and the DMM screens after it (GitHub #750).
+            std::printf("%s %s FAILED: a menu is still open over the DMM\n", language.c_str(), screen.c_str());
+            return 1;
+        }
         warningContext.warningColor = MeterPreferences::DefaultWarningColor;
         warningContext.display = 3;
         view.multimeter(mains, false, DataStatus::Ok, warningContext);

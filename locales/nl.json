@@ -277,8 +277,6 @@
         "shortcut_cursor_settings": "Cursor-instellingen",
         "shortcut_measurements": "Metingen",
         "shortcut_acquisition": "Acquisitie",
-        "usb_auto_only": "Auto (alleen {mhz} MHz)",
-        "usb_enabled_only": "Ingeschakeld (alleen {mhz} MHz)",
         "disabled": "Uitgeschakeld",
         "enabled": "Ingeschakeld",
         "auto": "Auto",
@@ -299,9 +297,8 @@
         "measuring": "Meten...",
         "not_measured": "Niet gemeten",
         "adc_codes": "{value} codes",
-        "usb_off_at": "{mode}, uit bij {mhz}",
         "usb_off_on_hsi": "{mode}, uit op HSI",
-        "header_performance": "USB-data alleen bij 200 MHz, geen herstart",
+        "header_performance": "Direct actief, zonder herstart",
         "header_power": "USB / actieve uitgang voorkomt automatisch uitschakelen",
         "header_calibration": "Nul: ingangen aarden. Versterking: DC-referentie",
         "header_gain": "Volt op de probetip, verhouding eenmalig",
@@ -1976,6 +1973,17 @@
         "theme_delete_title": "Thema verwijderen",
         "msg_theme_deleted": "Thema verwijderd",
         "msg_cannot_delete_theme": "Thema niet verwijderd",
-        "msg_themes_truncated": "{shown} van {total} thema's getoond"
+        "msg_themes_truncated": "{shown} van {total} thema's getoond",
+        "channel_filter": "Filter",
+        "channel_filter_hint": "Wijzigt het spoor en de schermmetingen. Trigger, FFT, MATH en opgeslagen opnamen blijven ongefilterd.",
+        "controls_filter_details": "Filterdetails tonen",
+        "channel_filter_cutoff_title": "CH{channel} kantelfrequentie",
+        "channel_filter_range": "Kantelfrequentie: 10 Hz tot 50 MHz",
+        "keypad_enter": "Invoeren",
+        "plot_filter_cutoff": "CH{channel} ongefilterd: samplefrequentie te laag",
+        "plot_filter_period": {
+            "full": "CH{channel} ongefilterd: notch vraagt één netperiode",
+            "short": "CH{channel} ongefilterd: verhoog tijd/div"
+        }
     }
 }

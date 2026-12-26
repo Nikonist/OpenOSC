@@ -12,6 +12,8 @@ else()
         INCLUDE_DIRS "." "../../../include" "swd" "swd/arm"
         REQUIRES ${common_requires} esp_driver_uart bt PRIV_REQUIRES tcp_transport mbedtls http_parser esp_driver_ledc)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE OPENOSC_WEB_I18N=1)
+    # The SWD clock comes from these loops: the project's debug optimization takes most of each cycle.
+    set_source_files_properties("swd/arm/DAP.c" "swd/arm/SW_DP.c" PROPERTIES COMPILE_OPTIONS -O2)
     if(DEFINED OPENOSC_PANEL_BUNDLE_FILE)
         # The path is relative to the PlatformIO project, as in board_build.embed_files.
         get_filename_component(panel "${OPENOSC_PANEL_BUNDLE_FILE}" ABSOLUTE BASE_DIR "${CMAKE_SOURCE_DIR}")

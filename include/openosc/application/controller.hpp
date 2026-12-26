@@ -24,6 +24,7 @@
 #include "openosc/ui/application_view.hpp"
 #include "openosc/ui/lvgl_display.hpp"
 #include "openosc/ui/editors/trigger_editor.hpp"
+#include "openosc/ui/editors/cutoff_keypad.hpp"
 #include "openosc/ui/editors/meter_properties.hpp"
 #include "openosc/ui/editors/meter_menu.hpp"
 #include "openosc/ui/editors/meter_appearance_properties.hpp"
@@ -62,6 +63,9 @@
 #include "openosc/ui/scope/display_properties.hpp"
 #include "openosc/platform/battery_monitor.hpp"
 #include "openosc/platform/mcu_temperature.hpp"
+#ifndef OPENOSC_GD32H737
+#include "openosc/platform/rail_guard.hpp"
+#endif
 #include "openosc/application/stall_log.hpp"
 #include "openosc/application/screen_lease.hpp"
 #include "openosc/ui/scope/counter_text.hpp"
@@ -135,8 +139,8 @@ private:
     void settingsAction(ui::SettingsAction action, uint32_t now);
     void reloadPreferencesNotice(const PreferencesResult &applied, bool discarded, uint32_t now);
     // The run mode (core clock) changed in place (RunModeSwitch); the menu, SCPI and Remote share it.
-    // With `persist` the setting is stored when the target runs; Remote's changes are transient.
-    RunModeSwitch::Result changeRunMode(uint32_t mode, uint32_t now, bool persist = true);
+    // The setting is stored when the target runs.
+    RunModeSwitch::Result changeRunMode(uint32_t mode, uint32_t now);
     void runModeNotice(const RunModeSwitch::Result &result, uint32_t now); // applySettings: the outcome shown.
     void recoveryFromSettings(uint32_t now);
     void serviceRecovery(uint32_t now);
@@ -261,6 +265,9 @@ private:
     IdlePolicy idle_;
     BatteryMonitor &battery_;
     McuTemperature &mcuTemperature_;
+#ifndef OPENOSC_GD32H737
+    RailGuard railGuard_;
+#endif
     power::LowBatteryPolicy lowBattery_;
     bool dimmed_=false;
     bool shutdownBacklightOff_ = false; // A confirmed REL/Power hold, until a shutdown warning needs the display.
@@ -356,6 +363,12 @@ private:
     // F2 Probe's choices: their end (taken or F4) returns to the page and row F2 was pressed on.
     ScopeReturn probeReturn_;
     bool probeShortcut_ = false;
+    // Channel > Filter > Cutoff: the keypad over the Channel panel (MENU on Cutoff), until Enter or F4.
+    bool cutoffKeypadOpen_ = false;
+    ui::CutoffKeypad cutoffKeypad_;
+    void openCutoffKeypad();
+    void cutoffKeys(uint32_t keys, uint32_t now);
+    void showCutoffKeypad();
     void enterCursors(uint32_t now);
     void focusCursors(); // The Cursor card on its first line drawn, nothing changed or saved (GitHub #125).
     void showTrigger(const scope::FrameMetadata *shown);
@@ -468,7 +481,7 @@ private:
     void meterSoftKeys(ui::SoftKeys &keys) const; // F1 Log and F2 Digits on the first page.
     // The first page is open with no field being edited (Settings: F3 and its caption there).
     bool atMeterMenuRoot() const;
-    bool diodeTonesSilent() const; // ZT703S: no Wireless Module buzzer to play Diode tones now.
+    bool diodeTonesSilent() const; // ZT703S: no Wireless Module buzzer to play Diode tones or the QC check's Beep now.
     // Settings > Display > Appearance > DMM appearance and Settings > Keys & tips > DMM function keys:
     // the group's own page; its Back returns to Settings (returnToSettings).
     void openMeterAppearanceFromSettings();
@@ -541,7 +554,9 @@ private:
     [[gnu::noinline]] bool restoreAwgFile();
     [[gnu::noinline]] void finishAwgFile(uint32_t rate, uint32_t now);
     uint32_t logShownAt_ = 0;
+    bool liveJunction() const; // The DMM runs with the MCU's live temperature as its cold junction.
     void serviceMcuTemperature(uint32_t now);
+    void serviceUsbSupply(uint32_t now);
     // The HOLD key in the DMM by the mode (docs/DMM_AUTO_HOLD.md): a manual or the DMM's own HOLD
     // released first; Manual: HOLD now; the others: the cycle armed, or (armed) cancelled.
     void meterHoldKey(uint32_t now);

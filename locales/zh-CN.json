@@ -245,8 +245,6 @@
         "shortcut_cursor_settings": "光标设置",
         "shortcut_measurements": "测量",
         "shortcut_acquisition": "采集",
-        "usb_auto_only": "自动（仅 {mhz} MHz）",
-        "usb_enabled_only": "启用（仅 {mhz} MHz）",
         "disabled": "禁用",
         "enabled": "启用",
         "auto": "自动",
@@ -267,9 +265,8 @@
         "measuring": "测量中...",
         "not_measured": "未测量",
         "adc_codes": "{value} 码",
-        "usb_off_at": "{mode}，{mhz} 时关闭",
         "usb_off_on_hsi": "{mode}，HSI 时关闭",
-        "header_performance": "USB 数据仅在 200 MHz，无需重启",
+        "header_performance": "应用时无需重启",
         "header_power": "USB 或输出开启时不自动关机",
         "header_calibration": "零点：输入接地。增益：直流基准",
         "header_gain": "探头端电压，衰减比仅一次",
@@ -1917,6 +1914,17 @@
         "theme_delete_title": "删除主题",
         "msg_theme_deleted": "主题已删除",
         "msg_cannot_delete_theme": "无法删除主题",
-        "msg_themes_truncated": "显示 {total} 个主题中的 {shown} 个"
+        "msg_themes_truncated": "显示 {total} 个主题中的 {shown} 个",
+        "channel_filter": "滤波器",
+        "channel_filter_hint": "仅改变显示的波形及其屏幕测量。触发、FFT、MATH 和保存的记录不滤波。",
+        "controls_filter_details": "显示滤波信息",
+        "channel_filter_cutoff_title": "CH{channel} 截止频率",
+        "channel_filter_range": "截止频率：10 Hz 至 50 MHz",
+        "keypad_enter": "确定",
+        "plot_filter_cutoff": "CH{channel} 未滤波：采样率过低",
+        "plot_filter_period": {
+            "full": "CH{channel} 未滤波：屏幕上需一个市电周期",
+            "short": "CH{channel} 未滤波：请增大时基"
+        }
     }
 }

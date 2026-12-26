@@ -371,11 +371,6 @@
         },
         "shortcut_measurements": "Вимірювання",
         "shortcut_acquisition": "Збір даних",
-        "usb_auto_only": "Авто (лише {mhz} MHz)",
-        "usb_enabled_only": {
-            "full": "Увімкнено (лише {mhz} MHz)",
-            "short": "Увімк. (лише {mhz} MHz)"
-        },
         "disabled": "Вимкнено",
         "enabled": "Увімкнено",
         "auto": "Авто",
@@ -399,12 +394,8 @@
         "measuring": "Вимірювання...",
         "not_measured": "Не виміряно",
         "adc_codes": "{value} од.",
-        "usb_off_at": "{mode}, вимк. при {mhz}",
         "usb_off_on_hsi": "{mode}, вимк. на HSI",
-        "header_performance": {
-            "full": "Дані USB лише при 200 MHz, без перезапуску",
-            "short": "USB лише при 200 MHz"
-        },
+        "header_performance": "Застосовується без перезапуску",
         "header_power": {
             "full": "USB і ввімкнений вихід блокують автовимкнення",
             "short": "USB/вихід блокують автовимк."
@@ -2177,6 +2168,20 @@
         "theme_delete_title": "Видалити тему",
         "msg_theme_deleted": "Тему видалено",
         "msg_cannot_delete_theme": "Тему не видалено",
-        "msg_themes_truncated": "Показано тем: {shown} з {total}"
+        "msg_themes_truncated": "Показано тем: {shown} з {total}",
+        "channel_filter": "Фільтр",
+        "channel_filter_hint": "Змінює промінь і його екранні вимірювання. Тригер, FFT, MATH і збережені записи лишаються без фільтра.",
+        "controls_filter_details": "Подробиці фільтра",
+        "channel_filter_cutoff_title": "CH{channel} частота зрізу",
+        "channel_filter_range": "Зріз: від 10 Гц до 50 МГц",
+        "keypad_enter": "Ввід",
+        "plot_filter_cutoff": {
+            "full": "CH{channel} без фільтра: мала частота вибірки",
+            "short": "CH{channel} без фільтра: мала fs"
+        },
+        "plot_filter_period": {
+            "full": "CH{channel} без фільтра: потрібен період мережі на екрані",
+            "short": "CH{channel} без фільтра: збільште час/под"
+        }
     }
 }

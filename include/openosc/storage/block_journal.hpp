@@ -15,6 +15,7 @@ public:
     bool housekeeping(uint8_t* scratch);
     bool prepareFormat();
     bool enable();
+    bool discard(); // Leave the medium without a journal.
     bool write(uint32_t target, const uint8_t* data);
     bool writeBoot(const uint8_t* data);
     void presentBootState(uint32_t address, uint8_t* data, uint32_t size) const;
@@ -47,7 +48,9 @@ private:
                               const uint8_t* name, uint8_t* scratch);
     uint32_t rootSequence_ = 0;
     Volume volume_{};
+    static constexpr uint32_t SlotSearchMs = 2000;
     bool finish(const uint8_t* data);
+    bool append(uint32_t target, const uint8_t* data, uint32_t bootState);
     bool publish(uint32_t slot, Record& record);
     bool saveBootState(uint32_t state);
     bool readVolume(Volume& volume);

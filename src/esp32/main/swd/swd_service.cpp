@@ -72,24 +72,33 @@ bool SwdService::poll(uint32_t now, uint32_t timeoutMs) {
         reconnectMs_ = ReconnectMs;
     }
     if (!session_) return true;
-    if (sent_ < pending_) {
-        sent_ += bridge_.write(session_, output_ + sent_, pending_ - sent_);
-        return true;
-    }
-    if (stopping_) return true;
+    // One packet a pass: the caller's network takes its response and the host's next packets meanwhile.
+    if (flush() && !stopping_ && receive(now)) flush();
+    return true;
+}
+
+bool SwdService::flush() {
+    sent_ += bridge_.write(session_, output_ + sent_, pending_ - sent_);
+    return sent_ == pending_;
+}
+
+// True once a whole packet has arrived and has its response.
+bool SwdService::receive(uint32_t now) {
     received_ += bridge_.read(session_, input_ + received_, need_ - received_);
-    if (received_ != need_) return true;
+    if (received_ != need_) return false;
     if (need_ == Header) {
         const size_t length = size_t(input_[4]) | size_t(input_[5]) << 8;
         const bool dap = input_[6] == Request && length && length <= DapProbe::PacketSize;
         const bool close = input_[6] == Close && !length;
         if (get32(input_) != Magic || input_[7] || (!dap && !close)) {
             bridge_.drop(session_);
-            return true;
+            return false;
         }
         need_ += length;
+        received_ += bridge_.read(session_, input_ + received_, need_ - received_);
+        if (received_ != need_) return false;
     }
-    if (received_ == need_) packet(now);
+    packet(now);
     return true;
 }
 }

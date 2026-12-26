@@ -244,8 +244,6 @@
         "shortcut_cursor_settings": "Impostazioni cursori",
         "shortcut_measurements": "Misure",
         "shortcut_acquisition": "Acquisizione",
-        "usb_auto_only": "Auto (solo {mhz} MHz)",
-        "usb_enabled_only": "Attivo (solo {mhz} MHz)",
         "disabled": "Disattivato",
         "enabled": "Attivato",
         "auto": "Auto",
@@ -266,9 +264,8 @@
         "measuring": "Misura in corso...",
         "not_measured": "Non misurato",
         "adc_codes": "{value} codici",
-        "usb_off_at": "{mode}, off a {mhz}",
         "usb_off_on_hsi": "{mode}, off su HSI",
-        "header_performance": "USB dati solo a 200 MHz, senza riavvio",
+        "header_performance": "Applicato senza riavvio",
         "header_power": "USB / uscita attiva inibiscono lo spegnimento",
         "header_calibration": "Zero: ingressi a massa. Guadagno: riferimento DC",
         "header_gain": "Volt in punta alla sonda, rapporto una volta",
@@ -1937,6 +1934,17 @@
         "theme_delete_title": "Elimina tema",
         "msg_theme_deleted": "Tema eliminato",
         "msg_cannot_delete_theme": "Impossibile eliminare il tema",
-        "msg_themes_truncated": "Mostrati {shown} temi su {total}"
+        "msg_themes_truncated": "Mostrati {shown} temi su {total}",
+        "channel_filter": "Filtro",
+        "channel_filter_hint": "Cambia la traccia e le sue misure a schermo. Trigger, FFT, MATH e record salvati usano l'ingresso non filtrato.",
+        "controls_filter_details": "Mostra dettagli filtro",
+        "channel_filter_cutoff_title": "CH{channel} frequenza di taglio",
+        "channel_filter_range": "Taglio: da 10 Hz a 50 MHz",
+        "keypad_enter": "Invio",
+        "plot_filter_cutoff": "CH{channel} non filtrato: campionamento basso",
+        "plot_filter_period": {
+            "full": "CH{channel} non filtrato: serve un periodo di rete a schermo",
+            "short": "CH{channel} non filtrato: aumenta tempo/div"
+        }
     }
 }
