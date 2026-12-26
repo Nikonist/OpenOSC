@@ -546,7 +546,7 @@ void MeterScreen::update(const dmm::Result &result, bool held, DataStatus status
                            : !lv_obj_is_hidden(elements.get(ElementId::Unit)) ? shownUnit : nullptr;
     host_.meterSummary().update(result, context.display != 2 && (context.showStatistics || context.display == 1) ? statistics : nullptr,
                                 look_.color(MeterRole::Mode), reference, relative, result.peerRelative, secondaryLeft, sharedUnit,
-                                context.gauge, showLiveSecondary, secondaryRight);
+                                context.gauge, showLiveSecondary ? context.dbmOhms : 0, secondaryRight);
     centre(); // With the secondary readings now known.
     meta(); // Its texts may have changed width.
     if (analog_) { // The range mode and the range under the dial's unit.

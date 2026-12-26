@@ -3,6 +3,7 @@
 #include "openosc/data/csv.hpp"
 #include "openosc/measurement/dmm/activity.hpp"
 #include "openosc/measurement/dmm/bar.hpp"
+#include "openosc/measurement/dmm/dbm_reference.hpp"
 #include "openosc/measurement/dmm/packet.hpp"
 #include "openosc/measurement/dmm/session.hpp"
 #include "openosc/measurement/dmm/terminals.hpp"
@@ -115,7 +116,7 @@ void test_the_function_stays_a_voltage_function() {
             TEST_ASSERT_EQUAL_UINT(r.decimals, bar.decimals(r));
             TEST_ASSERT_EQUAL_STRING(r.unit, bar.unit(r));
             double dbm = 0;
-            TEST_ASSERT_FALSE(Functions::voltageDbm(r, dbm));
+            TEST_ASSERT_FALSE(Functions::voltageDbm(r, DbmReference::Default, dbm));
             TEST_ASSERT_FALSE(ChargeCounter::counts(Functions::identify(r)));
         }
     }
@@ -228,6 +229,31 @@ void test_csv_row_is_in_amperes() {
     TEST_ASSERT_TRUE(Csv::dmm(r, false, row, sizeof row));
     TEST_ASSERT_NOT_NULL_MESSAGE(std::strstr(row, ",current,1.2345e+1,\"A\",\"12.345\","), row);
 }
+// The dBm of an AC voltage and its reference (dmm::DbmReference, GitHub #747).
+void test_dbm_reference() {
+    Meter meter;
+    const auto r = meter.read({"0.7746", "V", Kind::Ac}); // 1 mW in 600 ohms.
+    double dbm = 99;
+    TEST_ASSERT_TRUE(Functions::voltageDbm(r, 600, dbm));
+    TEST_ASSERT_DOUBLE_WITHIN(0.01, 0, dbm);
+    TEST_ASSERT_TRUE(Functions::voltageDbm(r, 50, dbm));
+    TEST_ASSERT_DOUBLE_WITHIN(0.01, 10.79, dbm);
+    TEST_ASSERT_FALSE(Functions::voltageDbm(r, 0, dbm));
+    TEST_ASSERT_FALSE(Functions::voltageDbm(meter.read({"0.7746", "V", Kind::Dc}), 600, dbm));
+
+    DbmReference reference;
+    TEST_ASSERT_EQUAL_UINT(50, reference.ohms);
+    reference.custom = 1200;
+    for (unsigned i = 0; i < DbmReference::PresetCount; ++i) {
+        reference.choose(i);
+        TEST_ASSERT_EQUAL_UINT(DbmReference::Presets[i], reference.ohms);
+        TEST_ASSERT_EQUAL_UINT(i, reference.preset());
+        TEST_ASSERT_EQUAL_UINT(1200, reference.custom);
+    }
+    reference.choose(DbmReference::PresetCount);
+    TEST_ASSERT_EQUAL_UINT(1200, reference.ohms);
+    TEST_ASSERT_EQUAL_UINT(DbmReference::PresetCount, reference.preset());
+}
 
 int main() {
     UNITY_BEGIN();
@@ -241,5 +267,6 @@ int main() {
     RUN_TEST(test_a_thermocouple_ignores_the_clamp);
     RUN_TEST(test_activity_is_the_same);
     RUN_TEST(test_csv_row_is_in_amperes);
+    RUN_TEST(test_dbm_reference);
     return UNITY_END();
 }

@@ -4657,6 +4657,9 @@
             "full": "علامت خطر در آستانه یا بالاتر از آن"
         },
         "meter_current_clamp": {"full": "گیره جریان"},
+        "meter_dbm_reference": "مرجع dBm",
+        "meter_dbm_custom": "مرجع سفارشی dBm",
+        "meter_dbm_custom_choice": {"full": "سفارشی"},
         "current_loop_row": {"full": "بازه 4-20 mA"},
         "current_loop_zero_row": {"full": "بازه 0-20 mA"},
         "current_loop_title": {"full": "بازه 4-20 mA"},

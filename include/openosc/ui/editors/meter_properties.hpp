@@ -3,6 +3,7 @@
 #include "openosc/board/current.hpp"
 #include "openosc/ui/editors/property_list.hpp"
 #include "openosc/measurement/dmm/current_loop.hpp"
+#include "openosc/measurement/dmm/dbm_reference.hpp"
 #include "openosc/measurement/dmm/hold.hpp"
 #include "openosc/measurement/dmm/result.hpp"
 #include "openosc/measurement/dmm/temperature.hpp"
@@ -22,7 +23,8 @@ public:
     // board has them.
     enum Row { Range, Display, Colors, Digits, Appearance, Layout, Statistics, BarGraph, BarUnit, Relative, Hold, VoltageWarning,
                CurrentLoop, ResetStatistics, Logging, SessionLog, ThermocoupleType, JunctionSource, ColdJunction, TemperatureUnit,
-               ReadingSize, RememberFunction, F2Priority, F4Temperature, F4CurrentLoop, CurrentClamp, SerialOutput, DiodeTones, Count };
+               ReadingSize, RememberFunction, F2Priority, F4Temperature, F4CurrentLoop, CurrentClamp, DbmReference, DbmCustom,
+               SerialOutput, DiodeTones, Count };
     static constexpr auto Features = board::Current::Features;
     static_assert(!Features.diodeTones || Features.dmmSerialOutput, "the shown rows are a prefix of Row");
     static constexpr unsigned VisibleRows = Features.diodeTones ? Count : Features.dmmSerialOutput ? DiodeTones : SerialOutput;
@@ -62,6 +64,8 @@ public:
     MeterProperties &currentLoop(const dmm::CurrentLoopSettings &settings) { currentLoop_ = settings; return *this; }
     dmm::CurrentClamp::Scale clamp() const { return clamp_; }
     MeterProperties &clamp(dmm::CurrentClamp::Scale scale) { clamp_ = scale; return *this; }
+    dmm::DbmReference dbm() const { return dbm_; }
+    MeterProperties &dbm(dmm::DbmReference reference) { dbm_ = reference; return *this; }
     bool diodeTones() const { return diodeTones_; }
     MeterProperties &diodeTones(bool enabled) { diodeTones_ = enabled; return *this; }
     // Diode tones on, but no Wireless Module buzzer to play them: its value says so.
@@ -81,7 +85,7 @@ public:
     void optionName(unsigned row, unsigned index, char *output, size_t capacity) const override;
     bool choose(unsigned row, unsigned index) override;
     void adjust(unsigned row, int step) override;
-    int coarseStep(unsigned) const override { return 10; }
+    int coarseStep(unsigned row) const override { return row == DbmCustom && dbm_.custom >= 1000 ? 100 : 10; }
     int32_t number(unsigned row) const override;
     void setNumber(unsigned row, int32_t value) override;
     void beginEdit(unsigned row) override;
@@ -98,6 +102,7 @@ private:
     bool large_ = true, remember_ = false, tonesSilent_ = false;
     uint8_t f2Priority_ = 0;
     dmm::CurrentClamp::Scale clamp_ = dmm::CurrentClamp::Off;
+    dmm::DbmReference dbm_;
     MeterF4 f4_;
     uint32_t elapsedS_ = 0;
     const Theme *theme_;

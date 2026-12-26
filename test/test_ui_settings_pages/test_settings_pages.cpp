@@ -7,6 +7,7 @@
 #include "openosc/i18n/text.hpp"
 #include "openosc/platform/input.hpp"
 #include "openosc/settings/preferences_json.hpp"
+#include "openosc/ui/editors/meter_properties.hpp"
 #include "openosc/ui/components/menu_palette.hpp"
 #include "openosc/ui/components/text_fit.hpp"
 #include "openosc/ui/editors/property_navigator.hpp"
@@ -375,6 +376,72 @@ void test_meter_current_clamp_round_trip() {
     }
     initial.meter.clamp = Clamp::Count;
     TEST_ASSERT_FALSE(initial.valid());
+}
+
+// Measurement > dBm reference (GitHub #747): the ohms in force and the user's own, in the file only away
+// from the defaults; anything but whole ohms in the range reads as that one's default. The menu's two rows.
+void test_meter_dbm_reference() {
+    using Reference = dmm::DbmReference;
+    using Row = ui::MeterProperties;
+    static char json[PreferencesJson::MaxBytes + 1];
+    Preferences initial, decoded;
+    for (const Reference reference : {Reference{}, Reference{600, 100}, Reference{1200, 1200}, Reference{4, 9999}, Reference{50, 1}}) {
+        initial.meter.dbm(reference);
+        const std::string text(json, PreferencesJson::encode(initial, json, sizeof json, false));
+        char stored[40];
+        std::snprintf(stored, sizeof stored, "\"dbm_ohms\":[%u,%u]", reference.ohms, reference.custom);
+        TEST_ASSERT_EQUAL_MESSAGE(!(reference == Reference{}), text.find(stored) != std::string::npos, stored);
+        TEST_ASSERT_EQUAL_MESSAGE(!(reference == Reference{}), text.find("dbm_ohms") != std::string::npos, stored);
+        TEST_ASSERT_TRUE(PreferencesJson::parse(text.c_str(), text.size(), decoded));
+        TEST_ASSERT_TRUE_MESSAGE(reference == decoded.meter.dbm(), stored);
+    }
+    for (unsigned i = 0; i < Reference::PresetCount; ++i) { // Every preset is kept, and the user's own ohms beside it.
+        initial.meter.dbm({Reference::Presets[i], 1200});
+        const std::string text(json, PreferencesJson::encode(initial, json, sizeof json));
+        TEST_ASSERT_TRUE(PreferencesJson::parse(text.c_str(), text.size(), decoded));
+        TEST_ASSERT_TRUE((decoded.meter.dbm() == Reference{Reference::Presets[i], 1200}));
+    }
+    initial.meter.dbm({1234, 100}); // Ohms of no preset are the user's own.
+    initial.meter.display = 2; // A neighbour that a damaged reference leaves alone.
+    const std::string base(json, PreferencesJson::encode(initial, json, sizeof json, false));
+    const std::string field = "[1234,1234]";
+    const auto value = base.find(field, base.find("\"dbm_ohms\""));
+    TEST_ASSERT_TRUE(value != std::string::npos);
+    const auto read = [&](const std::string &damaged, Reference expected) {
+        const std::string file = std::string(base).replace(value, field.size(), damaged);
+        TEST_ASSERT_TRUE_MESSAGE(PreferencesJson::parse(file.c_str(), file.size(), decoded), damaged.c_str());
+        TEST_ASSERT_TRUE_MESSAGE(expected == decoded.meter.dbm(), damaged.c_str());
+        TEST_ASSERT_EQUAL_UINT_MESSAGE(2, decoded.meter.display, damaged.c_str());
+    };
+    for (const char *bad : {"0", "10000", "65586", "-50", "7.5", "\"600\"", "true", "null"}) { // Each element stands alone.
+        read("[" + std::string(bad) + ",1200]", {50, 1200});
+        read("[600," + std::string(bad) + "]", {600, 100});
+    }
+    for (const char *bad : {"600", "\"600\"", "{}", "[]", "null"}) read(bad, {});
+    read("[600]", {600, 100});
+    initial.meter.dbm({0, 100});
+    TEST_ASSERT_FALSE(initial.valid());
+
+    ui::MeterProperties menu{dmm::Result{}};
+    char text[24];
+    TEST_ASSERT_TRUE(menu.choose(Row::DbmReference, Reference::PresetCount - 1));
+    menu.value(Row::DbmReference, text, sizeof text);
+    TEST_ASSERT_EQUAL_STRING("600 Ω", text);
+    menu.setNumber(Row::DbmCustom, 1000); // Entered while a preset is in force: it stays until committed.
+    TEST_ASSERT_EQUAL_UINT(600, menu.dbm().ohms);
+    TEST_ASSERT_EQUAL_INT(100, menu.coarseStep(Row::DbmCustom));
+    menu.adjust(Row::DbmCustom, -100);
+    TEST_ASSERT_EQUAL_INT(900, menu.number(Row::DbmCustom));
+    TEST_ASSERT_EQUAL_INT(10, menu.coarseStep(Row::DbmCustom));
+    menu.setNumber(Row::DbmCustom, 1);
+    menu.adjust(Row::DbmCustom, -10);
+    TEST_ASSERT_EQUAL_INT(1, menu.number(Row::DbmCustom));
+    menu.setNumber(Row::DbmCustom, 9999);
+    menu.adjust(Row::DbmCustom, 100);
+    TEST_ASSERT_EQUAL_INT(9999, menu.number(Row::DbmCustom));
+    TEST_ASSERT_TRUE(menu.choose(Row::DbmReference, Reference::PresetCount));
+    TEST_ASSERT_EQUAL_UINT(9999, menu.dbm().ohms);
+    TEST_ASSERT_FALSE(menu.choose(Row::DbmReference, Reference::PresetCount + 1));
 }
 
 // Wireless Module retention: the last confirmed power and Wi-Fi mode in companion.power/wifi_mode, written
@@ -988,6 +1055,7 @@ int main() {
     RUN_TEST(test_every_settings_page_in_every_language);
     RUN_TEST(test_dmm_function_memory_setting_round_trip);
     RUN_TEST(test_meter_current_clamp_round_trip);
+    RUN_TEST(test_meter_dbm_reference);
     RUN_TEST(test_companion_retention_round_trip);
     RUN_TEST(test_adjustment_popups_setting_round_trip);
     RUN_TEST(test_scope_keep_zoom_setting_round_trip);

@@ -26,8 +26,8 @@ PropertyKind MeterProperties::kind(unsigned row) const {
     if (row == Range && !ranged()) return PropertyKind::Info; // Diode, continuity: nothing to choose.
     switch (row) {
     case Range: case Display: case Colors: case Digits: case ThermocoupleType: case JunctionSource: case TemperatureUnit: case ReadingSize:
-    case F2Priority: case CurrentClamp: return PropertyKind::Choice;
-    case ColdJunction: return PropertyKind::Number;
+    case F2Priority: case CurrentClamp: case DbmReference: return PropertyKind::Choice;
+    case ColdJunction: case DbmCustom: return PropertyKind::Number;
     case ResetStatistics: return PropertyKind::Action;
     case Appearance: case Layout: case Hold: case VoltageWarning: case CurrentLoop: case SessionLog:
         return PropertyKind::Page; // Own lists (MeterAppearance/MeterHold/MeterVoltageWarning/MeterCurrentLoop/MeterLog/ArrangementProperties).
@@ -41,7 +41,8 @@ TextId MeterProperties::nameId(unsigned row) const {
                                   T::CurrentLoopRow, T::MeterResetStatistics,
                                   T::MeterCsvLogging, T::MeterSessionLog, T::MeterThermocoupleType, T::MeterJunctionSource, T::MeterManualJunction,
                                   T::MeterTemperatureUnits, T::SettingsReadingDigitsSize, T::MeterRememberFunction, T::MeterF2Priority,
-                                  T::MeterF4Temperature, T::MeterF4Loop, T::MeterCurrentClamp, T::MeterSerial, T::MeterDiodeTones};
+                                  T::MeterF4Temperature, T::MeterF4Loop, T::MeterCurrentClamp, T::MeterDbmReference, T::MeterDbmCustom,
+                                  T::MeterSerial, T::MeterDiodeTones};
     static_assert(sizeof names / sizeof *names == Count);
     if (row == CurrentLoop && currentLoop_.zeroBased()) return T::CurrentLoopZeroRow;
     return row < Count ? names[row] : T::Count;
@@ -51,6 +52,7 @@ unsigned MeterProperties::options(unsigned row) const {
     case Range: case TemperatureUnit: case ReadingSize: return 2;
     case F2Priority: return MeterPreferences::F2Priorities;
     case CurrentClamp: return dmm::CurrentClamp::Count;
+    case DbmReference: return dmm::DbmReference::PresetCount + 1; // The presets, then Custom.
     case ThermocoupleType: return unsigned(dmm::ThermocoupleType::Count);
     case JunctionSource: return unsigned(dmm::JunctionSource::Count);
     case Display: return MeterPreferences::Displays - (statistics_ ? 1 : 0);
@@ -76,6 +78,7 @@ unsigned MeterProperties::option(unsigned row) const {
     case RememberFunction: return remember_;
     case F2Priority: return f2Priority_;
     case CurrentClamp: return clamp_;
+    case DbmReference: return dbm_.preset();
     case F4Temperature: return f4_.temperature;
     case F4CurrentLoop: return f4_.currentLoop;
     case ThermocoupleType: return unsigned(temperature_.type);
@@ -108,6 +111,10 @@ void MeterProperties::optionName(unsigned row, unsigned index, char *output, siz
     }
     case CurrentClamp:
         utf8::copy(output, capacity, index ? dmm::CurrentClamp::name(dmm::CurrentClamp::Scale(index)) : tr(TextId::Off));
+        break;
+    case DbmReference:
+        if (index < dmm::DbmReference::PresetCount) std::snprintf(output, capacity, "%u Ω", unsigned(dmm::DbmReference::Presets[index]));
+        else i18n::copy(output, capacity, TextId::MeterDbmCustomChoice);
         break;
     default: PropertyList::optionName(row, index, output, capacity); break;
     }
@@ -148,6 +155,8 @@ void MeterProperties::value(unsigned row, char *output, size_t capacity) const {
             std::snprintf(output, capacity, "%s °C%s", value, temperature_.source == dmm::JunctionSource::Manual ? note : "");
         else i18n::copy(output, capacity, TextId::JunctionSet);
     }
+    else if (row == DbmReference || row == DbmCustom) // Custom in force: its ohms.
+        std::snprintf(output, capacity, "%u Ω", unsigned(row == DbmReference ? dbm_.ohms : dbm_.custom));
     else PropertyList::value(row, output, capacity);
 }
 // The choices are taken at once by the controller (meterChanged), one changed row at a time; it
@@ -174,6 +183,7 @@ bool MeterProperties::choose(unsigned row, unsigned index) {
     case RememberFunction: remember_ = index != 0; break;
     case F2Priority: f2Priority_ = uint8_t(index); break;
     case CurrentClamp: clamp_ = dmm::CurrentClamp::Scale(index); break;
+    case DbmReference: dbm_.choose(index); break;
     case F4Temperature: f4_.temperature = index != 0; break;
     case F4CurrentLoop: f4_.currentLoop = index != 0; break;
     case ThermocoupleType: temperature_.type = dmm::ThermocoupleType(index); break;
@@ -184,10 +194,11 @@ bool MeterProperties::choose(unsigned row, unsigned index) {
     return true;
 }
 int32_t MeterProperties::number(unsigned row) const {
-    return row == ColdJunction ? temperature_.junctionDeciC : 0;
+    return row == ColdJunction ? temperature_.junctionDeciC : row == DbmCustom ? dbm_.custom : 0;
 }
 void MeterProperties::setNumber(unsigned row, int32_t value) {
     if (row == ColdJunction) temperature_.junctionDeciC = value;
+    else if (row == DbmCustom) dbm_.custom = uint16_t(std::clamp<int32_t>(value, dmm::DbmReference::Minimum, dmm::DbmReference::Maximum));
 }
 void MeterProperties::beginEdit(unsigned row) {
     if (row == ColdJunction && !temperature_.manualConfigured()) setNumber(row, dmm::TemperatureSettings::DefaultJunction);
@@ -195,6 +206,7 @@ void MeterProperties::beginEdit(unsigned row) {
 void MeterProperties::adjust(unsigned row, int step) {
     if (row == ColdJunction)
         setNumber(row, std::clamp(number(row) + step, dmm::TemperatureSettings::Minimum, dmm::TemperatureSettings::Maximum));
+    else if (row == DbmCustom) setNumber(row, number(row) + step);
 }
 bool MeterProperties::ranged() const { return dmm::Ranges::selectable(dmm::Functions::identify(result_)); }
 bool MeterProperties::optionSwatch(unsigned row, unsigned index, uint32_t &rgb) const {

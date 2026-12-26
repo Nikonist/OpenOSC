@@ -1866,6 +1866,22 @@ int main(int argc, char **argv) {
         begin("dmm-high-voltage");
         view.multimeter(mains, false, DataStatus::Ok, warningContext);
         shot(display);
+        {   // The dBm reference (GitHub #747): the widest reading and the user's widest ohms beside the frequency.
+            auto quiet = mains;
+            quiet.primary = {0.0001, Quantity::Voltage, DataStatus::Ok};
+            std::strcpy(quiet.unit, "mV"); std::strcpy(quiet.mainText, "0.100"); quiet.rawMagnitude = 100; quiet.decimals = 3;
+            quiet.secondary = {999.99, Quantity::Frequency, DataStatus::Ok};
+            std::strcpy(quiet.secondaryText, "999.99Hz");
+            ui::MeterContext context;
+            context.dbmOhms = dmm::DbmReference::Maximum;
+            begin("dmm-dbm-reference");
+            view.multimeter(quiet, false, DataStatus::Ok, context);
+            shot(display);
+            context.display = 3;
+            begin("dmm-dbm-reference-analog");
+            view.multimeter(quiet, false, DataStatus::Ok, context);
+            shot(display);
+        }
         {   // A current clamp on the V jack (GitHub #741): amperes on the voltage function, the clamp named by the jacks.
             using Clamp = dmm::CurrentClamp;
             auto clamp = result;
@@ -2360,6 +2376,21 @@ int main(int argc, char **argv) {
         meterMenu.page(MeterPage::Root);
         begin("dmm-current-clamp-row");
         view.properties(meterMenu, meterMenu.row(ui::MeterProperties::CurrentClamp));
+        shot(display);
+        meter.dbm({dmm::DbmReference::Maximum, dmm::DbmReference::Maximum});
+        begin("dmm-dbm-reference-row");
+        view.properties(meterMenu, meterMenu.row(ui::MeterProperties::DbmReference));
+        shot(display);
+        begin("dmm-dbm-reference-choices");
+        {
+            ui::PropertyNavigator choices;
+            choices.reset(meterMenu.row(ui::MeterProperties::DbmReference));
+            choices.keys(Keypad::Menu, meterMenu);
+            view.properties(meterMenu, choices);
+        }
+        shot(display);
+        begin("dmm-dbm-custom-row");
+        view.properties(meterMenu, meterMenu.row(ui::MeterProperties::DbmCustom));
         shot(display);
         begin("dmm-current-loop-panel");
         view.properties(ui::MeterCurrentLoopProperties({-400, 1000}), ui::MeterCurrentLoopProperties::Low);

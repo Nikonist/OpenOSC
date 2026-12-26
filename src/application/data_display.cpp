@@ -337,7 +337,10 @@ void ApplicationController::displayData(uint32_t now) {
                 data_.skipScopeDisplayFrame();
             }
             showDecoder(now);
-            if (view_.overlayActive()) return;
+            if (view_.overlayActive()) { // Its status pill stays on show: RUN or HOLD changed from the menu (#757).
+                view_.captureStatus(data_.status(), data_.scopeHeld());
+                return;
+            }
             if (dataRefresh_ || lastScopeStatus_ != data_.status() || lastScopeHold_ != data_.scopeHeld()) {
                 view_.captureStatus(data_.status(), data_.scopeHeld());
                 lastScopeStatus_ = data_.status(); lastScopeHold_ = data_.scopeHeld();
@@ -408,6 +411,7 @@ void ApplicationController::displayData(uint32_t now) {
                                           data_.meterLogger().active() || data_.meterSession().recording(),
                                           selecting, &meter.charge(), prefs_.meter.barUnit, prefs_.meter.largeReading, meter.trendTime(data_.nowUs()),
                                           warning, prefs_.meter.voltageWarningColor, &gauge, currentLoop, prefs_.meter.currentLoop, prefs_.meter.f4, meter.trendArchive()};
+            context.dbmOhms = prefs_.meter.dbm().ohms;
             context.qcActive = qc_.enabled;
             context.qcVerdict = qcVerdict_;
             if (qc_.directional && qcVerdict_ != dmm::QcVerdict::None) {

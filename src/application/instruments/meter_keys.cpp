@@ -233,7 +233,7 @@ ui::MeterProperties ApplicationController::meterProperties() const {
         prefs_.meter.readingFace(), prefs_.meter.shownPalette(), &activeTheme(), prefs_.meter.hold.mode)
         .barGraph(prefs_.meter.bar).barUnit(prefs_.meter.barUnit).temperature(prefs_.meter.temperature).mcuJunction(meter.mcuJunction())
         .session(session.recording(), session.recording() ? uint32_t(session.log().elapsedUs(data_.nowUs()) / 1000000) : 0)
-        .voltageWarning(prefs_.meter.voltageWarning.enabled).currentLoop(prefs_.meter.currentLoop).clamp(prefs_.meter.clamp).diodeTones(prefs_.meter.diodeTones)
+        .voltageWarning(prefs_.meter.voltageWarning.enabled).currentLoop(prefs_.meter.currentLoop).clamp(prefs_.meter.clamp).dbm(prefs_.meter.dbm()).diodeTones(prefs_.meter.diodeTones)
         .readingLarge(prefs_.meter.largeReading).rememberFunction(prefs_.meterRememberFunction).f2Priority(prefs_.meter.f2Priority).f4(prefs_.meter.f4)
         .tonesSilent(diodeTonesSilent()).qc(qc_.enabled);
 }
@@ -440,6 +440,12 @@ bool ApplicationController::meterChanged(unsigned row, uint32_t now) {
         prefs_.meter.clamp = meterEditor_.clamp();
         data_.meter().configureClamp(prefs_.meter.clamp);
         meterEditor_ = meterProperties(); // The reading's quantity changed with it.
+        break;
+    case Row::DbmReference: prefs_.meter.dbm(meterEditor_.dbm()); break;
+    case Row::DbmCustom: // Entering a value also puts it in force.
+        meterEditor_.choose(Row::DbmReference, dmm::DbmReference::PresetCount);
+        prefs_.meter.dbm(meterEditor_.dbm());
+        meterEditor_ = meterProperties();
         break;
     case Row::DiodeTones:
         if (!ui::MeterProperties::Features.diodeTones || meterEditor_.diodeTones() == prefs_.meter.diodeTones) return true;

@@ -3,6 +3,7 @@
 #include "openosc/settings/color_value.hpp"
 #include "openosc/settings/scope_appearance_json.hpp"
 #include "openosc/acquisition/bode.hpp"
+#include <cstdio>
 #include <cstring>
 
 namespace openosc {
@@ -91,25 +92,53 @@ void color(JsonObject object, const ColorValue &value) {
 }
 // meter.appearance: {"<role key>": {"color": "<swatch>|#rrggbb", "font": "<font>", "style": "<style>"}}, only the
 // overrides. Each field stands alone: an unknown role, value or type is left out (inherited), never
-// the reason to drop the rest of the file (older or newer firmware wrote it).
+// the reason to drop the rest of the file (older or newer firmware wrote it). Packed: the same names in one
+// text, "<role key>": "<swatch>|#rrggbb,<font>,<style>", without the inherited ones. The lists share no name,
+// so each says what it is.
+MeterRoleStyle packedLook(const char *text, const MeterRoleInfo &info) {
+    MeterRoleStyle look;
+    for (size_t length; *text; text += length + (text[length] == ',')) {
+        length = std::strcspn(text, ",");
+        char name[ColorText::Capacity];
+        if (length >= sizeof name) continue;
+        std::memcpy(name, text, length);
+        name[length] = 0;
+        const uint8_t font = MeterAppearanceCatalog::find(info.fontKeys, info.fonts, name),
+                      style = MeterAppearanceCatalog::find(info.styleKeys, info.styles, name);
+        if (font != MeterRoleStyle::Inherit) look.font = font;
+        else if (style != MeterRoleStyle::Inherit) look.style = style;
+        else if (const auto value = ColorText::parse(name); !value.inherit()) look.setColor(value);
+    }
+    return look;
+}
 void appearance(JsonObjectConst object, MeterAppearance &output) {
     for (unsigned i = 0; i < MeterAppearance::Roles; ++i) {
         const auto &info = MeterAppearanceCatalog::role(MeterRole(i));
         const auto role = object[info.key];
-        if (!role.is<JsonObjectConst>()) continue;
         auto &style = output.roles[i];
+        if (role.is<const char *>()) style = packedLook(role.as<const char *>(), info);
+        if (!role.is<JsonObjectConst>()) continue;
         style.setColor(ColorText::parse(role["color"].as<const char *>())); // A key, "#rrggbb", else Inherit.
         style.font = MeterAppearanceCatalog::find(info.fontKeys, info.fonts, role["font"].as<const char *>());
         style.style = MeterAppearanceCatalog::find(info.styleKeys, info.styles, role["style"].as<const char *>());
     }
 }
-void appearance(JsonObject meter, const MeterAppearance &values) {
+void appearance(JsonObject meter, const MeterAppearance &values, bool packed) {
     if (!values.custom()) return; // Files without overrides stay as they were.
     auto object = meter.createNestedObject("appearance");
     for (unsigned i = 0; i < MeterAppearance::Roles; ++i) {
         const auto &style = values.roles[i];
         if (style == MeterRoleStyle{}) continue;
         const auto &info = MeterAppearanceCatalog::role(MeterRole(i));
+        if (packed) {
+            char text[ColorText::Capacity + 24];
+            size_t used = ColorText::format(style.colorValue(), text, ColorText::Capacity) ? std::strlen(text) : 0;
+            const auto add = [&](const char *name) { used += size_t(std::snprintf(text + used, sizeof text - used, "%s%s", used ? "," : "", name)); };
+            if (style.font != MeterRoleStyle::Inherit) add(info.fontKeys[style.font]);
+            if (style.style != MeterRoleStyle::Inherit) add(info.styleKeys[style.style]);
+            object[info.key] = text; // Copied by the document (a char array).
+            continue;
+        }
         auto role = object.createNestedObject(info.key);
         color(role, style.colorValue());
         if (style.font != MeterRoleStyle::Inherit) role["font"] = info.fontKeys[style.font];
@@ -237,6 +266,24 @@ dmm::CurrentClamp::Scale clamp(JsonVariantConst value) {
         if (value.is<unsigned>() && value.as<unsigned>() == dmm::CurrentClamp::millivoltsPerAmpere(scale)) return scale;
     }
     return dmm::CurrentClamp::Off;
+}
+// meter.dbm_ohms (GitHub #747) as [in force, the user's own], absent at the defaults; one key for both keeps
+// the file short (PreferencesJson::MaxBytes). Each element stands alone: anything but whole ohms in the range
+// keeps its default.
+void dbmReference(JsonArrayConst array, MeterPreferences &output) {
+    dmm::DbmReference value;
+    auto take = [&](unsigned index, uint16_t &ohms) {
+        if (array[index].is<uint32_t>() && dmm::DbmReference::inRange(array[index].as<uint32_t>())) ohms = uint16_t(array[index].as<uint32_t>());
+    };
+    take(0, value.ohms);
+    take(1, value.custom);
+    output.dbm(value);
+}
+void dbmReference(JsonObject meter, const MeterPreferences &values) {
+    const auto value = values.dbm();
+    if (value == dmm::DbmReference{}) return;
+    auto array = meter.createNestedArray("dbm_ohms");
+    array.add(value.ohms); array.add(value.custom);
 }
 // scope.decoder: every field optional; an invalid one (type, name, range) keeps the decoder's
 // defaults whole, never rejects the file (the decoder is not worth losing the Scope's settings).
@@ -512,6 +559,7 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
     if (meter["voltage_warning"].is<JsonArrayConst>()) voltageWarning(meter["voltage_warning"].as<JsonArrayConst>(), output.meter);
     if (meter["current_loop"].is<JsonArrayConst>()) currentLoop(meter["current_loop"].as<JsonArrayConst>(), output.meter.currentLoop);
     output.meter.clamp = clamp(meter["clamp_mv_per_a"]);
+    dbmReference(meter["dbm_ohms"].as<JsonArrayConst>(), output.meter);
     // meter.diode_tones (GitHub #49): only on a board with the capability; a wrong type keeps it off.
     if (board::Current::Features.diodeTones && meter["diode_tones"].is<bool>()) output.meter.diodeTones = meter["diode_tones"].as<bool>();
     if (const auto temperature = meter["temperature"].as<JsonObjectConst>(); !temperature.isNull()) {
@@ -611,7 +659,7 @@ bool InstrumentJson::parse(JsonObjectConst scope, JsonObjectConst meter, Prefere
     if (legacy) s.recordPoints = scope::RecordBudget::covering(legacySamples, scope::RecordBudget::channels(s.enabled[0], s.enabled[1]));
     return s.valid() && output.meter.valid();
 }
-void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preferences &values) {
+void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preferences &values, bool packed) {
     const auto &s = values.scope;
     scope["record_points"] = s.recordPoints;
 #ifdef OPENOSC_GD32H737
@@ -689,12 +737,13 @@ void InstrumentJson::encode(JsonObject scope, JsonObject meter, const Preference
     arrangement(meter, "arrangement_digital", values.meter.digitalArrangement);
     arrangement(meter, "arrangement_analog", values.meter.analogArrangement);
     if (values.meter.rangeFunction < MeterFunctionCount) writeFunction(meter, "range_function", "range_function_exact", values.meter.rangeFunction);
-    appearance(meter, values.meter.appearance);
+    appearance(meter, values.meter.appearance, packed);
     hold(meter, values.meter.hold);
     sessionLog(meter, values.meter.log);
     voltageWarning(meter, values.meter);
     currentLoop(meter, values.meter.currentLoop);
     if (values.meter.clamp != dmm::CurrentClamp::Off) meter["clamp_mv_per_a"] = dmm::CurrentClamp::millivoltsPerAmpere(values.meter.clamp);
+    dbmReference(meter, values.meter);
     if (board::Current::Features.diodeTones && values.meter.diodeTones) meter["diode_tones"] = true; // Absent while off.
     const auto &temperature = values.meter.temperature;
     if (!(temperature == dmm::TemperatureSettings{})) {

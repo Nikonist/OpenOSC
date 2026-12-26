@@ -620,6 +620,18 @@ V and mV functions report amperes:
 Select the input with `CONF:VOLT:DC`, `CONF:VOLT:AC`, `CONF:MVOL:DC` or `CONF:MVOL:AC`. The `CONF:CURR`
 and `CONF:MCUR` commands still select the meter's own current inputs. Send `SYST:DMM:CONT CLAMP,0` to read volts again.
 
+## Multimeter dBm reference
+
+| Command | Units and choices |
+| --- | --- |
+| `SYST:DMM:CONT[?] DBMREF` | `0` 4 Ω, `1` 8 Ω, `2` 16 Ω, `3` 32 Ω, `4` 50 Ω (default), `5` 75 Ω, `6` 110 Ω, `7` 150 Ω, `8` 300 Ω, `9` 600 Ω, `10` Custom |
+| `SYST:DMM:CONT[?] DBMCUSTOM` | The custom resistance in Ω, 1 to 9999 (default 100). Changing it also selects Custom |
+
+These are **Measurement → dBm reference** and **Custom dBm ref.** They set the resistance used to
+calculate the dBm shown beside an AC voltage. They do not change the meter's input or its readings in volts.
+If the custom value equals one of the listed resistances, `DBMREF?` returns that entry.
+Writing the value `DBMCUSTOM` already holds changes nothing. Send `SYST:DMM:CONT DBMREF,10` to select Custom.
+
 ## Multimeter temperature
 
 | Command | Units and choices |

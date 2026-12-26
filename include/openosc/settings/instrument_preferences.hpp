@@ -3,6 +3,7 @@
 #include "openosc/measurement/meter_function.hpp"
 #include "openosc/measurement/dmm/current_clamp.hpp"
 #include "openosc/measurement/dmm/current_loop.hpp"
+#include "openosc/measurement/dmm/dbm_reference.hpp"
 #include "openosc/measurement/dmm/hold.hpp"
 #include "openosc/measurement/dmm/log_settings.hpp"
 #include "openosc/measurement/dmm/temperature.hpp"
@@ -118,9 +119,13 @@ struct MeterPreferences {
     // The first LegacyTrendSpans (10 s .. 1 h) are those builds before 3..24 h read (GitHub #516).
     static constexpr uint8_t TrendSpans = 12, LegacyTrendSpans = 8, DefaultTrendSpan = 2;
     uint8_t trendSpan = DefaultTrendSpan;
+    // The dBm reference's preset (PresetCount: the user's own ohms) and those ohms, in the padding before
+    // and after `hold` so that Preferences does not grow: dbm().
+    uint8_t dbmPreset = uint8_t(dmm::DbmReference{}.preset());
     // How HOLD takes its reading (Measurement > Hold): Manual by default and in files before it. Only
     // the mode and its parameters are kept: a cycle or a snapshot never outlives a restart.
     dmm::HoldSettings hold;
+    uint16_t dbmCustom = dmm::DbmReference::DefaultCustom;
     dmm::TemperatureSettings temperature;
     // Measurement > Voltage warning (GitHub #327): the sign over a dangerous voltage, and the reading's
     // colour while it shows: a named colour (ColorCatalog), or ColorValue::Inherit for the reading's own,
@@ -131,6 +136,16 @@ struct MeterPreferences {
     // Measurement > 4-20 mA loop (GitHub #276): span endpoints in tenths, unit, input span, transfer,
     // NAMUR NE43 and which value the large digits show (dmm::CurrentLoopSettings).
     dmm::CurrentLoopSettings currentLoop;
+    // Measurement > dBm reference (GitHub #747), kept in dbmPreset and dbmCustom.
+    dmm::DbmReference dbm() const {
+        dmm::DbmReference reference;
+        reference.custom = dbmCustom; reference.choose(dbmPreset);
+        return reference;
+    }
+    void dbm(const dmm::DbmReference &reference) { // Ohms of no preset are the user's own.
+        dbmPreset = uint8_t(reference.preset());
+        dbmCustom = dbmPreset < dmm::DbmReference::PresetCount ? reference.custom : reference.ohms;
+    }
     static constexpr bool warningColorValid(uint8_t color) { return color < ColorCatalog::Swatches || color == ColorValue::Inherit; }
     bool analog() const { return display == AnalogDisplay; } // Which of the two orders shows.
     bool hybrid() const { return preset == HybridPreset; }
@@ -154,7 +169,7 @@ struct MeterPreferences {
         return display < Displays && statistics <= 1 && bar <= 1 && automatic <= 1 && range < 8 && face < Faces && palette < Palettes && preset < Presets &&
                rangeFunction <= MeterFunctionCount && trendSpan < TrendSpans && appearance.valid() && digitalArrangement.valid() && analogArrangement.valid() &&
                hold.valid() && temperature.valid() && log.valid() && voltageWarning.valid() && warningColorValid(voltageWarningColor) &&
-               currentLoop.valid() && (board::Current::Features.diodeTones || !diodeTones) && f2Priority < F2Priorities && clamp < dmm::CurrentClamp::Count;
+               currentLoop.valid() && dbmPreset <= dmm::DbmReference::PresetCount && dmm::DbmReference::inRange(dbmCustom) && (board::Current::Features.diodeTones || !diodeTones) && f2Priority < F2Priorities && clamp < dmm::CurrentClamp::Count;
     }
 };
 } // namespace openosc
