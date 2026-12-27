@@ -85,6 +85,7 @@ TextId Controls::nameId(unsigned row) const {
     case MapAlign: return T::ControlsMapAlign;
     case VideoLines: return T::ControlsVideoLines;
     case VideoScan: return T::ControlsVideoScan;
+    case VideoChannel: return T::Channel;
     case MapColour: return T::ControlsMapColour;
     default: return T::Count; // MATH and the channel's rows: name().
     }
@@ -118,7 +119,7 @@ unsigned Controls::choices(unsigned row) const {
     case EyeMask: return unsigned(plot::EyeMask::Count);
     case EyeFrame: return EyeOptions::MaximumFrameBits - EyeOptions::MinimumFrameBits + 1;
     case EyeHistory: return EyeOptions::Histories;
-    case MapKind: return 2;
+    case MapKind: case VideoChannel: return 2;
     case VideoLines: return unsigned(plot::VideoSystem::Count);
     case VideoScan: return unsigned(plot::VideoScan::Count);
     case DelayReadout: return unsigned(DelayLabel::Count);
@@ -192,6 +193,7 @@ unsigned Controls::choice(unsigned row) const {
     case MapKind: return o.mapKind() == MapRows::Slices;
     case VideoLines: return unsigned(o.videoSystem());
     case VideoScan: return unsigned(o.videoScan());
+    case VideoChannel: return view.number(o.videoChannel()) - 1; // By its on-screen number.
     case MapAlign: return o.mapAlign();
     case MapColour: return o.mapColour();
     default: return 0;
@@ -229,7 +231,7 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
         else if (i == unsigned(Mode::Video)) i18n::copy(text, capacity, T::ControlsVideo);
         else pick(views, 4);
         break;
-    case EyeChannel: std::snprintf(text, capacity, "CH%u", i + 1); break; // On-screen numbers.
+    case EyeChannel: case VideoChannel: std::snprintf(text, capacity, "CH%u", i + 1); break; // On-screen numbers.
     case EyeClockSource: { // The clock modes name the other input by its on-screen number.
         const i18n::Integer other{long(view.number(options.eye().channel ^ 1U))};
         if (i == unsigned(EyeClock::Recovered)) i18n::copy(text, capacity, T::EyeRecovered);

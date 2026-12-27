@@ -20,9 +20,9 @@ constexpr uint8_t rows[][9] = {
     {Controls::EyeChannel, Controls::EyeClockSource, Controls::EyeBitRate, Controls::EyeThreshold, Controls::EyeWindow,
      Controls::EyeMask, Controls::EyeFrame, Controls::EyeHistory, Controls::Clear},
     {Controls::MapKind}, // Map settings (mapPage: Align for slices).
-    {Controls::VideoLines, Controls::VideoScan, Controls::MapColour}
+    {Controls::VideoChannel, Controls::VideoLines, Controls::VideoScan, Controls::MapColour}
 };
-constexpr unsigned counts[] = {6, 6, 4, 5, 5, 7, 8, 4, 6, 9, 1, 3}; // MATH and Map: their rows by setting (mathRows, mapPage).
+constexpr unsigned counts[] = {6, 6, 4, 5, 5, 7, 8, 4, 6, 9, 1, 4}; // MATH and Map: their rows by setting (mathRows, mapPage).
 constexpr TextId names[] = {TextId::ControlsView, TextId::ControlsTrace, TextId::ControlsGrid, TextId::Count, TextId::ScopeZoomAndPan,
                             TextId::AnalyzeSpectrumSettings, TextId::ShortcutCursorSettings, TextId::ControlsHistory, TextId::ControlsCounter,
                             TextId::EyeSettings, TextId::ControlsMapSettings, TextId::ControlsVideoSettings};

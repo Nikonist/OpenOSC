@@ -760,8 +760,9 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
         std::swap(sliced, controls.options);
         const bool mapPage = slicesPage && controls.count() == 1 && controls.row(0) == plot::Controls::MapKind;
         controls.group = plot::Controls::Group::VideoSettings;
-        const bool videoPage = controls.count() == 3 && controls.row(0) == plot::Controls::VideoLines &&
-                               controls.row(1) == plot::Controls::VideoScan && controls.row(2) == plot::Controls::MapColour;
+        const bool videoPage = controls.count() == 4 && controls.row(0) == plot::Controls::VideoChannel &&
+                               controls.row(1) == plot::Controls::VideoLines && controls.row(2) == plot::Controls::VideoScan &&
+                               controls.row(3) == plot::Controls::MapColour;
         controls.group = plot::Controls::Group::Trace;
         // With Left set to step, Left on Display's View row goes from Y-T, the first view, to the last (Video),
         // as Right goes from Video to Y-T; other lists still stop at their first option.
@@ -1004,6 +1005,13 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
         if (model.mapVideoField() != 525 || !model.mapVideoNtsc() || model.mapVideoInterlaced() || bar < rows.count() * 3 / 4 ||
             std::abs(model.mapRowSeconds() - 31.8e-6) > .05e-6)
             fail("a 31 kHz progressive frame is not decoded as 525 lines");
+        // The same frame into CH2 (CH1 flat at black): Video settings > Channel CH2 decodes it.
+        for (unsigned i = 0; i < Points; ++i) video[i] = uint16_t((video[i] & 0xffU) << 8 | uint8_t(int8_t(-30)));
+        o.videoChannel(1);
+        widget.configure(o);
+        v.sequence = 51;
+        view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
+        if (model.mapVideoField() != 525 || model.mapChannel() != 1) fail("Video settings > Channel CH2 does not decode CH2");
         widget.configure(options);
     }
     // Colour: a PAL field at 25 MS/s with red, green, blue and yellow bars at full saturation (their

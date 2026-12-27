@@ -3012,7 +3012,7 @@
         "controls_video_scan": "Barrido",
         "controls_video_progressive": "Progresivo",
         "controls_video_interlaced": "Entrelazado",
-        "msg_video_acquisition": "Vídeo: {mhz} MHz, {points}, Entrelazado desactivado\nMayor frecuencia de muestreo, CH1 {scale}/div, {time}/div",
+        "msg_video_acquisition": "Vídeo: {mhz} MHz, {points}, Entrelazado desactivado\nMayor frecuencia de muestreo, {scale}/div, {time}/div",
         "msg_video_acquisition_restored": "Ajustes de adquisición anteriores restaurados"
     }
 }

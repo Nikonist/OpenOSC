@@ -255,6 +255,12 @@ bool Model::projectEye(const scope::FrameView &frame, bool fresh, uint32_t now) 
     return true;
 }
 unsigned Model::mapChannel() const {
+    if (options_.mode == Mode::Video) { // Video settings > Channel, else the other input when it is off.
+        const unsigned chosen = options_.videoChannel();
+        if (storage_.traces[chosen].enabled) return chosen;
+        if (storage_.traces[chosen ^ 1U].enabled) return chosen ^ 1U;
+        return 2;
+    }
     for (unsigned c = 0; c < 2; ++c)
         if (storage_.traces[c].enabled) return c;
     return 2;

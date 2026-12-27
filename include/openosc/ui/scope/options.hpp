@@ -115,7 +115,8 @@ struct CounterOptions {
     // The Map's and the Video view's settings (Options::mapRows(), mapAlign(), mapColour(), docs/SCOPE_MAP.md),
     // kept in this struct's last padding byte so Options keeps its size (the theme slots in SRAM4 hold it):
     // bit 0 the Map's slices, bit 1 the Video view's NTSC lines, bit 2 alignment off, bit 3 colour,
-    // bit 4 the Video view's interlaced scan, bit 5 its system set (else Auto), bit 6 its scan set (else Auto).
+    // bit 4 the Video view's interlaced scan, bit 5 its system set (else Auto), bit 6 its scan set (else Auto),
+    // bit 7 its input CH2.
     uint8_t mapPacked = 0;
     bool valid() const {
         return source <= 2 && (average == 1 || average == 3 || average == 10) && ppm >= -1000 && ppm <= 1000 && estimate <= 1 && timed <= 1 &&
@@ -303,6 +304,9 @@ struct Options {
     }
     // The Video view's scan: Auto (found from the fields), progressive (each field a whole picture, as
     // 240p/288p or 480p/576p) or interlaced (two fields a picture, each at its own half-line, woven).
+    // The Video view's input: CH1 (0) or CH2 (1); the other one when it is off.
+    unsigned videoChannel() const { return counter.mapPacked >> 7 & 1U; }
+    void videoChannel(unsigned c) { counter.mapPacked = uint8_t(c & 1U ? counter.mapPacked | 128U : counter.mapPacked & ~128U); }
     VideoScan videoScan() const { return !(counter.mapPacked & 64U) ? VideoScan::Auto : counter.mapPacked & 16U ? VideoScan::Interlaced : VideoScan::Progressive; }
     void videoScan(VideoScan s) {
         counter.mapPacked = uint8_t(counter.mapPacked & ~(64U | 16U));

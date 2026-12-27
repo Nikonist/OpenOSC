@@ -2749,7 +2749,7 @@
         "controls_video_scan": {"full": "Scan", "note": "Video settings row: interlaced (two fields woven into a picture) or progressive scan"},
         "controls_video_progressive": {"full": "Progressive", "note": "Video scan choice: each field a whole picture (game consoles' 240p/288p)"},
         "controls_video_interlaced": {"full": "Interlaced", "note": "Video scan choice: two fields a picture, each at its half-line, woven together"},
-        "msg_video_acquisition": {"full": "Video: {mhz} MHz, {points}, Interleave off\nHigher sample rate, CH1 {scale}/div, {time}/div", "note": "Pop-up on entering the Video view: the run mode, record memory and scale it sets", "args": ["mhz", "points", "scale", "time"]},
+        "msg_video_acquisition": {"full": "Video: {mhz} MHz, {points}, Interleave off\nHigher sample rate, {scale}/div, {time}/div", "note": "Pop-up on entering the Video view: the run mode, record memory and scale it sets; {scale}: the channel and its scale (CH1 500mV)", "args": ["mhz", "points", "scale", "time"]},
         "msg_video_acquisition_restored": {"full": "Previous acquisition settings restored", "note": "Pop-up on leaving the Video view: its acquisition settings undone"}
     }
 }

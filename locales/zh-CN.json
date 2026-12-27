@@ -1956,7 +1956,7 @@
         "controls_video_scan": "扫描",
         "controls_video_progressive": "逐行",
         "controls_video_interlaced": "隔行",
-        "msg_video_acquisition": "视频：{mhz} MHz，{points}，交织关闭\n更高采样率，CH1 {scale}/格，{time}/格",
+        "msg_video_acquisition": "视频：{mhz} MHz，{points}，交织关闭\n更高采样率，{scale}/格，{time}/格",
         "msg_video_acquisition_restored": "已恢复之前的采集设置"
     }
 }

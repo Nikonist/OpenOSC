@@ -244,8 +244,9 @@ void test_the_map_is_the_last_view_and_keeps_rows_for_looks() {
     video.videoSystem(VideoSystem::Auto);
     TEST_ASSERT_TRUE(video.valid() && video.videoScan() == VideoScan::Progressive && video.videoSystem() == VideoSystem::Auto);
     TEST_ASSERT_TRUE(differs([](Options &c) { c.videoScan(VideoScan::Interlaced); }) && differs([](Options &c) { c.videoSystem(VideoSystem::Pal); }));
-    video.counter.mapPacked = 128;
-    TEST_ASSERT_FALSE(video.valid());
+    video.videoChannel(1); // The input: the last bit, every pattern valid.
+    TEST_ASSERT_TRUE(video.valid() && video.videoChannel() == 1 && video.videoScan() == VideoScan::Progressive);
+    TEST_ASSERT_TRUE(differs([](Options &c) { c.videoChannel(1); }));
     TEST_ASSERT_EQUAL_UINT(8, sizeof(CounterOptions));
 }
 

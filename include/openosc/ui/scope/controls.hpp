@@ -71,9 +71,10 @@ public:
         EyeMask,
         EyeFrame,
         EyeHistory,
-        // Map settings and Video settings (docs/SCOPE_MAP.md): records or slices and the slices' alignment; the lines, scan and colour.
+        // Map settings and Video settings (docs/SCOPE_MAP.md): records or slices and the slices' alignment; the input, system, scan and colour.
         MapKind,
         MapAlign,
+        VideoChannel, // The Video view's input.
         VideoLines, // The Video view's System: Auto, PAL/SECAM or NTSC.
         VideoScan,  // Its progressive or interlaced scan.
         MapColour,

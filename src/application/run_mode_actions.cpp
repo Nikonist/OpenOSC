@@ -104,8 +104,25 @@ RunModeSwitch::Result ApplicationController::changeRunMode(uint32_t mode, uint32
 // user changed since stay). Not while an operation owns the instrument: tried again on a later pass.
 void ApplicationController::serviceVideoPreset(uint32_t now) {
     if (!uiReady_ || state_.mode != MeasurementMode::Oscilloscope) return;
-    const bool video = view_.waveform().options().mode == plot::Mode::Video;
+    const auto &options = view_.waveform().options();
+    const bool video = options.mode == plot::Mode::Video;
     auto &p = videoPreset_;
+    // The decoded input: Video settings > Channel, else the other one when it is off.
+    const auto &enabled = data_.scopeRequest().frontend.enabled;
+    const unsigned decoded = enabled[options.videoChannel()] || !enabled[options.videoChannel() ^ 1U] ? options.videoChannel() : options.videoChannel() ^ 1U;
+    if (video && p.active && decoded != p.channel) { // Another input in Video: its scale, the first one's back.
+        if (autoBusy() || panel_ == Panel::Bode || recorder_) return;
+        ScopeRequest next = data_.scopeRequest();
+        if (next.frontend.range[p.channel] == p.setRange) next.frontend.range[p.channel] = p.range;
+        p.channel = uint8_t(decoded);
+        p.range = uint8_t(next.frontend.range[decoded]);
+        unsigned range = 0;
+        const uint32_t millivolts = uint32_t(500ULL * next.probeDenominator[decoded] / std::max<uint16_t>(1, next.probeNumerator[decoded]));
+        if (scope::AnalogFrontend::rangeForMillivolts(millivolts, range)) next.frontend.range[decoded] = uint8_t(range);
+        applyEdited(next, now);
+        p.setRange = uint8_t(data_.scopeRequest().frontend.range[decoded]);
+        return;
+    }
     if (video == p.active) return;
     if (autoBusy() || panel_ == Panel::Bode || recorder_ || shots_.busy() || recoveryPending_ || shutdown_ != Shutdown::None) return;
     constexpr auto Features = board::Current::Features;
@@ -118,7 +135,8 @@ void ApplicationController::serviceVideoPreset(uint32_t now) {
         p.recordPoints = request.recordPoints;
         p.longerRecord = request.longerRecord;
         p.timebaseNs = request.timebaseNs;
-        p.range = uint8_t(request.frontend.range[0]);
+        p.channel = uint8_t(decoded);
+        p.range = uint8_t(request.frontend.range[decoded]);
         p.interleave = uint8_t(prefs_.scope.interleave);
 #ifndef OPENOSC_GD32H737
         if (ClockControl::activeMode() != OverclockedRunMode) changeRunMode(OverclockedRunMode, now); // 360/90.
@@ -132,23 +150,25 @@ void ApplicationController::serviceVideoPreset(uint32_t now) {
         next.longerRecord = false; // Deep memory: higher sample rate.
         next.timebaseNs = 2000000;
         unsigned range = 0;
-        const uint32_t millivolts = uint32_t(500ULL * next.probeDenominator[0] / std::max<uint16_t>(1, next.probeNumerator[0]));
-        if (scope::AnalogFrontend::rangeForMillivolts(millivolts, range)) next.frontend.range[0] = uint8_t(range);
+        const uint32_t millivolts = uint32_t(500ULL * next.probeDenominator[decoded] / std::max<uint16_t>(1, next.probeNumerator[decoded]));
+        if (scope::AnalogFrontend::rangeForMillivolts(millivolts, range)) next.frontend.range[decoded] = uint8_t(range);
         applyEdited(next, now);
         const auto &taken = data_.scopeRequest();
         p.setRecordPoints = taken.recordPoints;
         p.setTimebaseNs = taken.timebaseNs;
-        p.setRange = uint8_t(taken.frontend.range[0]);
+        p.setRange = uint8_t(taken.frontend.range[decoded]);
         if (prefs_.scopeAdjustmentPopups) {
             const uint32_t mode = ClockControl::activeMode();
             const i18n::Integer mhz(long(mode < RunModeCount ? RunModes[mode].coreHz / 1000000 : 0));
             char points[16], scale[16], time[16], text[160];
             std::snprintf(points, sizeof points, "%luK", static_cast<unsigned long>(taken.recordPoints / 1024));
-            plot::Format::quantity(scope::AnalogFrontend::millivoltsForRange(taken.frontend.range[0]) / 1000.0 * taken.probeNumerator[0] /
-                                       std::max<uint16_t>(1, taken.probeDenominator[0]), "V", scale, sizeof scale, 3);
+            plot::Format::quantity(scope::AnalogFrontend::millivoltsForRange(taken.frontend.range[decoded]) / 1000.0 * taken.probeNumerator[decoded] /
+                                       std::max<uint16_t>(1, taken.probeDenominator[decoded]), "V", scale, sizeof scale, 3);
+            char channelScale[24];
+            std::snprintf(channelScale, sizeof channelScale, "CH%u %s", view_.channelView().number(decoded), scale);
             plot::Format::quantity(double(taken.timebaseNs) * 1e-9, "s", time, sizeof time, 3);
             i18n::format<TextId::MsgVideoAcquisition>(text, sizeof text, mhz, static_cast<const char *>(points),
-                                                      static_cast<const char *>(scale), static_cast<const char *>(time));
+                                                      static_cast<const char *>(channelScale), static_cast<const char *>(time));
             view_.notify(Tooltip::Done, text, now);
         }
         return;
@@ -166,7 +186,7 @@ void ApplicationController::serviceVideoPreset(uint32_t now) {
     if (previous.recordPoints == p.setRecordPoints) previous.recordPoints = p.recordPoints;
     if (!previous.longerRecord) previous.longerRecord = p.longerRecord;
     if (previous.timebaseNs == p.setTimebaseNs) previous.timebaseNs = p.timebaseNs;
-    if (previous.frontend.range[0] == p.setRange) previous.frontend.range[0] = p.range;
+    if (previous.frontend.range[p.channel] == p.setRange) previous.frontend.range[p.channel] = p.range;
     applyEdited(previous, now);
     if (prefs_.scopeAdjustmentPopups) view_.notify(Tooltip::Done, tr(TextId::MsgVideoAcquisitionRestored), now);
 }

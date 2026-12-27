@@ -111,6 +111,7 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
         break;
     }
     case MapAlign: options.mapAlign(!options.mapAlign()); break;
+    case VideoChannel: options.videoChannel(options.videoChannel() ^ 1U); break; // The other input.
     case VideoScan: {
         constexpr unsigned n = unsigned(plot::VideoScan::Count);
         options.videoScan(plot::VideoScan((unsigned(options.videoScan()) + n + unsigned(direction + int(n))) % n));

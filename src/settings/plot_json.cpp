@@ -85,8 +85,9 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
         if (o.mapKind() == plot::MapRows::Slices) map["rows"] = "slices";
         if (!o.mapAlign()) map["align"] = false;
     }
-    if (o.videoSystem() != plot::VideoSystem::Auto || o.videoScan() != plot::VideoScan::Auto || o.mapColour()) {
+    if (o.videoSystem() != plot::VideoSystem::Auto || o.videoScan() != plot::VideoScan::Auto || o.mapColour() || o.videoChannel()) {
         auto video = root.createNestedObject("video");
+        if (o.videoChannel()) video["channel"] = o.videoChannel() + 1;
         if (o.videoSystem() != plot::VideoSystem::Auto) video["lines"] = o.videoSystem() == plot::VideoSystem::Ntsc ? "ntsc" : "pal_secam";
         if (o.videoScan() != plot::VideoScan::Auto) video["scan"] = o.videoScan() == plot::VideoScan::Interlaced ? "interlaced" : "progressive";
         if (o.mapColour()) video["colour"] = true;

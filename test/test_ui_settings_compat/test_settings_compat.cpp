@@ -266,24 +266,26 @@ void test_math_settings_round_trip() {
 void test_map_rows_round_trip() {
     StaticJsonDocument<16384> doc;
     for (const auto mode : {plot::Mode::Map, plot::Mode::Video})
-        for (unsigned flags = 0; flags < 72; ++flags) {
+        for (unsigned flags = 0; flags < 144; ++flags) {
             const bool slices = flags & 1, align = !(flags & 2), colour = flags & 4;
             const auto system = plot::VideoSystem(flags / 8 % 3);
             const auto scan = plot::VideoScan(flags / 24 % 3);
+            const unsigned input = flags / 72;
             plot::Options saved, loaded;
             saved.mode = mode;
             saved.mapRows(slices ? plot::MapRows::Slices : plot::MapRows::Records);
             saved.videoSystem(system);
             saved.videoScan(scan);
+            saved.videoChannel(input);
             saved.mapAlign(align);
             saved.mapColour(colour);
             PlotJson::encode(doc.to<JsonObject>(), saved);
             TEST_ASSERT_EQUAL(slices || !align, doc.as<JsonObjectConst>().containsKey("map"));
-            TEST_ASSERT_EQUAL(system != plot::VideoSystem::Auto || scan != plot::VideoScan::Auto || colour, doc.as<JsonObjectConst>().containsKey("video"));
+            TEST_ASSERT_EQUAL(system != plot::VideoSystem::Auto || scan != plot::VideoScan::Auto || colour || input, doc.as<JsonObjectConst>().containsKey("video"));
             TEST_ASSERT_TRUE(PlotJson::parse(doc.as<JsonObjectConst>(), loaded));
             TEST_ASSERT_TRUE(loaded.mode == mode && loaded.mapKind() == saved.mapKind() && loaded.videoLines() == saved.videoLines() &&
                              loaded.mapAlign() == align && loaded.mapColour() == colour && loaded.videoSystem() == system &&
-                             loaded.videoScan() == scan);
+                             loaded.videoScan() == scan && loaded.videoChannel() == input);
             TEST_ASSERT_TRUE(loaded.mapRows() == (mode == plot::Mode::Video ? saved.videoLines() : saved.mapKind()));
             TEST_ASSERT_TRUE(loaded.valid());
         }
@@ -291,6 +293,8 @@ void test_map_rows_round_trip() {
     doc.to<JsonObject>().createNestedObject("map")["rows"] = "pal";
     TEST_ASSERT_FALSE(PlotJson::parse(doc.as<JsonObjectConst>(), loaded));
     doc.to<JsonObject>().createNestedObject("map")["align"] = 1;
+    TEST_ASSERT_FALSE(PlotJson::parse(doc.as<JsonObjectConst>(), loaded));
+    doc.to<JsonObject>().createNestedObject("video")["channel"] = 3;
     TEST_ASSERT_FALSE(PlotJson::parse(doc.as<JsonObjectConst>(), loaded));
     doc.to<JsonObject>().createNestedObject("video")["scan"] = "both";
     TEST_ASSERT_FALSE(PlotJson::parse(doc.as<JsonObjectConst>(), loaded));

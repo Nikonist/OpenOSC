@@ -188,7 +188,14 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
             if (!value || (std::strcmp(value, "auto") && std::strcmp(value, "progressive") && std::strcmp(value, "interlaced"))) return false;
             scan = !std::strcmp(value, "interlaced") ? plot::VideoScan::Interlaced : !std::strcmp(value, "progressive") ? plot::VideoScan::Progressive : plot::VideoScan::Auto;
         }
+        unsigned channel = 1;
+        if (input.containsKey("channel")) {
+            if (!input["channel"].is<unsigned>()) return false;
+            channel = input["channel"].as<unsigned>();
+            if (channel < 1 || channel > 2) return false;
+        }
         if (!flag(input, "colour", colour)) return false;
+        o.videoChannel(channel - 1);
         o.videoSystem(system);
         o.videoScan(scan);
         o.mapColour(colour);

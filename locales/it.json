@@ -1976,7 +1976,7 @@
         "controls_video_scan": "Scansione",
         "controls_video_progressive": "Progressiva",
         "controls_video_interlaced": "Interlacciata",
-        "msg_video_acquisition": "Video: {mhz} MHz, {points}, interleave disattivato\nFrequenza di campionamento più alta, CH1 {scale}/div, {time}/div",
+        "msg_video_acquisition": "Video: {mhz} MHz, {points}, interleave disattivato\nFrequenza di campionamento più alta, {scale}/div, {time}/div",
         "msg_video_acquisition_restored": "Impostazioni di acquisizione precedenti ripristinate"
     }
 }

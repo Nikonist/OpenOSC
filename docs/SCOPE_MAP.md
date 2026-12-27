@@ -78,7 +78,12 @@ The strip shows the field's lines and the measured line period, for example `312
 
 ### Video settings
 
-**Analyze → Display → Video settings → System** chooses the system: **Auto** (the default), **PAL/SECAM
+**Analyze → Display → Video settings → Channel** chooses the input decoded: **CH1** (the default) or
+**CH2**; when it is off, the other one (one channel is decoded at a time, the picture filling the plot).
+With both channels on, the 512K record memory is shared: turning the other channel off gives the decoded
+one all of it.
+
+**System** chooses the system: **Auto** (the default), **PAL/SECAM
 lines** (625 lines, 64 µs) or **NTSC lines** (525 lines, 63.6 µs). Auto finds it from the signal: the
 field's length when the record holds two vertical syncs (312.5 or 262.5 lines), the part of the record
 longer than an NTSC field on one side of its sync (625 lines), or a standard line period (64 or
@@ -111,7 +116,9 @@ The strip under the picture shows, in white in its middle, the system and the sc
 
 Choosing the Video view also sets up the acquisition for it: run mode 360/90 (Settings → Performance),
 Record memory 512K, Interleave CH1 off, Deep memory **Higher sample rate** (Analyze → Acquisition) and
-CH1 at 500 mV/div and 2 ms/div (one field in a 512K record). A pop-up lists them when Settings → Keys &
+the decoded channel at 500 mV/div (the probe's ratio counted) and 2 ms/div (one field in a 512K
+record); choosing the other channel in the Video view puts the first one's scale back and sets the new
+one's. A pop-up lists them when Settings → Keys &
 tips → Adjustment pop-ups is on for the scope. Leaving the Video view puts back the values from before,
 each one that is still as the Video view set it (a value changed since stays), and a pop-up says so.
 After a power cycle in the Video view the values from before are not known, so they stay.
@@ -138,16 +145,17 @@ cycles long, whose nulls fall on either side of the carrier: no carrier ripple i
 each line costs its samples once. Decoding colour still takes more time than the grey picture, so the
 view updates a little more slowly; a shorter record (a field needs about 20 ms) also helps.
 
-From a PC: `DISP:CONT VIDEOLINES,0|1|2` (Auto, PAL/SECAM, NTSC), `DISP:CONT VIDEOSCAN,0|1|2` (Auto,
-progressive, interlaced) and `DISP:CONT VIDEOCOLOUR,0|1`. The theme stores them as
-`"video": {"lines": "ntsc", "scan": "interlaced", "colour": true}` (`"pal_secam"`, `"progressive"`;
-`"auto"` is also read), written only when they differ from the defaults (Auto, Auto, off).
+From a PC: `DISP:CONT VIDEOCHANNEL,0|1` (CH1, CH2), `DISP:CONT VIDEOLINES,0|1|2` (Auto, PAL/SECAM,
+NTSC), `DISP:CONT VIDEOSCAN,0|1|2` (Auto, progressive, interlaced) and `DISP:CONT VIDEOCOLOUR,0|1`. The
+theme stores them as `"video": {"channel": 2, "lines": "ntsc", "scan": "interlaced", "colour": true}`
+(`"pal_secam"`, `"progressive"`; `"auto"` is also read), written only when they differ from the
+defaults (CH1, Auto, Auto, off).
 
 ## When the rows are cleared
 
 The rows are cleared when the time axis or the meaning of a color would change:
 
-- another Map rows, Align on trigger, System, Scan or Colour setting
+- another Map rows, Align on trigger, Channel, System, Scan or Colour setting
 - another zoom, pan, held time/div, trigger lock or square grid setting
 - another position, gain, inversion or visibility of a channel
 - another acquisition timebase, record length or sample rate

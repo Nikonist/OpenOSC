@@ -9,7 +9,7 @@ namespace openosc::plot {
 bool Options::valid() const {
     if (unsigned(mode) > unsigned(Mode::Video) || !eyeValid() || unsigned(style) > 2 || unsigned(grid) > 3 ||
         math >= Math::Count || mathInput > 1 || mathCutoff() >= MathFilter::CutoffCount || mathPoints() >= MathFilter::PointsCount ||
-        !spectrum.valid() || !counter.valid() || (counter.mapPacked & ~127U) ||
+        !spectrum.valid() || !counter.valid() ||
         unsigned(reduction)>2 || unsigned(interpolation)>2 || delayLabel >= DelayLabel::Count || !zoom || !zoomOut ||
         zoom > MaximumZoom || panPpb < -PanFull || panPpb > PanFull ||
         (persistenceMs > 10000 && persistenceMs!=InfinitePersistence) ||
