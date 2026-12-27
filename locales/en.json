@@ -2744,7 +2744,7 @@
         "controls_video": {"full": "Video", "note": "Scope view: a composite video signal's field as a television draws it"},
         "controls_map_settings": {"full": "Map settings", "note": "Display page of the Map view: records or slices"},
         "controls_video_settings": {"full": "Video settings", "note": "Display page of the Video view: PAL/SECAM or NTSC lines and colour"},
-        "controls_video_lines": {"full": "Lines", "note": "Video settings row: the video standard's lines (PAL/SECAM or NTSC)"},
+        "controls_video_lines": {"full": "System", "note": "Video settings row: the video system (Auto, PAL/SECAM or NTSC: its lines and colour carrier)"},
         "controls_video_pal_secam": {"full": "PAL/SECAM lines", "note": "Video lines choice: 625-line PAL or SECAM (64 us lines)"},
         "controls_video_scan": {"full": "Scan", "note": "Video settings row: interlaced (two fields woven into a picture) or progressive scan"},
         "controls_video_progressive": {"full": "Progressive", "note": "Video scan choice: each field a whole picture (game consoles' 240p/288p)"},

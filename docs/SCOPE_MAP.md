@@ -78,14 +78,14 @@ The strip shows the field's lines and the measured line period, for example `312
 
 ### Video settings
 
-**Analyze → Display → Video settings → Lines** chooses the system: **Auto** (the default), **PAL/SECAM
+**Analyze → Display → Video settings → System** chooses the system: **Auto** (the default), **PAL/SECAM
 lines** (625 lines, 64 µs) or **NTSC lines** (525 lines, 63.6 µs). Auto finds it from the signal: the
 field's length when the record holds two vertical syncs (312.5 or 262.5 lines), the part of the record
 longer than an NTSC field on one side of its sync (625 lines), or a standard line period (64 or
 63.56 µs, within 0.1 µs). It keeps what it found while the line period stays; an off-standard period
 with no other clue (a game chip's 63.7 µs) counts as PAL from 63.65 µs up.
 
-The line rate is always found from the signal, whatever Lines says: 15 kHz lines (PAL, SECAM, NTSC and
+The line rate is always found from the signal, whatever System says: 15 kHz lines (PAL, SECAM, NTSC and
 their 240p/288p) or 31 kHz lines (480p or 576p, as from a PSP's or a DVD player's progressive
 component output), whose frame of 525 or 625 lines is drawn whole. Colour stays grey at 31 kHz (a
 component Y signal carries no colour burst).
@@ -140,7 +140,7 @@ progressive, interlaced) and `DISP:CONT VIDEOCOLOUR,0|1`. The theme stores them 
 
 The rows are cleared when the time axis or the meaning of a color would change:
 
-- another Map rows, Align on trigger, Lines, Scan or Colour setting
+- another Map rows, Align on trigger, System, Scan or Colour setting
 - another zoom, pan, held time/div, trigger lock or square grid setting
 - another position, gain, inversion or visibility of a channel
 - another acquisition timebase, record length or sample rate
