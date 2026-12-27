@@ -313,9 +313,9 @@ struct CarrierFilter {
     static constexpr unsigned MaximumBox = 40; // A carrier cycle at 160 MS/s.
     unsigned w1 = 1, w2 = 1, i1 = 0, i2 = 0;
     float s1[3]{}, s2[3]{}, r1[3][MaximumBox]{}, r2[3][MaximumBox]{};
-    void reset(unsigned a, unsigned b) { *this = {}; w1 = a; w2 = b; }
-    float delay() const { return (float(w1) - 1) / 2 + (float(w2) - 1) / 2; } // Samples behind the input.
-    unsigned span() const { return w1 + w2; }
+    // The boxes' lengths, on a new (zeroed) filter.
+    void boxes(unsigned a, unsigned b) { w1 = a; w2 = b; }
+    static float delay(unsigned a, unsigned b) { return (float(a) - 1) / 2 + (float(b) - 1) / 2; } // Samples behind the input.
     // A sample in (its carrier components' mixing done here): only sums and differences, no division.
     void feed(float v, float sine, float cosine) {
         const float x[3] = {v, v * sine, v * cosine};
@@ -562,12 +562,10 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     };
     const auto makeReader = [&](std::optional<LineReader> &place, double lineAt) {
         const double step = length / width;
-        CarrierFilter probe;
-        probe.reset(w1, w2);
-        const double centre = lineAt + from + .5 * step + probe.delay();
-        const uint32_t first = uint32_t(std::max(0.0, std::floor(centre) - probe.span()));
+        const double centre = lineAt + from + .5 * step + CarrierFilter::delay(w1, w2);
+        const uint32_t first = uint32_t(std::max(0.0, std::floor(centre) - (w1 + w2)));
         place.emplace(frame, c, first, centre, step, samples, zeroQ8, omega, ds, dc, float(black));
-        place->filter.reset(w1, w2);
+        place->filter.boxes(w1, w2);
         return &*place;
     };
     // SECAM's colour differences along a line: the frequency against the line's own carrier (Db

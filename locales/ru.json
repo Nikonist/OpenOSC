@@ -2163,8 +2163,8 @@
         "controls_map_ntsc": "Строки NTSC",
         "controls_map_colour": "Цвет",
         "controls_video": "Видео",
-        "controls_map_settings": "Настройки карты",
-        "controls_video_settings": "Настройки видео",
+        "controls_map_settings": {"full": "Настройки карты", "short": "Настр. карты"},
+        "controls_video_settings": {"full": "Настройки видео", "short": "Настр. видео"},
         "controls_video_lines": "Строки",
         "controls_video_pal_secam": "Строки PAL/SECAM"
     }

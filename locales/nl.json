@@ -2008,8 +2008,8 @@
         "controls_map_ntsc": "NTSC-lijnen",
         "controls_map_colour": "Kleur",
         "controls_video": "Video",
-        "controls_map_settings": "Kaartinstellingen",
-        "controls_video_settings": "Video-instellingen",
+        "controls_map_settings": {"full": "Kaartinstellingen", "short": "Kaartinst."},
+        "controls_video_settings": {"full": "Video-instellingen", "short": "Video-inst."},
         "controls_video_lines": "Lijnen",
         "controls_video_pal_secam": "PAL/SECAM-lijnen"
     }

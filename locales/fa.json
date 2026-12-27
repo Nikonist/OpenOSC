@@ -5206,7 +5206,7 @@
         "controls_map_ntsc": "خطوط NTSC",
         "controls_map_colour": "رنگ",
         "controls_video": "ویدیو",
-        "controls_map_settings": "تنظیمات نقشه",
+        "controls_map_settings": {"full": "تنظیمات نقشه", "short": "تنظیم نقشه"},
         "controls_video_settings": "تنظیمات ویدیو",
         "controls_video_lines": "خطوط",
         "controls_video_pal_secam": "خطوط PAL/SECAM"

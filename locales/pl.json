@@ -2053,8 +2053,8 @@
         "controls_map_ntsc": "Linie NTSC",
         "controls_map_colour": "Kolor",
         "controls_video": "Wideo",
-        "controls_map_settings": "Ustawienia mapy",
-        "controls_video_settings": "Ustawienia wideo",
+        "controls_map_settings": {"full": "Ustawienia mapy", "short": "Ustaw. mapy"},
+        "controls_video_settings": {"full": "Ustawienia wideo", "short": "Ustaw. wideo"},
         "controls_video_lines": "Linie",
         "controls_video_pal_secam": "Linie PAL/SECAM"
     }
