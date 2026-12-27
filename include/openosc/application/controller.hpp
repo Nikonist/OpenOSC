@@ -677,7 +677,7 @@ private:
         uint32_t runMode = 0, recordPoints = 0, setRecordPoints = 0;
         uint64_t timebaseNs = 0, setTimebaseNs = 0;
         uint8_t range = 0, setRange = 0, interleave = 0, channel = 0;
-        bool longerRecord = true;
+        bool longerRecord = true, colour = false; // colour: the record length set is colour's (512K) or grey's (256K).
     } videoPreset_;
     bool cancelAuto(uint32_t now,bool hold=false);
     bool autoBusy() const { return autoSetup_.state()!=scope::AutoSetup::State::Idle; }

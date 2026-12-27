@@ -73,9 +73,16 @@ starts each row at its own line's sync. A source whose lines are not exactly 64 
 63.6 µs (NTSC), like many game consoles, still gives straight vertical edges. Each row shows the
 active part of its line, without the sync and the porches.
 
-The field fills all the rows: lines are skipped when the field has more lines than the plot has rows.
-When the record holds a whole field after a vertical sync, the picture starts at the field's first
-line and stays still from record to record. A PAL field takes 20 ms, so at 12.5 MS/s use 256K points or
+The picture fills all the rows. When the record holds the field's vertical sync, the rows show the
+field's active lines, as a television does, without the lines of the vertical blanking (their syncs,
+teletext and test lines): 288 lines of a 625-line field from its 23rd line, 242 of a 525-line field from
+its 21st, 576 (576p) or 480 (480p) at 31 kHz. With fewer rows than lines (the instrument's plot), each
+row is the mean of the lines it covers, each weighted by its share: no line is dropped and fine detail
+does not alias. With more rows than lines, a row interpolates the two lines around it. Each line's
+sync edge is found to a fraction of a sample, where the signal crosses the sync's half level: vertical
+edges stand straight, with no jitter of a sample from line to line. When the record holds a whole field
+after a vertical sync, the picture starts at the field's first line and stays still from record to
+record. A PAL field takes 20 ms, so at 12.5 MS/s use 256K points or
 more. A record shorter than a field fills only the rows of the lines it holds, at the field's scale
 (the strip then shows, for example, `79/312×63.71us`), and the picture starts wherever the record did.
 The strip shows the field's lines and the measured line period, for example `312×63.68us`.
@@ -106,10 +113,10 @@ component Y signal carries no colour burst).
   288p (the same lines every field), or a 31 kHz frame. Each record redraws every row.
 - **Interlaced**: a broadcast picture's two fields, 312.5 (or 262.5) lines each, the second's lines between
   the first's. The view measures where each field's first line lies after its vertical sync (half a
-  line apart for the two fields) and places the field there: each record draws the rows whose picture
-  line is its own field's and keeps the other field's rows from the record before, so the two fields
-  weave into one picture with no half-line jump between them. While only one field comes (a progressive
-  signal, or the same field every record), it fills every row.
+  line apart for the two fields) and places the field there, half a line from the other field's place:
+  the picture stands still from field to field, with no half-line jump. Each record draws its own field
+  over the whole picture; no rows of an earlier record are kept, so a moving picture never shows two
+  moments woven together.
 - **Auto**: interlaced when a field lasts a whole number of lines and a half (two vertical syncs in the
   record) or when fields of both half-lines came in the last 8 records; else progressive. 31 kHz lines
   are progressive.
@@ -119,10 +126,12 @@ The strip under the picture shows, in white in its middle, the system and the sc
 625 lines whose colour was not decoded (Colour off, or no burst).
 
 Choosing the Video view also sets up the acquisition for it: run mode 360/90 (Settings → Performance),
-Record memory 512K, Interleave CH1 off, Deep memory **Higher sample rate** (Analyze → Acquisition) and
-the decoded channel at 500 mV/div (the probe's ratio counted) and 2 ms/div (one field in a 512K
-record); choosing the other channel in the Video view puts the first one's scale back and sets the new
-one's. A pop-up lists them when Settings → Keys &
+Record memory 256K (512K with Colour on), Interleave CH1 off, Deep memory **Higher sample rate**
+(Analyze → Acquisition) and the decoded channel at 500 mV/div (the probe's ratio counted) and 2 ms/div:
+a field and its vertical sync in each record, at 11.25 MS/s for the grey picture and 22.5 MS/s for
+colour (which needs the carrier). Switching Colour on or off in the Video view changes the record
+memory to match, while it is still the one the view set. Choosing the other channel in the Video view
+puts the first one's scale back and sets the new one's. A pop-up lists them when Settings → Keys &
 tips → Adjustment pop-ups is on for the scope. Leaving the Video view puts back the values from before,
 each one that is still as the Video view set it (a value changed since stays), and a pop-up says so.
 After a power cycle in the Video view the values from before are not known, so they stay.
@@ -132,7 +141,9 @@ colour television does. Each line's colour burst gives the carrier's phase and s
 switches by about 90 degrees from line to line is PAL, whose V axis is switched back on every other
 line and averaged with the previous line (a PAL receiver's delay line); a fixed burst is decoded
 without the switch. The burst's size sets the colour strength (automatic colour control). A line
-without a burst stays grey. The pixels have 256 colours (3 bits of red and green, 2 of blue).
+without a burst stays grey. Each pixel keeps its own brightness (32 levels) and each pair of pixels
+its colour (a 4:2:2 picture, as video carries it: 7 steps of each colour difference, finer near grey,
+dithered so that slow changes of colour show no bands); greys stay grey.
 
 With **PAL/SECAM lines**, Colour also decodes **SECAM**, which it recognises by itself: SECAM's
 carriers in the back porches take turns between 4.250 MHz and 4.406 MHz from line to line, where PAL's
@@ -144,10 +155,15 @@ previous line, as a SECAM receiver's delay line does. The strip shows `SECAM` be
 Colour needs at least four samples per carrier cycle: 17.8 MS/s for PAL and SECAM, 14.4 MS/s for NTSC.
 At 25 MS/s, 512K points hold about one PAL field. Below that rate the picture stays grey and the strip
 shows `B/W`. Probe the composite video before any RF modulator: the view cannot read an RF output.
-The brightness and the colour come from one pass along each line through a filter about two carrier
-cycles long, whose nulls fall on either side of the carrier: no carrier ripple in the brightness, and
-each line costs its samples once. Decoding colour still takes more time than the grey picture, so the
-view updates a little more slowly; a shorter record (a field needs about 20 ms) also helps.
+Each line's samples are read once: in colour, the carrier's components and the brightness come from
+each column's sums over the column and its two neighbours (about two carrier cycles), the carrier taken
+out of the brightness. The grey picture of a colour signal takes the carrier out with a mean one
+carrier cycle long, whose null falls on it: no dot pattern on coloured areas.
+
+The view reads the record as little as it can, for a fast refresh with a 512K record: the sync pulses
+are found by probes 1.2 µs apart (a sync lasts longer), the samples around each pulse's edges read one
+by one; each field line is then decoded once, in order. The Video view draws no trace, so the record is
+not also reduced for one.
 
 From a PC: `DISP:CONT VIDEOCHANNEL,0|1` (CH1, CH2), `DISP:CONT VIDEOLINES,0|1|2` (Auto, PAL/SECAM,
 NTSC), `DISP:CONT VIDEOSCAN,0|1|2` (Auto, progressive, interlaced) and `DISP:CONT VIDEOCOLOUR,0|1`. The

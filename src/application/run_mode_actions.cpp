@@ -102,6 +102,8 @@ RunModeSwitch::Result ApplicationController::changeRunMode(uint32_t mode, uint32
 }
 // The Video view's acquisition: set on entering it, the previous values back on leaving it (those the
 // user changed since stay). Not while an operation owns the instrument: tried again on a later pass.
+// The Video view's record: a field (20 ms) and its vertical sync in 2 ms/div, 22.5 MS/s for colour.
+static uint32_t videoRecordPoints(bool colour) { return std::min<uint32_t>(scope::RecordBudget::Maximum, colour ? 524288 : 262144); }
 void ApplicationController::serviceVideoPreset(uint32_t now) {
     if (!uiReady_ || state_.mode != MeasurementMode::Oscilloscope) return;
     const auto &options = view_.waveform().options();
@@ -121,6 +123,19 @@ void ApplicationController::serviceVideoPreset(uint32_t now) {
         if (scope::AnalogFrontend::rangeForMillivolts(millivolts, range)) next.frontend.range[decoded] = uint8_t(range);
         applyEdited(next, now);
         p.setRange = uint8_t(data_.scopeRequest().frontend.range[decoded]);
+        return;
+    }
+    // Colour needs the carrier: 512K at 2 ms/div (22.5 MS/s); grey 256K (half the samples to read and
+    // decode, a faster refresh). Colour switched on or off in Video moves the record length set, when
+    // it is still the one the view set.
+    if (video && p.active && options.mapColour() != p.colour) {
+        if (autoBusy() || panel_ == Panel::Bode || recorder_) return;
+        p.colour = options.mapColour();
+        ScopeRequest next = data_.scopeRequest();
+        if (next.recordPoints != p.setRecordPoints) return;
+        next.recordPoints = videoRecordPoints(p.colour);
+        applyEdited(next, now);
+        p.setRecordPoints = data_.scopeRequest().recordPoints;
         return;
     }
     if (video == p.active) return;
@@ -146,7 +161,8 @@ void ApplicationController::serviceVideoPreset(uint32_t now) {
             changed(now);
         }
         ScopeRequest next = data_.scopeRequest();
-        next.recordPoints = std::min<uint32_t>(scope::RecordBudget::Maximum, 524288);
+        p.colour = options.mapColour();
+        next.recordPoints = videoRecordPoints(p.colour);
         next.longerRecord = false; // Deep memory: higher sample rate.
         next.timebaseNs = 2000000;
         unsigned range = 0;

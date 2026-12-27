@@ -46,6 +46,7 @@
 #include "src/display/lv_display_private.h" // The display's invalidated areas (the waterfall's repaint).
 #include <algorithm>
 #include <cmath>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <memory>
@@ -931,19 +932,22 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
             fail("the line period or the field's lines are wrong");
     }
     // Interlaced: two fields whose vertical syncs start a half-line apart (the first with its lines, the
-    // second half a line later), one all white, the other black. Interlaced weaves them: about half the
-    // rows each; progressive draws the last field alone (all black).
+    // second half a line later). A field is drawn from its own record alone: after a white field, a black
+    // one leaves no white rows whatever the scan (no rows of an earlier record woven in). With a white
+    // stripe on the same lines of both fields, Interlaced places the second field half a line from the
+    // first (the stripe moves by half a line's rows); Progressive draws both at the same rows.
     {
         constexpr unsigned Line = 640, Lines = 340, Points = Line * Lines, VsyncAt = 20;
         static uint16_t video[Points];
-        const auto field = [&](bool second, bool white) {
+        const auto field = [&](bool second, bool white, bool stripe) {
             const unsigned vstart = VsyncAt * Line + (second ? Line / 2 : 0), vend = vstart + 3 * Line;
             for (unsigned i = 0; i < Points; ++i) {
                 const unsigned x = i % Line;
                 const bool vsync = i >= vstart && i < vend;
+                const unsigned line = i / Line >= VsyncAt + 4 ? i / Line - (VsyncAt + 3 + (second ? 1 : 0)) : 0; // From the field's first line.
                 int code = -30;
                 if (vsync ? ((i - vstart) % (Line / 2)) < Line / 2 - 47 : x < 47) code = -60;
-                else if (!vsync && white && x >= 120 && x < 600) code = 65;
+                else if (!vsync && x >= 120 && x < 600 && (white || (stripe && line >= 120 && line < 130))) code = 65;
                 video[i] = uint16_t(uint8_t(int8_t(code))) | uint16_t(uint8_t(int8_t(-30))) << 8;
             }
         };
@@ -962,7 +966,15 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
             }
             return picture ? 100 * white / picture : 0;
         };
-        unsigned woven = 0, progressive = 0, automatic = 0;
+        const auto centroid = [&] { // The stripe's middle row, from the brightness down the picture's middle.
+            const auto &rows = model.waterfall();
+            double sum = 0, weight = 0;
+            for (unsigned y = 0; y < rows.count(); ++y)
+                if (const uint8_t *r = rows.row(y)) { sum += double(y) * r[width / 2]; weight += r[width / 2]; }
+            return weight > 0 ? sum / weight : -1.0;
+        };
+        unsigned kept = 0;
+        double moved[2] = {0, 0}; // Interlaced, Progressive: the stripe's move from the first field to the second.
         bool autoInterlaced = false, autoPal = false;
         uint32_t sequence = 30;
         for (const auto scanAs : {plot::VideoScan::Interlaced, plot::VideoScan::Progressive, plot::VideoScan::Auto}) {
@@ -971,18 +983,31 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
             o.videoScan(scanAs);
             widget.configure(o);
             for (unsigned k = 0; k < 2; ++k) { // Auto: twice, so both fields came.
-                field(false, true);
+                field(false, true, false);
                 v.sequence = sequence++;
                 view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
-                field(true, false);
+                field(true, false, false);
                 v.sequence = sequence++;
                 view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
             }
-            (scanAs == plot::VideoScan::Interlaced ? woven : scanAs == plot::VideoScan::Progressive ? progressive : automatic) = whiteRows();
+            kept = std::max(kept, whiteRows());
             if (scanAs == plot::VideoScan::Auto) { autoInterlaced = model.mapVideoInterlaced(); autoPal = !model.mapVideoNtsc() && model.mapVideoField() == 312; }
+            else {
+                field(false, false, true);
+                v.sequence = sequence++;
+                view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
+                const double a = centroid();
+                field(true, false, true);
+                v.sequence = sequence++;
+                view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
+                moved[scanAs == plot::VideoScan::Progressive] = std::fabs(centroid() - a);
+            }
         }
-        if (woven < 25 || woven > 75 || progressive > 5) fail("interlaced fields are not woven, or progressive keeps the other field");
-        if (automatic < 25 || automatic > 75 || !autoInterlaced || !autoPal) fail("Auto does not find 625-line interlaced fields and weave them");
+        const double halfLine = .5 * model.waterfall().height() / 288.0; // A 625-line field's 288 active lines.
+        if (kept > 2) fail("a field keeps rows of an earlier record");
+        if (std::fabs(moved[0] - halfLine) > halfLine / 2 || moved[1] > halfLine / 4)
+            fail("interlaced fields are not half a line apart, or progressive ones are not at the same rows");
+        if (!autoInterlaced || !autoPal) fail("Auto does not find 625-line interlaced fields");
         widget.configure(options);
     }
     // 31 kHz progressive (480p): 31.78 us lines, a 525-line frame with a vertical sync of broad pulses a
@@ -1066,20 +1091,32 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
         const auto check = [&](const char *what) {
             const auto &rows = model.waterfall();
             const uint8_t *r = rows.row(rows.count() / 2);
-            const auto at = [&](double f) { // The pixel at a fraction of the line (the active part).
-                const double active = (f - .165) / (.97 - .165);
-                return r[unsigned(active * width)];
+            struct Rgb { unsigned r, g, b; };
+            // The colour at a fraction of the line (the active part), as the eye sees it: the mean of 8 x 4
+            // pixels (the colour differences are dithered), each from its pixel pair.
+            const auto at = [&](double f) {
+                const unsigned x0 = unsigned((f - .165) / (.97 - .165) * width) & ~1U, y0 = rows.count() / 2 - 2;
+                unsigned sum[3] = {};
+                for (unsigned y = y0; y < y0 + 4; ++y) {
+                    const uint8_t *q = rows.row(y);
+                    for (unsigned x = x0 - 4; x < x0 + 4; ++x) {
+                        const unsigned pair = x & ~1U;
+                        const unsigned c = plot::VideoColourPalette[unsigned(q[x] >> 3) << 6 | (q[pair] & 7U) << 3 | (q[pair + 1] & 7U)];
+                        sum[0] += (c >> 11) * 255 / 31; sum[1] += ((c >> 5) & 63) * 255 / 63; sum[2] += (c & 31) * 255 / 31;
+                    }
+                }
+                return Rgb{sum[0] / 32, sum[1] / 32, sum[2] / 32};
             };
-            const auto red = [](uint8_t p) { return p >> 5; };
-            const auto green = [](uint8_t p) { return (p >> 2) & 7; };
-            const auto blue = [](uint8_t p) { return p & 3; };
-            const uint8_t bars[] = {at(.315), at(.495), at(.675), at(.855)}, back = at(.2);
-            const bool ok = r && (rows.key().bins & 0x80U) && red(bars[0]) >= 5 && green(bars[0]) <= 2 && blue(bars[0]) <= 1 &&
-                            green(bars[1]) >= 5 && red(bars[1]) <= 2 && blue(bars[1]) <= 1 && blue(bars[2]) >= 2 &&
-                            red(bars[2]) <= 2 && green(bars[2]) <= 2 && red(bars[3]) >= 5 && green(bars[3]) >= 5 &&
-                            blue(bars[3]) <= 1 && back <= 0x25;
+            const Rgb bars[] = {at(.315), at(.495), at(.675), at(.855)}, back = at(.2);
+            const auto high = [](unsigned c) { return c >= 180; };
+            const auto low = [](unsigned c) { return c <= 90; };
+            const bool ok = r && (rows.key().bins & 0x80U) && high(bars[0].r) && low(bars[0].g) && low(bars[0].b) &&
+                            high(bars[1].g) && low(bars[1].r) && low(bars[1].b) && high(bars[2].b) && low(bars[2].r) &&
+                            low(bars[2].g) && high(bars[3].r) && high(bars[3].g) && low(bars[3].b) && back.r <= 60 && back.g <= 60 && back.b <= 60;
             if (!ok) {
-                std::printf("colour %s: %02x %02x %02x %02x back %02x\n", what, bars[0], bars[1], bars[2], bars[3], back);
+                std::printf("colour %s:", what);
+                for (const auto &c : bars) std::printf(" %u/%u/%u", c.r, c.g, c.b);
+                std::printf(" back %u/%u/%u\n", back.r, back.g, back.b);
                 fail("decoded colours are wrong");
             }
         };
@@ -1993,7 +2030,8 @@ int main(int argc, char **argv) {
             const uint16_t *videoBanks[] = {video, nullptr, nullptr, nullptr};
             auto map = waterfall;
             map.mode = plot::Mode::Video;
-            map.mapRows(plot::MapRows::Pal);
+                    map.videoSystem(plot::VideoSystem::Auto);
+                    if (const char *scan = std::getenv("OPENOSC_MAP_SCAN")) map.videoScan(scan[0] == 'i' ? plot::VideoScan::Interlaced : scan[0] == 'p' ? plot::VideoScan::Progressive : plot::VideoScan::Auto);
             map.channels[0].positionPermille = 500;
             map.channels[0].gainPercent = 100;
             view.waveform().configure(map);
@@ -2035,7 +2073,8 @@ int main(int argc, char **argv) {
             const uint16_t *gameBanks[] = {game, nullptr, nullptr, nullptr};
             auto map = waterfall;
             map.mode = plot::Mode::Video;
-            map.mapRows(plot::MapRows::Pal);
+                    map.videoSystem(plot::VideoSystem::Auto);
+                    if (const char *scan = std::getenv("OPENOSC_MAP_SCAN")) map.videoScan(scan[0] == 'i' ? plot::VideoScan::Interlaced : scan[0] == 'p' ? plot::VideoScan::Progressive : plot::VideoScan::Auto);
             view.waveform().configure(map);
             view.capture(scope::FrameView(g, gameBanks, Points), false, 0, DataStatus::Ok);
             shot(display);
@@ -2081,7 +2120,8 @@ int main(int argc, char **argv) {
             const uint16_t *gameBanks[] = {game, nullptr, nullptr, nullptr};
             auto map = waterfall;
             map.mode = plot::Mode::Video;
-            map.mapRows(plot::MapRows::Pal);
+                    map.videoSystem(plot::VideoSystem::Auto);
+                    if (const char *scan = std::getenv("OPENOSC_MAP_SCAN")) map.videoScan(scan[0] == 'i' ? plot::VideoScan::Interlaced : scan[0] == 'p' ? plot::VideoScan::Progressive : plot::VideoScan::Auto);
             map.mapColour(true);
             view.waveform().configure(map);
             view.capture(scope::FrameView(g, gameBanks, Points), false, 0, DataStatus::Ok);
@@ -2116,15 +2156,23 @@ int main(int argc, char **argv) {
                     begin(colour ? "scope-map-raw-colour" : "scope-map-raw");
                     auto map = waterfall;
                     map.mode = plot::Mode::Video;
-            map.mapRows(plot::MapRows::Pal);
+                    map.videoSystem(plot::VideoSystem::Auto);
+                    if (const char *scan = std::getenv("OPENOSC_MAP_SCAN")) map.videoScan(scan[0] == 'i' ? plot::VideoScan::Interlaced : scan[0] == 'p' ? plot::VideoScan::Progressive : plot::VideoScan::Auto);
                     map.mapColour(colour);
                     m.sequence = 9000 + colour;
                     view.waveform().configure(map);
                     const uint16_t *rawBanks[] = {words.data(), nullptr, nullptr, nullptr};
                     view.capture(scope::FrameView(m, rawBanks, words.size()), false, 0, DataStatus::Ok);
+                    if (std::getenv("OPENOSC_MAP_BENCH")) {
+                        const auto t0 = std::chrono::steady_clock::now();
+                        const int runs = std::getenv("OPENOSC_MAP_RUNS") ? std::atoi(std::getenv("OPENOSC_MAP_RUNS")) : 20;
+                        for (int k = 0; k < runs; ++k) { ++m.sequence; view.capture(scope::FrameView(m, rawBanks, words.size()), false, 0, DataStatus::Ok); }
+                        std::printf("BENCH %s %.2f ms/record\n", colour ? "colour" : "grey", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / std::max(runs, 1));
+                    }
                     std::printf("RAW map: %u lines, %.3f us, key %08x\n", view.waveform().model().mapVideoLines(),
                                 view.waveform().model().mapRowSeconds() * 1e6, unsigned(view.waveform().model().waterfall().key().bins));
                     shot(display);
+                    if (colour && std::getenv("OPENOSC_MAP_BENCH") && std::getenv("OPENOSC_MAP_BENCH")[0] == 'x') std::exit(0);
                 }
             } else std::puts("OPENOSC_MAP_RAW: not a capture");
         }

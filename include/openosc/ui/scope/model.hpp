@@ -34,6 +34,17 @@ struct ScreenSeries {
     uint32_t sequence = 0, projection = 0;
     bool valid[2]{};
 };
+// The Video view's working memory (Model::projectVideo): the record's sync pulses (edge, width), two
+// decoded lines (Y, U, V a column, 1/4096 of the black-to-peak span) and the row summed from them.
+struct VideoScratch {
+    static constexpr unsigned MaximumPulses = 1024; // 23 ms of 15 kHz lines with their equalizing pulses, or 31 kHz.
+    uint32_t edges[MaximumPulses];
+    uint16_t widths[MaximumPulses];
+    int16_t lines[2][MaximumWidth][3];
+    float row[MaximumWidth][3]; // The row being summed from the lines it covers.
+    static constexpr unsigned Chunk = 2048;
+    int16_t codes[Chunk]; // A line's samples, read a chunk at a time.
+};
 struct Storage {
     Trace traces[3], reference, peaks[2], fft;
     ScreenSeries screen;
@@ -42,6 +53,7 @@ struct Storage {
     bool averageValid[3][MaximumWidth];
     DrawnWindow drawn; // Of `traces`. Here: the application's Model has no stack to spare for it.
     Persistence persistence;
+    VideoScratch video;
 };
 struct CursorReadout {
     double deltaSeconds = 0, reciprocalHz = 0, deltaCodes = 0, deltaVolts = 0;

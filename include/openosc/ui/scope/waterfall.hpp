@@ -100,15 +100,35 @@ constexpr std::array<uint16_t, WaterfallHistory::Levels> grayPalette() {
     }
     return colors;
 }
-constexpr std::array<uint16_t, 256> rgb332Palette() {
-    std::array<uint16_t, 256> colors{};
-    for (unsigned i = 0; i < 256; ++i)
-        colors[i] = rgb565(((i >> 5) * 255 / 7) << 16 | (((i >> 2) & 7) * 255 / 7) << 8 | (i & 3) * 255 / 3);
+// Decoded colour video, two pixels in two bytes as 4:2:2 (VideoColour): each pixel's brightness in the
+// top 5 bits, the pair's U in the first byte's low 3 bits and its V in the second's. The table gives the
+// RGB565 colour of brightness << 6 | U << 3 | V.
+struct VideoColour {
+    static constexpr unsigned LumaLevels = 32, ChromaCodes = 7; // Code 3 is no colour; code 7 is not used.
+    // A colour difference's value: finer near none, (code - 3)^2 / 9 of 0.45 either side.
+    static constexpr float chroma(unsigned code) {
+        const int q = int(code < ChromaCodes ? code : 3) - 3;
+        return (q < 0 ? -1.F : 1.F) * float(q * q) / 9.F * .45F;
+    }
+};
+constexpr std::array<uint16_t, 2048> videoColourPalette() {
+    std::array<uint16_t, 2048> colors{};
+    for (unsigned i = 0; i < 2048; ++i) {
+        const float y = float(i >> 6) / float(VideoColour::LumaLevels - 1), u = VideoColour::chroma((i >> 3) & 7), v = VideoColour::chroma(i & 7);
+        const float rgb[3] = {y + 1.140F * v, y - .395F * u - .581F * v, y + 2.032F * u};
+        uint32_t packed = 0;
+        for (unsigned k = 0; k < 3; ++k) {
+            const float c = rgb[k] < 0 ? 0.F : rgb[k] > 1 ? 1.F : rgb[k];
+            packed = packed << 8 | uint32_t(c * 255 + .5F);
+        }
+        colors[i] = rgb565(packed);
+    }
     return colors;
 }
 } // namespace detail
-// The Map's decoded colour video lines: a byte per pixel, RGB 3-3-2.
-inline constexpr auto Rgb332Palette = detail::rgb332Palette();
+// The Map's decoded colour video lines: two bytes a pixel pair (VideoColour).
+inline constexpr auto VideoColourPalette = detail::videoColourPalette();
+using VideoColour = detail::VideoColour;
 // The Map's video lines (docs/SCOPE_MAP.md): black to white, as a monochrome television shows them.
 inline constexpr auto GrayPalette = detail::grayPalette();
 // The waterfall's colours as RGB565, level 0 (the scale's bottom) to Levels-1: black, blue, cyan,

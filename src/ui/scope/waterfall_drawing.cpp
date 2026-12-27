@@ -18,7 +18,8 @@ struct WaterfallTask {
     WaterfallHistory history; // Points into the persistence bitmap, which outlives the refresh.
     uint16_t width = 0;
     const uint16_t *colors = WaterfallPalette.data();
-    uint8_t mask = WaterfallHistory::Levels - 1; // 0xff for the 256 colours of decoded video.
+    uint8_t mask = WaterfallHistory::Levels - 1;
+    bool video = false; // Decoded colour video: pixel pairs (VideoColour) through VideoColourPalette.
 
     explicit WaterfallTask(const WaterfallHistory &rows, unsigned columns) : history(rows), width(uint16_t(columns)) {}
     static void render(lv_draw_task_t *task, const lv_draw_sw_callback_dsc_t *descriptor) {
@@ -42,6 +43,14 @@ struct WaterfallTask {
             const uint8_t *row = self.history.row(unsigned(y));
             if (!row) continue;
             auto *pixels = reinterpret_cast<uint16_t *>(line);
+            if (self.video) {
+                for (int x = left; x <= right; ++x) {
+                    const int pair = x & ~1;
+                    const unsigned u = row[pair] & 7U, v = (pair + 1 < width ? row[pair + 1] : row[pair]) & 7U;
+                    pixels[x - left] = VideoColourPalette[unsigned(row[x] >> 3) << 6 | u << 3 | v];
+                }
+                continue;
+            }
             for (int x = left; x <= right; ++x) pixels[x - left] = self.colors[row[x] & self.mask];
         }
     }
@@ -57,8 +66,8 @@ void Painter::rows() {
         const auto kind = model_.options().mapRows();
         if (model_.options().mode == Mode::Video && (kind == MapRows::Pal || kind == MapRows::Ntsc)) {
             const bool colour = model_.mapVideoLines() && (history.key().bins & 0x80U);
-            task.colors = colour ? Rgb332Palette.data() : GrayPalette.data();
-            if (colour) task.mask = 0xff;
+            task.colors = GrayPalette.data();
+            task.video = colour;
         }
         task.descriptor.base.dsc_size = sizeof(task);
         task.descriptor.render = WaterfallTask::render;

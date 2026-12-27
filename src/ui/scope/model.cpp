@@ -215,6 +215,7 @@ bool Model::project(const scope::FrameView &frame, unsigned width, unsigned heig
     bool success = true;
     if (options_.mode == Mode::XY) success = projectXY(frame);
     else if (options_.mode == Mode::Eye) success = projectEye(frame, fresh, now);
+    else if (options_.mode == Mode::Video) {} // The picture fills the plot: no trace to project (a 512K record each refresh).
     else if (storage_.persistence.phosphor()) success = projectPhosphor(frame, fresh, now, cache);
     else if (!options_.spectrumOnly()) success = projectTime(frame, fresh, now, cache);
     if (success && options_.mapView()) projectMap(frame);
@@ -348,12 +349,14 @@ struct CarrierFilter {
     }
 };
 } // namespace
-// A composite video signal's field, as a monochrome television draws it (docs/SCOPE_MAP.md). Pass 1
-// finds the sync tip and the peak; pass 2 the syncs: the line period (the mean of the intervals near the
-// standard's), the black level (the back porch) and the first line after a vertical sync; pass 3 draws
-// each line's active part from its own sync edge, black level black and the peak white, so the picture
-// stands straight whatever the source's line period. The field fills the rows: lines are skipped or
-// repeated to fit.
+// A composite video signal's field, as a television draws it (docs/SCOPE_MAP.md), in passes that read the
+// record as few times as they can (a 512K record each refresh): pass 1 finds the sync tip and the peak
+// from a sparse histogram; pass 2 reads every sample once for the sync pulses (edge and width, kept in
+// VideoScratch); the line period, the vertical syncs, the field's first line and the black level (the
+// back porches) come from those. Pass 3 decodes each field line once, in order, from its own sync edge
+// (found to a fraction of a sample at the sync's half level), and draws the rows between two decoded
+// lines by interpolation: the picture stands straight and keeps its shape whatever the source's period,
+// and an interlaced field takes its own place, half a line from the other's, one field a record.
 void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     const auto mode = options_.mapRows(); // Pal or Ntsc: the Video view's rows.
     const auto system = options_.videoSystem();
@@ -366,53 +369,87 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     const auto last = history.key();
     // The settings: the record's channel, the scan (bits 2-3), the rows (4-5), the system's Auto (6).
     const unsigned tag = (c + 1) | unsigned(scanSetting) << 2 | unsigned(mode) << 4 | (system == VideoSystem::Auto ? 0x40U : 0);
-    if (!width || (history.count() && last.timestampUs == metadata_.timestampUs && last.sequence == metadata_.sequence &&
+    if (!width || width > MaximumWidth || (history.count() && last.timestampUs == metadata_.timestampUs && last.sequence == metadata_.sequence &&
                    (last.bins & 0xffU) == tag && history.width() == width))
         return; // This record's picture is drawn.
-    const int32_t zeroQ8 = int32_t(std::lround(metadata_.channels[c].zeroCode * 256));
+    const auto channel = scope::Channel(c);
     int16_t code;
-    // Pass 1: the sync tip and the peak, as the 0.1 % and 99.9 % points of the codes (every 7th sample:
-    // ample for levels that last microseconds): a glitch at the ADC's limit does not stretch the scale.
-    int32_t low = INT32_MAX, high = INT32_MIN;
+    // Pass 1: the sync tip and the peak, as the 0.1 % and 99.9 % points of 16K codes spread over the
+    // record: a glitch at the ADC's limit does not stretch the scale.
+    int low = INT32_MAX, high = INT32_MIN;
     {
         uint32_t counts[256] = {};
         uint32_t n = 0;
-        for (uint32_t i = 0; i < samples; i += 7)
-            if (frame.signedCode(scope::Channel(c), i, code)) { ++counts[uint8_t(int16_t(std::clamp<int>(code, -128, 127) + 128))]; ++n; }
+        const uint32_t stride = std::max<uint32_t>(1, samples / 16384);
+        for (uint32_t i = 0; i < samples; i += stride)
+            if (frame.signedCode(channel, i, code)) { ++counts[uint8_t(std::clamp<int>(code, -128, 127) + 128)]; ++n; }
         const uint32_t tail = n / 1000;
         uint32_t below = 0, above = 0;
         for (int k = 0; k < 256 && low == INT32_MAX; ++k)
-            if ((below += counts[k]) > tail) low = (k - 128) * 256 - zeroQ8;
+            if ((below += counts[k]) > tail) low = k - 128;
         for (int k = 255; k >= 0 && high == INT32_MIN; --k)
-            if ((above += counts[k]) > tail) high = (k - 128) * 256 - zeroQ8;
+            if ((above += counts[k]) > tail) high = k - 128;
         if (low == INT32_MAX || high == INT32_MIN) return;
     }
-    // Interlaced: the other field's rows of the picture drawn last can stay (woven in) when it is this view's,
-    // whole and as wide (a row not woven is drawn again).
-    const bool keepable = history.count() == capacity && history.width() == width && (last.bins & 0x7fU) == tag;
-    const uint32_t lastColour = last.bins & 0x80U; // The kept rows' colour or grey.
-    if (keepable) history.rewind();
-    else history.clear();
-    if (high - low < 4 * 256) { history.clear(); return; } // No signal: an empty Map.
-    SyncScanner scan;
-    scan.fall = low + (high - low) * 15 / 100;
-    scan.rise = low + (high - low) * 20 / 100; // Black sits near 30 %: a white picture brings it down to 24 %.
-    scan.minimum = std::max<uint32_t>(1, uint32_t(rate * 1.2e-6)); // Syncs last 2.3 us or more.
-    // Pass 1b: the line period, the middle one of the sync edges' spacings over the record's first 4 ms:
-    // 64 or 63.6 us (15 kHz: PAL, SECAM, NTSC and their 240p/288p), 32 or 31.8 us (31 kHz: 576p, 480p).
+    history.clear();
+    if (high - low < 4) return; // No signal: an empty Map.
+    const int fall = low + (high - low) * 15 / 100, rise = low + (high - low) * 20 / 100; // Black near 30 %.
+    const uint32_t minimum = std::max<uint32_t>(1, uint32_t(rate * 1.2e-6)); // Syncs last 2.3 us or more.
+    // Pass 2: every sync pulse of the record, its edge (the first sample below `fall`, the pulse lasting
+    // `minimum` samples: a colour carrier's troughs below black do not) and its width (to above `rise`).
+    // Probes `minimum` samples apart find every pulse; only the samples around its two edges are read
+    // one by one: a 512K record costs a few thousand reads instead of all of its samples.
+    auto &scratch = storage_.video;
+    unsigned pulses = 0;
+    {
+        // The first sample from `from` (to before `to`) that `test` accepts, else `to`.
+        const auto find = [&](uint32_t from, uint32_t to, auto test) {
+            if (from >= to) return to;
+            auto cursor = frame.cursor(channel, from);
+            uint32_t i = from, found = to;
+            cursor.run(to - from, [&](int16_t v) { if (found == to && test(v)) found = i; ++i; });
+            return found;
+        };
+        const auto at = [&](uint32_t i) { int16_t v = 0; frame.signedCode(channel, i, v); return int(v); };
+        const uint32_t step = minimum;
+        // A record that starts inside a pulse: from where the signal first rises above `rise`.
+        uint32_t i = find(0, std::min(samples, uint32_t(rate * 100e-6)), [&](int16_t v) { return v > rise; });
+        uint32_t above = i; // A sample known at or above `fall`.
+        for (i += step; i < samples && pulses < VideoScratch::MaximumPulses; i += step) {
+            if (at(i) >= fall) { above = i; continue; }
+            // Below: its run starts after `above` (at or above `fall`).
+            uint32_t edge = above + 1;
+            {
+                auto cursor = frame.cursor(channel, above + 1);
+                uint32_t j = above + 1;
+                cursor.run(i - above, [&](int16_t v) { if (v >= fall) edge = j + 1; ++j; });
+            }
+            // It must stay below for `minimum` samples.
+            const uint32_t broken = find(i + 1, std::min(samples, edge + minimum), [&](int16_t v) { return v >= fall; });
+            if (broken < std::min(samples, edge + minimum)) { above = broken; i = broken; continue; }
+            if (edge + minimum > samples) break;
+            // Its end: probes on to a sample above `rise`, then the samples since the last probe.
+            uint32_t j = edge + minimum;
+            while (j < samples && at(j) <= rise) j += step;
+            if (j >= samples) break; // The record ends inside it.
+            const uint32_t end = find(j > step ? std::max(j - step + 1, edge + minimum) : edge + minimum, j + 1, [&](int16_t v) { return v > rise; });
+            scratch.edges[pulses] = edge;
+            scratch.widths[pulses++] = uint16_t(std::min<uint32_t>(end - edge, UINT16_MAX));
+            above = end;
+            i = end;
+        }
+    }
+    if (pulses < 4) return;
+    // The line period: the middle one of the first 96 spacings from 20 to 80 us: 64 or 63.6 us (15 kHz:
+    // PAL, SECAM, NTSC and their 240p/288p), 32 or 31.8 us (31 kHz: 576p, 480p).
     double nominal = rate * (system == VideoSystem::Ntsc ? 1.0 / 15734.264 : 64e-6);
     {
         uint32_t gaps[96];
         unsigned n = 0;
-        SyncScanner s = scan;
-        uint32_t prior = UINT32_MAX;
-        const uint32_t end = std::min<uint32_t>(samples, uint32_t(rate * 4e-3));
-        auto cursor = frame.cursor(scope::Channel(c), 0);
-        for (uint32_t i = 0; i < end && n < 96 && cursor.next(code); ++i)
-            if (s.feed(i, int32_t(code) * 256 - zeroQ8) == SyncScanner::Edge) {
-                if (prior != UINT32_MAX && double(s.edge - prior) > rate * 20e-6 && double(s.edge - prior) < rate * 80e-6) gaps[n++] = s.edge - prior;
-                prior = s.edge;
-            }
+        for (unsigned k = 1; k < pulses && n < 96; ++k) {
+            const uint32_t gap = scratch.edges[k] - scratch.edges[k - 1];
+            if (double(gap) > rate * 20e-6 && double(gap) < rate * 80e-6) gaps[n++] = gap;
+        }
         if (n >= 8) {
             std::nth_element(gaps, gaps + n / 2, gaps + n);
             nominal = gaps[n / 2];
@@ -420,58 +457,53 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     }
     const bool fast = nominal < rate * 45e-6; // 31 kHz lines: a progressive frame of 525 or 625 lines.
     if (double(samples) < 3 * nominal) return;
-    // Pass 2: the syncs.
+    // The syncs: the period (the mean of the spacings near the nominal one), the first line sync, the
+    // vertical syncs (vsyncAt the first broad pulse, nextVsync the next field's) and the field's start: the
+    // first edge a whole line after the one before, after a pulse that was not broad, that follows a
+    // vertical sync (half-line equalizing pulses and 31 kHz broad pulses a line apart are skipped).
     const uint32_t narrow = uint32_t(nominal * .15), broad = uint32_t(nominal * .25);
-    const uint32_t porchFrom = uint32_t(nominal * .095), porchTo = uint32_t(nominal * .14);
     double intervals = 0;
-    uint32_t intervalCount = 0, previous = UINT32_MAX, first = UINT32_MAX, blackCount = 0;
-    int64_t blackSum = 0;
-    uint32_t porchStart = UINT32_MAX, porchEnd = 0;
-    // The field's start, found in the same pass: the first sync edge a whole line after the previous one,
-    // after a pulse that was not broad, that follows a vertical sync (half-line equalizing pulses and
-    // 31 kHz broad pulses a line apart are skipped). vsyncAt: the vertical sync's first broad pulse; nextVsync: the
-    // next field's, when the record holds it (the field's length in lines).
-    uint32_t fieldStart = UINT32_MAX, vsyncAt = UINT32_MAX, nextVsync = UINT32_MAX;
-    bool vertical = false, broadBefore = false; // broadBefore: the pulse before this edge was broad.
+    uint32_t intervalCount = 0, first = UINT32_MAX, fieldStart = UINT32_MAX, vsyncAt = UINT32_MAX, nextVsync = UINT32_MAX;
+    unsigned firstPulse = 0, fieldPulse = 0;
     {
-        SyncScanner s = scan;
-        auto cursor = frame.cursor(scope::Channel(c), 0);
-        for (uint32_t i = 0; i < samples && cursor.next(code); ++i) {
-            const int32_t v = int32_t(code) * 256 - zeroQ8;
-            if (i >= porchStart && i < porchEnd) { blackSum += v; ++blackCount; }
-            switch (s.feed(i, v)) {
-            case SyncScanner::Edge:
-                if (previous != UINT32_MAX) {
-                    const double gap = double(s.edge - previous);
-                    if (gap > nominal * .85 && gap < nominal * 1.15) { intervals += gap; ++intervalCount; }
-                    if (vertical && !broadBefore && gap > nominal * .85) { // The first line after it.
-                        if (fieldStart == UINT32_MAX) fieldStart = s.edge;
-                        vertical = false;
-                    }
+        bool vertical = false, broadBefore = false;
+        for (unsigned k = 0; k < pulses; ++k) {
+            const uint32_t edge = scratch.edges[k];
+            if (k) {
+                const double gap = double(edge - scratch.edges[k - 1]);
+                if (gap > nominal * .85 && gap < nominal * 1.15) { intervals += gap; ++intervalCount; }
+                if (vertical && !broadBefore && gap > nominal * .85) {
+                    if (fieldStart == UINT32_MAX) { fieldStart = edge; fieldPulse = k; }
+                    vertical = false;
                 }
-                previous = s.edge;
-                break;
-            case SyncScanner::End: // A line sync: its back porch gives the black level.
-                broadBefore = i - s.edge >= broad;
-                if (broadBefore && !vertical) { // A vertical sync's first broad pulse.
-                    vertical = true;
-                    if (vsyncAt == UINT32_MAX) vsyncAt = s.edge;
-                    else if (nextVsync == UINT32_MAX) nextVsync = s.edge;
-                }
-                if (i - s.edge <= narrow) {
-                    if (first == UINT32_MAX) first = s.edge;
-                    porchStart = s.edge + porchFrom;
-                    porchEnd = s.edge + porchTo;
-                }
-                break;
-            default: break;
             }
+            const uint32_t w = scratch.widths[k];
+            broadBefore = w >= broad;
+            if (broadBefore && !vertical) {
+                vertical = true;
+                if (vsyncAt == UINT32_MAX) vsyncAt = edge;
+                else if (nextVsync == UINT32_MAX) nextVsync = edge;
+            }
+            if (w <= narrow && first == UINT32_MAX) { first = edge; firstPulse = k; }
         }
     }
     const double period = intervalCount >= 8 ? intervals / intervalCount : nominal;
     const bool locked = intervalCount >= 8;
-    const int32_t black = blackCount ? int32_t(blackSum / int64_t(blackCount)) : scan.rise;
-    const float span = float(std::max<int32_t>(high - black, 256));
+    // The black level: the back porches (9.5 to 14 % of a line after the edge) of up to 32 line syncs.
+    int32_t black;
+    {
+        int64_t sum = 0;
+        uint32_t count = 0;
+        const uint32_t from = uint32_t(nominal * .095), to = uint32_t(nominal * .14);
+        for (unsigned k = 0, used = 0; k < pulses && used < 32; ++k) {
+            if (scratch.widths[k] > narrow || scratch.edges[k] + to >= samples) continue;
+            auto cursor = frame.cursor(channel, scratch.edges[k] + from);
+            cursor.run(to - from, [&](int16_t v) { sum += v; ++count; });
+            ++used;
+        }
+        black = count ? int32_t(sum / int64_t(count)) : rise;
+    }
+    const float span = float(std::max<int32_t>(high - black, 1)), blackLevel = float(black);
     // The system (docs/SCOPE_MAP.md): set, or Auto: from the field's length when the record holds two
     // vertical syncs (312.5 or 262.5 lines; 625 or 525 at 31 kHz), from the part longer than an NTSC
     // field it holds on one side of its sync (625-line), or from a standard line period (64 or 63.56 us,
@@ -491,44 +523,36 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
         if (evidence >= 0) { videoPal_ = int8_t(evidence); videoPalPeriod_ = float(us); }
         pal = videoPal_ >= 0 ? videoPal_ != 0 : us >= 63.65;
     }
-    // Pass 2b: where the field starts: the first line sync, a whole period after the previous edge, that
-    // follows a vertical sync's broad pulses; else the first line edge (or the record's start).
+    // Where the field starts: the first line sync, a whole period after the previous edge, that follows a
+    // vertical sync's broad pulses; else the first line sync (or the record's start). The field's lines:
+    // those after its start, then, when the record ends before the field does, its last lines from
+    // before the vertical sync (the previous field's, the same picture for a still image).
     const unsigned field = fast ? (pal ? 625 : 525) : pal ? 312 : 262;
     const bool vsync = locked && fieldStart != UINT32_MAX;
-    uint32_t start = vsync ? fieldStart : first == UINT32_MAX ? 0 : first;
-    // The field's lines: those after its start, then, when the record ends before the field does, its
-    // last lines from before the vertical sync (the previous field's, the same picture for a still
-    // image), from the sync edge nearest where they begin.
+    const uint32_t start = vsync ? fieldStart : first == UINT32_MAX ? 0 : first;
+    const unsigned startPulse = vsync ? fieldPulse : first == UINT32_MAX ? pulses : firstPulse;
     const double lines = std::floor((double(samples) - start) / period) - 1;
     if (lines < 1) return;
     const unsigned after = unsigned(std::min<double>(lines, field));
     unsigned before = 0;
-    uint32_t second = 0;
-    if (vsync && after < field && first != UINT32_MAX && start > first) {
+    double second = 0;
+    if (vsync && after < field && first != UINT32_MAX && start > first)
         before = unsigned(std::min<double>(field - after, std::floor((double(start) - first) / period)));
-        const double estimate = double(start) - double(before) * period;
-        second = uint32_t(std::max(0.0, estimate));
-        SyncScanner s = scan;
-        const uint32_t from = uint32_t(std::max(0.0, estimate - period / 4)), to = uint32_t(estimate + period / 4);
-        auto cursor = frame.cursor(scope::Channel(c), from);
-        for (uint32_t i = from; i < to && cursor.next(code); ++i)
-            if (s.feed(i, int32_t(code) * 256 - zeroQ8) == SyncScanner::Edge && s.edge > from) { second = s.edge; break; }
-    }
+    if (before) second = std::max(0.0, double(start) - double(before) * period);
     const unsigned shown = after + before;
     // Interlaced (docs/SCOPE_MAP.md): the field's first line lies `h` half-lines after its vertical sync's
-    // start, one half-line apart for the two fields of a picture. Rows sample the picture's 2 x field lines
-    // from the first field's origin; a row whose picture line is this field's draws it, the others keep
-    // the other field's (woven) while both fields come, else this field's nearest line.
+    // start, one half-line apart for the two fields of a picture; each field is drawn where its lines
+    // belong in the picture, half a line from the other field's, so the picture stands still from field
+    // to field. A field is drawn alone from its own record: no rows of an earlier record are woven in.
     // The scan: set, or Auto: interlaced when a field lasts a whole number of lines and a half (from two
     // vertical syncs), or when fields of both half-lines came in the last 8 records; 31 kHz progressive.
     int half = 0;
-    bool weave = false, both = false, parityKnown = false;
-    unsigned parity = 0;
+    bool both = false, parityKnown = false;
     if (!fast && vsync && vsyncAt != UINT32_MAX && fieldStart > vsyncAt) {
         const long h = std::lround(2.0 * double(fieldStart - vsyncAt) / period);
         if (videoOrigin_ == INT32_MIN || std::labs(h - long(videoOrigin_)) > 2) videoOrigin_ = int32_t(h);
         half = int(h - long(videoOrigin_));
-        parity = unsigned(half) & 1U;
+        const unsigned parity = unsigned(half) & 1U;
         parityKnown = true;
         videoSince_[parity] = 0;
         if (videoSince_[parity ^ 1U] < 255) ++videoSince_[parity ^ 1U];
@@ -539,304 +563,478 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     if (fast) detected = false;
     const bool interlaced = !fast && parityKnown &&
                             (scanSetting == VideoScan::Auto ? detected : scanSetting == VideoScan::Interlaced);
-    weave = interlaced && keepable && both;
-    // Pass 3: the lines, each from its own sync edge (or at the period when a sync is missing).
-    // Colour (docs/SCOPE_MAP.md): the carrier needs four samples a cycle or more.
+    // Colour (docs/SCOPE_MAP.md): the carrier needs four samples a cycle or more. A field whose bursts are
+    // missing (a monochrome source) is drawn from plain column means, its colour carrier ignored.
     constexpr double Pi = 3.14159265358979323846;
     const double carrier = pal ? 4433618.75 : 3579545.45, omega = 2 * Pi * carrier / rate;
-    const bool colour = options_.mapColour() && !fast && rate >= 4 * carrier && rate <= 160e6;
-    // The mean, and twice the means of the samples times the carrier's sine and cosine (its components),
-    // over `count` samples from `first`: the phase is the record's, the same for every line. Weighted by a
-    // Hann window two carrier cycles long, whose first null falls on the carrier: no carrier ripple in
-    // the brightness.
-    const auto demodulate = [&](double first, unsigned count, float &mean, std::complex<float> &component) {
-        const uint32_t i0 = uint32_t(std::max(0.0, first));
-        if (i0 >= samples) { mean = float(black); component = 0; return; }
-        count = std::min<uint32_t>(count, samples - i0);
-        const double phase = std::fmod(double(i0) * omega, 2 * Pi);
-        float sine = float(std::sin(phase)), cosine = float(std::cos(phase));
-        const float ds = float(std::sin(omega)), dc = float(std::cos(omega));
-        auto cursor = frame.cursor(scope::Channel(c), i0);
-        float sum = 0, ss = 0, sc = 0, weights = 0, ws = 0, wc = 0;
-        unsigned n = 0;
-        const float step = float(Pi) / float(count), hs = std::sin(step), hc = std::cos(step);
-        float h = std::sin(step / 2), g = std::cos(step / 2); // sin and cos of the window's angle, rotated.
-        for (; n < count && cursor.next(code); ++n) {
-            const float weight = h * h;
-            const float nh = h * hc + g * hs;
-            g = g * hc - h * hs;
-            h = nh;
-            const float v = float(int32_t(code) * 256 - zeroQ8) * weight;
-            weights += weight;
-            ws += weight * sine;
-            wc += weight * cosine;
-            sum += v;
-            ss += v * sine;
-            sc += v * cosine;
-            const float next = sine * dc + cosine * ds;
-            cosine = cosine * dc - sine * ds;
-            sine = next;
-        }
-        if (!n || weights <= 0) { mean = float(black); component = 0; return; }
-        mean = sum / weights;
-        component = {2 * (ss - mean * ws) / weights, 2 * (sc - mean * wc) / weights}; // Without the mean's leak.
-    };
+    const bool carrierReadable = !fast && rate >= 2.2 * carrier && rate <= 160e6; // Below Nyquist: its bursts are found.
     const double cycle = rate / carrier;
     const unsigned burstCount = unsigned(std::lround(7 * cycle));
     const double burstAt = (pal ? 5.9e-6 : 5.6e-6) * rate;
     const double from = period * (fast ? .135 : pal ? .165 : .15), length = period * (fast ? .975 : pal ? .97 : .975) - from; // The active picture.
-    // The carrier's frequency around `count` samples from `first` (from its phase's turn between two
-    // windows `gap` whole samples apart), and its size; SECAM's colour is a frequency (docs/SCOPE_MAP.md).
+    // The mean and twice the means of the samples times the carrier's sine and cosine (its components,
+    // without the mean's leak) over `count` samples from `at`: the phase is the record's, the same for every
+    // line. Weighted by a Hann window, whose first null falls on the carrier.
+    const auto demodulate = [&](double at, unsigned count, std::complex<float> &component) {
+        const uint32_t i0 = uint32_t(std::max(0.0, at));
+        component = 0;
+        if (i0 >= samples || !count) return;
+        count = std::min<uint32_t>(count, samples - i0);
+        const double phase = std::fmod(double(i0) * omega, 2 * Pi);
+        float sine = float(std::sin(phase)), cosine = float(std::cos(phase));
+        const float ds = float(std::sin(omega)), dc = float(std::cos(omega));
+        const float step = float(Pi) / float(count), hs = std::sin(step), hc = std::cos(step);
+        float h = std::sin(step / 2), g = std::cos(step / 2);
+        float sum = 0, ss = 0, sc = 0, weights = 0, ws = 0, wc = 0;
+        auto cursor = frame.cursor(channel, i0);
+        cursor.run(count, [&](int16_t value) {
+            const float weight = h * h;
+            const float nh = h * hc + g * hs;
+            g = g * hc - h * hs;
+            h = nh;
+            const float v = float(value) * weight;
+            weights += weight; ws += weight * sine; wc += weight * cosine;
+            sum += v; ss += v * sine; sc += v * cosine;
+            const float next = sine * dc + cosine * ds;
+            cosine = cosine * dc - sine * ds;
+            sine = next;
+        });
+        if (weights <= 0) return;
+        const float mean = sum / weights;
+        component = {2 * (ss - mean * ws) / weights, 2 * (sc - mean * wc) / weights};
+    };
+    // The bursts of a few lines decide whether the field has colour and whether it is SECAM (625 lines
+    // only: the carriers in the back porches take turns, 4.250 MHz (Db) and 4.406 MHz (Dr), from line to
+    // line; PAL's burst stays at 4.434).
+    constexpr double SecamDb = 4250000, SecamDr = 4406250, SecamMiddle = (SecamDb + SecamDr) / 2;
     const unsigned gap = std::max(2U, unsigned(std::lround(rate / carrier / 2)));
-    const auto frequency = [&](double first, unsigned count, float &size) {
-        float ignored;
+    const auto frequency = [&](double at, unsigned count, float &size) {
         std::complex<float> a, b;
-        const double at = std::floor(first - gap / 2.0);
-        demodulate(at, count, ignored, a);
-        demodulate(at + gap, count, ignored, b);
+        const double at0 = std::floor(at - gap / 2.0);
+        demodulate(at0, count, a);
+        demodulate(at0 + gap, count, b);
         size = std::abs(a) / span;
         return carrier + double(std::arg(b * std::conj(a))) * rate / (2 * Pi * gap);
     };
-    // SECAM (625 lines only): the carriers in the back porches take turns, 4.250 MHz (Db) and 4.406 MHz
-    // (Dr), from line to line; PAL's burst stays at 4.434. Ten lines from the field's start decide.
-    constexpr double SecamDb = 4250000, SecamDr = 4406250, SecamMiddle = (SecamDb + SecamDr) / 2;
-    bool secam = false;
-    if (colour && pal) {
-        unsigned turns = 0, carriers = 0;
+    bool bursts = false, secam = false;
+    if (carrierReadable) {
+        unsigned present = 0, turns = 0, carriers = 0;
         double previous = 0;
         for (unsigned k = 0; k < 10; ++k) {
             float size;
-            const double f = frequency(double(start) + (k + 2) * period + burstAt, burstCount, size);
-            const bool present = size > .02F && f > 4.05e6 && f < 4.6e6;
-            carriers += present;
-            if (k && present && previous && std::abs(f - previous) > 80e3) ++turns;
-            previous = present ? f : 0;
+            const double f = frequency(double(start) + (k + 30) * period + burstAt, burstCount, size);
+            present += size > .02F;
+            const bool secamCarrier = size > .02F && f > 4.05e6 && f < 4.6e6;
+            carriers += secamCarrier;
+            if (k && secamCarrier && previous && std::abs(f - previous) > 80e3) ++turns;
+            previous = secamCarrier ? f : 0;
         }
-        secam = carriers >= 8 && turns >= 6;
+        bursts = present >= 6;
+        secam = pal && carriers >= 8 && turns >= 6;
     }
+    const bool colour = options_.mapColour() && carrierReadable && bursts && rate >= 4 * carrier;
+    // Grey: a field with bursts has its carrier taken out of the brightness by a moving mean one carrier
+    // cycle long (its null on the carrier) before the column means.
+    const unsigned prefilter = bursts && !colour ? std::clamp(unsigned(std::lround(rate / carrier)), 2U, 40U) : 1U;
     const WaterfallHistory::Key key{metadata_.timestampUs, metadata_.sequence,
-                                    tag | (colour ? 0x80U : 0) | shown << 8 | (secam ? 1U << 24 : 0) | (pal ? 0 : 1U << 25) |
+                                    tag | (colour ? 0x80U : 0) | shown << 8 | (secam && colour ? 1U << 24 : 0) | (pal ? 0 : 1U << 25) |
                                         (scanSetting == VideoScan::Auto ? detected && !fast : interlaced) << 26 | unsigned(fast) << 27,
                                     period};
-    // A line's brightness and carrier components at the columns' centres, from one run of the filter
-    // (CarrierFilter) along its samples, column by column from the left, the carrier's phase the record's.
-    // Two of them run side by side (this line and the previous one): no line buffers.
+    // The field's line syncs, line by line: the first pulse from 3/4 to 5/4 of a period after the line
+    // before (half-line equalizing pulses skipped), else one period on; each edge then placed where the
+    // signal crosses the sync's half level, to a fraction of a sample (no jitter of a whole sample from
+    // line to line, which would show as ragged verticals).
+    const float half50 = (float(low) + blackLevel) / 2;
+    const auto refine = [&](uint32_t edge) {
+        const uint32_t a = edge > 8 ? edge - 8 : 0;
+        int16_t previous;
+        if (!frame.signedCode(channel, a, previous)) return double(edge);
+        auto cursor = frame.cursor(channel, a + 1);
+        double crossing = double(edge);
+        bool found = false;
+        uint32_t i = a + 1;
+        cursor.run(std::min<uint32_t>(edge + 4 + minimum / 2, samples) - a - 1, [&](int16_t v) {
+            if (!found && float(previous) >= half50 && float(v) < half50) {
+                crossing = double(i - 1) + (float(previous) - half50) / float(previous - v);
+                found = true;
+            }
+            previous = v;
+            ++i;
+        });
+        return crossing;
+    };
+    struct Walker {
+        double at;        // This line's sync edge (refined).
+        unsigned pulse;   // The next pulse to look at.
+    };
+    const auto nextLine = [&](Walker &w) {
+        const double earliest = w.at + period * .75, latest = w.at + period * 1.25;
+        while (w.pulse < pulses && double(scratch.edges[w.pulse]) < earliest) ++w.pulse;
+        if (locked && w.pulse < pulses && double(scratch.edges[w.pulse]) <= latest && scratch.widths[w.pulse] <= broad)
+            w.at = refine(scratch.edges[w.pulse++]);
+        else w.at += period; // A missing sync: one period on.
+    };
+    Walker walker{start ? refine(start) : 0.0, startPulse < pulses ? startPulse + 1 : pulses};
+    unsigned walkerLine = 0; // The field line `walker` is at.
+    bool fromBefore = false;
+    // Line `k`'s sync edge, the lines asked in order (the field's lines after its start, then those from
+    // before it).
+    const auto lineAt = [&](unsigned k) {
+        if (k >= after && !fromBefore) {
+            fromBefore = true;
+            unsigned p = 0;
+            while (p < pulses && double(scratch.edges[p]) < second - period / 4) ++p;
+            const bool found = p < pulses && double(scratch.edges[p]) <= second + period / 4 && scratch.widths[p] <= broad;
+            walker = Walker{found ? refine(scratch.edges[p]) : second, found ? p + 1 : p};
+            walkerLine = after;
+        }
+        while (walkerLine < k) { nextLine(walker); ++walkerLine; }
+        return walker.at;
+    };
+    // A line's columns: Y, U and V (in 1/4096 of the span), from its samples once. Without the carrier,
+    // each column is the mean of its samples. With it, each column's sums (the samples, the samples times
+    // the carrier's sine and cosine, and those two alone) give, over the column and its two neighbours
+    // (about two carrier cycles), the carrier's components there; the brightness is the column's mean
+    // with that carrier taken out. Colour: the components turned to the line's burst reference.
+    struct ColumnSums { float n, v, s, c, vs, vc; };
+    const float ds = float(std::sin(omega)), dc = float(std::cos(omega));
+    const auto unit = [](std::complex<float> z) { const float a = std::abs(z); return a > 1e-9F ? z / a : z; };
+    const auto decodeLine = [&](double edge, int16_t (*out)[3]) {
+        const double begin = edge + from, step = length / width;
+        const uint32_t i0 = uint32_t(std::max(0.0, std::floor(begin))), i1 = uint32_t(std::min(double(samples), std::ceil(begin + length)));
+        if (i0 >= i1) { for (unsigned x = 0; x < width; ++x) out[x][0] = out[x][1] = out[x][2] = 0; return; }
+        const float scale = 4096 / span;
+        // The samples from `s0` a chunk at a time into `scratch.codes`, then `consume(codes, count, first index)`.
+        const auto read = [&](uint32_t s0, auto &&consume) {
+            auto cursor = frame.cursor(channel, s0);
+            for (uint32_t i = s0; i < i1;) {
+                const uint32_t n = std::min<uint32_t>(VideoScratch::Chunk, i1 - i);
+                int16_t *codes = scratch.codes;
+                cursor.run(n, [&codes](int16_t v) { *codes++ = v; });
+                consume(scratch.codes, n, i);
+                i += n;
+            }
+        };
+        // Column x's samples: those whose centre lies in it (its right boundary in `boundary`, as a
+        // sample index).
+        if (!colour) {
+            // The moving mean of `prefilter` samples (1: none) stands for the sample at its middle.
+            const unsigned taps = prefilter;
+            const uint32_t s0 = i0 >= taps - 1 ? i0 - (taps - 1) : 0;
+            const float middle = float(taps - 1) / 2;
+            unsigned x = 0;
+            float boundary = float(begin + step - i0) - .5F;
+            const float columnStep = float(step), mean = 1.F / float(taps);
+            float sum = 0;
+            int32_t n = 0, running = 0, filled = 0;
+            int16_t history[40];
+            unsigned head = 0;
+            const auto flush = [&] {
+                out[x][0] = int16_t(n ? std::clamp((sum / float(n) - blackLevel) * scale, -8192.F, 8191.F) : 0);
+                out[x][1] = out[x][2] = 0;
+                sum = 0; n = 0;
+            };
+            read(s0, [&](const int16_t *codes, uint32_t count, uint32_t first) {
+                float position = float(int64_t(first) - int64_t(i0)) - middle; // The filtered sample's own place.
+                for (uint32_t k = 0; k < count; ++k, position += 1) {
+                    if (taps > 1) {
+                        running += codes[k] - (filled == int32_t(taps) ? history[head] : 0);
+                        history[head] = codes[k];
+                        if (++head == taps) head = 0;
+                        if (filled < int32_t(taps)) { ++filled; if (filled < int32_t(taps)) continue; }
+                    }
+                    if (position < -.5F) continue;
+                    if (position >= boundary && x + 1 < width) { flush(); ++x; boundary += columnStep; }
+                    sum += taps > 1 ? float(running) * mean : float(codes[k]); ++n;
+                }
+            });
+            flush();
+            for (unsigned k = x + 1; k < width; ++k) out[k][0] = out[x][0], out[k][1] = out[k][2] = 0;
+            return;
+        }
+        // The burst (PAL: +-45 degrees from line to line about -U; NTSC: -U), this line's reference. The
+        // bursts of the two lines before it (a period apart: the window only has to lie in the burst, the
+        // phase is the record's) give the carrier's turn a line against the record's clock (lines two apart
+        // have the same PAL phase) and the other PAL phase: +U lies opposite their mean, and this line's
+        // V sign is the side of it its burst is on.
+        std::complex<float> burst, reference = 1;
+        float vSign = 1, acc = 1;
+        bool decoded = false;
+        if (colour) {
+            demodulate(edge + burstAt, burstCount, burst);
+            const float burstSize = std::abs(burst) / span;
+            decoded = burstSize > .02F;
+            if (decoded) {
+                const auto here = unit(burst);
+                reference = -here;
+                if (pal) {
+                    std::complex<float> one, two;
+                    demodulate(edge - period + burstAt, burstCount, one);
+                    demodulate(edge - 2 * period + burstAt, burstCount, two);
+                    if (std::abs(one) / span > .02F && std::abs(two) / span > .02F) {
+                        const auto drift = unit(std::sqrt(here * std::conj(unit(two))));
+                        const auto other = unit(one) * drift;
+                        if (std::abs((here * std::conj(other)).imag()) > .342F) { // sin 20 degrees: PAL's switch.
+                            reference = -unit(here + other);
+                            vSign = (burst * std::conj(reference)).imag() < 0 ? -1.F : 1.F;
+                        }
+                    }
+                }
+                acc = std::min(4.F, std::max(.25F, .214F / std::max(burstSize, 1e-3F)));
+            }
+        }
+        const std::complex<float> turn = std::conj(reference) * (acc * scale);
+        // The columns, three at a time: column x - 1 is drawn once column x is summed.
+        const double phase = std::fmod(double(i0) * omega, 2 * Pi);
+        float sine = float(std::sin(phase)), cosine = float(std::cos(phase));
+        ColumnSums ring[3] = {};
+        unsigned x = 0;
+        float boundary = float(begin + step - i0) - .5F;
+        const float columnStep = float(step);
+        float n = 0, sv = 0, ss = 0, sc = 0, svs = 0, svc = 0;
+        const auto emit = [&](unsigned column) { // Column `column` (= x - 1): its neighbours are in the ring.
+            const ColumnSums &a = ring[(column + 2) % 3], &b = ring[column % 3], &d = ring[(column + 1) % 3];
+            const float total = a.n + b.n + d.n;
+            int16_t *o = out[column];
+            if (total < 1 || b.n < 1) { o[0] = o[1] = o[2] = 0; return; }
+            const float inverse = 1 / total;
+            const float mean = (a.v + b.v + d.v) * inverse, ms = (a.s + b.s + d.s) * inverse, mc = (a.c + b.c + d.c) * inverse;
+            const float re = 2 * ((a.vs + b.vs + d.vs) * inverse - mean * ms), im = 2 * ((a.vc + b.vc + d.vc) * inverse - mean * mc);
+            const float y = (b.v - (re * b.s + im * b.c)) / b.n; // The column's mean, the carrier out.
+            o[0] = int16_t(std::clamp((y - blackLevel) * scale, -8192.F, 8191.F));
+            if (!decoded) { o[1] = o[2] = 0; return; }
+            const auto w = std::complex<float>(re, im) * turn;
+            o[1] = int16_t(std::clamp(w.real(), -8192.F, 8191.F));
+            o[2] = int16_t(std::clamp(vSign * w.imag(), -8192.F, 8191.F));
+        };
+        const auto close = [&] {
+            ring[x % 3] = ColumnSums{n, sv, ss, sc, svs, svc};
+            if (x) emit(x - 1);
+            n = sv = ss = sc = svs = svc = 0;
+        };
+        read(i0, [&](const int16_t *codes, uint32_t count, uint32_t first) {
+            float position = float(first - i0);
+            for (uint32_t k = 0; k < count; ++k, position += 1) {
+                if (position >= boundary && x + 1 < width) { close(); ++x; boundary += columnStep; }
+                const float v = float(codes[k]);
+                n += 1; sv += v; ss += sine; sc += cosine; svs += v * sine; svc += v * cosine;
+                const float next = sine * dc + cosine * ds;
+                cosine = cosine * dc - sine * ds;
+                sine = next;
+            }
+            // Against the rotation's rounding over a long line: back on the unit circle.
+            const float r = 1.5F - .5F * (sine * sine + cosine * cosine);
+            sine *= r; cosine *= r;
+        });
+        close();
+        // The last column has no right neighbour: its own and its left one's sums.
+        ring[(x + 1) % 3] = ColumnSums{};
+        emit(x);
+        for (unsigned k = x + 1; k < width; ++k) { out[k][0] = out[x][0]; out[k][1] = out[x][1]; out[k][2] = out[x][2]; }
+    };
+    // SECAM: this line's colour difference and the previous line's other one (a SECAM receiver's delay
+    // line), from the frequency of the carrier along each, the brightness between both carriers' nulls.
     const unsigned w1 = std::max(1U, std::min(CarrierFilter::MaximumBox, unsigned(std::floor(cycle)))),
                    w2 = std::max(1U, std::min(CarrierFilter::MaximumBox, unsigned(std::ceil(cycle))));
-    const float ds = float(std::sin(omega)), dc = float(std::cos(omega));
     struct LineReader {
         CarrierFilter filter;
         scope::FrameView::Cursor cursor;
         double centre0, step;
         uint32_t n, samples;
-        int32_t zero;
         float sine = 0, cosine = 1, ds, dc, blackLevel, out[3];
         bool live, fresh = false;
         LineReader(const scope::FrameView &frame, unsigned c, uint32_t first, double centre, double columnStep, uint32_t count,
-                   int32_t zeroQ8, double omega, float s, float k, float blackValue)
+                   double omega, float s, float k, float blackValue)
             : cursor(frame.cursor(scope::Channel(c), std::min(first, count ? count - 1 : 0))), centre0(centre),
-              step(columnStep), n(first), samples(count), zero(zeroQ8), ds(s), dc(k), blackLevel(blackValue),
+              step(columnStep), n(first), samples(count), ds(s), dc(k), blackLevel(blackValue),
               out{blackValue, 0, 0}, live(first < count) {
             const double phase = std::fmod(double(first) * omega, 2 * 3.14159265358979323846);
             sine = float(std::sin(phase));
             cosine = float(std::cos(phase));
         }
-        // Column `x`'s values (columns asked from the left): read when the sample at its centre is in.
         void column(unsigned x, float (&values)[3]) {
             const uint32_t at = uint32_t(std::max(0.0, std::ceil(centre0 + x * step - .5)));
             int16_t code;
             while (live && n <= at) {
                 if (n >= samples || !cursor.next(code)) { live = false; break; }
-                filter.feed(float(int32_t(code) * 256 - zero), sine, cosine);
+                filter.feed(float(code), sine, cosine);
                 const float next = sine * dc + cosine * ds;
                 cosine = cosine * dc - sine * ds;
                 sine = next;
                 ++n;
                 fresh = true;
             }
-            if (n <= at) { values[0] = blackLevel; values[1] = values[2] = 0; return; } // Past the record.
+            if (n <= at) { values[0] = blackLevel; values[1] = values[2] = 0; return; }
             if (fresh) { filter.read(out); fresh = false; }
             for (unsigned k = 0; k < 3; ++k) values[k] = out[k];
         }
     };
-    const auto makeReader = [&](std::optional<LineReader> &place, double lineAt) {
+    const auto decodeSecam = [&](double edge, int16_t (*out)[3]) {
         const double step = length / width;
-        const double centre = lineAt + from + .5 * step + CarrierFilter::delay(w1, w2);
-        const uint32_t first = uint32_t(std::max(0.0, std::floor(centre) - (w1 + w2)));
-        place.emplace(frame, c, first, centre, step, samples, zeroQ8, omega, ds, dc, float(black));
-        place->filter.boxes(w1, w2);
-        return &*place;
-    };
-    // SECAM's colour differences along a line: the frequency against the line's own carrier (Db
-    // +-230 kHz a unit of D'b = 1.505 (B-Y), Dr +-280 kHz a unit of D'r = -1.902 (R-Y)), from the turn of
-    // the carrier's phase from column to column, through the receiver's de-emphasis (85 and 255 kHz, the
-    // transmitter's boost undone). `blue`: a Db line.
-    struct SecamReader {
-        LineReader *line;
-        bool blue;
-        double carrier, f0, deviation, scale, perTurn, b0, b1, a0, a1;
-        float span;
-        unsigned width;
-        double x1 = 0, y1 = 0;
-        float here[3] = {}, ahead[3] = {};
-        // Column `x`'s colour difference and brightness.
-        float column(unsigned x, float &luma) {
-            if (!x) line->column(0, here);
-            else for (unsigned k = 0; k < 3; ++k) here[k] = ahead[k];
-            if (x + 1 < width) line->column(x + 1, ahead);
-            const std::complex<float> a(here[1], here[2]), b(ahead[1], ahead[2]);
-            const float amplitude = std::abs(a) / span;
-            const double d = (carrier + double(std::arg(b * std::conj(a))) * perTurn - f0) / deviation;
-            const double clipped = amplitude > .01F ? std::max(-1.5, std::min(1.5, d)) : 0;
-            if (!x) x1 = y1 = clipped;
-            const double y = (b0 * clipped + b1 * x1 - a1 * y1) / a0;
-            x1 = clipped;
-            y1 = y;
-            luma = here[0];
-            return float(y * scale);
+        const double dt = step / rate, kk = 2 / dt, e1 = 2 * Pi * 85e3, e2 = 2 * Pi * 255e3;
+        const double b0 = 1 + kk / e2, b1 = 1 - kk / e2, a0 = 1 + kk / e1, a1 = 1 - kk / e1;
+        const float scale = 4096 / span;
+        bool blue[2];
+        for (unsigned which = 2; which-- > 0;) { // The line before (its colour kept in out[x][1]), then this one.
+            const double at = edge - which * period;
+            float size;
+            blue[which] = frequency(at + burstAt, burstCount, size) < SecamMiddle;
+            const double f0 = blue[which] ? SecamDb : SecamDr, deviation = blue[which] ? 230e3 : 280e3;
+            const double centre = at + from + .5 * step + CarrierFilter::delay(w1, w2);
+            const uint32_t firstSample = uint32_t(std::max(0.0, std::floor(centre) - (w1 + w2)));
+            LineReader line(frame, c, firstSample, centre, step, samples, omega, ds, dc, blackLevel);
+            line.filter.boxes(w1, w2);
+            float here[3], ahead[3];
+            double x1 = 0, y1 = 0;
+            line.column(0, here);
+            for (unsigned x = 0; x < width; ++x) {
+                if (x + 1 < width) line.column(x + 1, ahead);
+                else for (unsigned k = 0; k < 3; ++k) ahead[k] = here[k];
+                const std::complex<float> a(here[1], here[2]), b(ahead[1], ahead[2]);
+                const float amplitude = std::abs(a) / span;
+                const double d = (carrier + double(std::arg(b * std::conj(a))) / (2 * Pi * dt) - f0) / deviation;
+                const double clipped = amplitude > .01F ? std::max(-1.5, std::min(1.5, d)) : 0;
+                if (!x) x1 = y1 = clipped;
+                const double y = (b0 * clipped + b1 * x1 - a1 * y1) / a0;
+                x1 = clipped;
+                y1 = y;
+                const float difference = float(y * (blue[which] ? 1 / 1.505 : -1 / 1.902));
+                if (which) out[x][1] = int16_t(std::clamp(difference * 4096, -8192.F, 8191.F));
+                else {
+                    const float before = float(out[x][1]) / 4096;
+                    const float bY = blue[0] ? difference : blue[1] ? before : 0, rY = !blue[0] ? difference : !blue[1] ? before : 0;
+                    out[x][0] = int16_t(std::clamp((here[0] - blackLevel) * scale, -8192.F, 8191.F));
+                    out[x][1] = int16_t(std::clamp(bY / 2.032F * 4096, -8192.F, 8191.F)); // As U and V: the rows' conversion.
+                    out[x][2] = int16_t(std::clamp(rY / 1.140F * 4096, -8192.F, 8191.F));
+                }
+                for (unsigned k = 0; k < 3; ++k) here[k] = ahead[k];
+            }
         }
     };
-    const auto secamReader = [&](LineReader *line, double lineAt) {
-        float size;
-        const bool blue = frequency(lineAt + burstAt, burstCount, size) < SecamMiddle;
-        const double dt = length / width / rate, k = 2 / dt, e1 = 2 * Pi * 85e3, e2 = 2 * Pi * 255e3;
-        SecamReader r{line, blue, carrier, blue ? SecamDb : SecamDr, blue ? 230e3 : 280e3, blue ? 1 / 1.505 : -1 / 1.902,
-                      1 / (2 * Pi * dt), 1 + k / e2, 1 - k / e2, 1 + k / e1, 1 - k / e1, span, width};
-        return r;
+    // The rows: row r covers the field's lines from rowEdge(r) to rowEdge(r + 1) (a line coordinate: line
+    // k from k - 1/2 to k + 1/2, 0 the field's first line). Interlaced: the picture's 2 x field lines from
+    // the first field's origin, this field's at its own half-line. With fewer rows than lines (the
+    // instrument's plot), a row is the mean of the lines it covers, each weighted by its share: no line is
+    // dropped and fine detail does not alias; their colours averaged as a PAL receiver's delay line does
+    // (which cancels phase errors and much of the false colour of an edge). With more rows than lines, a
+    // row interpolates the two lines around its middle.
+    // The rows show the picture's active lines, as a television does: not the lines of the vertical
+    // blanking (its syncs, teletext, test lines) when the field's start is known from its vertical sync:
+    // from the 23rd line of a 625-line field (the 17th after its first whole line), the 21st of a 525-line
+    // one, the 45th (576p) and 43rd (480p) at 31 kHz.
+    const unsigned skip = !vsync ? 0 : fast ? (pal ? 39 : 30) : pal ? 17 : 11;
+    const unsigned active = !vsync ? field : fast ? (pal ? 576 : 480) : pal ? 288 : 242;
+    const auto rowEdge = [&](double r) {
+        return skip + (interlaced ? (r * 2.0 * active / capacity - .5 - half) / 2 : r * double(active) / capacity - .5);
     };
-    double lineStart = start;
-    unsigned line = 0, drawn = UINT32_MAX;
-    const uint8_t *previousRow = nullptr;
-    unsigned base = 0; // The field line the current stretch of the record starts at.
+    // Colour rows as pixel pairs (VideoColour): each pixel's brightness, the pair's mean U and V, the colour
+    // differences through a 4x4 ordered dither (no bands where a colour changes slowly).
+    static constexpr int8_t Bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+    const auto chromaCode = [](float value, float dither) { // VideoColour::chroma's inverse, the nearest code.
+        const float q = std::sqrt(std::min(1.F, std::fabs(value) / .45F)) * 3;
+        const int code = std::clamp(int(std::floor(q + .5F + dither)), 0, 3);
+        return unsigned(3 + (value < 0 ? -code : code));
+    };
+    // Row `row` from Y, U and V (in units of the span) as `value(x, y, u, v)` gives them.
+    const auto draw = [&](uint8_t *out, unsigned row, const auto &value) {
+        if (!colour) {
+            constexpr float Top = float(WaterfallHistory::Levels - 1);
+            for (unsigned x = 0; x < width; ++x) {
+                float y, u, v;
+                value(x, y, u, v);
+                out[x] = uint8_t(y > 0 ? (y < 1 ? y * Top + .5F : Top) : 0); // WaterfallHistory::level, inline.
+            }
+            return;
+        }
+        const int8_t *dither = Bayer[row & 3];
+        for (unsigned x = 0; x < width; x += 2) {
+            float y0, u0, v0, y1 = 0, u1, v1;
+            value(x, y0, u0, v0);
+            const bool pair = x + 1 < width;
+            if (pair) value(x + 1, y1, u1, v1); else { u1 = u0; v1 = v0; }
+            const float d = (float(dither[x & 3]) + .5F) / 16 - .5F, e = (float(dither[(x + 1) & 3]) + .5F) / 16 - .5F;
+            const auto luma = [](float y) { return unsigned(std::clamp(int(std::floor(y * float(VideoColour::LumaLevels - 1) + .5F)), 0, int(VideoColour::LumaLevels - 1))); };
+            out[x] = uint8_t(luma(y0) << 3 | chromaCode((u0 + u1) / 2, d));
+            if (pair) out[x + 1] = uint8_t(luma(y1) << 3 | chromaCode((v0 + v1) / 2, e));
+        }
+    };
+    const auto decode = [&](unsigned k, int16_t (*out)[3]) {
+        const double edge = lineAt(k);
+        if (colour && secam) decodeSecam(edge, out);
+        else decodeLine(edge, out);
+    };
+    constexpr float Unit = 1.F / 4096;
+    const uint8_t blank = colour ? 3 : 0; // Black: no brightness (and, in colour, no colour: chroma code 3).
+    if (rowEdge(1) - rowEdge(0) >= 1) {
+        float (*sum)[3] = scratch.row;
+        int16_t (*line)[3] = scratch.lines[0];
+        std::memset(sum, 0, sizeof scratch.row);
+        double weight = 0;
+        unsigned row = 0;
+        const auto emit = [&] {
+            uint8_t *out = history.append(key, width, capacity);
+            if (out && weight <= 0) std::memset(out, blank, width);
+            else if (out) {
+                const float inverse = float(1 / weight) * Unit;
+                draw(out, row, [&](unsigned x, float &y, float &u, float &v) { y = sum[x][0] * inverse; u = sum[x][1] * inverse; v = sum[x][2] * inverse; });
+            }
+            std::memset(sum, 0, sizeof scratch.row);
+            weight = 0;
+            ++row;
+            return out != nullptr;
+        };
+        bool room = true;
+        for (unsigned k = unsigned(std::max(0.0, std::floor(rowEdge(0) + .5))); room && k < shown && row < capacity; ++k) {
+            double low = k - .5;
+            const double high = k + .5;
+            while (room && row < capacity && rowEdge(row + 1) <= low) room = emit(); // Rows above the field's lines.
+            if (!room || row >= capacity) break;
+            decode(k, line);
+            while (row < capacity && low < high) {
+                const double end = std::min(high, rowEdge(row + 1)), share = end - std::max(low, rowEdge(row));
+                if (share > 0) {
+                    const float w = float(share);
+                    if (colour)
+                        for (unsigned x = 0; x < width; ++x)
+                            for (unsigned j = 0; j < 3; ++j) sum[x][j] += w * float(line[x][j]);
+                    else
+                        for (unsigned x = 0; x < width; ++x) sum[x][0] += w * float(line[x][0]);
+                    weight += share;
+                }
+                if (rowEdge(row + 1) > high) break;
+                room = emit();
+                if (!room) break;
+                low = end;
+            }
+        }
+        while (room && row < capacity) room = emit(); // The rows below (and a last part-covered one).
+        return;
+    }
+    int16_t (*decoded[2])[3] = {scratch.lines[0], scratch.lines[1]};
+    int held[2] = {-1, -1}; // The field lines in `decoded`.
+    const auto lineData = [&](unsigned k) -> int16_t (*)[3] {
+        for (unsigned s = 0; s < 2; ++s)
+            if (held[s] == int(k)) return decoded[s];
+        const unsigned s = held[0] < held[1] ? 0 : 1; // The older one: the lines come in order.
+        decode(k, decoded[s]);
+        held[s] = int(k);
+        return decoded[s];
+    };
     for (unsigned row = 0; row < capacity; ++row) {
-        // The rows hold a whole field: a record shorter than one fills only the rows of its lines (the
-        // rest stay black), so the picture keeps its shape instead of stretching.
-        unsigned target = unsigned(uint64_t(row) * field / capacity);
-        bool other = false; // The other field's row: kept when weaving.
-        if (interlaced) {
-            const long n = long(std::floor((row + .5) * 2.0 * field / capacity)) - half; // The picture line from this field's first.
-            other = n & 1;
-            target = unsigned(std::max(0L, (n - (other ? 1 : 0)) / 2));
-        }
         uint8_t *out = history.append(key, width, capacity);
         if (!out) break;
-        if (other && weave && lastColour == (colour ? 0x80U : 0)) continue; // The other field's line, drawn by its own record.
-        if (target >= shown) { std::memset(out, 0, width); previousRow = nullptr; drawn = UINT32_MAX; continue; }
-        if (target == drawn && previousRow) { std::memcpy(out, previousRow, width); previousRow = out; continue; }
-        if (target >= after && base == 0 && before) { // The field's last lines: from before its start.
-            base = after;
-            lineStart = second;
-            line = 0;
-        }
-        // Advance to line `target`: the first sync edge from 3/4 to 5/4 of a period on, or one period on.
-        while (base + line < target) {
-            const uint32_t earliest = uint32_t(lineStart + period * .75);
-            const double latest = std::min(double(samples), lineStart + period * 1.25);
-            double next = lineStart + period; // A missing sync: one period on.
-            if (locked) {
-                SyncScanner s = scan; // An edge counts only after the level was above the sync's.
-                auto finder = frame.cursor(scope::Channel(c), earliest);
-                for (uint32_t i = earliest; double(i) < latest && finder.next(code); ++i) {
-                    const auto event = s.feed(i, int32_t(code) * 256 - zeroQ8);
-                    if (event == SyncScanner::Edge) { next = s.edge; break; }
-                }
-            }
-            lineStart = next;
-            ++line;
-        }
-        drawn = target;
-        const double begin = double(lineStart) + from;
-        if (colour && secam) {
-            // This line's colour difference and the previous line's other one (a SECAM receiver's delay
-            // line), the brightness between both carriers' nulls.
-            std::optional<LineReader> thisPlace, abovePlace;
-            LineReader *thisLine = makeReader(thisPlace, double(lineStart)), *aboveLine = makeReader(abovePlace, double(lineStart) - period);
-            SecamReader here = secamReader(thisLine, double(lineStart)), above = secamReader(aboveLine, double(lineStart) - period);
-            for (unsigned x = 0; x < width; ++x) {
-                float luma, ignored;
-                const float d = here.column(x, luma), da = above.column(x, ignored);
-                const float y = (luma - float(black)) / span;
-                const float bY = here.blue ? d : above.blue ? da : 0;
-                const float rY = !here.blue ? d : !above.blue ? da : 0;
-                const float r = y + rY, b = y + bY, g = (y - .299F * r - .114F * b) / .587F;
-                const auto channel = [](float value, unsigned top) {
-                    return unsigned(std::lround(std::min(1.F, std::max(0.F, value)) * float(top)));
-                };
-                out[x] = uint8_t(channel(r, 7) << 5 | channel(g, 7) << 2 | channel(b, 3));
-            }
-            previousRow = out;
-            continue;
-        }
-        if (colour) {
-            // The bursts of this line and its neighbours. The carrier drifts against the scope's clock by
-            // `drift` a line (the source's crystal is not the scope's): the neighbours' mean, moved to this
-            // line, is where this burst would be without PAL's switch. A burst away from it by more than 20
-            // degrees switches (PAL, normally 45 each way): the +U axis is halfway between the two, and
-            // `s` says this line's V sign. Else the burst is on -U (NTSC, or a fixed burst). ACC scales
-            // the colours by the burst's size.
-            float ignored;
-            std::complex<float> burst, earlier, later;
-            demodulate(double(lineStart) + burstAt, burstCount, ignored, burst);
-            demodulate(double(lineStart) - period + burstAt, burstCount, ignored, earlier);
-            demodulate(double(lineStart) + period + burstAt, burstCount, ignored, later);
-            const auto unit = [](std::complex<float> z) { const float a = std::abs(z); return a > 1e-9F ? z / a : z; };
-            const float size = std::abs(burst) / span;
-            const bool neighbours = std::abs(earlier) / span > .02F && std::abs(later) / span > .02F;
-            const auto twice = neighbours ? unit(later * std::conj(earlier)) : std::complex<float>(1, 0);
-            const std::complex<float> drift = unit(std::sqrt(twice)); // Its square root is one line's turn.
-            const auto here = unit(burst), mid = unit(unit(earlier) * drift + unit(later) * std::conj(drift));
-            const auto swing = here * std::conj(mid);
-            const bool alternating = neighbours && std::abs(swing.imag()) > .342F; // sin 20 degrees
-            std::complex<float> r = -(alternating ? unit(here + mid) : here);
-            const bool decoded = size > .02F;
-            if (!decoded) r = 1;
-            const float s = alternating && (burst * std::conj(r)).imag() < 0 ? -1.F : 1.F;
-            const float acc = std::min(4.F, std::max(.25F, .214F / std::max(size, 1e-3F)));
-            const double turn = std::arg(drift), centreOfBurst = double(lineStart) + burstAt + burstCount / 2.0;
-            // A PAL receiver's delay line: the colour is the mean of this line's and the previous one's
-            // (its reference one line's drift earlier, its V sign the other), which cancels phase errors
-            // and much of the false colour a sharp edge makes.
-            std::optional<LineReader> thisPlace, abovePlace;
-            LineReader *thisLine = makeReader(thisPlace, double(lineStart));
-            LineReader *aboveLine = alternating ? makeReader(abovePlace, double(lineStart) - period) : nullptr;
-            // The reference along the line, with the drift since the burst: turned a column at a time.
-            const double step = length / width;
-            const float ahead0 = float(turn * (begin + .5 * step - centreOfBurst) / period), aheadStep = float(turn * step / period);
-            auto ref = r * std::complex<float>(std::cos(ahead0), std::sin(ahead0));
-            const std::complex<float> refStep(std::cos(aheadStep), std::sin(aheadStep));
-            for (unsigned x = 0; x < width; ++x, ref *= refStep) {
-                float values[3], aboveValues[3] = {0, 0, 0};
-                thisLine->column(x, values);
-                if (aboveLine) aboveLine->column(x, aboveValues);
-                const std::complex<float> z(values[1], values[2]), above(aboveValues[1], aboveValues[2]);
-                const float y = (values[0] - float(black)) / span;
-                const auto w = z * std::conj(ref) * (acc / span), wa = above * std::conj(ref * std::conj(drift)) * (acc / span);
-                const float u = !decoded ? 0 : alternating ? (w.real() + wa.real()) / 2 : w.real();
-                const float v = !decoded ? 0 : alternating ? s * (w.imag() - wa.imag()) / 2 : s * w.imag();
-                const auto channel = [](float value, unsigned top) {
-                    return unsigned(std::lround(std::min(1.F, std::max(0.F, value)) * float(top)));
-                };
-                out[x] = uint8_t(channel(y + 1.140F * v, 7) << 5 | channel(y - .395F * u - .581F * v, 7) << 2 |
-                                 channel(y + 2.032F * u, 3));
-            }
-            previousRow = out;
-            continue;
-        }
-        auto cursor = frame.cursor(scope::Channel(c), uint32_t(begin));
-        uint32_t at = uint32_t(begin);
-        int32_t value = black;
-        for (unsigned x = 0; x < width; ++x) {
-            const uint32_t f = uint32_t(begin + double(x) * length / width);
-            uint32_t l = uint32_t(begin + double(x + 1) * length / width);
-            if (l <= f) l = f + 1;
-            while (at < f && cursor.next(code)) { value = int32_t(code) * 256 - zeroQ8; ++at; }
-            int64_t sum = 0;
-            uint32_t n = 0;
-            while (at < l && at < samples && cursor.next(code)) { value = int32_t(code) * 256 - zeroQ8; sum += value; ++n; ++at; }
-            if (n) value = int32_t(sum / int64_t(n));
-            out[x] = WaterfallHistory::level(float(value - black) / span);
-        }
-        previousRow = out;
+        double p = (rowEdge(row) + rowEdge(row + 1)) / 2;
+        if (p < -.5 || p > double(shown) - .5) { std::memset(out, blank, width); continue; }
+        p = std::clamp(p, 0.0, double(shown - 1));
+        const unsigned k0 = unsigned(p), k1 = std::min(k0 + 1, shown - 1);
+        const float t = float(p - k0);
+        const int16_t(*a)[3] = lineData(k0);
+        const int16_t(*b)[3] = k1 == k0 ? a : lineData(k1);
+        draw(out, row, [&](unsigned x, float &y, float &u, float &v) {
+            y = (float(a[x][0]) + t * float(b[x][0] - a[x][0])) * Unit;
+            u = float(a[x][1] + b[x][1]) * (.5F * Unit);
+            v = float(a[x][2] + b[x][2]) * (.5F * Unit);
+        });
     }
 }
 // Slices of one record, drawn together: the rows from the top down, a row per slice (a video field's lines
