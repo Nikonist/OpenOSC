@@ -12,17 +12,21 @@ void RecoveryController::checkFat() {
     views_.fatReport(fatCheck_.report());
 }
 void RecoveryController::repairFat() {
-    const bool done = mirrorRestore_ ? fatCheck_.restoreMirror() : fatCheck_.repair();
-    if (!done) { message(mirrorRestore_ ? "FAT COPY RESTORE FAILED" : "FAT REPAIR FAILED", fatCheck_.error()); return; }
+    const auto remedy = fatCheck_.report().remedy();
+    if (remedy == fat::Remedy::Computer) {
+        disk_.allowHostRepair(); // Until the host releases the disk (releaseHost).
+        showMain();
+        return;
+    }
+    const bool restore = remedy == fat::Remedy::RestoreMirror;
+    const bool done = restore ? fatCheck_.restoreMirror() : fatCheck_.repair();
+    if (!done) { message(restore ? "FAT COPY RESTORE FAILED" : "FAT REPAIR FAILED", fatCheck_.error()); return; }
     state_ = State::FatReport;
     views_.fatReport(fatCheck_.report());
 }
 void RecoveryController::fatReportKey(uint32_t key) {
     if (!(key & (Keypad::F4 | Keypad::Menu))) return;
-    const auto& report = fatCheck_.report();
-    // A restorable mirror is offered on its own; the ordinary repair stays refused until it is done.
-    mirrorRestore_ = report.blocked() && report.mirrorRestorable;
-    if ((key & Keypad::F4) || (!mirrorRestore_ && (report.blocked() || !report.fixes()))) {
+    if ((key & Keypad::F4) || fatCheck_.report().remedy() == fat::Remedy::None) {
         fatCheck_.finishInspection();
         if (updateFolderError_) prepareUpdateFolder();
         showMain();

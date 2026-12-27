@@ -5,6 +5,7 @@
 namespace openosc::scope {
 Measurements Measurements::calculate(const SignalSummary &s, const ChannelMetadata &c,const CounterReading *counter) {
     Measurements result;
+    result.probe_ = c.probeKind;
     if (c.enabled && counter && counter->valid && std::isfinite(counter->hertz) && counter->hertz>=0) {
         result.values_[unsigned(Measurement::CounterFrequency)]=counter->hertz;
         result.valid_|=1U<<unsigned(Measurement::CounterFrequency);
@@ -89,14 +90,15 @@ bool Measurements::fromCounter(double hertz, bool approximate) {
     return true;
 }
 CounterFallback::Use CounterFallback::judge(const CounterReading &counter, uint64_t recordTimestampUs, double windowSeconds) {
-    if (!counter.settled() || !std::isfinite(counter.hertz) || !(counter.hertz > 0) || !(windowSeconds > 0) ||
-        counter.hertz * windowSeconds >= MinimumPeriods)
-        return Use::None;
+    if (!counter.settled() || !std::isfinite(counter.hertz) || !(counter.hertz > 0) || !(windowSeconds > 0)) return Use::None;
+    const double periods = counter.hertz * windowSeconds;
+    if (periods >= MinimumPeriods) return Use::None;
     const uint32_t recordMs = uint32_t(recordTimestampUs / 1000);
     if (int32_t(counter.startMs - recordMs) > int32_t(CounterCheck::SlackMs)) return Use::None; // A later moment.
     const int32_t age = int32_t(recordMs - counter.endMs);
-    if (age > int32_t(LatestMs)) return Use::None;
-    return age > int32_t(FreshMs) || counter.quality != CounterQuality::Clean ? Use::Approximate : Use::Clean;
+    const bool current = age <= int32_t(counter.endMs - counter.startMs + CounterCheck::SlackMs);
+    if (!current && age > int32_t(LatestMs)) return Use::None;
+    return current && counter.quality == CounterQuality::Clean && periods >= WholePeriod ? Use::Clean : Use::Approximate;
 }
 bool CounterFallback::apply(Measurements &values, const CounterReading &counter, uint64_t recordTimestampUs, double windowSeconds) {
     double hertz = 0;

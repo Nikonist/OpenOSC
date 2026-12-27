@@ -18,14 +18,19 @@ OPENOSC_GD32_HOT_CODE("service") uint64_t CaptureDma::triggerCursor() const {
     uint64_t lanes[4]; laneCounts(lanes);
     return CircularProgress::prefix(lanes);
 }
+OPENOSC_GD32_HOT_CODE("service") TriggerHoldoff::Stamp CaptureDma::now() {
+    return {DWT->CYCCNT,Board::milliseconds(),SystemCoreClock};
+}
 void CaptureDma::triggerArmed() {
-    if (trigger_.mode == TriggerMode::Auto || trigger_.qualified()) return;
+    // With a holdoff every search needs it: an edge before the arming can lie inside the holdoff.
+    if (!trigger_.holdoffUs && (trigger_.mode == TriggerMode::Auto || trigger_.qualified())) return;
     CriticalSection guard;
     armCursor_=triggerCursor();
 }
 OPENOSC_GD32_HOT_CODE("service") void CaptureDma::triggerEvent(bool external) {
     CriticalSection guard;
     eventCursor_=triggerCursor();
+    eventStamp_=now();
     comparatorEvent_=external;
 }
 void CaptureDma::freezeRecord() {
@@ -146,17 +151,23 @@ void CaptureDma::publishTriggered() {
     const uint32_t spare=(frame.metadata().origin+metadata.ring-metadata.origin)%metadata.ring;
     usbtrace::mark(usbtrace::Tag::CaptureStop, uint32_t(std::min<uint64_t>(late,0xffff)) | std::min<uint32_t>(spare,0x7fffU) << 16 |
                    (end<due ? 1U << 31 : 0U));
-    if (comparatorEvent_ && frame.metadata().triggered && !frame.metadata().forced) { // Where the comparator event fell.
+    const bool accepted=frame.metadata().triggered && !frame.metadata().forced;
+    int32_t lag=0; // Points from the trigger point to the gate's event.
+    if (accepted) {
         const uint32_t size=ring.metadata().ring ? ring.metadata().ring : 1;
         const uint32_t start=uint32_t((uint64_t(frame.metadata().origin)+size-ring.metadata().origin%size)%size);
-        frame=frame.withEvent(int32_t(int64_t(target)-start-frame.metadata().triggerIndex));
+        lag=int32_t(int64_t(target)-start-frame.metadata().triggerIndex);
+        if (comparatorEvent_) frame=frame.withEvent(lag); // Where the comparator event fell.
     }
     metadata_=frame.metadata();
     // An Auto or forced record without an accepted edge: retain the capture's decision for readers.
     edgeless_=!frame.metadata().triggered;
     edgelessSequence_=frame.metadata().sequence; edgelessTimestamp_=frame.metadata().timestampUs;
     __DMB();
-    if (mailbox_.publish(frame)) { ++completed_; status_=DataStatus::Ok; autoWaiting_=false; }
+    if (mailbox_.publish(frame)) {
+        ++completed_; status_=DataStatus::Ok; autoWaiting_=false;
+        if (accepted && trigger_.holdoffUs) holdoff_.accept(eventStamp_,int64_t(lag*(1e9/metadata_.samplesPerSecond.value())));
+    }
     else { mailbox_.cancel(); status_=DataStatus::InvalidArgument; }
 }
 } // namespace openosc::scope

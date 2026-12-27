@@ -34,7 +34,8 @@
 
 namespace openosc {
 bool ApplicationController::liveJunction() const {
-    return data_.meterEnabled() && prefs_.meter.temperature.source == dmm::JunctionSource::McuLive;
+    const auto &temperature = prefs_.meter.temperature;
+    return data_.meterEnabled() && !temperature.rtd() && temperature.source == dmm::JunctionSource::McuLive;
 }
 // While a computer is there the instrument's load follows what the link needs at the clock that runs
 // (usb::ClockPolicy). Before serviceMcuTemperature: the guard gives ADC2 up to it.
@@ -221,11 +222,10 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
             displayData(now);
             performance_.ui(DWT->CYCCNT-start);
         }
-        const bool activity=InputService::activity();
-        const bool wake=servicePower(InputService::keys() || activity,now,measurementActivity());
-        if (wake) {
-            InputService::wake();
-            autoKey_.cancel();
+        const uint32_t changed=InputService::activity(); // Also a tap that began and ended since the last pass.
+        if (const uint32_t taken=servicePower(changed | InputService::keys(),now,measurementActivity())) {
+            InputService::wake(taken);
+            if (taken & Keypad::AutoRange) autoKey_.cancel();
         }
         if (InputService::overflowed()) {
             InputService::suppress();
@@ -512,7 +512,7 @@ bool ApplicationController::SettingsStore::saveTheme() {
     auto options = a_.view_.waveform().options();
     // HOLD inspection belongs to the retained record. Persist the view that RUN will restore.
     if (a_.heldViewActive_) options.restoreHeldView(a_.heldView_);
-    const bool saved = a_.themes_.savePlot(options);
+    const bool saved = a_.themes_.savePlot(options, a_.view_.waveform().filters());
     // After a restore, start using saved plot options once an edit was written.
     if (saved && a_.prefs_.theme == Preferences::ThemeMode::BuiltinDefaults)
         a_.prefs_.theme = Preferences::ThemeMode::Builtin;

@@ -1,5 +1,4 @@
 #include "openosc/application/controller.hpp"
-#include "openosc/acquisition/spectrum_level.hpp"
 #include "openosc/acquisition/trigger_level.hpp"
 #include "openosc/data/decimal.hpp"
 #include "openosc/ui/scope/display_scale.hpp"
@@ -91,7 +90,7 @@ void ApplicationController::dismissDisabledAdjustment() {
     const double digital = (500 - display.positionPermille) * divisions / 1000;
     const double shift = analog + digital;
     const double value = input.calibrated ? shift * plot::DisplayScale::channel(input, display).perDivision : shift;
-    scopeAdjustment(tr(TextId::CardPosition), value, input.calibrated ? "V" : "div", now, "", channel);
+    scopeAdjustment(tr(TextId::CardPosition), value, input.calibrated ? input.unit() : "div", now, "", channel);
 }
 
 [[gnu::noinline]] void ApplicationController::scopePanAdjustment(int32_t pan, uint32_t now) {
@@ -115,7 +114,7 @@ void ApplicationController::dismissDisabledAdjustment() {
     const auto &input = data_.scopeMetadata().channels[channel];
     const bool volts = input.calibrated && input.probeDenominator;
     scopeAdjustment(tr(TextId::Level), volts ? scope::TriggerLevel::shownVolts(level, input) : level,
-                    volts ? "V" : "cnt", now, "", channel);
+                    volts ? input.unit() : "cnt", now, "", channel);
 }
 
 [[gnu::noinline]] void ApplicationController::scopeMathScaleAdjustment(const plot::MathView &math, uint32_t now) {
@@ -126,51 +125,26 @@ void ApplicationController::dismissDisabledAdjustment() {
         scopeAdjustment("MATH", model.mathScaleAtGain(math.gainPercent), model.mathUnit(), now, "/div");
     } else if (input.calibrated) {
         const double scale = plot::MathScale::volts(math.scaleStep) * input.probeNumerator / input.probeDenominator;
-        scopeAdjustment("MATH", scale, "V", now, "/div");
+        scopeAdjustment("MATH", scale, input.unit(), now, "/div");
     } else scopeAdjustment("MATH", math.gainPercent, "%", now);
 }
 
 [[gnu::noinline]] void ApplicationController::scopeCursorAdjustment(plot::CursorLine line, uint32_t now) {
     const auto &model = view_.waveform().model();
     const auto &options = model.options();
-    const auto &frame = model.metadata();
-    const auto &area = model.viewport();
     if (!model.hasFrame() || line == plot::CursorLine::None) return;
-    const auto &cursor = options.cursors;
-    const bool time = line == plot::CursorLine::TimeA || line == plot::CursorLine::TimeB;
     const bool spectrum = options.mode == plot::Mode::Spectrum;
-    const char *title = plot::CursorControl::lineName(line, spectrum);
     if (spectrum && !model.spectrumCurrent()) return;
-    if (time) {
-        const unsigned position = line == plot::CursorLine::TimeA ? cursor.xA : cursor.xB;
-        if (spectrum) scopeAdjustment(title, model.spectrumFrequency(position), "Hz", now);
-        else if (area.width > 1 && frame.samplesPerSecond.valid()) {
-            const int64_t zero = frame.triggered ? int64_t(frame.triggerIndex) * 65536 - area.phaseQ16
-                                 : frame.pretriggerKnown ? int64_t(frame.pretrigger) * 65536 : 0;
-            const double seconds = double(area.position(plot::cursorPixel(position, area.width - 1)) - zero) /
-                                   65536 / frame.samplesPerSecond.value();
-            scopeAdjustment(title, seconds, "s", now);
-        }
+    const char *title = plot::CursorControl::lineName(line, spectrum);
+    const auto readout = model.cursors();
+    if (line == plot::CursorLine::TimeA || line == plot::CursorLine::TimeB) {
+        const double value = line == plot::CursorLine::TimeA ? readout.lineA : readout.lineB;
+        if (readout.timeValid || readout.frequencyValid) scopeAdjustment(title, value, readout.frequencyValid ? "Hz" : "s", now);
         return;
     }
-    const unsigned position = line == plot::CursorLine::LevelA ? cursor.yA : cursor.yB;
-    const unsigned channel = spectrum ? options.spectrum.channel : cursor.channel;
-    const auto &input = frame.channels[channel];
-    if (spectrum && scope::logarithmic(options.spectrum.scale)) {
-        // dBV and dBu: the dBFS line's level at the probe tip (SpectrumLevel), dBFS without calibration.
-        const double voltsPerCode = scope::SpectrumLevel::tipVoltsPerCode(input);
-        const auto scale = scope::SpectrumLevel::shown(options.spectrum.scale, voltsPerCode);
-        scopeAdjustment(title, -80.0 * position / 1000 + scope::SpectrumLevel::offset(scale, voltsPerCode),
-                        scope::SpectrumLevel::unit(scale), now);
-        return;
-    }
-    if (!spectrum && (area.height < 2 || !input.enabled || !model.axis(channel).factor)) return;
-    const double codes = spectrum ? model.spectrum().maximum / .85 * (1000 - position) / 1000
-                                  : model.shownAxis(channel).code(plot::cursorPixel(position, area.height - 1));
-    if (input.calibrated) {
-        const double zero = spectrum ? 0 : input.zeroCode;
-        scopeAdjustment(title, (codes - zero) * input.voltsPerCode * input.probeNumerator / input.probeDenominator,
-                        spectrum ? "Vpk" : "V", now, "", channel);
-    } else scopeAdjustment(title, codes, "cnt", now, "", channel);
+    const double value = line == plot::CursorLine::LevelA ? readout.levelA : readout.levelB;
+    if (readout.decibelsValid) scopeAdjustment(title, value, readout.levelUnit, now);
+    else if (readout.codesValid)
+        scopeAdjustment(title, value, readout.levelUnit, now, "", spectrum ? options.spectrum.channel : options.cursors.channel);
 }
 } // namespace openosc

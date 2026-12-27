@@ -10,7 +10,7 @@ WIDTH, HEIGHT = 320, 240
 ART_ROWS, LOGO_ROWS = 87, 63
 COLUMNS, ROWS = 2, 8
 GROUP_X, COLUMN_WIDTH, PITCH = (12, 168), 70, 17
-CREDIT_BASELINE = 12
+CREDIT_BASELINE, CREDIT_MARGIN = 12, 5
 BACKGROUND, INK = 0x0A1929, 0xEAF3FC
 PANELS, DIVIDERS = (0x10263A, 0x14263D), (0x2B495C, 0x344B69)
 
@@ -44,6 +44,24 @@ def blend(background, ink, alpha):
     return color
 
 
+def fitted(name, glyphs):
+    """The name, or its start and an ellipsis when it is wider than a slot."""
+    for char in name:
+        if char not in glyphs:
+            raise ValueError(f"unsupported character U+{ord(char):04X} in {name!r}")
+    advance = lambda text: sum(glyphs[char][0] for char in text)
+    limit = (COLUMN_WIDTH - 2 * CREDIT_MARGIN) * 4
+    if advance(name) <= limit:
+        return name
+    width, end = advance("…"), 0
+    for char in name:
+        width += glyphs[char][0]
+        if width > limit:
+            break
+        end += 1
+    return name[:end] + "…"
+
+
 class Frame:
     def __init__(self, artwork):
         self.pixels = [rgb565(BACKGROUND)] * (WIDTH * HEIGHT)
@@ -56,22 +74,9 @@ class Frame:
             self.pixels[start:start + width] = line
 
     def name(self, x, baseline, name, glyphs):
-        for char in name:
-            if char not in glyphs:
-                raise ValueError(f"unsupported character U+{ord(char):04X} in {name!r}")
-        advance = lambda text: sum(glyphs[char][0] for char in text)
-        limit = (COLUMN_WIDTH - 10) * 4
-        if advance(name) > limit:
-            width, end = advance("…"), 0
-            for char in name:
-                width += glyphs[char][0]
-                if width > limit:
-                    break
-                end += 1
-            name = name[:end] + "…"
-        left = (x + 5) * 4
+        left = (x + CREDIT_MARGIN) * 4
         ink = rgb565(INK)
-        for char in name:
+        for char in fitted(name, glyphs):
             step, dx, dy, width, height, mask = glyphs[char]
             gx, gy = (left + 2) // 4 + dx, baseline + dy
             for index, alpha in enumerate(bytes.fromhex(mask)):
@@ -106,26 +111,51 @@ def compose(assets, credits):
     return frame.pixels
 
 
-def credit_group(background, glyphs, x, names):
-    """Bake the changed pixels of each name in the panel's first slot."""
-    starts, positions, colors, palette = [0], [], [], {}
-    frame = Frame(background)
-    origin = ART_ROWS * WIDTH + x
-    for name in names:
-        frame.name(x, ART_ROWS + CREDIT_BASELINE, name, glyphs)
-        for y in range(PITCH):
-            row = y * WIDTH
-            start = origin + row
-            for dx in range(COLUMN_WIDTH):
-                color = frame.pixels[start + dx]
-                if color != background[start + dx]:
-                    positions.append(row + dx)
-                    colors.append(palette.setdefault(color, len(palette)))
-            frame.pixels[start:start + COLUMN_WIDTH] = background[start:start + COLUMN_WIDTH]
-        starts.append(len(positions))
-    if len(palette) > 256:
-        raise ValueError("boot credits palette exceeds 256 colors")
-    return starts, positions, colors, palette, origin
+def credit_glyphs(characters, glyphs):
+    """Each character's record and two-bit mask (include/openosc/display/boot_credits.hpp)."""
+    records, masks = [], bytearray()
+    for char in characters:
+        step, dx, dy, width, height, mask = glyphs[char]
+        if dx:
+            raise ValueError(f"the mask of U+{ord(char):04X} does not start at the pen")
+        records.append((len(masks), step, CREDIT_BASELINE + dy, width, height))
+        coverage = bytes.fromhex(mask)
+        masks += bytes(sum(alpha << 2 * i for i, alpha in enumerate(coverage[at:at + 4]))
+                       for at in range(0, len(coverage), 4))
+    return records, masks
+
+
+def stored(name, glyphs):
+    """The characters of the fitted name that draw or move the pen: a soft hyphen (U+00AD) does neither.
+    A name of nothing else keeps one of them, and with it its place in the list."""
+    shown = fitted(name, glyphs)
+    return "".join(char for char in shown if glyphs[char][0] or any(bytes.fromhex(glyphs[char][5]))) or shown[0]
+
+
+def credit_tables(credits, glyphs):
+    """The C++ tables of the names: Credits, and what its groups point to."""
+    names = [stored(name, glyphs) for group in credits for name in group]
+    characters = sorted(set("".join(names)))
+    index = "uint8_t" if len(characters) <= 256 else "uint16_t"
+    parts, groups, first = [], [], 0
+    if names:
+        records, masks = credit_glyphs(characters, glyphs)
+        rows = "".join(f"    {{{', '.join(map(str, record))}}},\n" for record in records)
+        starts = [0]
+        for name in names:
+            starts.append(starts[-1] + len(name))
+        parts += [f"inline constexpr CreditGlyph CreditGlyphs[] = {{\n{rows}}};\n",
+                  array("CreditMasks", "uint8_t", masks or [0], 2),
+                  f"inline constexpr CreditFont CreditFace{{CreditGlyphs, CreditMasks, 0x{rgb565(INK):04x}}};\n",
+                  array("CreditText", index, [characters.index(char) for name in names for char in name], 2),
+                  array("CreditStarts", "uint16_t", starts, 4)]
+    for x, group in zip(GROUP_X, credits):
+        origin = ART_ROWS * WIDTH + x + CREDIT_MARGIN
+        groups.append(f"    {{&CreditFace, CreditText, CreditStarts + {first}, {origin}, {len(group)}}},\n"
+                      if group else "    {},\n")
+        first += len(group)
+    parts += [f"inline constexpr CreditGroup<{index}> Credits[] = {{\n", *groups, "};\n"]
+    return "".join(parts)
 
 
 def pack(pixels):
@@ -186,25 +216,9 @@ def generate(root: Path, destination: Path, application: bool):
     parts.append(array("SplashPixels", "uint8_t", commands, 2))
     parts.append("inline constexpr Image Splash{SplashColors, SplashPixels, sizeof SplashPixels};\n")
     if application:
-        glyphs = credit_font(assets) if any(credits) else None
-        groups = []
-        for i, (x, names) in enumerate(zip(GROUP_X, credits)):
-            if not names:
-                groups.append("    {},\n")
-                continue
-            prefix = f"Credits{i}"
-            starts, positions, colors, palette, origin = credit_group(background, glyphs, x, names)
-            parts.append(array(prefix + "Starts", "uint16_t", starts, 4))
-            parts.append(array(prefix + "Positions", "uint16_t", positions or [0], 4))
-            parts.append(array(prefix + "Colors", "uint8_t", colors or [0], 2))
-            parts.append(array(prefix + "Palette", "uint16_t", list(palette) or [0], 4))
-            groups.append(f"    {{{prefix}Starts, {prefix}Positions, {prefix}Colors, "
-                          f"{prefix}Palette, {origin}, {len(names)}}},\n")
         parts.append(f"inline constexpr unsigned CreditSlots = {COLUMNS * ROWS}, CreditColumns = {COLUMNS},\n"
                      f"    CreditColumnWidth = {COLUMN_WIDTH}, CreditRowStride = {PITCH * WIDTH};\n")
-        parts.append("inline constexpr CreditGroup Credits[] = {\n")
-        parts.extend(groups)
-        parts.append("};\n")
+        parts.append(credit_tables(credits, credit_font(assets) if any(credits) else None))
     parts.append("}\n")
     output = "".join(parts)
     destination.parent.mkdir(parents=True, exist_ok=True)

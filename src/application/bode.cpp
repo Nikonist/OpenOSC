@@ -577,6 +577,7 @@ void ApplicationController::startBodeSweep(uint32_t now) {
     s.generatorOn = output.enabled();
     const auto excitation = excitationOf(s, s.generator);
     if (const char *why = Drives::refusal(excitation)) { view_.notify(Tooltip::Unavailable, why, now); return; }
+    if (!s.original.voltageOnly()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgNeedsVoltageProbe), now); return; }
     if (!s.sweep.start(s.settings, grid, s.original, s.points)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgBodeCannotStart), now); return; }
     if (++s.sweepId == 0) ++s.sweepId;
     s.run = s.settings; s.excitation = excitation; s.runDrive = s.drive; // The run as it runs.

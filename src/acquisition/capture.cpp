@@ -208,7 +208,7 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
              pointRate.numerator != metadata_.samplesPerSecond.numerator ||
              pointRate.denominator != metadata_.samplesPerSecond.denominator) {
         autoWaiting_=true;
-        autoSince_=began;
+        autoSince_=began+uint32_t(holdoff_.remaining(trigger->holdoffUs,now())/1000000); // It counts from the holdoff's end.
     }
     rolling_=rolling; gated_=gated; frozen_=false; forced_=false;
     requestedSamples_=metadata.samples;
@@ -216,6 +216,7 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
     metadata_ = metadata;
     buffer_ = buffer;
     for (auto &cycle:cycles_) cycle=0;
+    armCursor_=0;
     complete_ = 0;
     active_ = this;
     if (!mailbox_.begin()) {
@@ -298,14 +299,14 @@ bool CaptureDma::start(FrameMetadata metadata, const FrontendSettings &settings,
             stream->CR |= DMA_SxCR_EN;
         capture_dma::SampleTimer->DIER = TIM_DIER_CC1DE | TIM_DIER_CC2DE | TIM_DIER_CC3DE | TIM_DIER_CC4DE;
         capture_dma::triggerConfig() = capture_dma::StartOnUpdate;
-        if (gated_ && !soft) gate_.begin(*this);
+        if (gated_ && !soft) gate_.begin(*this,holdoff_.remaining(trigger_.holdoffUs,now()));
     }
     if (soft) {
         for (uint32_t step = 1; step <= SoftStart::Steps; ++step) {
             capture_dma::SampleTimer->ARR = lanePeriod(step);
             SoftStart::hold();
         }
-        gate_.begin(*this); // Does nothing if an error quiesced the capture, and so the gate, meanwhile.
+        gate_.begin(*this,holdoff_.remaining(trigger_.holdoffUs,now())); // Does nothing if an error quiesced the capture, and so the gate, meanwhile.
     }
     return true;
 }
@@ -389,8 +390,8 @@ bool CaptureDma::stop(bool stopClock) {
 bool CaptureDma::pauseTriggerWait() {
     {
         CriticalSection guard;
-        if (!awaitingTrigger()) return false;
-        gate_.stop(); // Claim the still-armed capture before an edge can advance it to Post.
+        if (!awaitingTrigger() && !holdingOff()) return false;
+        gate_.stop(); // Claim the still-waiting capture before an edge can advance it to Post.
     }
     // Preserve the Auto wait when the link takes a turn between captures.
     const bool waiting = autoWaiting_;

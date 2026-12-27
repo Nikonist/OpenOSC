@@ -2,13 +2,17 @@
 
 namespace openosc {
 void RecoveryScreens::fatReport(const fat::Report& r) {
-    const bool restore = r.blocked() && r.mirrorRestorable;
-    frame("FAT CHECK REPORT", restore ? "MENU=RESTORE OPTIONS  F4=BACK"
-                              : r.blocked() || !r.fixes() ? "MENU=RETURN  F4=BACK" : "MENU=REPAIR OPTIONS  F4=BACK");
+    struct Line { const char* footer; const char* state; uint16_t color; };
+    static constexpr Line Lines[] = { // By fat::Remedy.
+        {"MENU=RETURN  F4=BACK", "CLEAN", Display::Green},
+        {"MENU=REPAIR OPTIONS  F4=BACK", "REPAIR AVAILABLE", Display::Cyan},
+        {"MENU=RESTORE OPTIONS  F4=BACK", "FAT COPY RESTORE AVAILABLE", Display::Cyan},
+        {"MENU=PC REPAIR OPTIONS  F4=BACK", "REPAIR ON PC REQUIRED", Display::Red},
+    };
+    const auto& line = Lines[unsigned(r.remedy())];
+    frame("FAT CHECK REPORT", line.footer);
     screen_.text(8, 36, "FAT:"); screen_.number(38, 36, r.bits);
-    screen_.text(84, 36, restore ? "FAT COPY RESTORE AVAILABLE" : r.blocked() ? "REPAIR ON PC REQUIRED"
-                         : r.fixes() ? "REPAIR AVAILABLE" : "CLEAN",
-                 restore ? Display::Cyan : r.blocked() ? Display::Red : r.fixes() ? Display::Cyan : Display::Green);
+    screen_.text(84, 36, line.state, line.color);
     const char* labels[] = {"FILES / DIRECTORIES:", "ERASED DIRECTORY ENTRIES:", "UNLINKED CLUSTERS:",
                            "CHAIN / ENTRY ERRORS:", "FAT COPY MISMATCHES:", "METADATA FIXES:", "FREE CLUSTERS:"};
     const uint32_t values[] = {r.files, r.erasedEntries, r.lostClusters, r.chainErrors + r.invalidEntries,
@@ -18,6 +22,18 @@ void RecoveryScreens::fatReport(const fat::Report& r) {
     }
     screen_.text(222, 58, "/"); screen_.number(236, 58, r.directories);
     screen_.text(8, 196, "CHECK DOES NOT WRITE TO THE DISK.");
+    screen_.present();
+}
+void RecoveryScreens::fatConfirm(const fat::Report& r, bool yes) {
+    if (r.remedy() == fat::Remedy::Computer) fatComputerConfirm(yes);
+    else if (r.remedy() == fat::Remedy::RestoreMirror) fatMirrorConfirm(r, yes);
+    else fatRepairConfirm(r, yes);
+}
+void RecoveryScreens::fatComputerConfirm(bool yes) {
+    confirm("ALLOW REPAIR ON PC?", "THE PC CAN WRITE TO THE DAMAGED USB DISK.", yes);
+    screen_.text(8, 64, "COPY YOUR FILES TO THE PC FIRST.", Display::Red);
+    screen_.text(8, 84, "WINDOWS: CHKDSK X: /F   LINUX: FSCK.FAT");
+    screen_.text(8, 104, "OPENOSC CHECKS THE DISK AGAIN AFTERWARDS.");
     screen_.present();
 }
 void RecoveryScreens::fatRepairConfirm(const fat::Report& r, bool yes) {

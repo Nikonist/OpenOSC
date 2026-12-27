@@ -64,6 +64,7 @@ void ApplicationController::zeroKeys(uint32_t keys,uint32_t now) {
 void ApplicationController::confirmGain(uint32_t now) {
     if (!data_.scopeEnabled()) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgSelectScopeFirst),now); return; }
     const auto &d=calibrationDraft_;
+    if (data_.scopeRequest().current(d.channel)) { view_.notify(Tooltip::Unavailable, tr(TextId::MsgNeedsVoltageProbe),now); return; }
     double span=0;
     if (!data_.gainSpan(d.channel,d.range,d.referenceMillivolts/1000.0,span) || !calibration::GainCalibration::spanAllowed(span)) {
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgExpectedSpanMustBe40110Codes),now); return;
@@ -78,9 +79,11 @@ void ApplicationController::beginGain(uint32_t now) {
     if (status!=DataStatus::Ok) {
         using Result=calibration::ZeroOperation::Result;
         const auto result=data_.zeroOperation().result();
-        view_.notify(status==DataStatus::InvalidArgument ? Tooltip::Unavailable : status==DataStatus::Uncalibrated || result==Result::Uncalibrated ||
+        view_.notify(status==DataStatus::InvalidArgument || status==DataStatus::Unsupported ? Tooltip::Unavailable :
+            status==DataStatus::Uncalibrated || result==Result::Uncalibrated ||
             result==Result::IoError || result==Result::HardwareError ? Tooltip::Critical : Tooltip::Unavailable,
             status==DataStatus::InvalidArgument ? tr(TextId::MsgExpectedSpanMustBe40110Codes) :
+            status==DataStatus::Unsupported ? tr(TextId::MsgNeedsVoltageProbe) :
             status==DataStatus::Uncalibrated || result==Result::Uncalibrated ? tr(TextId::MsgFactoryCalibrationUnavailable) :
             result==Result::IoError ? tr(TextId::MsgGainJsonUnreadOrDiskUnavailable) : result==Result::HardwareError ? tr(TextId::MsgCannotStopGenerator) :
             tr(TextId::MsgGainCalibrationUnavailableBusy),now);

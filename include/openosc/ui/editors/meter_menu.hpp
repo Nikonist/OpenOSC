@@ -33,6 +33,7 @@ public:
 
     unsigned map(unsigned row) const override; // MeterProperties::Count for a row of this view.
     const char *title() const override;
+    const char *notice() const override;
     unsigned count() const override;
     PropertyKind kind(unsigned row) const override;
     TextId nameId(unsigned row) const override;
@@ -47,5 +48,6 @@ private:
     MeterProperties &meter_;
     Page page_ = Page::Root;
     MeterF4 visible_;
+    mutable char notice_[MeterProperties::TemperatureLineBytes]{};
 };
 } // namespace openosc::ui

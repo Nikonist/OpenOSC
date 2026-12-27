@@ -34,18 +34,18 @@ bool ApplicationController::measurementActivity() {
     }
     return measurementWake_.poll(pass);
 }
-bool ApplicationController::servicePower(uint32_t keys,uint32_t now,bool measured) {
+uint32_t ApplicationController::servicePower(uint32_t keys,uint32_t now,bool measured) {
     battery_.poll(now);
     if (uiReady_) { view_.batteryDisplay(prefs_.batteryDisplay, prefs_.batteryColor); view_.battery(battery_.state()); }
-    // The idle level the key was pressed under, before its activity restores the working brightness.
-    const bool wake=keys && prefs_.idle.wakeTakesKey(dimmed_,prefs_.brightness);
+    // By the idle level the keys were pressed under, before their activity restores the working brightness.
+    const uint32_t taken=prefs_.idle.wakeTakes(dimmed_,prefs_.brightness,keys);
     if (keys) idle_.activity(now);
-    if (shutdown_!=Shutdown::None) return wake;
+    if (shutdown_!=Shutdown::None) return taken;
     if (measured) idle_.measured(now); // The backlight and the idle power-off restart; no key is taken.
     const auto low=lowBattery_.poll(battery_.state(),now);
     if (low.warning && uiReady_) view_.notify(Tooltip::Critical, tr(TextId::MsgLowBatteryPowerOffIn20Seconds),now);
     if (low.powerOff) {
-        confirmAction_=ShutdownAction::PowerOff; requestShutdown(now); return wake;
+        confirmAction_=ShutdownAction::PowerOff; requestShutdown(now); return taken;
     }
     // Work in progress keeps the instrument on: a configured USB host, Remote, GEN output, Serial DMM,
     // recordings, AUTO, calibrations, screenshots and image files. External power (PC9,
@@ -61,6 +61,6 @@ bool ApplicationController::servicePower(uint32_t keys,uint32_t now,bool measure
     }
     if (state.warning && uiReady_) view_.notify(Tooltip::Critical, tr(TextId::MsgIdlePowerOffIn20Seconds),now);
     if (state.powerOff) { confirmAction_=ShutdownAction::PowerOff; requestShutdown(now); }
-    return wake;
+    return taken;
 }
 } // namespace openosc

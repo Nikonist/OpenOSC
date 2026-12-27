@@ -1,7 +1,9 @@
+from contextlib import redirect_stderr, redirect_stdout
 import gzip
 from hashlib import sha256
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
+from shutil import rmtree
 import struct
 import sys
 from tempfile import TemporaryDirectory
@@ -229,6 +231,123 @@ class ReleaseStaging(unittest.TestCase):
             for name, digest in manifest.items():
                 self.assertEqual(digest, sha256((assets / name).read_bytes()).hexdigest())
             self.check_archives(assets)
+
+
+class CommandLine(unittest.TestCase):
+    """main() with stand-ins for PlatformIO, the network and the instrument builds: what a command builds and stages."""
+    version = "0.23.4"
+
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name).resolve()
+        (self.root / "VERSION").write_text(f"{self.version}\n", encoding="ascii")
+        self.panel = PanelBundle.panel
+        self.built = []  # The environments of each pio run.
+        for name, value in (("ROOT", self.root), ("ESP_BUILD", self.root / "pio"), ("build_stm32", self.instrument)):
+            patcher = patch.object(fw, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def instrument(self, version, staged):
+        (staged / f"OpenOSC-Firmware-ZT703S-v{version}.OSC").write_bytes(b"firmware")
+
+    def pio(self, command, **_):
+        self.assertEqual(command[:4], ["pio", "run", "-d", str(fw.ESP)])
+        environments = command[5::2]
+        self.assertEqual(command[4::2], ["-e"] * len(environments))
+        self.built.append(environments)
+        rmtree(fw.ESP_BUILD, ignore_errors=True)
+        for target in fw.ESP_TARGETS:
+            for app in {target.app, target.panel_app} & set(environments):
+                write_builds(fw.ESP_BUILD, target, app)
+                if app == target.panel_app:  # As embed_panel.py: the bundle staged for this environment.
+                    firmware = fw.ESP_BUILD / app / "firmware.bin"
+                    firmware.write_bytes(firmware.read_bytes() + (target.output(panel=True) / fw.PANEL_ASSET).read_bytes())
+
+    def run_main(self, *arguments):
+        with patch.object(sys, "argv", ["build_firmware.py", *map(str, arguments)]), redirect_stdout(StringIO()), \
+             patch.object(fw, "urlopen", side_effect=lambda *_, **__: BytesIO(self.panel)) as self.fetch, \
+             patch.object(fw.subprocess, "run", side_effect=self.pio):
+            fw.main()
+
+    def check_manifest(self, release):
+        manifest = ReleaseStaging.manifest(release)
+        self.assertEqual({name: sha256((release / "assets" / name).read_bytes()).hexdigest() for name in manifest}, manifest)
+        self.assertEqual(sorted(path.name for path in (release / "assets").iterdir()), list(manifest))
+        return set(manifest)
+
+    def member(self, release, target, kind=""):
+        with ZipFile(release / "assets" / target.archive(self.version)) as archive:
+            return archive.read(f"{target.key}-addon{kind}-v{self.version}.bin")
+
+    def test_both_targets_without_a_choice(self):
+        apps = {False: [target.app for target in fw.ESP_TARGETS], True: [target.panel_app for target in fw.ESP_TARGETS]}
+        for panel, (c3, s3) in apps.items():
+            with self.subTest(panel=panel):
+                self.run_main("--esp32-only", *(["--panel"] if panel else []))
+                self.assertEqual(self.built.pop(), [c3, "esp32c3-recovery", s3, "esp32s3-recovery"])
+                for target in fw.ESP_TARGETS:
+                    self.assertTrue((target.output(panel) / target.image("-USB")).is_file())
+        self.assertFalse((self.root / "build/releases").exists())
+        self.run_main("--panel")
+        self.assertEqual(self.built, [[apps[True][0], "esp32c3-recovery", apps[True][1], "esp32s3-recovery"]])
+        self.assertEqual(self.check_manifest(self.root / f"build/releases/v{self.version}"),
+                         {f"OpenOSC-Firmware-ZT703S-v{self.version}.OSC", *(target.archive(self.version) for target in fw.ESP_TARGETS)})
+
+    def test_one_target_builds_and_writes_nothing_of_the_other(self):
+        for target in fw.ESP_TARGETS:
+            for panel in (False, True):
+                with self.subTest(target=target.key, panel=panel):
+                    rmtree(self.root / "build", ignore_errors=True)
+                    self.run_main("--esp32-only", "--esp32-target", target.key, *(["--panel"] if panel else []))
+                    self.assertEqual(self.built.pop(), [target.panel_app if panel else target.app, target.recovery])
+                    self.assertEqual(self.fetch.call_count, int(panel))
+                    self.assertTrue((target.output(panel) / target.image("-USB")).is_file())
+                    self.assertEqual([path.name for path in (self.root / "build").iterdir()], [target.key])
+
+    def test_one_target_updates_its_archive_in_a_release(self):
+        for target, other in (fw.ESP_TARGETS, fw.ESP_TARGETS[::-1]):
+            with self.subTest(target=target.key):
+                release = self.root / target.key
+                assets = release / "assets"
+                self.panel = PanelBundle.panel
+                self.run_main("--panel", "--release-dir", release)  # A full release, then a new Panel for one module.
+                loose = [f"{each.key}-addon-v{self.version}.bin" for each in (target, other)]  # As before the ZIPs.
+                for name in loose:
+                    (assets / name).write_bytes(b"old")
+                before = {path.name: path.read_bytes() for path in assets.iterdir()}
+                self.panel = gzip.compress(b"<!doctype html><html><title>Newer</title></html>")
+                self.run_main("--esp32-only", "--esp32-target", target.key, "--panel", "--release-dir", release)
+                names = self.check_manifest(release)
+                self.assertEqual(names, set(before) - {loose[0]})
+                changed = {name for name in names if (assets / name).read_bytes() != before[name]}
+                self.assertEqual(changed, {target.archive(self.version)})
+                for kind in ("", "-app"):  # The USB image and the update carry the new bundle.
+                    self.assertIn(self.panel, self.member(release, target, kind))
+                self.assertIn(PanelBundle.panel, self.member(release, other))
+
+    def test_one_target_starts_a_release_with_its_archive(self):
+        release = self.root / "release"
+        self.run_main("--esp32-only", "--esp32-target", "esp32s3", "--release-dir", release)
+        self.assertEqual(self.check_manifest(release), {fw.ESP32S3.archive(self.version)})
+        self.run_main("--esp32-only", "--release-dir", release)
+        self.assertEqual(self.check_manifest(release), {target.archive(self.version) for target in fw.ESP_TARGETS})
+
+    def test_refused_before_anything_is_fetched_or_built(self):
+        for arguments, message in (
+                (("--esp32-target", "esp32c3"), "--esp32-target requires --esp32-only"),
+                (("--esp32-target", "esp32s3", "--panel", "--release-dir", "release"), "--esp32-target requires --esp32-only"),
+                (("--esp32-only", "--esp32-target", "esp32c6"), "invalid choice: 'esp32c6'"),
+                (("--esp32-only", "--esp32-target"), "expected one argument")):
+            with self.subTest(arguments=arguments), redirect_stderr(StringIO()) as errors:
+                with self.assertRaises(SystemExit) as stopped:
+                    self.run_main(*arguments)
+                self.assertEqual(stopped.exception.code, 2)
+                self.assertIn(message, errors.getvalue())
+                self.fetch.assert_not_called()
+        self.assertEqual(self.built, [])
+        self.assertEqual([path.name for path in self.root.iterdir()], ["VERSION"])
 
 
 if __name__ == "__main__":

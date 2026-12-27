@@ -21,6 +21,7 @@ DataStatus DataAccess::calibrateGain(uint32_t now,unsigned channel,unsigned rang
     double codes=0;
     if (zeroBusy()) return DataStatus::Busy;
     if (!calibration_.valid()) return DataStatus::Uncalibrated;
+    if (request_.current(channel)) return DataStatus::Unsupported; // The reference is in volts at the tip.
     // The reference against the channel's probe, before anything changes.
     if (!gainSpan(channel,range,referenceVolts,codes) || !calibration::GainCalibration::spanAllowed(codes)) return DataStatus::InvalidArgument;
     gain_.configure(channel,range,referenceVolts);
@@ -40,6 +41,7 @@ DataStatus DataAccess::gainMatchReady() const {
         !scopeEnabled() || interleaveMeasure_.active()) return DataStatus::Busy;
     if (!calibration_.valid() || !configuration_.channels[0].calibrated || !configuration_.channels[1].calibrated) return DataStatus::Uncalibrated;
     if (!gainFile_.loaded()) return DataStatus::IoError;
+    if (!request_.voltageOnly()) return DataStatus::Unsupported;
     const auto &f=request_.frontend;
     if (!f.enabled[0] || !f.enabled[1] || f.range[0]!=f.range[1] || f.coupling[0]!=scope::Coupling::Dc ||
         f.coupling[1]!=scope::Coupling::Dc || request_.rolling()) return DataStatus::InvalidArgument;

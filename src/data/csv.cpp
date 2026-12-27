@@ -55,7 +55,8 @@ const char *Csv::loopState(dmm::LoopSpanState state) {
     default: return "";
     }
 }
-size_t Csv::dmm(const dmm::Result &result, bool hold, char *out, size_t capacity, const dmm::CurrentLoopSettings *loop) {
+size_t Csv::dmm(const dmm::Result &result, bool hold, char *out, size_t capacity, const dmm::CurrentLoopSettings *loop,
+                const dmm::TemperatureSettings *temperature) {
     if (!out || !capacity)
         return 0;
     char unit[28], text[36], number[40]{};
@@ -82,11 +83,18 @@ size_t Csv::dmm(const dmm::Result &result, bool hold, char *out, size_t capacity
                 return 0;
         }
     }
-    const int n = std::snprintf(out, capacity, "%s,%lu,%u,%s,%s,%s,%s,%u,%u,%u,%s,%s,%s,%s\r\n", timestamp,
+    char raw[40]{}, offset[8]{};
+    if (temperature && result.primary.quantity == Quantity::Temperature && !result.peerRelative) {
+        const double celsius = temperature->offsetCelsius();
+        if (!Decimal::fixed(celsius, 1, offset, sizeof offset) ||
+            (result.primary.valid() && !Decimal::number(result.primary.si - celsius, raw, sizeof raw)))
+            return 0;
+    }
+    const int n = std::snprintf(out, capacity, "%s,%lu,%u,%s,%s,%s,%s,%u,%u,%u,%s,%s,%s,%s,%s,%s\r\n", timestamp,
                                 static_cast<unsigned long>(result.sequence), unsigned(result.primary.status),
                                 quantity(result.primary.quantity), number, unit, text,
                                 unsigned(result.packetHold), unsigned(hold), unsigned(result.peerRelative),
-                                loopPercent, loopValue, loopUnit, loopWord);
+                                loopPercent, loopValue, loopUnit, loopWord, raw, offset);
     return n > 0 && size_t(n) < capacity ? size_t(n) : 0;
 }
 size_t Csv::scope(const scope::FrameView &frame, size_t index, char *out, size_t capacity) {
@@ -109,6 +117,15 @@ size_t Csv::scope(const scope::FrameView &frame, size_t index, char *out, size_t
     const int n = std::snprintf(out, capacity, "%lu,%s,%s,%s,%s,%s\r\n", static_cast<unsigned long>(index),
                                 time, raw[0], raw[1], volts[0], volts[1]);
     return n > 0 && size_t(n) < capacity ? size_t(n) : 0;
+}
+const char *Csv::scopeHeader(const scope::FrameMetadata &m) {
+    static constexpr const char *Headers[] = { // Bit c: channel c is a current probe's.
+        "index,time_seconds,ch1_code,ch2_code,ch1_volts,ch2_volts\r\n",
+        "index,time_seconds,ch1_code,ch2_code,ch1_amperes,ch2_volts\r\n",
+        "index,time_seconds,ch1_code,ch2_code,ch1_volts,ch2_amperes\r\n",
+        "index,time_seconds,ch1_code,ch2_code,ch1_amperes,ch2_amperes\r\n"};
+    return Headers[unsigned(m.channels[0].probeKind == scope::ProbeKind::Current) |
+                   unsigned(m.channels[1].probeKind == scope::ProbeKind::Current) << 1];
 }
 size_t Csv::scopeRowLimit(const scope::FrameMetadata &m) {
     if (!m.valid()) // Also samples and the rate.
@@ -175,11 +192,11 @@ size_t Csv::scopeMetadata(const scope::FrameMetadata &m, char *output, size_t ca
             output + used, capacity - used,
             "# ch%u: "
             "enabled=%u,mV_div=%lu,probe=%lu/"
-            "%lu,coupling=%s,calibrated=%u,cal_crc=%04X,volts_code=%s,zero_code=%s,analog_position=%d\r\n",
+            "%lu,coupling=%s,calibrated=%u,cal_crc=%04X,volts_code=%s,zero_code=%s,analog_position=%d,unit=%s\r\n",
             channel + 1, unsigned(c.enabled), static_cast<unsigned long>(c.millivoltsPerDivision),
             static_cast<unsigned long>(c.probeNumerator), static_cast<unsigned long>(c.probeDenominator),
             c.coupling == scope::Coupling::Dc ? "DC" : "AC", unsigned(c.calibrated),
-            unsigned(c.calibrationCrc), scale, zero, int(c.analogPosition));
+            unsigned(c.calibrationCrc), scale, zero, int(c.analogPosition), c.unit());
         if (length <= 0 || size_t(length) >= capacity - used)
             return 0;
         used += length;

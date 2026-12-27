@@ -48,8 +48,10 @@ void Painter::markers() {
         if (traces[c].enabled) {
             const auto color = palette_.channel(c);
             const int slot = int(palette_.view.slot(c)); // Each mark's row or column: its on-screen slot's.
-            if (traces[c].adcClipped)
-                text(slot ? "2 CLIP" : "1 CLIP", w - 44, 14 + slot * 14, color, 44);
+            if (traces[c].adcClipped) {
+                const auto box = clipBox(c);
+                text(slot ? "2 CLIP" : "1 CLIP", box.x, box.y, color, box.width);
+            }
             bool top = traces[c].clippedTop, bottom = traces[c].clippedBottom;
             const RowMap rows = model_.rowMap(c);
             if (offsets[c] || rows.scaled()) {

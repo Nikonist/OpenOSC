@@ -31,7 +31,8 @@ can be rearmed directly with **Run**.
   If you reach a source on manual HOLD, **F4** returns to that instrument
   so you can release HOLD without losing the frozen reading on entry.
 - **F2** cycles through peak-to-peak voltage (Vpp), frequency (f), duty cycle
-  (Duty), RMS voltage (RMS) and mean voltage (Avg). For DMM, the active function
+  (Duty), RMS voltage (RMS) and mean voltage (Avg). A channel with a current probe reads
+  peak-to-peak (Ipp), RMS and mean current in amperes. For DMM, the active function
   determines the reading.
 - Hold **F3** for one second to start recording. The badge changes from **LIVE**
   to **REC**. The new graph starts at zero elapsed time. It excludes the preview.
@@ -54,6 +55,8 @@ use overlapping snapshots of the rolling buffer as it fills.
 The DMM follows incoming readings. Each value stays level until the next
 sample. A red mark at the top indicates overload. A red mark at the bottom
 indicates missing data, including a source that has been silent for two seconds.
+If a host changes a channel's probe type during a recording, its later readings are
+missing from the file, which keeps the unit it was started with.
 For long Scope acquisitions, the timeout grows to twice the record duration plus one second.
 The live graph shows up to the most recent minute. The labels inside the
 grid show the highest and lowest readings in the visible interval. A steady

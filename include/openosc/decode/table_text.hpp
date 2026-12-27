@@ -75,6 +75,7 @@ public:
     static const char *statusWord(DecodeStatus status, bool brief);
     // A value with three significant digits and an SI prefix ("850ns", "12.4us", "100MS/s").
     static void quantity(double value, const char *unit, char *out, unsigned capacity);
-    static void millivolts(int64_t mv, char *out, unsigned capacity); // "-1.650V" (any int32 or uint32 mV)
+    // "-1.650V" (any int32 or uint32 mV); "-1.650A" for thousandths of an ampere (a current probe).
+    static void millivolts(int64_t mv, char *out, unsigned capacity, const char *unit = "V");
 };
 } // namespace openosc::decoding

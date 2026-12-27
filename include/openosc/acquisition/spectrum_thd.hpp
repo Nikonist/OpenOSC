@@ -26,11 +26,18 @@ struct SpectrumThd {
     static constexpr uint8_t MaximumHarmonic=5;
     float percent=0;
     uint8_t highestHarmonic=0; // The last of the contiguous harmonics measured; 0 without a reading.
+    static constexpr int CentreSteps=1<<15;
+    int16_t centreOffset=0; // The fundamental's centre from peakBin, in 1/CentreSteps bin (within half a bin).
     float noiseCodes=0; // Band level without a resolved peak.
     float noisePercent=0; // THD+N over SpectrumBand; 0 without a reading.
     bool valid() const { return highestHarmonic>=2; }
     bool noiseValid() const { return noisePercent>0; }
     float sinad() const { return noiseValid() ? -20.f*std::log10(noisePercent*.01f) : 0; }
+    // Where harmonic h of the measured result is, between bins too.
+    double harmonicBin(const SpectrumResult &r,unsigned h) const { return h*(r.peakBin+double(centreOffset)/CentreSteps); }
+    // The last harmonic a readout includes: THD's highest, for THD+N and SINAD the last measured one inside
+    // SpectrumBand. 0 for none, or without that reading.
+    unsigned lastHarmonic(const SpectrumResult &,SpectrumWindow,SpectrumDistortion) const;
     // magnitudes: the result's bins (SpectrumStorage::amplitude); window: the one they were taken with;
     // dcCorrected: bins 1, 2 without the offset's leak (SpectrumStorage::bandLobe), or null.
     // No reading when the peak is too close to DC, H2 is past the shown band, the fundamental is weak,

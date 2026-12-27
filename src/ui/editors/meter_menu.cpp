@@ -11,11 +11,12 @@ constexpr uint8_t group(P page) { return uint8_t(MeterMenu::group(page)); }
 struct Layout { TextId title; const uint8_t *entries; uint8_t count; };
 // Each page's rows in their order; a page of the board's rows only shows those it has.
 constexpr uint8_t Root[] = {R::Range, R::Hold, R::Relative, R::Display, group(P::Logging), group(P::Statistics), group(P::Alerts),
-                            group(P::Temperature), R::CurrentLoop, R::CurrentClamp, MeterMenu::QcCheck, group(P::Appearance), group(P::FunctionKeys)};
+                            group(P::Temperature), R::CurrentLoop, R::CurrentClamp, R::DbmReference, R::DbmCustom, MeterMenu::QcCheck, group(P::Appearance), group(P::FunctionKeys)};
 constexpr uint8_t Logging[] = {R::SessionLog, MeterMenu::SavedSessions, MeterMenu::CsvFiles, R::SerialOutput};
 constexpr uint8_t Statistics[] = {R::Statistics, R::ResetStatistics};
 constexpr uint8_t Alerts[] = {R::VoltageWarning, R::DiodeTones};
-constexpr uint8_t Temperature[] = {R::ThermocoupleType, R::JunctionSource, R::ColdJunction, R::TemperatureUnit};
+constexpr uint8_t Temperature[] = {R::TemperatureSensor, R::ThermocoupleType, R::JunctionSource, R::ColdJunction, R::LeadResistance,
+                                   R::TemperatureOffset, R::TemperatureUnit};
 constexpr uint8_t Appearance[] = {R::Colors, R::Digits, R::Appearance, R::ReadingSize, R::Layout, R::BarGraph, R::BarUnit};
 constexpr uint8_t FunctionKeys[] = {R::RememberFunction, R::F2Priority, R::F4Temperature, R::F4CurrentLoop};
 template <size_t N> constexpr Layout page(TextId title, const uint8_t (&entries)[N]) { return {title, entries, uint8_t(N)}; }
@@ -38,6 +39,10 @@ unsigned MeterMenu::entry(unsigned row) const {
         if (shown < Group && shown >= rows) continue;
         if (shown == group(P::Temperature) && !visible_.temperature) continue;
         if (shown == R::CurrentLoop && !visible_.currentLoop) continue;
+        // The sensor's own rows: a thermocouple's type and cold junction, or an RTD's lead resistance.
+        const bool rtd = meter_.temperature().rtd();
+        if ((shown == R::ThermocoupleType || shown == R::JunctionSource || shown == R::ColdJunction) && rtd) continue;
+        if (shown == R::LeadResistance && !rtd) continue;
         if (!row--) return shown;
     }
     return None;
@@ -63,6 +68,11 @@ unsigned MeterMenu::map(unsigned row) const {
     return shown < Group ? shown : unsigned(MeterProperties::Count);
 }
 const char *MeterMenu::title() const { return tr(Pages[unsigned(page_)].title); }
+const char *MeterMenu::notice() const {
+    if (page_ != Page::Temperature) return MappedList::notice();
+    meter_.temperatureLine(notice_, sizeof notice_);
+    return notice_;
+}
 PropertyKind MeterMenu::kind(unsigned row) const { return own(row) ? PropertyKind::Page : MappedList::kind(row); }
 TextId MeterMenu::nameId(unsigned row) const {
     const unsigned shown = entry(row);

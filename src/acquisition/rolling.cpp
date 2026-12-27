@@ -18,7 +18,7 @@ bool RollingBuffer::append(const FrameView &frame) {
             const auto &b = metadata_.channels[c];
             if (a.enabled != b.enabled || a.coupling != b.coupling ||
                 a.millivoltsPerDivision != b.millivoltsPerDivision || a.probeNumerator != b.probeNumerator ||
-                a.probeDenominator != b.probeDenominator || a.calibrated != b.calibrated ||
+                a.probeDenominator != b.probeDenominator || a.probeKind != b.probeKind || a.calibrated != b.calibrated ||
                 a.voltsPerCode != b.voltsPerCode || a.zeroCode != b.zeroCode ||
                 a.calibrationCrc != b.calibrationCrc)
                 return false;

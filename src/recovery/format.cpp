@@ -23,7 +23,8 @@ void RecoveryController::serviceFormat() {
             return;
         }
         updateFolderError_ = false; // The formatter has created the standard directories.
-        message("FORMAT COMPLETE", "NEW FAT READY. RETURN TO USB DISK.");
+        message("FORMAT COMPLETE", disk_.journaled() ? "NEW FAT READY. RETURN TO USB DISK."
+                                                     : "NEW FAT READY. NO POWER-LOSS PROTECTION.");
         return;
     }
     screen_.progress(formatter_.phase(),formatter_.completedSteps(),3);

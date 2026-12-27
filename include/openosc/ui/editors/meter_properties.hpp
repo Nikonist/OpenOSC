@@ -3,6 +3,7 @@
 #include "openosc/board/current.hpp"
 #include "openosc/ui/editors/property_list.hpp"
 #include "openosc/measurement/dmm/current_loop.hpp"
+#include "openosc/measurement/dmm/dbm_reference.hpp"
 #include "openosc/measurement/dmm/hold.hpp"
 #include "openosc/measurement/dmm/result.hpp"
 #include "openosc/measurement/dmm/temperature.hpp"
@@ -21,8 +22,9 @@ public:
     // SerialOutput and DiodeTones (GitHub #49) are the board's own rows, last: shown only where the
     // board has them.
     enum Row { Range, Display, Colors, Digits, Appearance, Layout, Statistics, BarGraph, BarUnit, Relative, Hold, VoltageWarning,
-               CurrentLoop, ResetStatistics, Logging, SessionLog, ThermocoupleType, JunctionSource, ColdJunction, TemperatureUnit,
-               ReadingSize, RememberFunction, F2Priority, F4Temperature, F4CurrentLoop, CurrentClamp, SerialOutput, DiodeTones, Count };
+               CurrentLoop, ResetStatistics, Logging, SessionLog, TemperatureSensor, ThermocoupleType, JunctionSource, ColdJunction,
+               LeadResistance, TemperatureOffset, TemperatureUnit, ReadingSize, RememberFunction, F2Priority, F4Temperature, F4CurrentLoop, CurrentClamp, DbmReference, DbmCustom,
+               SerialOutput, DiodeTones, Count };
     static constexpr auto Features = board::Current::Features;
     static_assert(!Features.diodeTones || Features.dmmSerialOutput, "the shown rows are a prefix of Row");
     static constexpr unsigned VisibleRows = Features.diodeTones ? Count : Features.dmmSerialOutput ? DiodeTones : SerialOutput;
@@ -62,13 +64,26 @@ public:
     MeterProperties &currentLoop(const dmm::CurrentLoopSettings &settings) { currentLoop_ = settings; return *this; }
     dmm::CurrentClamp::Scale clamp() const { return clamp_; }
     MeterProperties &clamp(dmm::CurrentClamp::Scale scale) { clamp_ = scale; return *this; }
+    dmm::DbmReference dbm() const { return dbm_; }
+    MeterProperties &dbm(dmm::DbmReference reference) { dbm_ = reference; return *this; }
     bool diodeTones() const { return diodeTones_; }
     MeterProperties &diodeTones(bool enabled) { diodeTones_ = enabled; return *this; }
     // Diode tones on, but no Wireless Module buzzer to play them: its value says so.
     MeterProperties &tonesSilent(bool silent) { tonesSilent_ = silent; return *this; }
     bool serial() const { return serial_; }
     dmm::TemperatureSettings temperature() const { return temperature_; }
-    MeterProperties &temperature(dmm::TemperatureSettings settings) { temperature_ = settings; return *this; }
+    MeterProperties &temperature(dmm::TemperatureSettings settings) {
+        temperature_ = settings;
+        readingOffsetDeciC_ = settings.offsetDeciC;
+        return *this;
+    }
+    static constexpr size_t TemperatureLineBytes = 48;
+    // The line over the Temperature rows (GitHub #608): the reading in the unit chosen here, with the offset being
+    // edited in place of its own; the function's name alone without an absolute temperature.
+    void temperatureLine(char *output, size_t capacity) const;
+    // A newer reading for that line, `status` the DMM's (Session::status), with the offset already in it. The rows and
+    // an edit under way stay. True: the line reads differently.
+    bool reading(const dmm::Result &result, DataStatus status, int8_t offsetDeciC);
     MeterProperties &mcuJunction(std::optional<int16_t> reading) { mcuJunction_ = reading; return *this; }
     const char *notice() const override { return MeterText::function(result_); }
     const char *title() const override { return tr(TextId::MeasurementTitle); }
@@ -81,7 +96,7 @@ public:
     void optionName(unsigned row, unsigned index, char *output, size_t capacity) const override;
     bool choose(unsigned row, unsigned index) override;
     void adjust(unsigned row, int step) override;
-    int coarseStep(unsigned) const override { return 10; }
+    int coarseStep(unsigned row) const override { return row == DbmCustom && dbm_.custom >= 1000 ? 100 : 10; }
     int32_t number(unsigned row) const override;
     void setNumber(unsigned row, int32_t value) override;
     void beginEdit(unsigned row) override;
@@ -97,7 +112,9 @@ private:
     bool statistics_, relative_, logging_,serial_,jackBusy_, bar_ = true, barUnit_ = true, session_ = false, warning_ = true, diodeTones_ = false, qc_ = false;
     bool large_ = true, remember_ = false, tonesSilent_ = false;
     uint8_t f2Priority_ = 0;
+    int8_t readingOffsetDeciC_ = 0; // The offset result_ includes; temperature_ may hold another, being edited.
     dmm::CurrentClamp::Scale clamp_ = dmm::CurrentClamp::Off;
+    dmm::DbmReference dbm_;
     MeterF4 f4_;
     uint32_t elapsedS_ = 0;
     const Theme *theme_;

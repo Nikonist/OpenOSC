@@ -14,7 +14,7 @@ public:
     // A quoted plainName at `text` (1..size-1 characters), copied to `name`; `text` moves past the closing
     // quote. 0 or the SCPI error: -109 missing, -104 not a string, -257 not a plain name or too long.
     static int quoted(const char *&text, char *name, size_t size);
-    enum class Unit { Scalar, Voltage, Time, Frequency, Percent };
+    enum class Unit { Scalar, Voltage, Current, Time, Frequency, Percent }; // Current: a current probe's channel.
     static bool number(const char *argument, double &value, Unit unit = Unit::Scalar);
 };
 } // namespace openosc::scpi

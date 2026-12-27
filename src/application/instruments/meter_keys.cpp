@@ -137,7 +137,9 @@ void ApplicationController::meterKeys(uint32_t keys, uint32_t now) {
         if (!meterFunctionChosen(data_.selectDmmFunction(next), origin, now)) view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
         return;
     }
-    if (!meterFunctionChosen(data_.sendDmmGroup(group), origin, now))
+    // An RTD's temperature already reads resistance: the raw key would step past it (GitHub #641).
+    const bool shownByRtd = current == F::Temperature && group == dmm::Functions::group(dmm::Functions::identify(meter.latest()));
+    if (!meterFunctionChosen(shownByRtd ? data_.selectDmmFunction(F::Resistance) : data_.sendDmmGroup(group), origin, now))
         view_.notify(Tooltip::Unavailable, tr(TextId::MsgMeasurementCommandBusy), now);
 }
 bool ApplicationController::selectSavedMeterFunction() {
@@ -186,10 +188,10 @@ void ApplicationController::serviceMeterFunctionPopup(uint32_t now) {
     if (!meterFunctionPopup_.confirm(data_.dmmSelectionStatus(), data_.dmmFunctionPending(), mode,
                                      data_.meter().latest().sequence, now)) return;
     char value[48];
-    const auto name = mode.function == dmm::Function::CurrentLoop
-        ? (prefs_.meter.currentLoop.zeroBased() ? TextId::CurrentLoopZeroRow : TextId::CurrentLoopRow)
-        : MeterFunctions[unsigned(mode.function)].name;
-    std::snprintf(value, sizeof value, "%s%s", tr(name), mode.vfc ? " VFC" : "");
+    const char *name = mode.function == dmm::Function::CurrentLoop
+        ? tr(prefs_.meter.currentLoop.zeroBased() ? TextId::CurrentLoopZeroRow : TextId::CurrentLoopRow)
+        : ui::MeterText::functionName(mode.function, prefs_.meter.temperature.sensor);
+    std::snprintf(value, sizeof value, "%s%s", name, mode.vfc ? " VFC" : "");
     view_.showAdjustment(tr(TextId::MeterMeasurement), value, now);
 }
 // AUTO/RANGE qualified press (~50 ms): the factory's 20 20 (703S 08044274, 706S 08044BE4) opens the
@@ -233,7 +235,7 @@ ui::MeterProperties ApplicationController::meterProperties() const {
         prefs_.meter.readingFace(), prefs_.meter.shownPalette(), &activeTheme(), prefs_.meter.hold.mode)
         .barGraph(prefs_.meter.bar).barUnit(prefs_.meter.barUnit).temperature(prefs_.meter.temperature).mcuJunction(meter.mcuJunction())
         .session(session.recording(), session.recording() ? uint32_t(session.log().elapsedUs(data_.nowUs()) / 1000000) : 0)
-        .voltageWarning(prefs_.meter.voltageWarning.enabled).currentLoop(prefs_.meter.currentLoop).clamp(prefs_.meter.clamp).diodeTones(prefs_.meter.diodeTones)
+        .voltageWarning(prefs_.meter.voltageWarning.enabled).currentLoop(prefs_.meter.currentLoop).clamp(prefs_.meter.clamp).dbm(prefs_.meter.dbm()).diodeTones(prefs_.meter.diodeTones)
         .readingLarge(prefs_.meter.largeReading).rememberFunction(prefs_.meterRememberFunction).f2Priority(prefs_.meter.f2Priority).f4(prefs_.meter.f4)
         .tonesSilent(diodeTonesSilent()).qc(qc_.enabled);
 }
@@ -242,6 +244,12 @@ void ApplicationController::refreshMeterPanel() {
     if (panel_ != Panel::Meter) return;
     meterEditor_ = meterProperties();
     view_.properties(meterMenu_, navigator_);
+}
+// Measurement > Temperature: the line over its rows follows the reading with the offset being edited (GitHub #608).
+// The page is drawn again only when that line changes.
+void ApplicationController::showTemperatureLine(const dmm::Result &reading, DataStatus status) {
+    if (panel_ != Panel::Meter || meterMenu_.page() != ui::MeterMenu::Page::Temperature) return;
+    if (meterEditor_.reading(reading, status, data_.meter().temperatureSettings().offsetDeciC)) view_.properties(meterMenu_, navigator_);
 }
 // The theme in force and the DMM cards' colour, as MeterScreen styles with: Default/Base show the real base.
 ui::MeterAppearanceProperties ApplicationController::meterAppearance() const {
@@ -441,6 +449,12 @@ bool ApplicationController::meterChanged(unsigned row, uint32_t now) {
         data_.meter().configureClamp(prefs_.meter.clamp);
         meterEditor_ = meterProperties(); // The reading's quantity changed with it.
         break;
+    case Row::DbmReference: prefs_.meter.dbm(meterEditor_.dbm()); break;
+    case Row::DbmCustom: // Entering a value also puts it in force.
+        meterEditor_.choose(Row::DbmReference, dmm::DbmReference::PresetCount);
+        prefs_.meter.dbm(meterEditor_.dbm());
+        meterEditor_ = meterProperties();
+        break;
     case Row::DiodeTones:
         if (!ui::MeterProperties::Features.diodeTones || meterEditor_.diodeTones() == prefs_.meter.diodeTones) return true;
         prefs_.meter.diodeTones = meterEditor_.diodeTones();
@@ -457,7 +471,8 @@ bool ApplicationController::meterChanged(unsigned row, uint32_t now) {
     case Row::Colors:
         if (meterEditor_.palette() == prefs_.meter.shownPalette()) return true;
         prefs_.meter.custom(); prefs_.meter.palette=meterEditor_.palette(); break;
-    case Row::ThermocoupleType: case Row::JunctionSource: case Row::ColdJunction: case Row::TemperatureUnit:
+    case Row::TemperatureSensor: case Row::ThermocoupleType: case Row::JunctionSource: case Row::ColdJunction:
+    case Row::LeadResistance: case Row::TemperatureOffset: case Row::TemperatureUnit:
         meterTemperatureSettings(meterEditor_.temperature(), now);
         meterEditor_ = meterProperties();
         notifyJunctionWindow(now);

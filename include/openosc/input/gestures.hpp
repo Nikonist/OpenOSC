@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <initializer_list>
 
 namespace openosc {
 struct KeyEvents {
@@ -23,6 +24,9 @@ struct KeyEvents {
     // 22 22). Only for a qualified press (PressKeys); exactly one of release/releaseLate per stroke.
     Mask release = 0, releaseLate = 0, holdRepeat = 0;
     bool any() const { return shortPress | longPress | repeat | press | release | releaseLate | holdRepeat; }
+    void drop(uint32_t keys) {
+        for (Mask *mask : {&shortPress, &longPress, &repeat, &press, &release, &releaseLate, &holdRepeat}) *mask &= Mask(~keys);
+    }
 };
 class KeyGestures {
 public:
@@ -44,6 +48,10 @@ public:
     // After a wake: `bit`, if held, still counts towards its long press from `now`, but its release
     // before that gives no short press (the wake took this stroke).
     void holdOnly(uint32_t bit, uint32_t now);
+    // The strokes of `bits` under way (`keys` down) give nothing more: no tap, hold or repeat. As any stroke they
+    // end once the key has been up for DebounceMs, so a bounce of their press starts no new one, and the next
+    // press counts. A stroke already over and the other keys stay as they are.
+    void take(uint32_t bits, uint32_t keys, uint32_t now);
 private:
     struct Button {
         uint32_t changedAt = 0, pressedAt = 0, repeatAt = 0, qualifyAt = 0, rawAt = 0, holdAt = 0;

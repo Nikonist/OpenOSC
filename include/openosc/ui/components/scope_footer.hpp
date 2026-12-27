@@ -26,6 +26,8 @@ public:
     void frame(const plot::Model &model); // Each painted frame: the scales and spectrum pages.
     void readouts(const scope::ReadoutResult &result, const ReadoutState &state);
     void counters(const scope::CounterSnapshot &counters);
+    // The cursors or the view under them changed without a frame: their page follows at once (also in HOLD).
+    void refreshCursors();
     void nextPage();
     const FooterPages &pages() const { return pages_; }
     // What the rails and value shades show now (Screen until a Full result is painted).
@@ -47,6 +49,7 @@ private:
     void readoutPanel(unsigned panel);
     void scalesPage();
     void spectrumPage();
+    void cursorsPage();
     void eyePage(); // The eye diagram's measurements (Mode::Eye): levels and width, or edge and timing.
     // A panel's look: tinted in `color` (a channel's), or plain (theme grid) for no channel.
     void look(unsigned channel, const uint32_t *color);

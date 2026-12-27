@@ -125,6 +125,18 @@ void ApplicationView::previewScopeWindow() {
     scope_.windowChanged();
     if (!host_.overlayActive()) overview_.update(host_.waveform().model(), host_.channelView());
 }
+void ApplicationView::previewScopePositions(const scope::FrameMetadata *next, const scope::TriggerSettings *trigger) {
+    auto &widget = host_.waveform();
+    // The cursor lines keep their places on the plot: another scale, window or position changes what they read.
+    if (widget.previewPositions(next, trigger) || widget.needsFrame()) host_.scopeFooter().refreshCursors();
+}
+void ApplicationView::cursorLines(const plot::CursorOptions &cursors) {
+    if (host_.waveform().cursorLines(cursors)) host_.scopeFooter().refreshCursors();
+}
+void ApplicationView::cursorFocus(plot::CursorLine line) {
+    host_.waveform().cursorFocus(line);
+    host_.scopeFooter().refreshCursors();
+}
 void ApplicationView::refreshIndicators() {
     // A state wider than its column hides what it would cover instead of overlapping it. The
     // right side (overview, USB, GEN) lies past the widest state and never gives way.
@@ -279,7 +291,7 @@ void ApplicationView::scopeTrigger(const scope::TriggerSettings &trigger, const 
     const auto threshold = trigger.comparatorLevel();
     char level[24];
     if (!channel.calibrated || !channel.probeDenominator ||
-        !plot::Format::quantity(scope::TriggerLevel::shownVolts(threshold, channel), "V", level, sizeof level, 3))
+        !plot::Format::quantity(scope::TriggerLevel::shownVolts(threshold, channel), channel.unit(), level, sizeof level, 3))
         std::snprintf(level, sizeof level, "%d", threshold);
     if (!trigger_ || !edge_) return;
     scope_.triggerType(trigger.type);

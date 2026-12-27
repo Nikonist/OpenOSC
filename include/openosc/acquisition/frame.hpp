@@ -2,6 +2,7 @@
 #include "openosc/data/status.hpp"
 #include "openosc/acquisition/adc_bus_glitch.hpp"
 #include "openosc/acquisition/interleave_match.hpp"
+#include "openosc/acquisition/probe_attenuation.hpp"
 #include <algorithm>
 #include <cstddef>
 
@@ -38,10 +39,12 @@ struct ChannelMetadata {
     double voltsPerCode = 0, zeroCode = 0;
     uint16_t calibrationCrc = 0;
     Coupling coupling = Coupling::Dc;
+    ProbeKind probeKind = ProbeKind::Voltage; // Current: the probe ratio is in amperes per volt (GitHub #324).
     int16_t analogPosition = 80; // Screen line 0..160 the analog zero was set to for this record.
     bool enabled = true, calibrated = false;
     // A signed code at the probe tip: (code - zero) * volts per code * probe; false uncalibrated.
     bool volts(int16_t code, double &output) const;
+    const char *unit() const { return ProbeAttenuation::unit(probeKind); } // Of the readings: V or A.
 };
 // The edge a record's triggerIndex was found for: its source, slope and level code (GitHub #34: a view
 // places the crossing between triggerIndex - 1 and triggerIndex on the curve it draws, TriggerPhase).

@@ -23,8 +23,9 @@ struct ReadoutIndicator {
     uint8_t percent = 0;
     static ReadoutIndicator of(scope::ReadoutBasis basis, const ReadoutState &state);
 };
-// A readout as two texts, its tag (with its mark) and its value, and their widths in the font of
-// `size` (Elements::font): the footer draws them in two shades, so they need no space between them.
+// A readout as two texts, its tag (with its mark) and its value (with its "~"), and their widths in
+// the font of `size` (Elements::font): the footer draws them in two shades, so they need no space
+// between them.
 struct ReadoutParts {
     char tag[8] = "", value[24] = "";
     int tagWidth = 0, valueWidth = 0;
@@ -46,15 +47,17 @@ public:
                     const char *suffix = "");
     // A selected measurement (Measurements::Tags/Units) as form `index` of Forms, most precise first:
     // three digits, two, two at the next prefix or in fixed-decimal percent; then the same two
-    // with the short tag ("Mx", "D", "F" for FC); then one digit, with each tag. mark follows the tag:
-    // "~" a frequency or period from the spectrum (FrequencySource::Spectrum) or a value its basis
-    // resolves to fewer than two digits (Measurements::approximate), "?" a suspect
-    // counter. Last, Overflow: "OVR", only for a value no other form can write. A percent below
-    // 100 that a form rounds to 100 reads as its bound (">99.9%", ">99.99%"), never "100%". False
-    // for a form the value has not (an Off slot has none). Widths in the font of `size`.
+    // with the short tag ("Mx", "D", "F" for FC); then one digit, with each tag. mark follows the tag
+    // ("?" a suspect counter), Approximate leads the number, so no gap parts them ("f ~1kHz", GitHub
+    // #679): a frequency or period from the spectrum (FrequencySource::Spectrum) or a value its basis
+    // resolves to fewer than two digits (Measurements::approximate). Last, Overflow: "OVR", only for a
+    // value no other form can write. A percent below 100 that a form rounds to 100 reads as its bound
+    // (">99.9%", ">99.99%"), never "100%". False for a form the value has not (an Off slot has none).
+    // Widths in the font of `size`.
     // limit: a bounded value's significant digits (Measurements::digits; 0: unbounded, the forms as
     // they are). No form then shows more, a coarse form's fixed decimals included ("12.35kHz" and
     // ">99.99%" are refused at 2 or 3), and ">99%" is that value's bound at two.
+    static constexpr const char *Approximate = "~";
     static constexpr unsigned Forms = 10, Overflow = Forms - 1;
     // The prefix to keep near its range's edge (Format::quantity; -1: none), Scope's hysteresis. Its own
     // type, explicit: `gap` (a bool, after it) can never turn into a preferred prefix by position.
@@ -65,7 +68,8 @@ public:
         Prefer(bool) = delete;
     };
     static bool form(unsigned kind, bool valid, double value, const char *mark, unsigned index, ReadoutParts &output, unsigned size = 12,
-                     unsigned limit = 0, Prefer prefer = {}, bool gap = true, unsigned counterDecimals = 0);
+                     unsigned limit = 0, Prefer prefer = {}, bool gap = true, unsigned counterDecimals = 0,
+                     scope::ProbeKind probe = scope::ProbeKind::Voltage);
     // How a computed value reads in any layout (footer panels, Legacy): its mark ("~": a tone from
     // the spectrum, or approximate) and its digit limit (0 without a bound: Full, Vpp, ...).
     struct Presentation { const char *mark = ""; unsigned limit = 0; };

@@ -67,7 +67,7 @@ void ApplicationController::setScopeFocus(plot::Focus focus) {
     focus_ = focus;
     if (focus != plot::Focus::Scale) scaleRepeat_.reset();
     if (focus != plot::Focus::Scale && focus != plot::Focus::Position) mathSelected_ = false;
-    view_.waveform().cursorFocus(focus == plot::Focus::Cursor ? cursors_.line() : plot::CursorLine::None);
+    view_.cursorFocus(focus == plot::Focus::Cursor ? cursors_.line() : plot::CursorLine::None);
     view_.scopeContext(selectedChannel_, focus_, prefs_.panReverse != 0, mathSelected_);
 }
 void ApplicationController::cycleScopeTrace(plot::Focus focus) {
@@ -99,7 +99,7 @@ void ApplicationController::enterCursors(uint32_t now) {
     auto cursors = view_.waveform().options().cursors;
     if (!cursors.time && !cursors.voltage) cursors.time = cursors.voltage = true;
     cursors.channel = channelShown(selectedChannel_) ? selectedChannel_ : selectedChannel_ ^ 1;
-    view_.waveform().cursorLines(cursors);
+    view_.cursorLines(cursors);
     cursors_.enter(cursors);
     setScopeFocus(plot::Focus::Cursor);
     queuePlotSave(now);
@@ -110,7 +110,7 @@ void ApplicationController::moveCursor(uint32_t keys, uint32_t now, bool fine) {
     const auto moved = cursors_.move(cursors, axis(keys, Keypad::Left, Keypad::Right),
                                      axis(keys, Keypad::Up, Keypad::Down), fine, view.width, view.height);
     if (moved == plot::CursorLine::None) return;
-    view_.waveform().cursorLines(cursors);
+    view_.cursorLines(cursors);
     queuePlotSave(now);
     if (scopeAdjustmentsEnabled()) scopeCursorAdjustment(moved, now);
 }
@@ -195,7 +195,9 @@ void ApplicationController::followNextCapture(const scope::FrameMetadata &record
     for (unsigned c = 0; c < 2; ++c) {
         const auto &own = record.channels[c];
         const auto &target = next.channels[c];
-        if ((held || live) && own.enabled && own.calibrated &&
+        // Only within one probe type (GitHub #324): a record in volts never takes an ampere scale. It keeps
+        // its own, and the card shows the next one as pending.
+        if ((held || live) && own.enabled && own.calibrated && target.probeKind == own.probeKind &&
             (target.millivoltsPerDivision != own.millivoltsPerDivision || target.probeNumerator != own.probeNumerator ||
              target.probeDenominator != own.probeDenominator))
             millivolts[c] = float(plot::DisplayScale::nominalMillivolts(target));
@@ -451,7 +453,8 @@ void ApplicationController::scaleKeys(uint32_t keys, uint32_t now, uint32_t repe
     if (activeRange != previousRange) {
         const double scale = scope::VoltageRanges::millivolts(activeRange) / 1000.0 *
                              active.probeNumerator[selectedChannel_] / active.probeDenominator[selectedChannel_];
-        scopeAdjustment(tr(TextId::ScalePerDivision), scale, "V", now, "/div", selectedChannel_);
+        scopeAdjustment(tr(TextId::ScalePerDivision), scale,
+                        scope::ProbeAttenuation::unit(active.probeKind[selectedChannel_]), now, "/div", selectedChannel_);
     } else if (active.timebaseNs != previousTimebase) {
         scopeAdjustment(tr(TextId::TimePerDivision), active.timebaseNs / 1e9, "s", now, "/div");
     }
@@ -535,6 +538,7 @@ void ApplicationController::runShortcut(ScopeKeys::Shortcut destination, uint32_
         openAcquisition(destination == Shortcut::RecordMemory ? ui::AcquisitionEditor::Memory : ui::AcquisitionEditor::Timebase);
         return;
     case Shortcut::Recorder: openRecorder(now); return; // As HOLD + MODE, with the same refusals.
+    case Shortcut::Decoder: openDecoder(0); return; // On Protocol, as from Analyze.
     case Shortcut::Interleave: // Settings > Device > Performance, where the board has that control.
         state_.settingsOpen = true;
         settingsMenu_.open(ui::SettingsPage::Performance, ui::SettingsAction::Interleave);

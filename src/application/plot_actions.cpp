@@ -22,6 +22,7 @@ void ApplicationController::plotKeys(uint32_t keys, uint32_t now, bool fine) {
     const bool sourcesChanged = plotControls_.enabled[0] != enabled[0] || plotControls_.enabled[1] != enabled[1];
     for (unsigned c = 0; c < 2; ++c) plotControls_.enabled[c] = enabled[c];
     plotControls_.view = view_.channelView(); // Swap CH1/CH2: the rows name inputs as the plot does.
+    plotControls_.filters = view_.waveform().filters(); // Channel > Filter as in force (Show filter details).
     ui::DisplayProperties list(plotControls_, fine);
     if (sourcesChanged && navigator_.mode() == ui::PropertyNavigator::Mode::Choice &&
         list.row(navigator_.row()) == plot::Controls::FftSource) {
@@ -77,6 +78,11 @@ bool ApplicationController::applyDisplay(unsigned row, uint32_t now, const MenuR
         return false;
     };
     auto &widget = view_.waveform();
+    if (row == plot::Controls::FilterDetails) { // Kept with the filters (Theme::filters), not the plot options.
+        widget.filters(plotControls_.filters);
+        queuePlotSave(now);
+        return true;
+    }
     if (row == plot::Controls::Clear) {
         widget.clearHistory();
         widget.clearReference();

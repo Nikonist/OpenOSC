@@ -16,7 +16,7 @@ struct CsvReadings {
         uint64_t timestampUs;
         char display[16], unit[12], percent[12];
         bool held, relative;
-        bool parse(const char *text, size_t length, bool loopColumns);
+        bool parse(const char *text, size_t length, bool loopColumns, bool temperatureColumns = false);
     };
     Row rows[PageSize]{};
     uint32_t first = 0, visible = 0;
@@ -60,7 +60,7 @@ private:
     FIL file_{};
     uint64_t lastStart_ = 0; // The pass's previous record: rows run forward in time.
     bool done_ = false;      // The window pass reached its end.
-    bool open_ = false, overlong_ = false, loopColumns_ = false;
+    bool open_ = false, overlong_ = false, loopColumns_ = false, temperatureColumns_ = false;
     State state_ = State::Idle;
     SessionInfo info_;
     uint32_t size_ = 0, position_ = 0, passStart_ = 0, lineStart_ = 0, lineLength_ = 0;
