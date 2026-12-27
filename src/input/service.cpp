@@ -31,16 +31,16 @@ void InputService::enable() {
 }
 void InputService::tick(uint32_t now) { if (enabled) input.sample(sampled(now),now); else release(now); }
 uint32_t InputService::keys() { return input.keys(); }
-bool InputService::activity() { return input.activity(); }
+uint32_t InputService::activity() { return input.activity(); }
 bool InputService::take(TimedKeyEvents &event) { return input.take(event); }
 bool InputService::overflowed() { return input.dropped()!=0; }
 void InputService::suppress() {
     CriticalSection guard;
     input.reset(sampled(Board::milliseconds()),Board::milliseconds());
 }
-void InputService::wake() {
+void InputService::wake(uint32_t taken) {
     CriticalSection guard;
-    input.wake(sampled(Board::milliseconds()),Board::milliseconds());
+    input.wake(sampled(Board::milliseconds()),Board::milliseconds(),taken);
 }
 bool InputService::powerHold(uint32_t &elapsed) { return input.powerHold(elapsed); }
 bool InputService::inject(uint32_t key, uint32_t ms) {

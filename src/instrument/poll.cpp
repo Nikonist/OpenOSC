@@ -98,17 +98,24 @@ void DataAccess::poll(uint32_t now) {
             if (framer_.rejected() != rejected) meter_.interruptCharge(); // A packet failed its check: a reading lost.
             if (!framed) continue;
             watchdog_.packet(timeUs_);
+            const dmm::Result previous = meter_.recorded(); // This packet can prove it real (Session::released).
+            const auto previousFunction = meterFunction();
             if (meter_.accept(packet, sizeof packet, timeUs_, dmm_.functionPending(meter_.latest()))) {
                 reportMeterStatus(meter_.latest().primary.status);
                 const auto &reading = meter_.recorded();
                 if (logger_.active())
-                    logger_.append(reading, meter_.userHeld(), meter_.currentLoop() ? &meter_.currentLoopSettings() : nullptr);
-                session_.observe(reading, meterFunction(), thermocoupleType());
+                    logger_.append(reading, meter_.userHeld(), meter_.currentLoop() ? &meter_.currentLoopSettings() : nullptr,
+                                   &meter_.temperatureSettings());
+                // The session log summarises readings, so it takes the settled ones; the log above has every packet.
+                const auto offset = meter_.temperatureSettings().offsetDeciC;
+                if (meter_.released()) session_.observe(previous, previousFunction, thermocoupleType(), temperatureSensor(), offset);
+                if (meter_.settled()) session_.observe(reading, meterFunction(), thermocoupleType(), temperatureSensor(), offset);
             }
         }
         meter_.service(timeUs_); // The hold mode's countdown and freshness, with or without packets.
         serviceDmmWatchdog(now);
         dmm_.service(uart_, meter_.latest(), now);
+        serviceTemperatureSensor();
     }
     if (dmmClosing_) serviceDmmClose(now); // Finish the pending key pair before stopping the UART.
     else if (exitToVoltage_.active()) serviceExitToVoltage(now);

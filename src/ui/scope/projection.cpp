@@ -28,6 +28,19 @@ struct Bucket {
         last = value;
         ++count;
     }
+    // The next `n` values in order, one at least. An extreme seldom moves: a branch for each, no conditional moves.
+    [[gnu::noinline, gnu::optimize("O2")]] void push(const int32_t *values, unsigned n) {
+        int32_t bottom = count ? low : *values, top = count ? high : *values;
+        int64_t total = sum;
+        if (!count) first = *values;
+        for (unsigned i = 0; i < n; ++i) {
+            const int32_t value = values[i];
+            if (__builtin_expect(value < bottom, 0)) { bottom = value; lowAt = count + i; }
+            if (__builtin_expect(value > top, 0)) { top = value; highAt = count + i; }
+            total += value;
+        }
+        low = bottom; high = top; sum = total; last = values[n - 1]; count += n;
+    }
     // An empty bucket given a whole column at once: the same fields push() would leave.
     void take(const scope::ColumnStats &c) {
         if (!c.count) return;
@@ -71,6 +84,31 @@ __attribute__((noinline)) bool pairedMath(scope::FrameView::PairCursor &reader, 
 // one projectTime(). Scratch in DTCM .bss (the linker keeps the stack's 48 KiB beside it), not in
 // Storage: the AXI SRAM that shares the capture arena has no room left.
 int16_t means[3][MaximumWidth];
+// Channel > Filter: a column of filtered values. `whole`: also the unfiltered channel's and, with `math`, MATH of the
+// inputs, all from one reading of a pairs() record; else the column was read as recorded, and the filtered
+// channels' buckets are made again. Out of the GD32H737's fast RAM, as Source's own calls.
+[[gnu::noinline, gnu::optimize("O2")]] void filterColumn(Source &source, uint32_t first, uint32_t last, Bucket (&bucket)[3], bool whole, bool math) {
+    for (unsigned c = 0; c < 2; ++c)
+        if (!whole && source.filtered(c)) {
+            source.input(c, bucket[c].low, bucket[c].high); // Codes: an interleaved record's points lie between them.
+            bucket[c] = {};
+        }
+    Source::Values values;
+    for (unsigned n; first < last; first += n) {
+        n = std::min<uint32_t>(Source::Block, last - first);
+        source.read(first, n, values);
+        if (math) {
+            int32_t combined[Source::Block];
+            const auto combine = source.combination();
+            if (combine.narrowRatio()) for (unsigned i = 0; i < n; ++i) combined[i] = combine.narrow(values[0][i], values[1][i]);
+            else for (unsigned i = 0; i < n; ++i) combined[i] = combine(values[0][i], values[1][i]);
+            bucket[MathView::TraceIndex].push(combined, n);
+        }
+        source.filter(first, n, values);
+        for (unsigned c = 0; c < 2; ++c)
+            if (whole ? source.enabled(c) : source.filtered(c)) bucket[c].push(values[c], n);
+    }
+}
 } // namespace
 double Model::mathScaleAtGain(unsigned percent) const {
     return Source::niceStep(mathAtUnity_ * 100 / percent);
@@ -80,6 +118,12 @@ double Model::mathScaleAtGain(unsigned percent) const {
 // neighbouring samples, but the integral and mains fit use the visible span.
 [[gnu::noinline]] void Model::prepareMath(Source &source, const scope::FrameMetadata &metadata) {
     constexpr unsigned math = MathView::TraceIndex;
+    if (filters_.any()) { // Channel > Filter: the notch's fit over the same span as MATH's.
+        const auto clip = [&](int64_t point) { return uint32_t(std::clamp<int64_t>(point, 0, metadata.samples)); };
+        source.prepareFilters(clip(Viewport::floorSample(viewport_.startQ16)),
+                              clip(Viewport::floorSample(viewport_.startQ16 + int64_t(viewport_.spanQ16)) + 1));
+    }
+    for (unsigned c = 0; c < 2; ++c) { filtered_[c] = source.filtered(c); filterIssues_[c] = source.filterIssue(c); }
     if (source.enabled(math) && source.advanced()) {
         const auto clip = [&](int64_t point) { return uint32_t(std::clamp<int64_t>(point, 0, metadata.samples)); };
         const uint32_t first = clip(Viewport::floorSample(viewport_.startQ16));
@@ -115,7 +159,7 @@ double Model::mathScaleAtGain(unsigned percent) const {
 
 OPENOSC_GD32_HOT_CODE("main") bool
 Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, const ColumnCache *cache, Phosphor *light) {
-    Source source(frame, options_, statistics_);
+    Source source(frame, options_, statistics_, &filters_);
     constexpr unsigned math = MathView::TraceIndex;
     constexpr int DcLimit = 4096, AcLimit = 16384;
     prepareMath(source, frame.metadata());
@@ -149,10 +193,15 @@ Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, cons
     screen.minimum[0] = screen.minimum[1] = 127; screen.maximum[0] = screen.maximum[1] = -128;
     screen.sequence = frame.metadata().sequence; ++screen.projection;
     scope::BandEstimate bands[2];
+    const bool filtering = source.filtering();
+    const bool filterPairs = filtering && !light && frame.pairs();
     const auto collect = [&](unsigned x, uint32_t first, uint32_t last, Bucket (&bucket)[3]) {
         // Plain traces reduce channel pairs together, one visit per word. With MATH, use its
         // sample reader so the combined trace and the two inputs see the same samples.
-        if (light && (pairsMath || (showFirst && showSecond && frame.pairs()))) {
+        if (filterPairs) {
+            filterColumn(source, first, last, bucket, true, pairsMath);
+            statistics_.sourceReads += 2 * (last - first);
+        } else if (light && (pairsMath || (showFirst && showSecond && frame.pairs()))) {
             // Count both bytes of each pair in the same pass as the two traces
             // and any MATH result. No second traversal of the acquisition.
             const uint32_t n = last - first;
@@ -209,10 +258,11 @@ Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, cons
             statistics_.sourceReads += 2 * n;
         } else for (uint32_t i = first; i < last; ++i) {
             int32_t values[3];
-            if (!source.sample(i, values)) return false;
+            if (!source.recorded(i, values)) return false;
             for (unsigned c = 0; c < 3; ++c)
                 if (source.enabled(c)) bucket[c].push(values[c]);
         }
+        if (filtering && !filterPairs) filterColumn(source, first, last, bucket, false, false);
         if (advanced) { // The channels took their columns above; MATH's own values, in order.
             bucket[math] = {};
             for (uint32_t i = first; i < last; ++i) bucket[math].push(source.mathAt(i));
@@ -220,15 +270,16 @@ Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, cons
         return true;
     };
     // The Screen readouts take each drawn column's record codes: one calculation per column, on
-    // the plot's own grid.
+    // the plot's own grid. Filtered values lie between codes: to the nearest one.
+    const auto code = [filtering](int32_t q8) { return filtering ? Source::nearestCode(q8) : int16_t(q8 / 256); };
     const auto readout = [&](uint32_t first, uint32_t last, const Bucket (&bucket)[3]) {
         if (first >= last) return;
         screen.first = std::min(screen.first, first); screen.last = std::max(screen.last, last);
         for (unsigned c = 0; c < 2; ++c) if (bucket[c].count) {
             const auto &b = bucket[c];
             const auto n = screen.count[c]++;
-            const auto low = int16_t(b.low / 256), high = int16_t(b.high / 256);
-            screen.codes[c][n] = int8_t(b.first / 256);
+            const auto low = code(b.low), high = code(b.high);
+            screen.codes[c][n] = int8_t(code(b.first));
             screen.spans[c][n] = uint8_t(high - low);
             screen.minimum[c] = std::min(screen.minimum[c], low);
             screen.maximum[c] = std::max(screen.maximum[c], high);
@@ -304,7 +355,7 @@ Model::projectTime(const scope::FrameView &frame, bool fresh, uint32_t now, cons
             }
             auto &trace = storage_.traces[c];
             if (c < 2)
-                trace.adcClipped = trace.adcClipped || b.low <= -32768 || b.high >= 32512;
+                trace.adcClipped = trace.adcClipped || Source::adcLimit(b.low, b.high);
             trace.clippedTop = trace.clippedTop || std::min(out.a, out.b) < 0;
             trace.clippedBottom = trace.clippedBottom || std::max(out.a, out.b) >= viewport_.height;
             ++statistics_.columns;
@@ -394,7 +445,7 @@ void Model::adapt(const int32_t (&excursion)[2], bool fresh, uint32_t now) {
 }
 // Completes the screen series of the plot's window: an aggregated one keeps its per-column samples; a
 // window of fewer points than columns takes each of its record points (at most MaximumWidth) as they are.
-void Model::screenSeries(const scope::FrameView &frame, const Source &source, scope::BandEstimate (&bands)[2]) {
+void Model::screenSeries(const scope::FrameView &frame, Source &source, scope::BandEstimate (&bands)[2]) {
     auto &screen = storage_.screen;
     const auto &m = frame.metadata();
     const double rate = m.samplesPerSecond.value();
@@ -407,7 +458,10 @@ void Model::screenSeries(const scope::FrameView &frame, const Source &source, sc
             if (!source.enabled(c)) continue;
             for (uint32_t i = screen.first; i < screen.last && screen.count[c] < MaximumWidth; ++i) {
                 int16_t code;
-                if (!frame.signedCode(scope::Channel(c), i, code)) break;
+                if (source.filtered(c)) {
+                    source.input(c, i);
+                    code = Source::nearestCode(source.filteredQ8(i, c));
+                } else if (!frame.signedCode(scope::Channel(c), i, code)) break;
                 screen.codes[c][screen.count[c]++] = int8_t(code);
                 screen.minimum[c] = std::min(screen.minimum[c], code);
                 screen.maximum[c] = std::max(screen.maximum[c], code);
@@ -415,6 +469,8 @@ void Model::screenSeries(const scope::FrameView &frame, const Source &source, sc
             }
         }
     }
+    // A filter smooths clipped samples away (or adds its own overshoot): the input says whether the ADC clipped.
+    for (unsigned c = 0; c < 2; ++c) if (source.filtered(c)) storage_.traces[c].adcClipped = source.inputClipped(c);
     if (screen.first >= screen.last) screen.first = screen.last = 0;
     for (unsigned c = 0; c < 2; ++c) {
         screen.valid[c] = source.enabled(c) && screen.count[c] > 0;

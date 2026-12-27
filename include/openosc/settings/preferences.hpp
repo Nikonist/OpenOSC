@@ -92,8 +92,9 @@ struct Preferences {
     void setCompanionWifiMode(uint8_t mode) { companionState = (uint8_t)((companionState & ~6u) | ((mode & 3u) << 1)); }
     void setCompanionInstalled(bool fitted) { companionState = (uint8_t)((companionState & ~8u) | (fitted ? 8u : 0u)); }
     GeneratorArrangement generatorArrangement; // The main GEN screen's blocks (default: frequency, preview, buttons).
-    // Settings > Display > Swap CH1/CH2: 1 shows input CH1 as the on-screen CH2 and CH2 as CH1 in the
-    // Scope view (plot::ChannelView); 0 (older files) as wired. In the padding after the 3-byte arrangement.
+    // Settings > Keys & tips > Scope shortcuts > Swap CH1/CH2: 1 shows input CH1 as the on-screen CH2
+    // and CH2 as CH1 in the Scope view (plot::ChannelView); 0 (older files) as wired. In the padding
+    // after the 3-byte arrangement.
     uint8_t swapChannels = 0;
     // Older clients expect the SCPI profile in the model field of *IDN? (#551).
     bool legacyIdentity = true;

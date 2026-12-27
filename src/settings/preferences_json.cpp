@@ -339,7 +339,7 @@ size_t PreferencesJson::encode(const Preferences &values, char *output, size_t c
     document["mode"] = InstrumentModeKeys[values.mode];
     document["display"]["brightness"] = values.brightness;
     const uint32_t timeout = values.idle.backlightSeconds;
-    const bool extended = form == Form::File && timeout > LegacyBacklightMax;
+    const bool extended = form != Form::Paths && timeout > LegacyBacklightMax;
     document["display"]["backlight_timeout_s"] = extended ? LegacyBacklightMax : timeout;
     if (extended) document["display"][ExactBacklight] = timeout;
     document["display"]["backlight_idle_percent"]=values.idle.dimPercent;
@@ -381,7 +381,7 @@ size_t PreferencesJson::encode(const Preferences &values, char *output, size_t c
     channels.add(values.millivolts[0]);
     channels.add(values.millivolts[1]);
     InstrumentJson::writeFunction(document.createNestedObject("multimeter"), "function", "function_exact", values.meterFunction);
-    InstrumentJson::encode(document["scope"], document["multimeter"], values);
+    InstrumentJson::encode(document["scope"], document["multimeter"], values, form != Form::File);
     const auto &program = values.generatorProgram;
     if (generator::Capabilities::Levels && !program.same({})) {
         char text[32];
@@ -415,6 +415,7 @@ size_t PreferencesJson::encode(const Preferences &values, char *output, size_t c
 size_t PreferencesJson::encodeFile(const Preferences &values, char *output, size_t capacity, const char *file) {
     if (capacity <= MaxBytes) return 0;
     if (const size_t bytes = encode(values, output, PrettyBytes + 1, true, file)) return bytes; // As v0.23.21 saved it.
-    return encode(values, output, MaxBytes + 1, false, file);
+    if (const size_t bytes = encode(values, output, MaxBytes + 1, false, file)) return bytes;
+    return encode(values, output, MaxBytes + 1, false, file, Form::Packed);
 }
 } // namespace openosc

@@ -41,6 +41,21 @@ file that is not a valid theme is marked **Not a theme** and is never applied.
 `openosc/UI/theme.json` remains the theme in force. Without any theme folder nothing changes, and
 **Reload theme JSON** still reads a `theme.json` edited on a computer.
 
+## Previewing on a computer
+
+`scripts/emulator.py` builds the firmware's multimeter and Scope screens for Linux or macOS and shows them in an X11
+window. On Linux it needs gcc, g++ and the libX11 development headers. On macOS it needs the Xcode command line tools
+and [XQuartz](https://www.xquartz.org).
+
+```sh
+python3 scripts/emulator.py --dump-theme my.json   # write the stock theme.json to start from
+python3 scripts/emulator.py --theme my.json        # show my.json, reloaded whenever it is saved
+python3 scripts/emulator.py --board 706 --theme my.json
+```
+
+The screens are those of the ZT703S. Add `--board 706` for the ZT706S with its multimeter ranges and bar graph
+scale. The preview leaves out external BMP icons. `python3 scripts/emulator.py --help` lists the keys.
+
 ## Saving your own
 
 **Save colors as new theme**, under **Reset all** in **Settings → Display → Appearance → Scope colors**,

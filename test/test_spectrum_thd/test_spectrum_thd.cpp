@@ -10,6 +10,7 @@
 #include <unity.h>
 
 using openosc::scope::SpectrumBand;
+using openosc::scope::SpectrumDistortion;
 using openosc::scope::SpectrumLevel;
 using openosc::scope::SpectrumResult;
 using openosc::scope::SpectrumThd;
@@ -455,9 +456,50 @@ void test_no_spectrum_is_no_reading() {
     TEST_ASSERT_FALSE(SpectrumThd::estimate(r,amplitude,SpectrumWindow::Hann).valid());
     TEST_ASSERT_FALSE(SpectrumThd{}.valid());
 }
+// The harmonics' markers are at multiples of the centre, so its error grows with the harmonic.
+void test_the_harmonics_are_located_between_bins() {
+    for (const auto w : {SpectrumWindow::Hann,SpectrumWindow::Hamming,SpectrumWindow::Blackman})
+        for (const double bin : {100.,100.3,100.49,100.51,100.8}) {
+            const auto t=thd(w,{bin,100,{{2,1,0},{3,1,0}}});
+            TEST_ASSERT_TRUE(t.valid());
+            for (unsigned h=1;h<=5;++h) TEST_ASSERT_DOUBLE_WITHIN(.02*h,h*bin,t.harmonicBin(result(),h));
+        }
+    TEST_ASSERT_EQUAL_UINT(4*sizeof(float),sizeof(SpectrumThd)); // The centre took no room: plot::Model keeps a reading.
+}
+// THD takes every harmonic it measured, THD+N and SINAD those up to the measured band's last bin.
+void test_the_harmonics_a_readout_includes() {
+    using D=SpectrumDistortion;
+    const auto last=[](SpectrumWindow w,double bandBins,D readout,unsigned bins=Bins) {
+        const auto r=result(bins,20000/bandBins);
+        const auto t=SpectrumThd::estimate(r,amplitude,w);
+        TEST_ASSERT_TRUE(t.valid());
+        TEST_ASSERT_EQUAL(readout!=D::Thd && w==SpectrumWindow::Hamming,readout!=D::Thd && !t.noiseValid());
+        return t.lastHarmonic(r,w,readout);
+    };
+    Signal s{100,100,{{2,3,0},{3,2,0},{4,2,0},{5,1,0}}}; s.noise=2;
+    for (const auto w : {SpectrumWindow::Hann,SpectrumWindow::Blackman}) {
+        spectrum(w,s);
+        for (const auto readout : {D::ThdN,D::Sinad}) {
+            TEST_ASSERT_EQUAL_UINT(5,last(w,900.5,readout));
+            TEST_ASSERT_EQUAL_UINT(4,last(w,400.5,readout)); // On the band's last bin, and just past it.
+            TEST_ASSERT_EQUAL_UINT(3,last(w,399.5,readout));
+            TEST_ASSERT_EQUAL_UINT(2,last(w,200.5,readout));
+            TEST_ASSERT_EQUAL_UINT(0,last(w,199.5,readout)); // A THD+N of noise alone.
+        }
+        TEST_ASSERT_EQUAL_UINT(5,last(w,199.5,D::Thd));
+        TEST_ASSERT_EQUAL_UINT(3,last(w,900.5,D::Thd,400)); // The FFT ends before H4.
+    }
+    spectrum(SpectrumWindow::Hamming,s);
+    TEST_ASSERT_EQUAL_UINT(5,last(SpectrumWindow::Hamming,900.5,D::Thd));
+    TEST_ASSERT_EQUAL_UINT(0,last(SpectrumWindow::Hamming,900.5,D::ThdN));
+    for (const auto readout : {D::Thd,D::ThdN,D::Sinad})
+        TEST_ASSERT_EQUAL_UINT(0,SpectrumThd{}.lastHarmonic(result(),SpectrumWindow::Hann,readout));
+}
 
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_the_harmonics_are_located_between_bins);
+    RUN_TEST(test_the_harmonics_a_readout_includes);
     RUN_TEST(test_a_pure_tone_reads_near_zero);
     RUN_TEST(test_a_known_harmonic_mix);
     RUN_TEST(test_single_harmonic_levels);

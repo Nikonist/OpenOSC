@@ -135,6 +135,7 @@ uint64_t BodeSweep::timebaseFor(double frequencyHz) {
 }
 bool BodeSweep::start(const BodeSettings &settings, const BodeGrid &grid, const ScopeRequest &base, BodePoint *points) {
     if (!grid.valid() || !points || grid.count > BodeSettings::MaximumPoints || running()) return false;
+    if (!base.voltageOnly()) return false; // A voltage gain: never of amperes (GitHub #324).
     settings_ = settings; grid_ = grid; request_ = base; points_ = points;
     for (unsigned i = 0; i < grid.count; ++i) points[i] = {};
     request_.frontend.enabled[0] = request_.frontend.enabled[1] = true;
@@ -144,6 +145,7 @@ bool BodeSweep::start(const BodeSettings &settings, const BodeGrid &grid, const 
     request_.frontend.coupling[0] = request_.frontend.coupling[1] = Coupling::Ac;
     request_.trigger.mode = TriggerMode::Auto;
     request_.trigger.channel = Channel::Ch1;
+    request_.trigger.holdoffUs = 0; // It would only slow the sweep.
     request_.rollAuto = false;
     // The smallest record (two channels of 32768): BodeTone reads the newest 32768 points, which must hold
     // the ten cycles timebaseFor() puts on the record; at 512K one of 262144 would leave about 1.25 of

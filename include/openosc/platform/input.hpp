@@ -8,6 +8,7 @@ public:
         Up = 32, Down = 64, Left = 128, Right = 256,
         Mode = 512, HoldSave = 1024, AutoRange = 2048, Relative = 4096
     };
+    static constexpr uint32_t All = 2 * Relative - 1; // Every key of the 13.
     static void initialize();
     static uint32_t read();
     static uint32_t pressed();

@@ -25,7 +25,8 @@ public:
     // point and uses the same Auto rearm rule. Video can also rearm an unmatched timed search.
     // With an arming cursor, a Normal/Single comparator event prefers the first edge after arming
     // near its interrupt cursor, which can be late enough to fall within a burst. Interleaved
-    // captures prefer a crossing that has both ADCs past the level.
+    // captures prefer a crossing that has both ADCs past the level. With a holdoff no trigger point
+    // before that cursor is taken, unless the record is forced.
     static FrameView select(const FrameView &ring, const TriggerSettings &settings, uint32_t count, uint32_t target,
                             bool forced = false, bool comparatorEvent = false, bool untriggered = true,
                             uint32_t armed = UINT32_MAX);

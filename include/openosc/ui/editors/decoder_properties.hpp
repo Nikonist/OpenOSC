@@ -50,6 +50,10 @@ public:
     // rate"); the controller runs it and applies a confirmed rate only on the next MENU. Copied.
     void baudHint(const char *state);
     const char *baudHint() const { return hint_; }
+    // The channels' probe types: a current probe's levels read in A (GitHub #324). Set by the controller.
+    void probes(const scope::ProbeKind (&kinds)[2]) { probes_[0] = kinds[0]; probes_[1] = kinds[1]; }
+    // The hysteresis (one width for every line) is in milliamperes: its channel is a current probe's.
+    bool amperes() const { return probes_[settings_.hysteresisChannel()] == scope::ProbeKind::Current; }
     unsigned index(Row row) const; // The row's index in this protocol's list (count() when it has none).
     Row row(unsigned index) const { return rows_[index < count_ ? index : 0]; }
     const char *title() const override;
@@ -83,5 +87,6 @@ private:
     uint8_t linId_ = 0;              // The ID whose length the Length row edits (not saved).
     TextId refused_ = TextId::Count; // The last refused choice's reason (notice()), until the next choice.
     char result_[48] = "", hint_[48] = ""; // Set by the controller (decoderSummary) before the panel shows.
+    scope::ProbeKind probes_[2] = {scope::ProbeKind::Voltage, scope::ProbeKind::Voltage}; // So are these.
 };
 } // namespace openosc::ui

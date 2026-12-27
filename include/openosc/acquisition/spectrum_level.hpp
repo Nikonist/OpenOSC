@@ -28,6 +28,12 @@ struct SpectrumLevel {
     static constexpr SpectrumScale shown(SpectrumScale s,double voltsPerCode) {
         return absolute(s) && !(voltsPerCode>0) ? SpectrumScale::Dbfs : s;
     }
+    // For this input: dBV and dBu name volts, so a current probe's channel reads in dBFS too (GitHub #324).
+    static SpectrumScale shown(SpectrumScale s,const ChannelMetadata &input) {
+        return shown(s,input.probeKind==ProbeKind::Voltage ? tipVoltsPerCode(input) : 0.0);
+    }
+    // A calibrated channel's linear levels, a tone's peak at the probe tip.
+    static constexpr const char *peakUnit(ProbeKind probe) { return probe==ProbeKind::Current ? "Apk" : "Vpk"; }
     static constexpr const char *unit(SpectrumScale s) {
         return s==SpectrumScale::Dbv ? "dBV" : s==SpectrumScale::Dbu ? "dBu" : "dBFS";
     }

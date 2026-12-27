@@ -14,6 +14,8 @@ public:
                          bool coarse = false, int prefer = -1, int *used = nullptr);
     // Adjustment popup and persistent delay. Use the micro sign on screen, keeping quantity() ASCII.
     static bool adjustment(double value, const char *unit, char *output, size_t capacity);
+    // A current probe's ratio (amperes per volt) as its sensitivity ("10mV/A" for 100:1, GitHub #324).
+    static bool sensitivity(uint32_t numerator, uint32_t denominator, char *output, size_t capacity);
     // "64K" for a whole number of 1024 points, the plain count otherwise.
     static void points(uint32_t points, char *output, size_t capacity);
     // A count in at most five characters: exact below 1024, else three significant digits of

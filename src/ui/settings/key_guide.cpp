@@ -10,15 +10,16 @@ struct Action { T id; const char *raw = nullptr; };
 constexpr const char *Labels[] = {"F1", "F2", "F3", "F4", "MODE", "MENU", "HOLD/SAVE", "REL", "AUTO/RANGE"};
 static_assert(sizeof Labels / sizeof *Labels == unsigned(Key::Count));
 // Each mode's keys, tapped then held, where the saved shortcuts do not decide (Scope's F1-F4 holds, AUTO).
-// The F keys held do nothing in the DMM and the generator (KeyGestures' long press goes unused there);
+// The F keys held do nothing in the generator (KeyGestures' long press goes unused there); in the DMM the
+// key of the function in use turns the QC check on or off (ApplicationController::meterQcHold);
 // MENU held is Settings, HOLD/SAVE held a screenshot and REL held the power-off everywhere (onKeys).
 constexpr Action Scope[KeyGuide::HoldMode] = {
     {T::KeyGuideScale}, {T::Count}, {T::CardPosition}, {T::Count}, {T::CardTrigger}, {T::Count},
     {T::CardAnalyze}, {T::Count}, {T::WakeMeter}, {T::SettingsGenerator}, {T::KeyGuideCardMenu}, {T::SettingsPath},
     {T::Count, "RUN / HOLD"}, {T::KeyGuideScreenshot}, {T::KeyGuideNextReadings}, {T::ConfirmPowerOff}, {T::Count}, {T::Count}};
 constexpr Action Meter[KeyGuide::HoldMode] = {
-    {T::Count, "V DC / AC"}, {T::NoneValue}, {T::KeyGuideDmmResistance}, {T::NoneValue}, {T::Count, "A DC / AC"}, {T::NoneValue},
-    {T::KeyGuideDmmLow}, {T::NoneValue}, {T::WakeScope}, {T::SettingsGenerator}, {T::MeterMeasurement}, {T::SettingsPath},
+    {T::Count, "V DC / AC"}, {T::QcTitle}, {T::KeyGuideDmmResistance}, {T::QcTitle}, {T::Count, "A DC / AC"}, {T::QcTitle},
+    {T::KeyGuideDmmLow}, {T::QcTitle}, {T::WakeScope}, {T::SettingsGenerator}, {T::MeterMeasurement}, {T::SettingsPath},
     {T::KeyGuideHoldReading}, {T::KeyGuideScreenshot}, {T::KeyGuideRelStop}, {T::ConfirmPowerOff}, {T::MeterRangeRow}, {T::RangeAuto}};
 constexpr Action Generator[KeyGuide::HoldMode] = {
     {T::Wave}, {T::NoneValue}, {T::Frequency}, {T::NoneValue}, {T::CardParameters}, {T::NoneValue},
@@ -27,7 +28,7 @@ constexpr Action Generator[KeyGuide::HoldMode] = {
 constexpr Action Shortcuts[] = {
     {T::HoldProbeOrMath}, {T::Count, "AC/DC / MATH"}, {T::ResetHomeView}, {T::ResetZoomPan}, {T::HoldPretriggerAndLevel},
     {T::ShortcutCursorSettings}, {T::ShortcutMeasurements}, {T::ShortcutAcquisition}, {T::SettingsRecordMemory}, {T::Recorder},
-    {T::SettingsInterleaveCh1}};
+    {T::SettingsInterleaveCh1}, {T::AnalyzeDecoder}};
 static_assert(sizeof Shortcuts / sizeof *Shortcuts == unsigned(ScopeKeys::Shortcut::Count));
 static_assert(unsigned(Key::F4) + 1 == ScopeKeys::FunctionCount);
 void write(Action action, char *output, size_t capacity) {
@@ -62,7 +63,7 @@ TextId KeyGuide::modeName(MeasurementMode mode) {
     return mode == MeasurementMode::Multimeter ? T::WakeMeter : mode == MeasurementMode::Generator ? T::SettingsGenerator : T::WakeScope;
 }
 void KeyGuide::shortcutName(unsigned index, char *output, size_t capacity) {
-    if (index < ScopeKeys::shortcutCount()) write(Shortcuts[index], output, capacity);
+    if (index < ScopeKeys::shortcutCount()) write(Shortcuts[unsigned(ScopeKeys::shortcutAt(index))], output, capacity);
     else if (capacity) *output = 0;
 }
 } // namespace openosc::ui

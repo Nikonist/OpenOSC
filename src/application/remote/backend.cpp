@@ -610,8 +610,8 @@ bool InstrumentBackend::frameKey(char *out, size_t capacity) const {
 // export of the workspace: this session keeps only the ticket.
 bool InstrumentBackend::decodeReport(scpi::DecodeReport &r) const {
     static constexpr const char *statuses[] = {"idle", "decoding", "done", "cancelled", "no_scale", "out_of_range", "channel_off",
-                                               "unsupported", "timing", "ac_coupled"};
-    static_assert(std::size(statuses) == unsigned(decoding::DecodeStatus::Coupling) + 1);
+                                               "unsupported", "timing", "ac_coupled", "probe_types"};
+    static_assert(std::size(statuses) == unsigned(decoding::DecodeStatus::ProbeTypes) + 1);
     const auto protocol = scpi::decodeProtocolName;
     const auto &d = application_.prefs_.scope.decoder;
     r.enabled = d.enabled;

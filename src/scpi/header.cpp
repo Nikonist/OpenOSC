@@ -117,6 +117,10 @@ bool Header::number(const char *argument, double &value, Unit unit) {
             if (equal(end, "MV")) multiplier = 1e-3;
             else if (equal(end, "UV")) multiplier = 1e-6;
             else if (!equal(end, "V")) return false;
+        } else if (unit == Unit::Current) {
+            if (equal(end, "MA")) multiplier = 1e-3;
+            else if (equal(end, "UA")) multiplier = 1e-6;
+            else if (!equal(end, "A")) return false;
         } else if (unit == Unit::Time) {
             if (equal(end, "MS")) multiplier = 1e-3;
             else if (equal(end, "US")) multiplier = 1e-6;

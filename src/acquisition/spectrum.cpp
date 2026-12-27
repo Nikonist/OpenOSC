@@ -28,10 +28,60 @@ bool rectangularOffset(const SpectrumResult &r, const float *magnitudes, const f
     if (!(power>0)) return false;
     const double d=(nr*dr+ni*di)/power, residual=(ni*dr-nr*di)/power;
     const double span=std::abs(d);
-    if (span > .505 || std::abs(residual) > .015) return false;
     const double centre=magnitudes[k],strong=std::max(magnitudes[k-1],magnitudes[k+1])/centre,
         weak=std::min(magnitudes[k-1],magnitudes[k+1])/centre;
-    if (std::abs(strong-span/(1-span))>.025 || std::abs(weak-span/(1+span))>.015) return false;
+    const bool passes=!(span>.505 || std::abs(residual)>.015 ||
+        std::abs(strong-span/(1-span))>.025 || std::abs(weak-span/(1+span))>.015);
+    if (!passes) {
+        if (!(r.peakCodes<=4 && strong>=.65)) return false;
+        const int direction=magnitudes[k+1]>magnitudes[k-1] ? 1 : -1;
+        const unsigned p=unsigned(int(k)+direction);
+        const double pr=bins[2*p],pi=bins[2*p+1],rr=br-pr,ri=bi-pi;
+        const double norm=rr*rr+ri*ri;
+        if (!(norm>0)) return false;
+        const double f=-(pr*rr+pi*ri)/norm, imag=std::abs(pi*rr-pr*ri)/norm;
+        if (!(f>=.385 && f<=.505 && imag<=.042)) return false;
+        // Compare complex sidelobes on both sides to reject mixed peaks.
+        double error=0, worst=0;
+        for (int j=-6;j<=6+1;++j) {
+            if (j==0 || j==1) continue;
+            const unsigned b=unsigned(int(k)+j*direction);
+            const double ratio=f*(1-f)/(f-j);
+            const double er=bins[2*b]-ratio*rr,ei=bins[2*b+1]-ratio*ri;
+            const double e=er*er+ei*ei;
+            if (e>.030*.030*norm) return false;
+            error+=e;
+            worst=std::max(worst,e);
+        }
+        if (error>12*.017*.017*norm) return false;
+        // Reject conspicuous energy outside the candidate's main lobe.
+        double sideError=0;
+        const int radius=std::min(24,std::min(int(k)-2,int(r.bins-k)-3));
+        if (radius<8) return false;
+        for (int j=-radius;j<=radius;++j) {
+            if (j>=-6 && j<=7) continue;
+            const unsigned b=unsigned(int(k)+j*direction);
+            const double ratio=f*(1-f)/(f-j);
+            const double er=bins[2*b]-ratio*rr,ei=bins[2*b+1]-ratio*ri;
+            const double e=er*er+ei*ei;
+            if (e>.027*.027*norm) return false;
+            sideError+=e;
+        }
+        if (sideError>(2*radius-13)*.016*.016*norm) return false;
+        const double rms=std::sqrt(error/(12*norm));
+        const double risk=std::max(rms,std::sqrt(worst/norm)*.65);
+        const double weight=std::clamp((.021-risk)/(.021-.009),0.,1.);
+        const double a=std::log(std::max(magnitudes[k-1],1e-12f));
+        const double b=std::log(std::max(magnitudes[k],1e-12f));
+        const double c=std::log(std::max(magnitudes[k+1],1e-12f));
+        const double div=a-2*b+c;
+        const double fallback=std::abs(div)>1e-12 ? std::clamp(.5*(a-c)/div,-.5,.5) : 0.;
+        const double shift=direction*std::min(f,.5)-fallback;
+        const double jump=std::clamp((std::abs(shift)-.045)/(.095-.045),0.,1.);
+        offset=fallback+jump*weight*shift;
+
+        return true;
+    }
     offset=std::clamp(d,-.5,.5);
     return true;
 }

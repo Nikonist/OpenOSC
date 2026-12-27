@@ -2,6 +2,7 @@
 #include "openosc/data/csv.hpp"
 #include "openosc/data/decimal.hpp"
 #include "openosc/measurement/dmm/resolution.hpp"
+#include "openosc/measurement/dmm/temperature.hpp"
 #include "openosc/measurement/meter_function.hpp"
 #include <cmath>
 #include <cstdio>
@@ -87,26 +88,32 @@ Function LogContext::family(Function f) {
     default: return f;
     }
 }
-bool LogContext::of(const Result &result, Function function, LogContext &out, ThermocoupleType thermocouple) {
+bool LogContext::of(const Result &result, Function function, LogContext &out, ThermocoupleType thermocouple, TemperatureSensor sensor,
+                    int8_t offsetDeciC) {
     LogContext context;
     context.function = function;
     context.quantity = quantityOf(function);
     context.kind = functionKind(result.kind);
     context.current = result.currentInput;
     context.peerRelative = result.peerRelative;
-    if (function == Function::Temperature) context.thermocouple = thermocouple;
+    if (function == Function::Temperature) {
+        context.thermocouple = thermocouple;
+        context.sensor = sensor;
+        if (!result.peerRelative) context.offsetDeciC = offsetDeciC;
+    }
     if (!context.valid()) return false;
     out = context;
     return true;
 }
-bool LogContext::same(const Result &r, Function f, ThermocoupleType t) const {
-    if (function == Function::Temperature || f == Function::Temperature) return f == function && t == thermocouple;
+bool LogContext::same(const Result &r, Function f, ThermocoupleType t, TemperatureSensor s, int8_t offset) const {
+    if (function == Function::Temperature || f == Function::Temperature)
+        return f == function && t == thermocouple && s == sensor && (r.peerRelative || offset == offsetDeciC);
     if (function == Function::CurrentLoop || f == Function::CurrentLoop) return f == function;
     if (f != Function::Unknown) return family(f) == family(function);
     return kind != Kind::Unknown && functionKind(r.kind) == kind && r.currentInput == current;
 }
-LogStatus LogContext::classify(const Result &r, Function f, ThermocoupleType t) const {
-    if (!same(r, f, t) || r.peerRelative != peerRelative) return LogStatus::OtherFunction;
+LogStatus LogContext::classify(const Result &r, Function f, ThermocoupleType t, TemperatureSensor s, int8_t offset) const {
+    if (!same(r, f, t, s, offset) || r.peerRelative != peerRelative) return LogStatus::OtherFunction;
     if (r.packetHold) return LogStatus::Held;
     if (r.primary.status == DataStatus::Overload) return LogStatus::Overload;
     if (r.primary.valid()) return r.primary.quantity == quantity ? LogStatus::Ok : LogStatus::OtherFunction;
@@ -163,12 +170,13 @@ void SessionLog::emit(LogRecord &record, Sink &sink) {
     if (!sink.record(record)) { active_ = false; if (end_ == LogEnd::None) end_ = LogEnd::Error; return; }
     ++records_;
 }
-void SessionLog::observe(const Result &result, Function function, Sink &sink, ThermocoupleType thermocouple) {
+void SessionLog::observe(const Result &result, Function function, Sink &sink, ThermocoupleType thermocouple, TemperatureSensor sensor,
+                         int8_t offsetDeciC) {
     const uint64_t t = result.timestampUs;
     if (!active_ || t < lastUs_ || t < startUs_) return;
     service(t, sink);
     if (!active_) return;
-    const LogStatus status = context_.classify(result, function, thermocouple);
+    const LogStatus status = context_.classify(result, function, thermocouple, sensor, offsetDeciC);
     const double value = result.primary.si;
     lastUs_ = t;
     if (status == LogStatus::Ok) total_.add(value);
@@ -342,6 +350,15 @@ size_t SessionCsv::metadata(const LogSettings &s, const LogContext &c, const cha
     if (c.function == Function::Temperature && c.thermocouple != ThermocoupleType::Count) {
         w.text(",thermocouple="); w.text(Thermocouple::letter(c.thermocouple));
     }
+    if (c.function == Function::Temperature && Rtd::rtd(c.sensor)) { // "Pt100" as "pt100", as settings.json names it.
+        w.text(",sensor=");
+        for (const char *n = Rtd::name(c.sensor); *n; ++n) w.character(char(*n >= 'A' && *n <= 'Z' ? *n - 'A' + 'a' : *n));
+    }
+    // The values have the offset in them: a value less temp_offset_c is the reading before it.
+    char offset[8];
+    if (c.function == Function::Temperature && !c.peerRelative && Decimal::fixed(c.offsetDeciC / 10.0, 1, offset, sizeof offset)) {
+        w.text(",temp_offset_c="); w.text(offset);
+    }
     w.text("\r\n# time=seconds since the session start (no real-time clock),values=SI units\r\n");
     w.text(Header); w.text("\r\n");
     return w.length();
@@ -486,6 +503,20 @@ void SessionParser::comment(const char *line, size_t length, SessionInfo &info) 
                 const auto type = ThermocoupleType(i);
                 if (Thermocouple::letter(type)[0] == *v) { info.context.thermocouple = type; break; }
             }
+        } else if (is("sensor")) {
+            for (unsigned i = 1; i < unsigned(TemperatureSensor::Count); ++i) {
+                const auto sensor = TemperatureSensor(i);
+                const char *name = Rtd::name(sensor); // "Pt100", written as "pt100".
+                bool equal = valueLength == std::strlen(name);
+                for (size_t k = 0; equal && k < valueLength; ++k) equal = (name[k] | 0x20) == (v[k] | 0x20);
+                if (equal) {
+                    info.context.sensor = sensor;
+                    break;
+                }
+            }
+        } else if (is("temp_offset_c") && number(v, valueLength, d)) {
+            d = std::round(d * 10);
+            if (std::fabs(d) <= TemperatureSettings::OffsetLimit) info.context.offsetDeciC = int8_t(d);
         } else if (is("dmm_relative") && unsignedNumber(v, valueLength, u)) info.context.peerRelative = u != 0;
         else if (is("end")) trailer = logEndFromKey(v, valueLength, summary.end);
         else if (is("elapsed_s")) seconds(v, valueLength, summary.elapsedUs);

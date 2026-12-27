@@ -108,6 +108,7 @@ esp_err_t Portal::serve(httpd_req_t *req) {
         const auto path = uri.substr(0, uri.find('?'));
         if (path == "/panel/") return panelPage(req, false);
         if (path == "/panel/download") return panelPage(req, true);
+        if (path == "/language.json") return web::i18n::sendChosenLanguage(req);
         if (path == "/panel") {
             httpd_resp_set_status(req, "302 Found");
             httpd_resp_set_hdr(req, "Location", "/panel/");
@@ -321,7 +322,7 @@ void Portal::poll(bool up, bool swdReady) {
         "/", "/mode", "/join", "/services", "/remote", "/scpi-hosts", "/hostname", "/development", "/swd", "/time",
         "/tx-power", "/roaming", "/ap-password", "/language", "/files", "/update", "/update/recovery", "/update/status", "/signal",
 #if OPENOSC_PANEL_BUNDLE
-        "/panel", "/panel/", "/panel/download",
+        "/panel", "/panel/", "/panel/download", "/language.json",
 #endif
     };
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
@@ -341,7 +342,7 @@ void Portal::poll(bool up, bool swdReady) {
     for (const char *path : Paths) {
         httpd_uri_t route{};
         const bool read = !std::strcmp(path, "/") || !std::strcmp(path, "/update/status") || !std::strcmp(path, "/signal") ||
-                          !std::strncmp(path, "/panel", 6);
+                          !std::strncmp(path, "/panel", 6) || !std::strcmp(path, "/language.json");
         route.uri = path; route.method = read ? HTTP_GET : HTTP_POST;
         route.handler = request; route.user_ctx = this;
         if (httpd_register_uri_handler(server_, &route) != ESP_OK) { stop(); return; }

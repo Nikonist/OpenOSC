@@ -54,6 +54,11 @@ It writes `DMMnnnnn.CSV` and can run alongside a session. Tap **REL/POWER** on
 the DMM screen during `REC` to stop and save both background recordings.
 Outside recording, a tap toggles REL. Holding the button powers off the instrument.
 
+In `DMMnnnnn.CSV`, a temperature reading fills the last two columns. `value_si` is the reading with the
+**Temp offset**, as the screen shows it. `temp_raw_si` is the same reading before the offset, in °C, and
+`temp_offset_c` is the offset in °C. Other functions, and a temperature under the meter's own REL, leave both
+columns empty. OL has the offset and no `temp_raw_si`.
+
 ## Viewing and deleting CSV logs
 
 Open **MENU → Measurement → Logging → DMM CSV logs**. The newest file number comes first.
@@ -61,8 +66,9 @@ Select a file with Up or Down and press MENU, Right or F1. Each row shows the el
 from the first reading, the displayed reading and its unit. `H` marks a held reading and
 `R` marks a relative reading. The unit can change within one file.
 
-The viewer opens both the original ten-column logs and the extended logs with four
-[current-loop columns](DMM_CURRENT_LOOP.md#csv-logging). Loop rows show the recorded
+The viewer opens the original ten-column logs, the extended logs with four
+[current-loop columns](DMM_CURRENT_LOOP.md#csv-logging) and the current ones, which add the two
+temperature columns. Loop rows show the recorded
 percentage alongside the current, even if you have changed the scale since recording.
 Session files (`SES`) store current in amperes. A loop session uses `function=milliamps_dc`
 and `function_exact=current_loop` so older viewers can read it as DC current.
@@ -127,7 +133,10 @@ records, and **Estimate** shows the most the chosen duration can write.
 
 A session measures the function shown when it starts. V and mV of the same coupling (DC or AC) count as
 the same measurement, as do A and mA, because their values are recorded in SI units. A range change
-keeps the session.
+keeps the session. The false readings the meter can send while it changes the range (zeros, or the old
+digits with the decimal point of the new range) and the unsettled resistance readings after OL stay out
+of it, so an interval with nothing else counts as `no_data`. The screen still shows the readings of a
+range change at once, and the per-packet logger keeps every reading as it came.
 
 - The local **HOLD** and **REL** change only the screen. The session keeps recording the live readings,
   without the REL offset.
@@ -140,7 +149,12 @@ keeps the session.
 - A temperature session keeps the thermocouple type it started with. If the type changes during the
   session, from the menu or with `SYST:DMM:TEMP:TYPE`, the readings after the change are recorded as
   `other_function` without a value, because they follow another curve. Set the type back to continue the
-  session, or stop it and start a new one.
+  session, or stop it and start a new one. The same applies to the sensor (a thermocouple or a platinum
+  RTD, `SYST:DMM:TEMP:SENS`).
+- A temperature session also keeps the **Temp offset** it started with, and its values include it. If the
+  offset changes during the session, from the menu or with `SYST:DMM:TEMP:OFFS`, the readings after the
+  change are recorded as `other_function` without a value. Set the offset back to continue the session, or
+  stop it and start a new one.
 
 ## Statuses
 
@@ -150,7 +164,7 @@ keeps the session.
 | `overload` | OL readings only (rows with values count their OL readings in `overloads`). |
 | `no_reading` | Blank, dashes or an unreadable display. |
 | `held` | The meter's own HOLD froze the reading. |
-| `other_function` | Another function or quantity, another thermocouple type, or the meter's own REL changed. |
+| `other_function` | Another function or quantity, another thermocouple type, sensor or temperature offset, or the meter's own REL changed. |
 | `no_data` | No packet at all. |
 
 When a row without values received several kinds of readings, its status is the first of `overload`,
@@ -180,6 +194,18 @@ A temperature session adds the thermocouple type it started with, a letter from 
 The `function` key stays `temperature_k` for every type; the curve is in `thermocouple=`. Other
 functions, and a temperature the meter reports itself, have no `thermocouple=` key. A file from an
 earlier firmware has none either: it was recorded with type K.
+
+A temperature session from a platinum RTD names its sensor instead, `pt100`, `pt200`, `pt500`,
+`pt1000` or `pt2000`, and has no `thermocouple=` key:
+`# function=temperature_k,quantity=temperature,unit=degC,dmm_relative=0,board=ZT703S,sensor=pt1000`.
+A file without `sensor=` was recorded with a thermocouple.
+
+Every temperature session, from a thermocouple, an RTD or the meter itself, also ends the `function` line
+with the **Temp offset** in °C, for example `,temp_offset_c=1.5`. The values in the rows and in the summary
+include the offset, as the screen does. Subtract `temp_offset_c` from a value to get the reading before it:
+with `temp_offset_c=1.5`, an `avg` of `2.66e+1` was 25.1 °C. A file from a firmware without the offset has no
+`temp_offset_c` key, and its values have no offset. A session under the meter's own REL (`dmm_relative=1`)
+records differences, which the offset does not change, and has no `temp_offset_c` key.
 
 | Column | Meaning |
 | --- | --- |

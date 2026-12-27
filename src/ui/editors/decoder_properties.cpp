@@ -259,7 +259,7 @@ TextId DecoderProperties::nameId(unsigned i) const {
     case R::Polarity: return T::TriggerPolarity;
     case R::Dcf77Mode: return T::Mode;
     case R::HysteresisMode: return T::DecoderHysteresis;
-    case R::Hysteresis: return T::DecoderHysteresisMv;
+    case R::Hysteresis: return amperes() ? T::DecoderHysteresisMa : T::DecoderHysteresisMv;
     case R::MinPulse: return T::DecoderMinPulse;
     case R::SaveCsv: return T::BodeSaveCsv;
     case R::DetectBaud: return T::DecoderDetectBaud;
@@ -300,9 +300,12 @@ void DecoderProperties::value(unsigned i, char *output, size_t capacity) const {
     case R::SamplePoint: case R::DataSamplePoint:
         std::snprintf(output, capacity, "%u.%u %%", unsigned(number(i)) / 10u, unsigned(number(i)) % 10u);
         return;
-    case R::Threshold1: case R::Threshold2: case R::Difference: case R::Hysteresis:
-        TableText::millivolts(number(i), output, unsigned(capacity));
+    case R::Threshold1: case R::Threshold2: case R::Difference: case R::Hysteresis: {
+        // In the line's channel unit (GitHub #324): CH2's for its threshold, CH1's for the difference.
+        const unsigned c = row(i) == R::Threshold2 ? 1 : row(i) == R::Hysteresis ? s.hysteresisChannel() : 0;
+        TableText::millivolts(number(i), output, unsigned(capacity), scope::ProbeAttenuation::unit(probes_[c]));
         return;
+    }
     case R::MinPulse:
         if (s.minPulseNs) TableText::quantity(s.minPulseNs * 1e-9, "s", output, unsigned(capacity));
         else i18n::copy(output, capacity, TextId::Off);
@@ -411,11 +414,13 @@ void DecoderProperties::optionName(unsigned i, unsigned index, char *output, siz
     case R::Polarity: text(index ? T::DecoderInvertedIdleLow : T::DecoderNormalIdleHigh); break;
     case R::Dcf77Mode: text(index ? T::DecoderDcf77Am : T::DecoderDcf77Baseband); break;
     case R::HysteresisMode:
-        if (index) text(T::DecoderManualMillivolts);
+        if (index) text(amperes() ? T::DecoderManualMilliamperes : T::DecoderManualMillivolts);
         else if (const uint32_t floor = Protocols::autoHysteresisFloorMv(settings_.protocol, settings_.threshold(settings_.channel))) {
-            char volts[16]; // RS-232's floor.
+            char volts[16]; // RS-232's floor, in thousandths of the channel's unit.
             std::snprintf(volts, sizeof volts, "%lu.%lu", static_cast<unsigned long>(floor / 1000), static_cast<unsigned long>(floor % 1000 / 100));
-            i18n::format<T::DecoderAutoFloor>(output, capacity, i18n::Integer(long(Protocols::AutoHysteresisPercent)), volts);
+            const i18n::Integer percent{long(Protocols::AutoHysteresisPercent)};
+            if (amperes()) i18n::format<T::DecoderAutoFloorAmperes>(output, capacity, percent, volts);
+            else i18n::format<T::DecoderAutoFloor>(output, capacity, percent, volts);
         } else i18n::format<T::DecoderAutoSwing>(output, capacity, i18n::Integer(long(Protocols::AutoHysteresisPercent)));
         break;
     default: if (capacity) output[0] = 0; break;

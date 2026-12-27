@@ -12,7 +12,7 @@ public:
     // Built-in appearance still uses the saved plot settings. Read the theme without touching files
     // or its visual resources. Repair, if needed, before the next explicit plot save.
     void loadBuiltin() { load(false, false); }
-    bool savePlot(const plot::Options& options);
+    bool savePlot(const plot::Options& options, const plot::ChannelFilters& filters);
     // Settings > Display > Appearance > Theme: the colours of the theme kept, written by the next
     // savePlot(). A theme read without repair is repaired first: that reads the file again.
     bool useColors(const ThemeColors& colors);

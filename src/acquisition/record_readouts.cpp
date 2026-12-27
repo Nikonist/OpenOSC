@@ -34,7 +34,7 @@ void RecordReadouts::start(const FrameView &frame, const ReadoutSelection &selec
 namespace {
 bool sameChannel(const ChannelMetadata &a, const ChannelMetadata &b) {
     return a.enabled == b.enabled && a.calibrated == b.calibrated && a.voltsPerCode == b.voltsPerCode && a.zeroCode == b.zeroCode &&
-           a.probeNumerator == b.probeNumerator && a.probeDenominator == b.probeDenominator &&
+           a.probeNumerator == b.probeNumerator && a.probeDenominator == b.probeDenominator && a.probeKind == b.probeKind &&
            a.millivoltsPerDivision == b.millivoltsPerDivision && a.analogPosition == b.analogPosition &&
            a.coupling == b.coupling && a.calibrationCrc == b.calibrationCrc;
 }

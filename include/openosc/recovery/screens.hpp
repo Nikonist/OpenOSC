@@ -20,10 +20,12 @@ public:
     void disconnect(bool yes);
     void backupResult(uint32_t crc);
     void fatReport(const fat::Report& report);
-    void fatRepairConfirm(const fat::Report& report, bool yes);
-    void fatMirrorConfirm(const fat::Report& report, bool yes);
+    void fatConfirm(const fat::Report& report, bool yes); // The report's remedy.
     void fatFormatConfirm(bool yes);
 private:
+    void fatRepairConfirm(const fat::Report& report, bool yes);
+    void fatMirrorConfirm(const fat::Report& report, bool yes);
+    void fatComputerConfirm(bool yes);
     void frame(const char* title, const char* footer);
     void choices(bool yes, const char* noLabel, const char* yesLabel);
     Display& screen_;

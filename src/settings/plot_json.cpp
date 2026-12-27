@@ -109,4 +109,15 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
     cursor["a_y"] = c.yA;
     cursor["b_y"] = c.yB;
 }
+void PlotJson::encodeFilters(JsonObject object, const plot::ChannelFilters &filters) {
+    static constexpr const char *keys[] = {"ch1", "ch2"};
+    for (unsigned c = 0; c < 2; ++c) {
+        const auto &f = filters.channels[c];
+        if (!f.on()) continue;
+        auto item = object.createNestedObject(keys[c]);
+        item["type"] = FilterNames[unsigned(f.kind())];
+        if (f.passes()) item["cutoff_hz"] = f.cutoffHz();
+    }
+    if (!filters.details()) object["details"] = false;
+}
 } // namespace openosc

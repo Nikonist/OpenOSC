@@ -3,6 +3,36 @@
 These commands work over USBTMC and the virtual COM port. The existing
 `WAV:PRE?` and `WAV:DATA?` commands retain their per-channel interface.
 
+## Channel numbering
+
+SCPI channel numbers identify physical inputs. `CHAN1` is the input 1
+connector and `CHAN2` is the input 2 connector. This applies to `CHANn`
+commands and menus, trigger, waveform, measurement and decoder sources, and
+the `CHANn` fields in replies. CH1 and CH2 in the command descriptions below
+also mean inputs 1 and 2.
+
+**Settings → Keys & tips → Scope shortcuts → Swap CH1/CH2** changes the
+labels, colors and order of the channels in the Scope view. With the option
+on, the screen labels input 1 as CH2 and input 2 as CH1, while SCPI numbering
+stays the same. Clients that label channels the same way as the screen can
+read `SYST:SET? "display.swap_channels"`. A reply of `true` means that
+on-screen CH1 is `CHAN2` and on-screen CH2 is `CHAN1`.
+
+[Menu controls](#menu-controls) take input numbers in row names such as
+`VISIBLE1` and `CH1M1`. The choice names they return are the ones shown on
+screen, so with the swap on, `"CH2"` stands for input 1. The index of a choice
+depends on the `DISP:CONT` row:
+
+| Row | Index with the swap on |
+| --- | --- |
+| `CURSORCHANNEL`, `MATHINPUT` | 0 is input 1, 1 is input 2, as with the swap off. |
+| `COUNTERSOURCE` | 1 is input 1, 2 is input 2, as with the swap off. |
+| `EYECHANNEL` | 0 is input 2, 1 is input 1. |
+| `FFTSOURCE`, both channels on | 1 is input 2, 2 is input 1. |
+
+With one channel on, index 1 of `FFTSOURCE` is that channel. The CH1 and CH2
+elements of `ANAL:COL` set the colors of on-screen CH1 and CH2.
+
 ## Capabilities
 
 `SYST:CAP?` returns a CSV line of `KEY=value` fields. The fields identify the board
@@ -182,6 +212,12 @@ the measured band. A clipped capture or an unsuitable tone gives `--`. With no
 resolved tone, these modes show the band's RMS level as `N` in dBV or dBu on those
 scales and in dBFS otherwise. This includes any unresolved signals.
 
+While THD, THD+N or SINAD has a value, small triangles over the FFT trace mark the
+harmonics it includes, from H2 up to H5. THD+N and SINAD mark only those inside the
+measured band. The markers are hidden while the harmonics are too close together on
+the screen: zoom in on the FFT to see them. One without a free place among the labels
+is left out.
+
 The theme saves `plot.fft.thd` when enabled and adds `plot.fft.distortion` for
 THD+N or SINAD. Older firmware reads these modes as THD.
 
@@ -190,14 +226,16 @@ to `WAV:SPEC?` to compare the same FFT. Unavailable values are `NAN`, except
 that `harmonic` is 0 when THD is unavailable. `thd` and `thdn` are percentages,
 `harmonic` is the highest measured harmonic and `sinad` is in dB. `noise_dbfs`
 and `noise_vrms` apply only when no tone is resolved. The latter requires a
-calibrated input and gives RMS volts at the probe tip. The last two fields are
+calibrated input and gives RMS volts at the probe tip, or RMS amperes with a
+[current probe](#current-probes). The last two fields are
 the upper center frequency (`band_hz`) followed by the lower one (`band_low_hz`).
 
 **Analyze → Display → FFT → FFT scale**, or `DISP:CONT FFTSCALE`, selects `0`
 Linear, `1` dBFS, `2` dBV or `3` dBu. The three logarithmic scales share the same
 trace and 80 dB span. Absolute levels use the calibration and probe ratio at
 the probe tip. 0 dBV is 1 V RMS and 0 dBu is 0.7746 V RMS. An uncalibrated
-input reads in dBFS. `WAV:SPEC?` returns ADC codes on every scale.
+input or a current probe reads in dBFS on these two scales. Linear shows a
+current probe's peak in amperes (`Apk`). `WAV:SPEC?` returns ADC codes on every scale.
 
 The footer estimates the level of an isolated peak tone from the power in
 nearby bins, with a correction for the window's noise bandwidth. This reduces
@@ -368,9 +406,31 @@ currently unavailable reads `NAN` without adding an error to the queue.
 | Query | Fields in reply order |
 |---|---|
 | `ACQ:STAT?` | `TRIG:STAT?`, `TRIG:SWE?`, `ACQ:SRAT?`, `ACQ:INT:STAT?`, `ACQ:PROG?`, `CHAN1:FCNT?`, `CHAN2:FCNT?`, `MEAS:FCNT:QUAL?`, `SYST:REM?` |
-| `ACQ:SETT?` | `TIM:SCAL?`, `TIM:OFFS?`, `TRIG:EDGE:SOUR?`, `TRIG:EDGE:SLOP?`, `TRIG:EDGE:LEV?`, `TRIG:EDGE:NREJ?`, `TRIG:POS?`, `ACQ:MDEP?`, `ACQ:ROLL?`, `ACQ:INT?`, then `DISP?`, `COUP?`, `PROB?`, `SCAL?`, `OFFS?` for CHAN1 and again for CHAN2, then `TRIG:MODE?`, `TRIG:WHEN?`, `TRIG:TIME:LOW?`, `TRIG:TIME:UPP?`, `TRIG:LEV:LOW?`, `TRIG:LEV:HIGH?` |
+| `ACQ:SETT?` | `TIM:SCAL?`, `TIM:OFFS?`, `TRIG:EDGE:SOUR?`, `TRIG:EDGE:SLOP?`, `TRIG:EDGE:LEV?`, `TRIG:EDGE:NREJ?`, `TRIG:POS?`, `ACQ:MDEP?`, `ACQ:ROLL?`, `ACQ:INT?`, then `DISP?`, `COUP?`, `PROB?`, `SCAL?`, `OFFS?` for CHAN1 and again for CHAN2, then `TRIG:MODE?`, `TRIG:WHEN?`, `TRIG:TIME:LOW?`, `TRIG:TIME:UPP?`, `TRIG:LEV:LOW?`, `TRIG:LEV:HIGH?`, then `UNIT?` for CHAN1 and CHAN2 |
 
-Read video settings separately with `TRIG:VID:STAN?`, `TRIG:VID:SYNC?` and `TRIG:VID:LINE?`.
+Read video settings separately with `TRIG:VID:STAN?`, `TRIG:VID:SYNC?` and `TRIG:VID:LINE?`, and the
+trigger holdoff with `TRIG:HOLD?`.
+
+## Current probes
+
+`CHAN<n>:UNIT VOLT|AMP` sets the probe type of a channel, as **Type** in the channel menu does.
+`CHAN<n>:UNIT?` reads `VOLT` or `AMP`. For `AMP`, `CHAN<n>:PROB` takes the current probe ratios
+in amperes per volt: `10` (100 mV/A), `100` (10 mV/A) and `1000` (1 mV/A). A ratio that is not
+a preset of the new type changes to that type's first preset.
+
+On a channel set to `AMP`, the channel's values are in amperes: `CHAN<n>:SCAL`, `RANG` and
+`OFFS`, the trigger levels of that source, the `DEC:` thresholds and hysteresis of its lines and
+the waveform data. These commands then accept `A`, `MA` and `UA`, and refuse `V`, `MV` and `UV`.
+A number without a unit is in amperes. Replies keep their field names: on such a channel the
+`WAV:MEAS?` fields named `_V` are in amperes, `voltsPerCode` in `WAV:SPEC?` and the gain in
+`WAV:PRE?` are amperes per code.
+
+> [!NOTE]
+> OpenOSC Panel v0.57.0 does not request `CHAN<n>:UNIT`. It labels a channel set to `AMP` with `V` and `mV`
+> while the numbers are in amperes: `2 V` in the Panel is 2 A. Check **Type** on the instrument.
+
+The Bode analyzer, gain calibration and channel match measure
+volts and refuse a current probe.
 
 ## Scope, DMM and generator together
 
@@ -410,12 +470,18 @@ Up/Down move its level cursor. With only one axis enabled, F4 still switches
 between its two lines. The default (`DISP:CONT PAIREDCURSORS,0`) cycles through
 each visible line separately.
 
+Switching the cursors on opens a footer page with the value at each line: time
+(frequency in FFT) at A and B, level at a and b. The plot keeps the differences.
+Zero time is the trigger, or the newest point in Roll. REL turns the footer's pages.
+
 In **Settings → Keys & tips → Scope shortcuts**, choose what holding F1, F2, F3 or F4 does on the
 waveform screen. The defaults are Probe / MATH, Home view, Pretrigger + Level 50%, and Cursor settings.
 For example, `SYST:SET "scope.keys.f1_hold","coupling"` lets you hold F1 to toggle AC/DC on the selected
 channel. In HOLD the change applies on the next RUN. With MATH selected, the shortcut opens MATH settings.
 Use `SYST:SET:KEYS? "scope.keys.f1_hold"` to list available actions. All four keys accept the same names.
-`"recorder"` opens the [Recorder](RECORDER.md), as **HOLD + MODE** does.
+`"recorder"` opens the [Recorder](RECORDER.md), as **HOLD + MODE** does. `"decoder"` opens the
+**Analyze → Protocol decoder** menu, and F4 returns to the waveform.
+Firmware up to v0.24.5 reads `"decoder"` as the default action of that key and keeps the other settings.
 
 To change channel settings with a single press, enable **Settings → Keys & tips →
 Scope shortcuts → MENU cycles channel settings** (`SYST:SET "scope.keys.channel_menu_cycle",ON`).
@@ -525,11 +591,12 @@ Unavailable numeric values, including the reserved field, are `NAN`.
 `CNT` and `CNT?` appear only with **Analyze → Measurements → Short window f/T** set to
 **From the counter**. With it, a measurement window that holds fewer than four periods of the
 settled count takes `frequency_Hz` and `period_s` from that count, when the record has no
-frequency of its own. The count must be of the record's moment: it may end up to 3 s before the
-record and must not begin more than 0.5 s after it, so a held record of an earlier moment stays
-`NAN`. `CNT?` marks a count that is not Clean (Filtered or Unverified) or that ended more than
-0.5 s before the record. `duty_pct` never comes from the count. With the setting Off, the reply
-never contains `CNT`.
+frequency of its own. The count must be of the record's moment: it must not begin more than 0.5 s
+after the record, so a held record of an earlier moment stays `NAN`, and it must be the current one
+or have ended up to 3 s before the record. A count stays current for its own length plus 0.5 s after
+it ends, by when the next one is due. `CNT?` (`~` on the screen) marks a window with less than one
+period of the signal, a count that is not Clean (Filtered or Unverified) and one that is no longer
+current. `duty_pct` never comes from the count. With the setting Off, the reply never contains `CNT`.
 
 ## Multimeter voltage warning
 
@@ -589,16 +656,31 @@ V and mV functions report amperes:
 Select the input with `CONF:VOLT:DC`, `CONF:VOLT:AC`, `CONF:MVOL:DC` or `CONF:MVOL:AC`. The `CONF:CURR`
 and `CONF:MCUR` commands still select the meter's own current inputs. Send `SYST:DMM:CONT CLAMP,0` to read volts again.
 
+## Multimeter dBm reference
+
+| Command | Units and choices |
+| --- | --- |
+| `SYST:DMM:CONT[?] DBMREF` | `0` 4 Ω, `1` 8 Ω, `2` 16 Ω, `3` 32 Ω, `4` 50 Ω (default), `5` 75 Ω, `6` 110 Ω, `7` 150 Ω, `8` 300 Ω, `9` 600 Ω, `10` Custom |
+| `SYST:DMM:CONT[?] DBMCUSTOM` | The custom resistance in Ω, 1 to 9999 (default 100). Changing it also selects Custom |
+
+These are **Measurement → dBm reference** and **Custom dBm ref.** They set the resistance used to
+calculate the dBm shown beside an AC voltage. They do not change the meter's input or its readings in volts.
+If the custom value equals one of the listed resistances, `DBMREF?` returns that entry.
+Writing the value `DBMCUSTOM` already holds changes nothing. Send `SYST:DMM:CONT DBMREF,10` to select Custom.
+
 ## Multimeter temperature
 
 | Command | Units and choices |
 | --- | --- |
+| `SYST:DMM:TEMP:SENS[?]` | Sensor: `TC` (thermocouple), `PT100`, `PT200`, `PT500`, `PT1000` or `PT2000` |
+| `SYST:DMM:TEMP:LEAD[?]` | RTD lead resistance in ohms, 0 to 2.55 in steps of 0.01 |
 | `SYST:DMM:TEMP:TYPE[?]` | Thermocouple type: `B`, `E`, `J`, `K`, `N`, `R`, `S` or `T` |
 | `SYST:DMM:TEMP:CJUN[?]` | Manual cold junction in °C, -50 to 100 in steps of 0.1, or `NONE` |
+| `SYST:DMM:TEMP:OFFS[?]` | Reading offset in °C, -10 to 10 in steps of 0.1 (default 0) |
 | `SYST:DMM:TEMP:UNIT[?]` | `C` or `F` on the screen; readings over SCPI are always in °C |
 
 Under **Measurement → Temperature**, these commands set **Thermocouple type**,
-**Manual junction** and **Temp units**. A `CJUN` value or
+**Manual junction**, **Temp offset** and **Temp units**. A `CJUN` value or
 `NONE` also sets **Junction source** to Manual. The type selects the curve
 the temperature reading uses, so a client reading temperature should query
 it. `CJUN` accepts the whole -50 to 100 range for every type. A junction
@@ -608,10 +690,47 @@ temperature until it is back inside: `MEAS?`, `READ?` and `FETC?` reply `NAN`
 and the error queue reports `-230`. Without a manual junction, `CJUN?` replies `NAN`
 and the error queue reports `-230`.
 
+The offset is added to every temperature: from a thermocouple, from a platinum RTD and from the
+meter itself, on the screen, in statistics and logs and over SCPI. It corrects a probe or a cold
+junction that reads consistently high or low. It is always set in °C, also while the screen shows °F.
+The input is judged before the offset, so an overload, a missing reading and the ends of a sensor's
+range are the same with any offset. A reading taken with the meter's own REL is a difference and
+stays as it is. A new offset shows on the last reading at once and restarts HOLD, REL, statistics
+and the trend.
+
 The measuring junction has its own range. Type B covers approximately 250 to 1820 °C,
 and the type N and T curves start at approximately -250 °C. Inputs beyond the fitted
 voltage range report overload. Firmware releases with only type K use the K curve
-when loading a settings file from a newer release.
+when loading a settings file from a newer release. Releases without the offset load such a file
+without it.
+
+### Platinum RTDs
+
+With `SENS` set to a platinum sensor, the temperature function reads the probe as resistance
+instead of millivolts. The DMM switches to Ω when temperature is selected, or when the sensor
+changes between a thermocouple and an RTD while temperature is shown. The reading follows the
+IEC 60751 curve (α = 0.00385) from -200 to 850 °C. Pt100, Pt200, Pt500, Pt1000 and Pt2000 differ
+only in R0, their resistance at 0 °C. An RTD needs no cold junction, so `CJUN` and `TYPE` keep
+their values but have no effect while one is selected.
+
+After `SENS`, send `CONF:TEMP` and `*OPC?` to wait until the DMM reads the new sensor. If the DMM is in
+a manual Ω range when an RTD is selected, the firmware asks for AUTO once.
+
+The DMM measures two wires, so the test leads' resistance adds to the probe's. `LEAD` is taken off
+each reading before the conversion. With a Pt100, every 0.39 Ω of leads reads about 1 °C high;
+a Pt1000 is ten times less sensitive to them. To find the value, short the leads and read the
+resistance in the lowest range. One fixed value covers the leads: it does not follow their temperature,
+and a longer cable above 2.55 Ω cannot be compensated in full.
+
+An open or shorted probe, or any other resistance outside the curve, reports overload. A reading that
+the DMM rounded past an end of the curve, by half of its last digit at most, reports -200 or 850 °C.
+The meter's own REL gives no temperature, as it does for a thermocouple. The lowest Ω range shows
+0.01 Ω and the next one 0.1 Ω, which is about 0.3 °C with a Pt100. The meter's own resistance error and
+the warming of the probe by the test current stay in the reading.
+
+The same settings are the `TEMPSENSOR` and `LEADRESISTANCE` rows of `SYST:DMM:CONT`; the latter is in
+hundredths of an ohm, 0 to 255. The offset is `TEMPOFFSET`, in tenths of a degree Celsius, -100 to 100,
+with either kind of sensor.
 
 ## Files
 
@@ -876,7 +995,9 @@ are still read as data. A START or STOP that close to an SCL edge is taken
 from its position in SCL high and shows `?`.
 
 A `DEC:RES?` status of `ac_coupled` means a required DC-coupled input for RS-485,
-DMX512 or Modbus RTU is AC coupled.
+DMX512 or Modbus RTU is AC coupled. A status of `probe_types` means that two lines read
+together (a difference, or the two lines of a bus such as I2C or SPI) are on channels with
+different `CHAN<n>:UNIT`.
 
 ## Protocol decoder setup
 
@@ -955,8 +1076,8 @@ and keywords are case-insensitive, in their short or long form.
 | `DEC:HYST <V>` | 0 to 100 V, total width of the band around the threshold | 0.2 V | `MAN` mode |
 
 - Whole numbers accept the `K`, `M` and `G` suffixes, for example `DEC:UART:BAUD 38.4K`.
-  Voltages accept `V`, `MV` and `UV`, times `S`, `MS`, `US` and `NS`, and
-  percentages `%`.
+  Voltages accept `V`, `MV` and `UV` (`A`, `MA` and `UA` on a channel set to
+  `CHAN<n>:UNIT AMP`), times `S`, `MS`, `US` and `NS`, and percentages `%`.
 - Voltages are set to 1 mV, times to 1 ns and sample points to 0.1 %. A value
   between two steps is refused.
 - Queries answer with keywords in short form, for example `NORM` or `CHAN2`.
@@ -1019,6 +1140,10 @@ DEC:RES?
 
 These set the same values as the local settings menu. A USB host keeps
 idle dimming and automatic power-off suspended.
+
+The first key pressed on a dark screen (`DIM` 0) only wakes it. On a dimmed screen this applies to
+MENU, held or tapped, and the other keys wake it and act at once. If `DIM` is not below the working
+brightness, MENU acts at once too. Keys sent with `SYST:KEY` follow the same rule.
 
 The menu shows 300, 600 and 1800 seconds as 5, 10 and 30 minutes.
 Both `SYST:DISP:TIM?` and `SYST:SET? "display.backlight_timeout_s"` return seconds.

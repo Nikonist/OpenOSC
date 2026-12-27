@@ -2,18 +2,24 @@
 #include "openosc/acquisition/frame.hpp"
 #include "openosc/measurement/dmm/current_loop.hpp"
 #include "openosc/measurement/dmm/result.hpp"
+#include "openosc/measurement/dmm/temperature.hpp"
 
 namespace openosc {
 class Csv {
 public:
     static constexpr const char *DmmHeader =
         "timestamp_us,sequence,status,quantity,value_si,unit,display,packet_hold,user_hold,peer_relative,"
-        "loop_percent,loop_value,loop_unit,loop_state\r\n";
-    static constexpr const char *ScopeHeader = "index,time_seconds,ch1_code,ch2_code,ch1_volts,ch2_volts\r\n";
+        "loop_percent,loop_value,loop_unit,loop_state,temp_raw_si,temp_offset_c\r\n";
+    // The waveform's column names: each channel's values in its unit, chN_volts or, for a current
+    // probe, chN_amperes (GitHub #324).
+    static const char *scopeHeader(const scope::FrameMetadata &metadata);
     // `loop`: the 4-20 mA loop mapping while that mode shows (GitHub #276): the input span's percentage,
     // the mapped value, its unit and state in the loop_* columns; null (or no mapped reading): empty.
+    // `temperature`: the settings the reading was converted with (GitHub #608). A temperature's value_si has their
+    // offset in it: temp_raw_si is the reading before the offset, temp_offset_c the offset. Null, another
+    // quantity or the meter's own REL (a difference, without the offset): empty.
     static size_t dmm(const dmm::Result &result, bool userHold, char *output, size_t capacity,
-                      const dmm::CurrentLoopSettings *loop = nullptr);
+                      const dmm::CurrentLoopSettings *loop = nullptr, const dmm::TemperatureSettings *temperature = nullptr);
     static const char *loopState(dmm::LoopSpanState state); // The loop_state column's word, "" for none.
     static const char *quantity(Quantity value); // The quantity column's word: "voltage", ... "unknown".
     static size_t scope(const scope::FrameView &frame, size_t index, char *output, size_t capacity);

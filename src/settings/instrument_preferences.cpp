@@ -11,9 +11,11 @@ bool ScopePreferences::valid() const {
         triggerVideoLine > scope::TriggerSettings::videoLines(scope::VideoStandard(triggerVideoStandard())) ||
         triggerMinimumNs < scope::TriggerSettings::MinimumNs || triggerMinimumNs > scope::TriggerSettings::MaximumNs ||
         triggerMaximumNs < scope::TriggerSettings::MinimumNs || triggerMaximumNs > scope::TriggerSettings::MaximumNs ||
+        (triggerHoldoffUs && (triggerHoldoffUs < scope::TriggerSettings::MinimumHoldoffUs || triggerHoldoffUs > scope::TriggerSettings::MaximumHoldoffUs)) ||
         !measurements.valid() ||
         runMode>=RunModeCount || rollAuto>1 || longerRecord > 1 || interleave>(board::Current::Features.interleaveControl() ? 2U : 1U) ||
-        factoryRecordFormat>3 || !arrangement.valid() || !appearance.valid() || !decoder.valid() || !keys.valid()) return false;
+        factoryRecordFormat>3 || !arrangement.valid() || !appearance.valid() || !decoder.valid() || !keys.valid() ||
+        probeKindBits > 3) return false;
     for (unsigned c = 0; c < 2; ++c)
         if (enabled[c] > 1 || coupling[c] > 1 || position[c] > 160 || !probeNumerator[c] ||
             probeNumerator[c] > scope::ProbeAttenuation::MaximumNumerator || !probeDenominator[c] || probeDenominator[c] > 1000) return false;

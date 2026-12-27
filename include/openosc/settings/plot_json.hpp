@@ -1,5 +1,6 @@
 #pragma once
 #include "openosc/ui/scope/options.hpp"
+#include "openosc/ui/scope/channel_filter.hpp"
 #include <ArduinoJson.h>
 
 namespace openosc {
@@ -7,6 +8,13 @@ class PlotJson {
 public:
     static bool parse(JsonObjectConst object,plot::Options& output);
     static void encode(JsonObject object,const plot::Options& options);
+    // Channel > Filter: {"ch1": {"type": "lowpass", "cutoff_hz": 1000}, "ch2": ..., "details": false}, a
+    // channel without a filter left out, "details" (Show filter details) only when off, and the whole
+    // object when none of them is written.
+    static bool parseFilters(JsonVariantConst value, plot::ChannelFilters &output);
+    static void encodeFilters(JsonObject object, const plot::ChannelFilters &filters);
+    static constexpr const char *FilterNames[] = {"off", "lowpass", "highpass", "notch50", "notch60"};
+    static_assert(sizeof FilterNames / sizeof *FilterNames == unsigned(plot::FilterKind::Count));
 private:
     static constexpr const char *MathNames[] = {
         "off", "add", "subtract", "multiply", "divide", "integral", "derivative", "lowpass", "highpass",

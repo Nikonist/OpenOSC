@@ -25,6 +25,9 @@ bool same(const char *a, const char *b) {
     return !*a && !*b;
 }
 const Catalog &catalog(uint8_t index) { return Catalogs[index < CatalogCount ? index : English]; }
+uint32_t offsetAt(const Catalog &c, const void *table, unsigned index) {
+    return c.offsetBytes == 2 ? static_cast<const uint16_t *>(table)[index] : static_cast<const uint32_t *>(table)[index];
+}
 static_assert(LanguageCount >= 1);
 } // namespace
 
@@ -53,21 +56,14 @@ uint32_t revision() { return changes; }
 const char *tr(uint8_t language, TextId id, Variant variant) {
     if (id >= TextId::Count) return "";
     const auto *c = &catalog(language);
-    const unsigned key = unsigned(id);
     // Two passes at most: a language's text, or the English text its offset names.
     for (;;) {
-        unsigned slot = key;
-        const void *table = c->full;
-        if (variant != Variant::Full) {
-            const uint32_t word = c->alternateKeys[key / 32], bit = 1U << (key % 32);
-            if (word & bit) {
-                slot = (c->alternateRanks[key / 32] + unsigned(__builtin_popcount(word & (bit - 1)))) * (VariantCount - 1) +
-                       unsigned(variant) - 1;
-                table = c->alternates;
-            } else variant = Variant::Full; // The same text as the full one.
+        uint32_t offset = offsetAt(*c, c->entries, unsigned(id));
+        const uint32_t row = alternateRow(offset, c->offsetBytes);
+        if (row < c->alternateCount) {
+            const bool shortIsCompact = variant == Variant::Compact && row >= c->compactCount;
+            offset = offsetAt(*c, c->alternates, row + unsigned(shortIsCompact ? Variant::Short : variant));
         }
-        const uint32_t offset = c->offsetBytes == 2 ? static_cast<const uint16_t *>(table)[slot]
-                                                    : static_cast<const uint32_t *>(table)[slot];
         const int english = englishVariant(offset, c->offsetBytes);
         if (english < 0) return offset < c->textBytes ? c->text + offset : "";
         if (c == &Catalogs[English]) return ""; // English names no other text (scripts/i18n.py).

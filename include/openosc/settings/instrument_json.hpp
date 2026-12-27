@@ -6,7 +6,8 @@ namespace openosc {
 class InstrumentJson {
 public:
     static bool parse(JsonObjectConst scope, JsonObjectConst meter, Preferences &output);
-    static void encode(JsonObject scope, JsonObject meter, const Preferences &values);
+    // `packed`: each DMM role's look as one text (PreferencesJson::Form::Packed); parse() reads both.
+    static void encode(JsonObject scope, JsonObject meter, const Preferences &values, bool packed);
     // A DMM function (a MeterFunctions index) under `key`, as builds before it read it: the 4-20 mA loop
     // (GitHub #276), which they do not have, as mA DC (the input it reads), and the function itself under
     // `exactKey`, which they ignore. Other functions: `key` alone, as before.

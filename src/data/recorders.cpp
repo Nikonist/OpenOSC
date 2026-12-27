@@ -24,6 +24,7 @@ bool ScopeRecorder::begin(scope::FrameLease &&lease, Format format, scope::Acqui
     // Start immediately when even the largest representation fits. If the bound does not fit,
     // measure the actual record in slices before opening a temporary file.
     size_t header = 0;
+    const char *columns = "";
     if (format == Format::Csv) {
         const auto &metadata = lease.view().metadata();
         const size_t row = Csv::scopeRowLimit(metadata);
@@ -32,7 +33,8 @@ bool ScopeRecorder::begin(scope::FrameLease &&lease, Format format, scope::Acqui
             status_ = DataStatus::InvalidArgument;
             return false;
         }
-        required_ = header + std::strlen(Csv::ScopeHeader) + uint64_t(metadata.samples) * row;
+        columns = Csv::scopeHeader(metadata);
+        required_ = header + std::strlen(columns) + uint64_t(metadata.samples) * row;
     } else
         required_ = stream_.size();
     const bool opened = file_.begin(storage::Layout::Captures, "CAP", format == Format::Raw ? "RAW" : "CSV", required_);
@@ -41,8 +43,8 @@ bool ScopeRecorder::begin(scope::FrameLease &&lease, Format format, scope::Acqui
         status_ = file_.status();
         return false;
     }
-    if (measuring_) required_ = header + std::strlen(Csv::ScopeHeader);
-    else if (format == Format::Csv && !writeCsvHeader(header)) return false;
+    if (measuring_) required_ = header + std::strlen(columns);
+    else if (format == Format::Csv && !writeCsvHeader(header, columns)) return false;
     lease_ = std::move(lease);
     offset_ = 0;
     finishing_ = false;
@@ -53,10 +55,12 @@ bool ScopeRecorder::begin(scope::FrameLease &&lease, Format format, scope::Acqui
 bool ScopeRecorder::beginGzip(scope::FrameLease &&lease, scope::AcquisitionArena *arena) {
     const bool csv = format_ == Format::CsvGz;
     size_t header = 0, columns = 0;
+    const char *columnNames = "";
     if (csv) {
         const auto &metadata = lease.view().metadata();
         header = Csv::scopeMetadata(metadata, reinterpret_cast<char *>(buffer_), sizeof buffer_);
-        columns = std::strlen(Csv::ScopeHeader);
+        columnNames = Csv::scopeHeader(metadata);
+        columns = std::strlen(columnNames);
         if (!header || header + columns > GzipStream::InputBytes || !Csv::scopeRowLimit(metadata)) {
             status_ = DataStatus::InvalidArgument;
             return false;
@@ -65,7 +69,7 @@ bool ScopeRecorder::beginGzip(scope::FrameLease &&lease, scope::AcquisitionArena
     if (!arena || !gzip_.begin(*arena)) { status_ = DataStatus::Busy; return false; } // A screenshot, a trial frame.
     if (csv) {
         std::memcpy(gzip_.input(), buffer_, header);
-        std::memcpy(gzip_.input() + header, Csv::ScopeHeader, columns);
+        std::memcpy(gzip_.input() + header, columnNames, columns);
     }
     // No upper bound is reserved: the free space is checked as each chunk is written.
     if (!file_.begin(storage::Layout::Captures, "CAP", csv ? "CSV.GZ" : "RAW.GZ", GzipStream::HeaderBytes)) {
@@ -83,8 +87,8 @@ bool ScopeRecorder::beginGzip(scope::FrameLease &&lease, scope::AcquisitionArena
     status_ = DataStatus::Busy;
     return true;
 }
-bool ScopeRecorder::writeCsvHeader(size_t bytes) {
-    if (file_.write(buffer_, bytes) && file_.write(Csv::ScopeHeader, std::strlen(Csv::ScopeHeader))) return true;
+bool ScopeRecorder::writeCsvHeader(size_t bytes, const char *columns) {
+    if (file_.write(buffer_, bytes) && file_.write(columns, std::strlen(columns))) return true;
     status_ = file_.status();
     if (status_ == DataStatus::NoSpace) file_.discard();
     return false;
@@ -106,7 +110,7 @@ void ScopeRecorder::measureCsv() {
         cancel();
         return;
     }
-    if (!writeCsvHeader(header)) { cancel(); return; }
+    if (!writeCsvHeader(header, Csv::scopeHeader(metadata))) { cancel(); return; }
     offset_ = 0;
     measuring_ = false;
 }
@@ -227,15 +231,16 @@ bool DmmCsvLogger::begin(uint64_t maximum, HeldPolicy policy) {
     status_ = DataStatus::Ok;
     return true;
 }
-bool DmmCsvLogger::append(const dmm::Result &result, bool held, const dmm::CurrentLoopSettings *loop) {
+bool DmmCsvLogger::append(const dmm::Result &result, bool held, const dmm::CurrentLoopSettings *loop,
+                          const dmm::TemperatureSettings *temperature) {
     if (!active_ || finishing_)
         return false;
     if (hasSequence_ && sequence_ == result.sequence)
         return true;
     if ((held || result.packetHold) && heldPolicy_ == HeldPolicy::Exclude)
         return true;
-    char line[320]; // Up to the loop_* columns (GitHub #276) at full precision.
-    const size_t bytes = Csv::dmm(result, held, line, sizeof line, loop);
+    char line[320]; // With the loop_* (GitHub #276) or the temp_* (GitHub #608) columns at full precision: a reading fills one set.
+    const size_t bytes = Csv::dmm(result, held, line, sizeof line, loop, temperature);
     if (!bytes) {
         status_ = DataStatus::InvalidArgument;
         return false;
@@ -276,11 +281,12 @@ void DmmCsvLogger::cancel(bool keep) {
 }
 
 bool DmmSessionRecorder::begin(const dmm::LogSettings &settings, const dmm::Result &latest, dmm::Function function,
-                               uint64_t nowUs, const char *board, dmm::ThermocoupleType thermocouple) {
+                               uint64_t nowUs, const char *board, dmm::ThermocoupleType thermocouple, dmm::TemperatureSensor sensor,
+                               int8_t offsetDeciC) {
     if (active_) return false;
     dmm::LogContext context;
     if (!settings.valid() || !settings.fits()) { status_ = DataStatus::InvalidArgument; return false; }
-    if (!latest.sequence || !dmm::LogContext::of(latest, function, context, thermocouple)) { status_ = DataStatus::NoData; return false; }
+    if (!latest.sequence || !dmm::LogContext::of(latest, function, context, thermocouple, sensor, offsetDeciC)) { status_ = DataStatus::NoData; return false; }
     char line[dmm::SessionCsv::LineBytes * 2];
     const size_t header = dmm::SessionCsv::metadata(settings, context, board, line, sizeof line);
     if (!header) { status_ = DataStatus::InvalidArgument; return false; }
@@ -314,9 +320,10 @@ void DmmSessionRecorder::settle() {
     if (bytes && !write(line, bytes)) return;
     finishing_ = true;
 }
-void DmmSessionRecorder::observe(const dmm::Result &result, dmm::Function function, dmm::ThermocoupleType thermocouple) {
+void DmmSessionRecorder::observe(const dmm::Result &result, dmm::Function function, dmm::ThermocoupleType thermocouple,
+                                 dmm::TemperatureSensor sensor, int8_t offsetDeciC) {
     if (!recording()) return;
-    log_.observe(result, function, *this, thermocouple);
+    log_.observe(result, function, *this, thermocouple, sensor, offsetDeciC);
     settle();
 }
 void DmmSessionRecorder::stop(uint64_t nowUs, dmm::LogEnd end) {

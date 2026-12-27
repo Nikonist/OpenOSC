@@ -27,6 +27,7 @@ const char *readiness(DataStatus status) {
     case DataStatus::Uncalibrated: return tr(TextId::MsgFactoryCalibrationUnavailable);
     case DataStatus::IoError: return tr(TextId::MsgGainJsonUnreadOrDiskUnavailable);
     case DataStatus::InvalidArgument: return tr(TextId::MsgBothChannelsOnSameVDivDc);
+    case DataStatus::Unsupported: return tr(TextId::MsgNeedsVoltageProbe);
     default: return tr(TextId::MsgEnableRunAndFinishOtherOperations);
     }
 }
