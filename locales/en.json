@@ -942,6 +942,7 @@
         "analyze_decoder": "Decoder",
         "analyze_rearm_single": "Rearm Single",
         "analyze_spectrum": "FFT spectrum",
+        "display_key_settings": {"full": "settings", "note": "Second line of Analyze > Display's F1 key under the view's name (FFT, Map, Video, Waterfall): opens that view's settings page"},
         "analyze_spectrum_settings": "FFT settings",
         "analyze_center_channels": "Center channels",
         "analyze_reset_pan": "Reset pan",

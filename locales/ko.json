@@ -780,6 +780,7 @@
     "analyze_decoder": "디코더",
     "analyze_rearm_single": "싱글 다시 대기",
     "analyze_spectrum": "FFT 스펙트럼",
+    "display_key_settings": "설정",
     "analyze_spectrum_settings": "FFT 설정",
     "analyze_center_channels": "채널 가운데로",
     "analyze_reset_pan": "이동 초기화",

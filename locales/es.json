@@ -1197,6 +1197,7 @@
             "short": "Rearmar"
         },
         "analyze_spectrum": "Espectro FFT",
+        "display_key_settings": "ajustes",
         "analyze_spectrum_settings": "Ajustes FFT",
         "analyze_center_channels": {
             "full": "Centrar canales",

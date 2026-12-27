@@ -799,6 +799,7 @@
         "analyze_decoder": "解码器",
         "analyze_rearm_single": "重新单次触发",
         "analyze_spectrum": "FFT 频谱",
+        "display_key_settings": "设置",
         "analyze_spectrum_settings": "FFT 设置",
         "analyze_center_channels": "通道居中",
         "analyze_reset_pan": "重置平移",

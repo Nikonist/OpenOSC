@@ -1,4 +1,5 @@
 #pragma once
+#include "openosc/ui/components/text_fit.hpp"
 #include "openosc/ui/editors/property_list.hpp"
 #include "openosc/ui/scope/controls.hpp"
 #include <cstdio>
@@ -24,10 +25,20 @@ public:
         for (unsigned i = 0; i < Entries; ++i) if (DisplayProperties::group(Entry(i)) == group) return i;
         return 0; // Channel, Counter and Eye have no row in Display.
     }
-    // F1 in Display's list: the page of the view shown (FFT settings for the spectrum views), the key
-    // named after it; Group::Count for a view without its own page (the key stays empty).
+    // F1 in Display's list: the settings page of the view shown (FFT settings for the spectrum views);
+    // Group::Count for a view without its own page (the key stays empty). The key reads the view's name
+    // over "settings", on two lines, so it fits the card in every language.
     static plot::Controls::Group viewSettings(const plot::Options &options) {
         return options.showsSpectrum() ? plot::Controls::Group::Fft : plot::Controls::Group::Count;
+    }
+    static TextRef viewName(const plot::Options &options) {
+        using plot::Mode;
+        switch (options.mode) {
+        case Mode::Spectrum: return "FFT";
+        case Mode::SpectrumOverlay: return "Y-T+FFT";
+        case Mode::Waterfall: return TextId::ControlsWaterfall;
+        default: return "";
+        }
     }
     const char *title() const override { return controls_.listing ? tr(TextId::PageDisplay) : controls_.section(); }
     bool listing() const { return controls_.listing; }

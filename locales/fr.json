@@ -867,6 +867,7 @@
         "analyze_decoder": "Décodeur",
         "analyze_rearm_single": "Réarmer en mode unique",
         "analyze_spectrum": "Spectre FFT",
+        "display_key_settings": "réglages",
         "analyze_spectrum_settings": "Réglages FFT",
         "analyze_center_channels": "Centrer canaux",
         "analyze_reset_pan": "Réinit. position",

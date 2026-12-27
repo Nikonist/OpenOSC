@@ -214,7 +214,8 @@ void ApplicationController::openAcquisition(unsigned row) {
     openPanel(Panel::Acquisition, menu, menu.index(row));
 }
 // The lists' free keys (GitHub #201 menu map), browsing only: F1 Measure in Channel, Trigger and
-// Analyze, and in Display the settings page of the view shown (FFT; none for other views); F2 the
+// Analyze, and in Display the settings page of the view shown (FFT; none for other views; its Back ends
+// on the waveform); F2 the
 // Channel's Probe choices, Trigger's Level 50%, Analyze's and Display's cursor settings. F3 is
 // Settings' (atScopeMenuRoot), F4 Back.
 bool ApplicationController::scopeMenuKeys(uint32_t keys, uint32_t now) {
@@ -223,11 +224,13 @@ bool ApplicationController::scopeMenuKeys(uint32_t keys, uint32_t now) {
     const bool menu = panel_ == Panel::Channel || panel_ == Panel::Trigger || panel_ == Panel::Analyze;
     if (!menu && !display) return false;
     if (keys & Keypad::F1) {
-        if (display) { // The view's page, as opened from its row: Back returns to the list.
+        if (display) { // The view's page as a shortcut: Back (F4) ends on the waveform, not in the menus.
             const auto group = ui::DisplayProperties::viewSettings(plotControls_.options);
             if (group == Group::Count) return false;
+            beginScopeMenu(); // Nothing to return to.
             plotControls_.group = group;
             plotControls_.listing = false;
+            sectionDirect_ = true;
             navigator_.reset();
             showScopeMenu();
             return true;
@@ -271,8 +274,8 @@ void ApplicationController::scopeSoftKeys(ui::SoftKeys &keys) const {
     const bool menu = panel_ == Panel::Channel || panel_ == Panel::Trigger || panel_ == Panel::Analyze;
     if (menu) keys.keys[0] = {TextId::ScopeKeyMeasure, "", true};
     else if (panel_ == Panel::Display && plotControls_.listing) {
-        const auto group = ui::DisplayProperties::viewSettings(plotControls_.options);
-        if (group != Group::Count) keys.keys[0] = {plot::Controls::groupId(unsigned(group)), "", true};
+        if (ui::DisplayProperties::viewSettings(plotControls_.options) != Group::Count)
+            keys.keys[0] = {ui::DisplayProperties::viewName(plotControls_.options), TextId::DisplayKeySettings, true};
     }
     if (panel_ == Panel::Channel) keys.keys[1] = {TextId::Probe, "", true};
     else if (panel_ == Panel::Trigger) keys.keys[1] = {TextId::ScopeKeyLevel50, "", true};

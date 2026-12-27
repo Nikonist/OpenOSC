@@ -106,6 +106,7 @@
         "analyze_spectrum": {
             "full": "طیف FFT"
         },
+        "display_key_settings": "تنظیمات",
         "analyze_spectrum_settings": {
             "full": "تنظیمات FFT"
         },
