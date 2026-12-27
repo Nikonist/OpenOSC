@@ -802,7 +802,7 @@
         "analyze_decoder": "Decoder",
         "analyze_rearm_single": "Riarma Singolo",
         "analyze_spectrum": "Spettro FFT",
-        "analyze_spectrum_settings": "Impostazioni FFT",
+        "analyze_spectrum_settings": {"full": "Impostazioni FFT", "short": "Impost. FFT"},
         "analyze_center_channels": "Centra canali",
         "analyze_reset_pan": "Azzera pan",
         "analyze_trigger_midpoint": "Trigger 50%",

@@ -884,7 +884,7 @@
         "analyze_decoder": "Dekodér",
         "analyze_rearm_single": "Znovu pripraviť Single",
         "analyze_spectrum": "FFT spektrum",
-        "analyze_spectrum_settings": "Nastavenie spektra (FFT)",
+        "analyze_spectrum_settings": {"full": "Nastavenie spektra (FFT)", "short": "Nastav. FFT"},
         "analyze_center_channels": "Vycentrovať kanály",
         "analyze_reset_pan": "Resetovať posun",
         "analyze_trigger_midpoint": "Trigger 50 %",

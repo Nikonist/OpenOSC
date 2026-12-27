@@ -971,7 +971,7 @@
         "analyze_decoder": "Декодер",
         "analyze_rearm_single": "Повторити одноразовий",
         "analyze_spectrum": "Спектр FFT",
-        "analyze_spectrum_settings": "Налаштування FFT",
+        "analyze_spectrum_settings": {"full": "Налаштування FFT", "short": "Налашт. FFT"},
         "analyze_center_channels": "Центрувати канали",
         "analyze_reset_pan": "Скинути зсув",
         "analyze_trigger_midpoint": "Тригер на 50%",

@@ -1360,7 +1360,7 @@
     "analyze_decoder": "Decoder",
     "analyze_rearm_single": "Einzel erneut scharfschalten",
     "analyze_spectrum": "FFT-Spektrum",
-    "analyze_spectrum_settings": "FFT-Einstellungen",
+    "analyze_spectrum_settings": {"full": "FFT-Einstellungen", "short": "FFT-Einst."},
     "analyze_center_channels": "Kanäle zentrieren",
     "analyze_reset_pan": "Verschiebung zurücksetzen",
     "analyze_trigger_midpoint": "Trigger 50 %",
