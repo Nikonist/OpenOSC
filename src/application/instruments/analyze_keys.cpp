@@ -271,8 +271,8 @@ void ApplicationController::scopeSoftKeys(ui::SoftKeys &keys) const {
     const bool menu = panel_ == Panel::Channel || panel_ == Panel::Trigger || panel_ == Panel::Analyze;
     if (menu) keys.keys[0] = {TextId::ScopeKeyMeasure, "", true};
     else if (panel_ == Panel::Display && plotControls_.listing) {
-        TextId name = TextId::Count;
-        if (ui::DisplayProperties::viewSettings(plotControls_.options, &name) != Group::Count) keys.keys[0] = {name, "", true};
+        const auto group = ui::DisplayProperties::viewSettings(plotControls_.options);
+        if (group != Group::Count) keys.keys[0] = {plot::Controls::groupId(unsigned(group)), "", true};
     }
     if (panel_ == Panel::Channel) keys.keys[1] = {TextId::Probe, "", true};
     else if (panel_ == Panel::Trigger) keys.keys[1] = {TextId::ScopeKeyLevel50, "", true};

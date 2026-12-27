@@ -24,11 +24,10 @@ public:
         for (unsigned i = 0; i < Entries; ++i) if (DisplayProperties::group(Entry(i)) == group) return i;
         return 0; // Channel, Counter and Eye have no row in Display.
     }
-    // F1 in Display's list: the page of the view shown, with the key's name (FFT for the spectrum
-    // views); Group::Count for a view without its own page (the key stays empty).
-    static plot::Controls::Group viewSettings(const plot::Options &options, TextId *key = nullptr) {
-        if (options.showsSpectrum()) { if (key) *key = TextId::ControlsFft; return plot::Controls::Group::Fft; }
-        return plot::Controls::Group::Count;
+    // F1 in Display's list: the page of the view shown (FFT settings for the spectrum views), the key
+    // named after it; Group::Count for a view without its own page (the key stays empty).
+    static plot::Controls::Group viewSettings(const plot::Options &options) {
+        return options.showsSpectrum() ? plot::Controls::Group::Fft : plot::Controls::Group::Count;
     }
     const char *title() const override { return controls_.listing ? tr(TextId::PageDisplay) : controls_.section(); }
     bool listing() const { return controls_.listing; }
