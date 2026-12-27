@@ -2215,6 +2215,8 @@
         "controls_video_pal_secam": "Рядки PAL/SECAM",
         "controls_video_scan": "Розгортка",
         "controls_video_progressive": "Прогресивна",
-        "controls_video_interlaced": "Черезрядкова"
+        "controls_video_interlaced": "Черезрядкова",
+        "msg_video_acquisition": "Відео: {mhz} МГц, {points}, чергування вимк.\nВища частота дискретизації, CH1 {scale}/под, {time}/под",
+        "msg_video_acquisition_restored": "Попередні налаштування збору даних відновлено"
     }
 }

@@ -2169,6 +2169,8 @@
         "controls_video_pal_secam": "Строки PAL/SECAM",
         "controls_video_scan": "Развёртка",
         "controls_video_progressive": "Прогрессивная",
-        "controls_video_interlaced": "Чересстрочная"
+        "controls_video_interlaced": "Чересстрочная",
+        "msg_video_acquisition": "Видео: {mhz} МГц, {points}, чередование выкл.\nВысокая частота дискретизации, CH1 {scale}/дел, {time}/дел",
+        "msg_video_acquisition_restored": "Прежние настройки сбора данных восстановлены"
     }
 }

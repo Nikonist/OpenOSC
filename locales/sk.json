@@ -2175,6 +2175,8 @@
         "controls_video_pal_secam": "Riadky PAL/SECAM",
         "controls_video_scan": "Riadkovanie",
         "controls_video_progressive": "Progresívne",
-        "controls_video_interlaced": "Prekladané"
+        "controls_video_interlaced": "Prekladané",
+        "msg_video_acquisition": "Video: {mhz} MHz, {points}, prekladanie vyp.\nVyššia vzorkovacia frekvencia, CH1 {scale}/dielik, {time}/dielik",
+        "msg_video_acquisition_restored": "Predchádzajúce nastavenia zberu obnovené"
     }
 }

@@ -2139,6 +2139,8 @@
         "controls_video_pal_secam": "Lignes PAL/SECAM",
         "controls_video_scan": "Balayage",
         "controls_video_progressive": "Progressif",
-        "controls_video_interlaced": "Entrelacé"
+        "controls_video_interlaced": "Entrelacé",
+        "msg_video_acquisition": "Vidéo : {mhz} MHz, {points}, entrelacement désactivé\nFréquence d'échantillonnage plus élevée, CH1 {scale}/div, {time}/div",
+        "msg_video_acquisition_restored": "Réglages d'acquisition précédents rétablis"
     }
 }

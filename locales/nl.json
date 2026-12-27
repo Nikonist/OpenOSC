@@ -2014,6 +2014,8 @@
         "controls_video_pal_secam": "PAL/SECAM-lijnen",
         "controls_video_scan": "Scan",
         "controls_video_progressive": "Progressief",
-        "controls_video_interlaced": "Geïnterlinieerd"
+        "controls_video_interlaced": "Geïnterlinieerd",
+        "msg_video_acquisition": "Video: {mhz} MHz, {points}, interleave uit\nHogere samplefrequentie, CH1 {scale}/div, {time}/div",
+        "msg_video_acquisition_restored": "Vorige acquisitie-instellingen hersteld"
     }
 }

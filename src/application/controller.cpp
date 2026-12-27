@@ -198,6 +198,7 @@ void ApplicationController::serviceMcuTemperature(uint32_t now) {
             view_.uptime(data_.nowUs());
         }
         serviceAuto(now);
+        serviceVideoPreset(now);
         serviceInstruments(now);
         serviceZeroUi(now);
         serviceInterleaveOffsetUi(now);

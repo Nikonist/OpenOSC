@@ -1897,6 +1897,8 @@
         "controls_video_pal_secam": "PAL/SECAM 라인",
         "controls_video_scan": "스캔",
         "controls_video_progressive": "순차",
-        "controls_video_interlaced": "비월"
+        "controls_video_interlaced": "비월",
+        "msg_video_acquisition": "비디오: {mhz} MHz, {points}, 인터리브 끔\n더 높은 샘플링 속도, CH1 {scale}/div, {time}/div",
+        "msg_video_acquisition_restored": "이전 수집 설정으로 복원됨"
     }
 }

@@ -2059,6 +2059,8 @@
         "controls_video_pal_secam": "Linie PAL/SECAM",
         "controls_video_scan": "Skanowanie",
         "controls_video_progressive": "Progresywne",
-        "controls_video_interlaced": "Z przeplotem"
+        "controls_video_interlaced": "Z przeplotem",
+        "msg_video_acquisition": "Wideo: {mhz} MHz, {points}, przeplot wyłączony\nWyższa częstotliwość próbkowania, CH1 {scale}/dz, {time}/dz",
+        "msg_video_acquisition_restored": "Przywrócono poprzednie ustawienia akwizycji"
     }
 }

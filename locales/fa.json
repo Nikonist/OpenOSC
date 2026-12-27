@@ -5212,6 +5212,8 @@
         "controls_video_pal_secam": "خطوط PAL/SECAM",
         "controls_video_scan": "پویش",
         "controls_video_progressive": "پیشرونده",
-        "controls_video_interlaced": "درهم‌بافته"
+        "controls_video_interlaced": "درهم‌بافته",
+        "msg_video_acquisition": "ویدیو: {mhz} MHz، {points}، درهم‌سازی خاموش\nنرخ نمونه‌برداری بالاتر، CH1 {scale}/div، {time}/div",
+        "msg_video_acquisition_restored": "تنظیمات قبلی برداشت بازیابی شد"
     }
 }

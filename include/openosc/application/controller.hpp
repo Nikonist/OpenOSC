@@ -667,6 +667,17 @@ private:
     ui::SoftKeys imageSoftKeys() const; // The image list's and preview's keys (also the preview's header line).
     void startAuto(uint32_t now);
     void serviceAuto(uint32_t now);
+    // The Video view's acquisition (docs/SCOPE_MAP.md): on entering Video, 360/90 run mode, 512K record
+    // memory, Interleave off, Deep memory's higher sample rate and CH1 at 500 mV/div, 2 ms/div; on
+    // leaving it, the values before (each one still as Video set it).
+    void serviceVideoPreset(uint32_t now);
+    struct VideoPreset {
+        bool active = false;
+        uint32_t runMode = 0, recordPoints = 0, setRecordPoints = 0;
+        uint64_t timebaseNs = 0, setTimebaseNs = 0;
+        uint8_t range = 0, setRange = 0, interleave = 0;
+        bool longerRecord = true;
+    } videoPreset_;
     bool cancelAuto(uint32_t now,bool hold=false);
     bool autoBusy() const { return autoSetup_.state()!=scope::AutoSetup::State::Idle; }
     bool restoreAuto();

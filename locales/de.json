@@ -2081,6 +2081,8 @@
         "controls_video_pal_secam": "PAL/SECAM-Zeilen",
         "controls_video_scan": "Abtastung",
         "controls_video_progressive": "Progressiv",
-        "controls_video_interlaced": "Zeilensprung"
+        "controls_video_interlaced": "Zeilensprung",
+        "msg_video_acquisition": "Video: {mhz} MHz, {points}, Interleave aus\nHöhere Abtastrate, CH1 {scale}/Div, {time}/Div",
+        "msg_video_acquisition_restored": "Vorherige Erfassungseinstellungen wiederhergestellt"
     }
 }

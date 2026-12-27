@@ -109,6 +109,13 @@ The strip under the picture shows, in white in its middle, the system and the sc
 `PAL - Interlaced`, `NTSC - Progressive`, `SECAM - Interlaced`, or `PAL/SECAM - Progressive` for
 625 lines whose colour was not decoded (Colour off, or no burst).
 
+Choosing the Video view also sets up the acquisition for it: run mode 360/90 (Settings → Performance),
+Record memory 512K, Interleave CH1 off, Deep memory **Higher sample rate** (Analyze → Acquisition) and
+CH1 at 500 mV/div and 2 ms/div (one field in a 512K record). A pop-up lists them when Settings → Keys &
+tips → Adjustment pop-ups is on for the scope. Leaving the Video view puts back the values from before,
+each one that is still as the Video view set it (a value changed since stays), and a pop-up says so.
+After a power cycle in the Video view the values from before are not known, so they stay.
+
 **Colour** (Off by default) decodes the colour carrier (4.43 MHz for PAL, 3.58 MHz for NTSC) as a
 colour television does. Each line's colour burst gives the carrier's phase and size: a burst that
 switches by about 90 degrees from line to line is PAL, whose V axis is switched back on every other
