@@ -3005,8 +3005,8 @@
         "controls_map_ntsc": "Líneas NTSC",
         "controls_map_colour": "Color",
         "controls_video": "Vídeo",
-        "controls_map_settings": {"full": "Ajustes del mapa", "short": "Ajust. mapa"},
-        "controls_video_settings": {"full": "Ajustes de vídeo", "short": "Ajust. vídeo"},
+        "controls_map_settings": "Ajustes del mapa",
+        "controls_video_settings": "Ajustes de vídeo",
         "controls_video_lines": "Líneas",
         "controls_video_pal_secam": "Líneas PAL/SECAM"
     }

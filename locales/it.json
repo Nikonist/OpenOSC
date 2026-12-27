@@ -1969,8 +1969,8 @@
         "controls_map_ntsc": "Linee NTSC",
         "controls_map_colour": "Colore",
         "controls_video": "Video",
-        "controls_map_settings": {"full": "Impostazioni mappa", "short": "Imp. mappa"},
-        "controls_video_settings": {"full": "Impostazioni video", "short": "Impost. video"},
+        "controls_map_settings": "Impostazioni mappa",
+        "controls_video_settings": "Impostazioni video",
         "controls_video_lines": "Linee",
         "controls_video_pal_secam": "Linee PAL/SECAM"
     }

@@ -2209,8 +2209,8 @@
         "controls_map_ntsc": "Рядки NTSC",
         "controls_map_colour": "Колір",
         "controls_video": "Відео",
-        "controls_map_settings": {"full": "Налаштування мапи", "short": "Нал. мапи"},
-        "controls_video_settings": {"full": "Налаштування відео", "short": "Нал. відео"},
+        "controls_map_settings": "Налаштування мапи",
+        "controls_video_settings": "Налаштування відео",
         "controls_video_lines": "Рядки",
         "controls_video_pal_secam": "Рядки PAL/SECAM"
     }
