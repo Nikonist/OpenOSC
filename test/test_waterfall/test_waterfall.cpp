@@ -235,7 +235,10 @@ void test_the_map_is_the_last_view_and_keeps_rows_for_looks() {
     video.mapColour(true);
     TEST_ASSERT_TRUE(video.valid() && video.mapColour() && video.videoLines() == MapRows::Ntsc);
     TEST_ASSERT_TRUE(differs([](Options &c) { c.mapColour(true); }));
-    video.counter.mapPacked = 16;
+    video.videoInterlaced(true); // The scan: its own bit.
+    TEST_ASSERT_TRUE(video.valid() && video.videoInterlaced() && video.mapColour() && video.videoLines() == MapRows::Ntsc);
+    TEST_ASSERT_TRUE(differs([](Options &c) { c.videoInterlaced(true); }));
+    video.counter.mapPacked = 32;
     TEST_ASSERT_FALSE(video.valid());
     TEST_ASSERT_EQUAL_UINT(8, sizeof(CounterOptions));
 }

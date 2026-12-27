@@ -2136,6 +2136,9 @@
         "controls_map_settings": "Réglages carte",
         "controls_video_settings": "Réglages vidéo",
         "controls_video_lines": "Lignes",
-        "controls_video_pal_secam": "Lignes PAL/SECAM"
+        "controls_video_pal_secam": "Lignes PAL/SECAM",
+        "controls_video_scan": "Balayage",
+        "controls_video_progressive": "Progressif",
+        "controls_video_interlaced": "Entrelacé"
     }
 }

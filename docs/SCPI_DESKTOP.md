@@ -255,7 +255,8 @@ Send `DISP:CONT VIEW,6` to open the [Map](SCOPE_MAP.md) view, which draws each r
 of colors, and `DISP:CONT VIEW,7` for the Video view, which draws a composite video signal as a
 television does. `DISP:CONT MAPROWS,0|1` selects the Map's rows (records, slices) and
 `DISP:CONT MAPALIGN,0|1` the slices' alignment on the trigger. `DISP:CONT VIDEOLINES,0|1` selects the
-Video view's lines (PAL/SECAM, NTSC) and `DISP:CONT VIDEOCOLOUR,0|1` its colour decoding.
+Video view's lines (PAL/SECAM, NTSC), `DISP:CONT VIDEOSCAN,0|1` its scan (progressive, interlaced) and
+`DISP:CONT VIDEOCOLOUR,0|1` its colour decoding.
 
 The Bode flags use the same bits as the CSV.
 The gain is valid when `flags & 0x3F7` is zero. Phase additionally requires

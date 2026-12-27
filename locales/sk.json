@@ -2172,6 +2172,9 @@
         "controls_map_settings": "Nastavenia mapy",
         "controls_video_settings": "Nastavenia videa",
         "controls_video_lines": "Riadky",
-        "controls_video_pal_secam": "Riadky PAL/SECAM"
+        "controls_video_pal_secam": "Riadky PAL/SECAM",
+        "controls_video_scan": "Riadkovanie",
+        "controls_video_progressive": "Progresívne",
+        "controls_video_interlaced": "Prekladané"
     }
 }

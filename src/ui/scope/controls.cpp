@@ -107,6 +107,7 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
     case MapKind: options.mapRows(options.mapKind() == plot::MapRows::Slices ? plot::MapRows::Records : plot::MapRows::Slices); break;
     case VideoLines: options.mapRows(options.videoLines() == plot::MapRows::Ntsc ? plot::MapRows::Pal : plot::MapRows::Ntsc); break;
     case MapAlign: options.mapAlign(!options.mapAlign()); break;
+    case VideoScan: options.videoInterlaced(!options.videoInterlaced()); break;
     case MapColour: options.mapColour(!options.mapColour()); break;
     case FftWindow: options.spectrum.window=scope::SpectrumWindow((unsigned(options.spectrum.window)+4+direction)%4); break;
     case FftScale: options.spectrum.scale=scope::SpectrumScale((unsigned(options.spectrum.scale)+scope::SpectrumScales+direction)%scope::SpectrumScales); break;

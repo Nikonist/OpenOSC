@@ -62,6 +62,13 @@ void WaterfallHistory::clear() {
     std::memset(bytes_, 0, size_t(header_ - bytes_) + sizeof(Header));
     redraw();
 }
+void WaterfallHistory::rewind() {
+    if (!header_) return;
+    auto h = read<Header>(0);
+    h.head = h.count = h.pendingFirst = h.pendingRows = 0;
+    h.whole = 1;
+    std::memcpy(header_, &h, sizeof h);
+}
 void WaterfallHistory::redraw() {
     if (header_) header_[offsetof(Header, whole)] = 1;
 }

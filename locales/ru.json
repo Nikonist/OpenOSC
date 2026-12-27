@@ -2166,6 +2166,9 @@
         "controls_map_settings": "Настройки карты",
         "controls_video_settings": "Настройки видео",
         "controls_video_lines": "Строки",
-        "controls_video_pal_secam": "Строки PAL/SECAM"
+        "controls_video_pal_secam": "Строки PAL/SECAM",
+        "controls_video_scan": "Развёртка",
+        "controls_video_progressive": "Прогрессивная",
+        "controls_video_interlaced": "Чересстрочная"
     }
 }

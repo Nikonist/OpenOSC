@@ -85,9 +85,10 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
         if (o.mapKind() == plot::MapRows::Slices) map["rows"] = "slices";
         if (!o.mapAlign()) map["align"] = false;
     }
-    if (o.videoLines() == plot::MapRows::Ntsc || o.mapColour()) {
+    if (o.videoLines() == plot::MapRows::Ntsc || o.videoInterlaced() || o.mapColour()) {
         auto video = root.createNestedObject("video");
         if (o.videoLines() == plot::MapRows::Ntsc) video["lines"] = "ntsc";
+        if (o.videoInterlaced()) video["scan"] = "interlaced";
         if (o.mapColour()) video["colour"] = true;
     }
     auto counter=root.createNestedObject("counter");

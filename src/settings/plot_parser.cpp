@@ -175,14 +175,20 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
     if (object.containsKey("video")) {
         if (!object["video"].is<JsonObjectConst>()) return false;
         const auto input = object["video"].as<JsonObjectConst>();
-        bool ntsc = false, colour = false;
+        bool ntsc = false, colour = false, interlaced = false;
         if (input.containsKey("lines")) {
             const char *lines = input["lines"].as<const char *>();
             if (!lines || (std::strcmp(lines, "pal_secam") && std::strcmp(lines, "ntsc"))) return false;
             ntsc = !std::strcmp(lines, "ntsc");
         }
+        if (input.containsKey("scan")) {
+            const char *scan = input["scan"].as<const char *>();
+            if (!scan || (std::strcmp(scan, "progressive") && std::strcmp(scan, "interlaced"))) return false;
+            interlaced = !std::strcmp(scan, "interlaced");
+        }
         if (!flag(input, "colour", colour)) return false;
         o.mapRows(ntsc ? plot::MapRows::Ntsc : plot::MapRows::Pal);
+        o.videoInterlaced(interlaced);
         o.mapColour(colour);
     }
     if (object.containsKey("channels")) {

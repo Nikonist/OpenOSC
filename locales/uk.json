@@ -2212,6 +2212,9 @@
         "controls_map_settings": "Налаштування мапи",
         "controls_video_settings": "Налаштування відео",
         "controls_video_lines": "Рядки",
-        "controls_video_pal_secam": "Рядки PAL/SECAM"
+        "controls_video_pal_secam": "Рядки PAL/SECAM",
+        "controls_video_scan": "Розгортка",
+        "controls_video_progressive": "Прогресивна",
+        "controls_video_interlaced": "Черезрядкова"
     }
 }

@@ -349,7 +349,8 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     auto history = waterfall();
     const unsigned width = viewport_.width, capacity = WaterfallHistory::rows(viewport_.height);
     const auto last = history.key();
-    const unsigned tag = (c + 1) | unsigned(mode) << 4;
+    const bool interlacedScan = options_.videoInterlaced();
+    const unsigned tag = (c + 1) | unsigned(mode) << 4 | (interlacedScan ? 0x40U : 0);
     if (!width || (history.count() && last.timestampUs == metadata_.timestampUs && last.sequence == metadata_.sequence &&
                    (last.bins & 0xffU) == tag && history.width() == width))
         return; // This record's picture is drawn.
@@ -371,8 +372,13 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
             if ((above += counts[k]) > tail) high = (k - 128) * 256 - zeroQ8;
         if (low == INT32_MAX || high == INT32_MIN) return;
     }
-    history.clear();
-    if (high - low < 4 * 256) return; // No signal: an empty Map.
+    // Interlaced: the other field's rows of the picture drawn last can stay (woven in) when it is this view's,
+    // whole and as wide.
+    const bool keepable = interlacedScan && history.count() == capacity && history.width() == width && (last.bins & 0x7fU) == tag;
+    const uint32_t lastColour = last.bins & 0x80U; // The kept rows' colour or grey.
+    if (keepable) history.rewind();
+    else history.clear();
+    if (high - low < 4 * 256) { history.clear(); return; } // No signal: an empty Map.
     SyncScanner scan;
     scan.fall = low + (high - low) * 15 / 100;
     scan.rise = low + (high - low) * 25 / 100;
@@ -386,7 +392,7 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     uint32_t porchStart = UINT32_MAX, porchEnd = 0;
     // The field's start, found in the same pass: the first line edge, a whole line after the previous
     // edge, that follows a vertical sync's broad pulses.
-    uint32_t fieldStart = UINT32_MAX;
+    uint32_t fieldStart = UINT32_MAX, vsyncAt = UINT32_MAX; // vsyncAt: the first broad pulse's edge.
     bool vertical = false;
     {
         SyncScanner s = scan;
@@ -404,7 +410,7 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
                 previous = s.edge;
                 break;
             case SyncScanner::End: // A line sync: its back porch gives the black level.
-                if (i - s.edge >= broad) vertical = true;
+                if (i - s.edge >= broad && !vertical) { vertical = true; vsyncAt = s.edge; }
                 if (i - s.edge <= narrow) {
                     if (first == UINT32_MAX) first = s.edge;
                     porchStart = s.edge + porchFrom;
@@ -443,6 +449,22 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
             if (s.feed(i, int32_t(code) * 256 - zeroQ8) == SyncScanner::Edge && s.edge > from) { second = s.edge; break; }
     }
     const unsigned shown = after + before;
+    // Interlaced (docs/SCOPE_MAP.md): the field's first line lies `h` half-lines after its vertical sync's
+    // start, one half-line apart for the two fields of a picture. Rows sample the picture's 2 x field lines
+    // from the first field's origin; a row whose picture line is this field's draws it, the others keep
+    // the other field's (woven) while both fields come, else this field's nearest line.
+    int half = 0;
+    bool weave = false, interlaced = false;
+    if (interlacedScan && vsync && vsyncAt != UINT32_MAX && fieldStart > vsyncAt) {
+        const long h = std::lround(2.0 * double(fieldStart - vsyncAt) / period);
+        if (videoOrigin_ == INT32_MIN || std::labs(h - long(videoOrigin_)) > 2) videoOrigin_ = int32_t(h);
+        half = int(h - long(videoOrigin_));
+        const unsigned parity = unsigned(half) & 1U;
+        videoSince_[parity] = 0;
+        if (videoSince_[parity ^ 1U] < 255) ++videoSince_[parity ^ 1U];
+        interlaced = true;
+        weave = keepable && videoSince_[parity ^ 1U] < 8;
+    }
     // Pass 3: the lines, each from its own sync edge (or at the period when a sync is missing).
     // Colour (docs/SCOPE_MAP.md): the carrier needs four samples a cycle or more.
     constexpr double Pi = 3.14159265358979323846;
@@ -612,9 +634,16 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     for (unsigned row = 0; row < capacity; ++row) {
         // The rows hold a whole field: a record shorter than one fills only the rows of its lines (the
         // rest stay black), so the picture keeps its shape instead of stretching.
-        const unsigned target = unsigned(uint64_t(row) * field / capacity);
+        unsigned target = unsigned(uint64_t(row) * field / capacity);
+        bool other = false; // The other field's row: kept when weaving.
+        if (interlaced) {
+            const long n = long(std::floor((row + .5) * 2.0 * field / capacity)) - half; // The picture line from this field's first.
+            other = n & 1;
+            target = unsigned(std::max(0L, (n - (other ? 1 : 0)) / 2));
+        }
         uint8_t *out = history.append(key, width, capacity);
         if (!out) break;
+        if (other && weave && lastColour == (colour ? 0x80U : 0)) continue; // The other field's line, drawn by its own record.
         if (target >= shown) { std::memset(out, 0, width); previousRow = nullptr; drawn = UINT32_MAX; continue; }
         if (target == drawn && previousRow) { std::memcpy(out, previousRow, width); previousRow = out; continue; }
         if (target >= after && base == 0 && before) { // The field's last lines: from before its start.

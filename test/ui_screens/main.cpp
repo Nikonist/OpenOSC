@@ -760,7 +760,8 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
         std::swap(sliced, controls.options);
         const bool mapPage = slicesPage && controls.count() == 1 && controls.row(0) == plot::Controls::MapKind;
         controls.group = plot::Controls::Group::VideoSettings;
-        const bool videoPage = controls.count() == 2 && controls.row(0) == plot::Controls::VideoLines && controls.row(1) == plot::Controls::MapColour;
+        const bool videoPage = controls.count() == 3 && controls.row(0) == plot::Controls::VideoLines &&
+                               controls.row(1) == plot::Controls::VideoScan && controls.row(2) == plot::Controls::MapColour;
         controls.group = plot::Controls::Group::Trace;
         // With Left set to step, Left on Display's View row goes from Y-T, the first view, to the last (Video),
         // as Right goes from Video to Y-T; other lists still stop at their first option.
@@ -917,6 +918,55 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
         if (!grey) fail("video black is not black or the bar not white");
         if (std::abs(model.mapRowSeconds() - 63.8e-6) > .05e-6 || model.mapVideoLines() < 300)
             fail("the line period or the field's lines are wrong");
+    }
+    // Interlaced: two fields whose vertical syncs start a half-line apart (the first with its lines, the
+    // second half a line later), one all white, the other black. Interlaced weaves them: about half the
+    // rows each; progressive draws the last field alone (all black).
+    {
+        constexpr unsigned Line = 640, Lines = 340, Points = Line * Lines, VsyncAt = 20;
+        static uint16_t video[Points];
+        const auto field = [&](bool second, bool white) {
+            const unsigned vstart = VsyncAt * Line + (second ? Line / 2 : 0), vend = vstart + 3 * Line;
+            for (unsigned i = 0; i < Points; ++i) {
+                const unsigned x = i % Line;
+                const bool vsync = i >= vstart && i < vend;
+                int code = -30;
+                if (vsync ? ((i - vstart) % (Line / 2)) < Line / 2 - 47 : x < 47) code = -60;
+                else if (!vsync && white && x >= 120 && x < 600) code = 65;
+                video[i] = uint16_t(uint8_t(int8_t(code))) | uint16_t(uint8_t(int8_t(-30))) << 8;
+            }
+        };
+        auto v = m;
+        v.samples = v.ring = Points;
+        v.samplesPerSecond = {10000000, 1};
+        const uint16_t *videoBanks[] = {video, nullptr, nullptr, nullptr};
+        const auto whiteRows = [&] {
+            const auto &rows = model.waterfall();
+            unsigned white = 0, picture = 0;
+            for (unsigned y = 0; y < rows.count(); ++y) {
+                const uint8_t *r = rows.row(y);
+                if (!r) continue;
+                ++picture;
+                white += r[width / 2] >= 60;
+            }
+            return picture ? 100 * white / picture : 0;
+        };
+        unsigned woven = 0, progressive = 0;
+        for (const bool interlace : {true, false}) {
+            auto o = options;
+            o.mapRows(plot::MapRows::Pal);
+            o.videoInterlaced(interlace);
+            widget.configure(o);
+            field(false, true);
+            v.sequence = interlace ? 30 : 40;
+            view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
+            field(true, false);
+            v.sequence = interlace ? 31 : 41;
+            view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
+            (interlace ? woven : progressive) = whiteRows();
+        }
+        if (woven < 25 || woven > 75 || progressive > 5) fail("interlaced fields are not woven, or progressive keeps the other field");
+        widget.configure(options);
     }
     // Colour: a PAL field at 25 MS/s with red, green, blue and yellow bars at full saturation (their
     // carrier dips below black), its burst switching each line, then the same with one fixed burst on

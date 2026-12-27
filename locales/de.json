@@ -2078,6 +2078,9 @@
         "controls_map_settings": "Map-Einstellungen",
         "controls_video_settings": "Video-Einstellungen",
         "controls_video_lines": "Zeilen",
-        "controls_video_pal_secam": "PAL/SECAM-Zeilen"
+        "controls_video_pal_secam": "PAL/SECAM-Zeilen",
+        "controls_video_scan": "Abtastung",
+        "controls_video_progressive": "Progressiv",
+        "controls_video_interlaced": "Zeilensprung"
     }
 }

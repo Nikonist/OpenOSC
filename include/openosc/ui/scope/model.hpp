@@ -196,6 +196,11 @@ public:
     EyeResult eyeResult() const { return options_.mode == Mode::Eye ? eye().result() : EyeResult{}; }
 
 private:
+    // The Video view's interlaced scan: the half-line its woven picture's line 0 is at after the vertical
+    // sync (the first field's), and the records since a field of each parity (to weave only while both
+    // come).
+    int32_t videoOrigin_ = INT32_MIN;
+    uint8_t videoSince_[2] = {255, 255};
     int64_t triggerPosition() const { // The Q16 record position triggerX marks.
         if (!metadata_.triggered && metadata_.pretriggerKnown) return int64_t(metadata_.pretrigger) * 65536;
         return int64_t(metadata_.triggerIndex) * 65536 - viewport_.phaseQ16;

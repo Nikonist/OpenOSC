@@ -47,6 +47,9 @@ public:
     uint8_t *append(const Key &key, unsigned width, unsigned height);
     const uint8_t *row(unsigned y) const; // Null for a row not written.
     void clear();
+    // The rows start again from the top, their bytes kept: a row not written again keeps its levels (the
+    // Video view's other field, woven in).
+    void rewind();
     void redraw(); // The next take() asks for the whole plot (labels or the scale changed).
     Change take();
 
