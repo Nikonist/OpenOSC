@@ -951,21 +951,59 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
             }
             return picture ? 100 * white / picture : 0;
         };
-        unsigned woven = 0, progressive = 0;
-        for (const bool interlace : {true, false}) {
+        unsigned woven = 0, progressive = 0, automatic = 0;
+        bool autoInterlaced = false, autoPal = false;
+        uint32_t sequence = 30;
+        for (const auto scanAs : {plot::VideoScan::Interlaced, plot::VideoScan::Progressive, plot::VideoScan::Auto}) {
             auto o = options;
-            o.mapRows(plot::MapRows::Pal);
-            o.videoInterlaced(interlace);
+            o.videoSystem(scanAs == plot::VideoScan::Auto ? plot::VideoSystem::Auto : plot::VideoSystem::Pal);
+            o.videoScan(scanAs);
             widget.configure(o);
-            field(false, true);
-            v.sequence = interlace ? 30 : 40;
-            view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
-            field(true, false);
-            v.sequence = interlace ? 31 : 41;
-            view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
-            (interlace ? woven : progressive) = whiteRows();
+            for (unsigned k = 0; k < 2; ++k) { // Auto: twice, so both fields came.
+                field(false, true);
+                v.sequence = sequence++;
+                view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
+                field(true, false);
+                v.sequence = sequence++;
+                view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
+            }
+            (scanAs == plot::VideoScan::Interlaced ? woven : scanAs == plot::VideoScan::Progressive ? progressive : automatic) = whiteRows();
+            if (scanAs == plot::VideoScan::Auto) { autoInterlaced = model.mapVideoInterlaced(); autoPal = !model.mapVideoNtsc() && model.mapVideoField() == 312; }
         }
         if (woven < 25 || woven > 75 || progressive > 5) fail("interlaced fields are not woven, or progressive keeps the other field");
+        if (automatic < 25 || automatic > 75 || !autoInterlaced || !autoPal) fail("Auto does not find 625-line interlaced fields and weave them");
+        widget.configure(options);
+    }
+    // 31 kHz progressive (480p): 31.78 us lines, a 525-line frame with a vertical sync of broad pulses a
+    // line apart. Auto finds NTSC progressive at 525 lines and the white bar fills the picture's height.
+    {
+        constexpr unsigned Line = 318, Lines = 600, Points = Line * Lines, VsyncAt = 30;
+        static uint16_t video[Points];
+        for (unsigned y = 0; y < Lines; ++y)
+            for (unsigned x = 0; x < Line; ++x) {
+                const unsigned frameLine = (y + 525 - VsyncAt) % 525; // 0..5: the vertical sync.
+                const bool vsync = frameLine < 6;
+                int code = -30;
+                if (vsync ? x < Line - 24 : x < 24) code = -60;
+                else if (!vsync && frameLine > 40 && x >= 100 && x < 140) code = 65;
+                video[y * Line + x] = uint16_t(uint8_t(int8_t(code))) | uint16_t(uint8_t(int8_t(-30))) << 8;
+            }
+        auto o = options;
+        o.videoSystem(plot::VideoSystem::Auto);
+        o.videoScan(plot::VideoScan::Auto);
+        widget.configure(o);
+        auto v = m;
+        v.samples = v.ring = Points;
+        v.samplesPerSecond = {10000000, 1};
+        v.sequence = 50;
+        const uint16_t *videoBanks[] = {video, nullptr, nullptr, nullptr};
+        view.capture(scope::FrameView(v, videoBanks, Points), false, 0, DataStatus::Ok);
+        const auto &rows = model.waterfall();
+        unsigned bar = 0;
+        for (unsigned y = 0; y < rows.count(); ++y) if (const uint8_t *r = rows.row(y)) bar += *std::max_element(r, r + width) >= 60;
+        if (model.mapVideoField() != 525 || !model.mapVideoNtsc() || model.mapVideoInterlaced() || bar < rows.count() * 3 / 4 ||
+            std::abs(model.mapRowSeconds() - 31.8e-6) > .05e-6)
+            fail("a 31 kHz progressive frame is not decoded as 525 lines");
         widget.configure(options);
     }
     // Colour: a PAL field at 25 MS/s with red, green, blue and yellow bars at full saturation (their

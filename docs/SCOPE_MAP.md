@@ -78,20 +78,36 @@ The strip shows the field's lines and the measured line period, for example `312
 
 ### Video settings
 
-**Analyze → Display → Video settings → Lines** chooses the standard: **PAL/SECAM lines** (625 lines,
-64 µs, the default) or **NTSC lines** (525 lines, 63.6 µs). A signal on the other standard rolls or
-shows part of the next field: set the one its line period gives (a PSP's or a DVD player's 480i is NTSC).
+**Analyze → Display → Video settings → Lines** chooses the system: **Auto** (the default), **PAL/SECAM
+lines** (625 lines, 64 µs) or **NTSC lines** (525 lines, 63.6 µs). Auto finds it from the signal: the
+field's length when the record holds two vertical syncs (312.5 or 262.5 lines), the part of the record
+longer than an NTSC field on one side of its sync (625 lines), or a standard line period (64 or
+63.56 µs, within 0.1 µs). It keeps what it found while the line period stays; an off-standard period
+with no other clue (a game chip's 63.7 µs) counts as PAL from 63.65 µs up.
 
-**Scan** chooses how the fields make a picture:
+The line rate is always found from the signal, whatever Lines says: 15 kHz lines (PAL, SECAM, NTSC and
+their 240p/288p) or 31 kHz lines (480p or 576p, as from a PSP's or a DVD player's progressive
+component output), whose frame of 525 or 625 lines is drawn whole. Colour stays grey at 31 kHz (a
+component Y signal carries no colour burst).
 
-- **Progressive** (the default): each field is the whole picture, as from a game console's or home
-  computer's 240p or 288p (the same lines every field). Each record redraws every row.
+**Scan** chooses how the fields make a picture: **Auto** (the default), **Progressive** or
+**Interlaced**.
+
+- **Progressive**: each field is the whole picture, as from a game console's or home computer's 240p or
+  288p (the same lines every field), or a 31 kHz frame. Each record redraws every row.
 - **Interlaced**: a broadcast picture's two fields, 312.5 (or 262.5) lines each, the second's lines between
   the first's. The view measures where each field's first line lies after its vertical sync (half a
   line apart for the two fields) and places the field there: each record draws the rows whose picture
   line is its own field's and keeps the other field's rows from the record before, so the two fields
   weave into one picture with no half-line jump between them. While only one field comes (a progressive
   signal, or the same field every record), it fills every row.
+- **Auto**: interlaced when a field lasts a whole number of lines and a half (two vertical syncs in the
+  record) or when fields of both half-lines came in the last 8 records; else progressive. 31 kHz lines
+  are progressive.
+
+The strip under the picture shows, in white in its middle, the system and the scan of the picture drawn:
+`PAL - Interlaced`, `NTSC - Progressive`, `SECAM - Interlaced`, or `PAL/SECAM - Progressive` for
+625 lines whose colour was not decoded (Colour off, or no burst).
 
 **Colour** (Off by default) decodes the colour carrier (4.43 MHz for PAL, 3.58 MHz for NTSC) as a
 colour television does. Each line's colour burst gives the carrier's phase and size: a burst that
@@ -115,10 +131,10 @@ cycles long, whose nulls fall on either side of the carrier: no carrier ripple i
 each line costs its samples once. Decoding colour still takes more time than the grey picture, so the
 view updates a little more slowly; a shorter record (a field needs about 20 ms) also helps.
 
-From a PC: `DISP:CONT VIDEOLINES,0|1` (PAL/SECAM, NTSC), `DISP:CONT VIDEOSCAN,0|1` (progressive,
-interlaced) and `DISP:CONT VIDEOCOLOUR,0|1`. The theme stores them as
-`"video": {"lines": "ntsc", "scan": "interlaced", "colour": true}`, written only when they differ from
-the defaults.
+From a PC: `DISP:CONT VIDEOLINES,0|1|2` (Auto, PAL/SECAM, NTSC), `DISP:CONT VIDEOSCAN,0|1|2` (Auto,
+progressive, interlaced) and `DISP:CONT VIDEOCOLOUR,0|1`. The theme stores them as
+`"video": {"lines": "ntsc", "scan": "interlaced", "colour": true}` (`"pal_secam"`, `"progressive"`;
+`"auto"` is also read), written only when they differ from the defaults (Auto, Auto, off).
 
 ## When the rows are cleared
 

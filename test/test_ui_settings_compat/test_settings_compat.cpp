@@ -266,22 +266,24 @@ void test_math_settings_round_trip() {
 void test_map_rows_round_trip() {
     StaticJsonDocument<16384> doc;
     for (const auto mode : {plot::Mode::Map, plot::Mode::Video})
-        for (unsigned flags = 0; flags < 32; ++flags) {
-            const bool slices = flags & 1, ntsc = flags & 2, align = !(flags & 4), colour = flags & 8, interlaced = flags & 16;
+        for (unsigned flags = 0; flags < 72; ++flags) {
+            const bool slices = flags & 1, align = !(flags & 2), colour = flags & 4;
+            const auto system = plot::VideoSystem(flags / 8 % 3);
+            const auto scan = plot::VideoScan(flags / 24 % 3);
             plot::Options saved, loaded;
             saved.mode = mode;
             saved.mapRows(slices ? plot::MapRows::Slices : plot::MapRows::Records);
-            saved.mapRows(ntsc ? plot::MapRows::Ntsc : plot::MapRows::Pal);
+            saved.videoSystem(system);
+            saved.videoScan(scan);
             saved.mapAlign(align);
             saved.mapColour(colour);
-            saved.videoInterlaced(interlaced);
             PlotJson::encode(doc.to<JsonObject>(), saved);
             TEST_ASSERT_EQUAL(slices || !align, doc.as<JsonObjectConst>().containsKey("map"));
-            TEST_ASSERT_EQUAL(ntsc || colour || interlaced, doc.as<JsonObjectConst>().containsKey("video"));
+            TEST_ASSERT_EQUAL(system != plot::VideoSystem::Auto || scan != plot::VideoScan::Auto || colour, doc.as<JsonObjectConst>().containsKey("video"));
             TEST_ASSERT_TRUE(PlotJson::parse(doc.as<JsonObjectConst>(), loaded));
             TEST_ASSERT_TRUE(loaded.mode == mode && loaded.mapKind() == saved.mapKind() && loaded.videoLines() == saved.videoLines() &&
-                             loaded.mapAlign() == align && loaded.mapColour() == colour &&
-                             loaded.videoInterlaced() == interlaced);
+                             loaded.mapAlign() == align && loaded.mapColour() == colour && loaded.videoSystem() == system &&
+                             loaded.videoScan() == scan);
             TEST_ASSERT_TRUE(loaded.mapRows() == (mode == plot::Mode::Video ? saved.videoLines() : saved.mapKind()));
             TEST_ASSERT_TRUE(loaded.valid());
         }

@@ -6,6 +6,7 @@
 #include "openosc/ui/scope/painter.hpp"
 #include "openosc/ui/components/elements.hpp"
 #include "openosc/ui/scope/format.hpp"
+#include "openosc/i18n/text.hpp"
 #include "src/draw/lv_draw_private.h"
 #include <algorithm>
 #include <cstdio>
@@ -126,8 +127,8 @@ void Painter::map() {
         const unsigned video = model_.mapVideoLines(), shown = video ? video : model_.waterfall().count();
         // Video: the lines of a field the record held, "79/312x63.71us" when it held less than one; "B/W"
         // when colour was asked for but not decoded (too few samples a carrier cycle).
-        const unsigned field = options.mapRows() == MapRows::Pal ? 312 : 262;
-        char lines[12];
+        const unsigned field = model_.mapVideoField();
+        char lines[24];
         if (video && video < field) std::snprintf(lines, sizeof lines, "%u/%u", video, field);
         else std::snprintf(lines, sizeof lines, "%u", shown);
         if (row > 0 && Format::quantity(row, "s", each, sizeof each, video ? 4 : 3))
@@ -139,9 +140,25 @@ void Painter::map() {
                           lines, each);
         else span[0] = 0;
     } else if (seconds > 0) Format::quantity(seconds, "s/div", span, sizeof span); else span[0] = 0;
+    // Video: the system and scan of the picture drawn, in the middle: "PAL - Interlaced", "NTSC -
+    // Progressive" ("PAL/SECAM" for 625 lines whose colour was not decoded).
+    char system[64] = "";
+    if (slices && model_.mapVideoLines()) {
+        const char *standard = model_.mapVideoNtsc() ? "NTSC"
+                               : model_.mapVideoSecam() ? "SECAM"
+                               : (model_.waterfall().key().bins & 0x80U) ? "PAL"
+                                                                          : "PAL/SECAM";
+        std::snprintf(system, sizeof system, "%s - %s", standard,
+                      tr(model_.mapVideoInterlaced() ? TextId::ControlsVideoInterlaced : TextId::ControlsVideoProgressive));
+    }
     const int nw = ui::Elements::textWidth(name) + 2, sw = ui::Elements::textWidth(span) + 2, y = rows + 2;
     if (nw + sw + 8 > width) return;
     text(name, 2, y, palette_.channel(c), nw, true);
     if (span[0]) text(span, width - sw - 2, y, palette_.readout, sw, true);
+    // In the middle, or in the middle of the room between both when the middle is too close to one.
+    const int cw = system[0] ? ui::Elements::textWidth(system) + 2 : 0, room = width - sw - 2 - (nw + 2);
+    int cx = (width - cw) / 2;
+    if (cx < nw + 6 || cx + cw + 4 > width - sw - 2) cx = nw + 2 + (room - cw) / 2;
+    if (cw && cw + 8 <= room) text(system, cx, y, 0xffffff, cw, true);
 }
 } // namespace openosc::plot

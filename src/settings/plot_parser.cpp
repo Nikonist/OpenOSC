@@ -175,20 +175,22 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
     if (object.containsKey("video")) {
         if (!object["video"].is<JsonObjectConst>()) return false;
         const auto input = object["video"].as<JsonObjectConst>();
-        bool ntsc = false, colour = false, interlaced = false;
+        bool colour = false;
+        auto system = plot::VideoSystem::Auto;
+        auto scan = plot::VideoScan::Auto;
         if (input.containsKey("lines")) {
             const char *lines = input["lines"].as<const char *>();
-            if (!lines || (std::strcmp(lines, "pal_secam") && std::strcmp(lines, "ntsc"))) return false;
-            ntsc = !std::strcmp(lines, "ntsc");
+            if (!lines || (std::strcmp(lines, "auto") && std::strcmp(lines, "pal_secam") && std::strcmp(lines, "ntsc"))) return false;
+            system = !std::strcmp(lines, "ntsc") ? plot::VideoSystem::Ntsc : !std::strcmp(lines, "pal_secam") ? plot::VideoSystem::Pal : plot::VideoSystem::Auto;
         }
         if (input.containsKey("scan")) {
-            const char *scan = input["scan"].as<const char *>();
-            if (!scan || (std::strcmp(scan, "progressive") && std::strcmp(scan, "interlaced"))) return false;
-            interlaced = !std::strcmp(scan, "interlaced");
+            const char *value = input["scan"].as<const char *>();
+            if (!value || (std::strcmp(value, "auto") && std::strcmp(value, "progressive") && std::strcmp(value, "interlaced"))) return false;
+            scan = !std::strcmp(value, "interlaced") ? plot::VideoScan::Interlaced : !std::strcmp(value, "progressive") ? plot::VideoScan::Progressive : plot::VideoScan::Auto;
         }
         if (!flag(input, "colour", colour)) return false;
-        o.mapRows(ntsc ? plot::MapRows::Ntsc : plot::MapRows::Pal);
-        o.videoInterlaced(interlaced);
+        o.videoSystem(system);
+        o.videoScan(scan);
         o.mapColour(colour);
     }
     if (object.containsKey("channels")) {

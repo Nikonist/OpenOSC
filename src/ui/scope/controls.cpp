@@ -105,9 +105,17 @@ void Controls::adjust(unsigned row, int direction, bool fine) {
         break;
     }
     case MapKind: options.mapRows(options.mapKind() == plot::MapRows::Slices ? plot::MapRows::Records : plot::MapRows::Slices); break;
-    case VideoLines: options.mapRows(options.videoLines() == plot::MapRows::Ntsc ? plot::MapRows::Pal : plot::MapRows::Ntsc); break;
+    case VideoLines: {
+        constexpr unsigned n = unsigned(plot::VideoSystem::Count);
+        options.videoSystem(plot::VideoSystem((unsigned(options.videoSystem()) + n + unsigned(direction + int(n))) % n));
+        break;
+    }
     case MapAlign: options.mapAlign(!options.mapAlign()); break;
-    case VideoScan: options.videoInterlaced(!options.videoInterlaced()); break;
+    case VideoScan: {
+        constexpr unsigned n = unsigned(plot::VideoScan::Count);
+        options.videoScan(plot::VideoScan((unsigned(options.videoScan()) + n + unsigned(direction + int(n))) % n));
+        break;
+    }
     case MapColour: options.mapColour(!options.mapColour()); break;
     case FftWindow: options.spectrum.window=scope::SpectrumWindow((unsigned(options.spectrum.window)+4+direction)%4); break;
     case FftScale: options.spectrum.scale=scope::SpectrumScale((unsigned(options.spectrum.scale)+scope::SpectrumScales+direction)%scope::SpectrumScales); break;

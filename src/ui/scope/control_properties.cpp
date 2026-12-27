@@ -118,7 +118,9 @@ unsigned Controls::choices(unsigned row) const {
     case EyeMask: return unsigned(plot::EyeMask::Count);
     case EyeFrame: return EyeOptions::MaximumFrameBits - EyeOptions::MinimumFrameBits + 1;
     case EyeHistory: return EyeOptions::Histories;
-    case MapKind: case VideoLines: case VideoScan: return 2;
+    case MapKind: return 2;
+    case VideoLines: return unsigned(plot::VideoSystem::Count);
+    case VideoScan: return unsigned(plot::VideoScan::Count);
     case DelayReadout: return unsigned(DelayLabel::Count);
     case GridStyle: case Average: case FftWindow: case FftAverages: return 4;
     case MathTrace: return unsigned(Math::Count);
@@ -188,8 +190,8 @@ unsigned Controls::choice(unsigned row) const {
     case EyeFrame: return o.eye().frameBits - unsigned(EyeOptions::MinimumFrameBits);
     case EyeHistory: return o.eye().history;
     case MapKind: return o.mapKind() == MapRows::Slices;
-    case VideoLines: return o.videoLines() == MapRows::Ntsc;
-    case VideoScan: return o.videoInterlaced();
+    case VideoLines: return unsigned(o.videoSystem());
+    case VideoScan: return unsigned(o.videoScan());
     case MapAlign: return o.mapAlign();
     case MapColour: return o.mapColour();
     default: return 0;
@@ -267,13 +269,13 @@ void Controls::choiceName(unsigned row, unsigned i, char *text, size_t capacity)
         break;
     }
     case VideoLines: {
-        static constexpr T lines[] = {T::ControlsVideoPalSecam, T::ControlsMapNtsc};
-        take(lines, 2);
+        static constexpr T lines[] = {T::Auto, T::ControlsVideoPalSecam, T::ControlsMapNtsc};
+        take(lines, 3);
         break;
     }
     case VideoScan: {
-        static constexpr T scans[] = {T::ControlsVideoProgressive, T::ControlsVideoInterlaced};
-        take(scans, 2);
+        static constexpr T scans[] = {T::Auto, T::ControlsVideoProgressive, T::ControlsVideoInterlaced};
+        take(scans, 3);
         break;
     }
     case TraceStyle: take(styles, 3); break;

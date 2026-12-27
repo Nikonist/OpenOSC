@@ -235,10 +235,16 @@ void test_the_map_is_the_last_view_and_keeps_rows_for_looks() {
     video.mapColour(true);
     TEST_ASSERT_TRUE(video.valid() && video.mapColour() && video.videoLines() == MapRows::Ntsc);
     TEST_ASSERT_TRUE(differs([](Options &c) { c.mapColour(true); }));
-    video.videoInterlaced(true); // The scan: its own bit.
-    TEST_ASSERT_TRUE(video.valid() && video.videoInterlaced() && video.mapColour() && video.videoLines() == MapRows::Ntsc);
-    TEST_ASSERT_TRUE(differs([](Options &c) { c.videoInterlaced(true); }));
-    video.counter.mapPacked = 32;
+    // The system and scan: Auto by default, else set (NTSC set above by its rows).
+    TEST_ASSERT_TRUE(Options().videoSystem() == VideoSystem::Auto && Options().videoScan() == VideoScan::Auto);
+    TEST_ASSERT_TRUE(video.videoSystem() == VideoSystem::Ntsc);
+    video.videoScan(VideoScan::Interlaced);
+    TEST_ASSERT_TRUE(video.valid() && video.videoScan() == VideoScan::Interlaced && video.mapColour() && video.videoLines() == MapRows::Ntsc);
+    video.videoScan(VideoScan::Progressive);
+    video.videoSystem(VideoSystem::Auto);
+    TEST_ASSERT_TRUE(video.valid() && video.videoScan() == VideoScan::Progressive && video.videoSystem() == VideoSystem::Auto);
+    TEST_ASSERT_TRUE(differs([](Options &c) { c.videoScan(VideoScan::Interlaced); }) && differs([](Options &c) { c.videoSystem(VideoSystem::Pal); }));
+    video.counter.mapPacked = 128;
     TEST_ASSERT_FALSE(video.valid());
     TEST_ASSERT_EQUAL_UINT(8, sizeof(CounterOptions));
 }

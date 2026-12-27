@@ -279,6 +279,14 @@ unsigned Model::mapVideoLines() const {
     const auto key = history.key();
     return history.count() && (key.bins >> 4 & 3U) == unsigned(rows) ? key.bins >> 8 & 0xffffU : 0; // Bit 24: SECAM.
 }
+unsigned Model::mapVideoField() const {
+    if (!mapVideoLines()) return 0;
+    const uint32_t bins = waterfall().key().bins;
+    return bins & 1U << 27 ? (bins & 1U << 25 ? 525 : 625) : bins & 1U << 25 ? 262 : 312;
+}
+bool Model::mapVideoNtsc() const { return mapVideoLines() && (waterfall().key().bins & 1U << 25); }
+bool Model::mapVideoInterlaced() const { return mapVideoLines() && (waterfall().key().bins & 1U << 26); }
+bool Model::mapVideoSecam() const { return mapVideoLines() && (waterfall().key().bins & 1U << 24); }
 namespace {
 // Falling crossings of a sync threshold, armed above a higher one (hysteresis), with each pulse's width.
 // A sync stays below `fall` for `minimum` samples: a colour carrier's troughs below black do not.
@@ -341,16 +349,17 @@ struct CarrierFilter {
 // stands straight whatever the source's line period. The field fills the rows: lines are skipped or
 // repeated to fit.
 void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
-    const auto mode = options_.mapRows();
-    const bool pal = mode == MapRows::Pal;
-    const double rate = metadata_.samplesPerSecond.value(), nominal = rate * (pal ? 64e-6 : 1.0 / 15734.264);
+    const auto mode = options_.mapRows(); // Pal or Ntsc: the Video view's rows.
+    const auto system = options_.videoSystem();
+    const auto scanSetting = options_.videoScan();
+    const double rate = metadata_.samplesPerSecond.value();
     const uint32_t samples = metadata_.samples;
-    if (!(rate > 0) || !(nominal >= 16) || double(samples) < 3 * nominal) return;
+    if (!(rate > 0) || !(rate * 31e-6 >= 16) || double(samples) < rate * 200e-6) return;
     auto history = waterfall();
     const unsigned width = viewport_.width, capacity = WaterfallHistory::rows(viewport_.height);
     const auto last = history.key();
-    const bool interlacedScan = options_.videoInterlaced();
-    const unsigned tag = (c + 1) | unsigned(mode) << 4 | (interlacedScan ? 0x40U : 0);
+    // The settings: the record's channel, the scan (bits 2-3), the rows (4-5), the system's Auto (6).
+    const unsigned tag = (c + 1) | unsigned(scanSetting) << 2 | unsigned(mode) << 4 | (system == VideoSystem::Auto ? 0x40U : 0);
     if (!width || (history.count() && last.timestampUs == metadata_.timestampUs && last.sequence == metadata_.sequence &&
                    (last.bins & 0xffU) == tag && history.width() == width))
         return; // This record's picture is drawn.
@@ -373,16 +382,38 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
         if (low == INT32_MAX || high == INT32_MIN) return;
     }
     // Interlaced: the other field's rows of the picture drawn last can stay (woven in) when it is this view's,
-    // whole and as wide.
-    const bool keepable = interlacedScan && history.count() == capacity && history.width() == width && (last.bins & 0x7fU) == tag;
+    // whole and as wide (a row not woven is drawn again).
+    const bool keepable = history.count() == capacity && history.width() == width && (last.bins & 0x7fU) == tag;
     const uint32_t lastColour = last.bins & 0x80U; // The kept rows' colour or grey.
     if (keepable) history.rewind();
     else history.clear();
     if (high - low < 4 * 256) { history.clear(); return; } // No signal: an empty Map.
     SyncScanner scan;
     scan.fall = low + (high - low) * 15 / 100;
-    scan.rise = low + (high - low) * 25 / 100;
+    scan.rise = low + (high - low) * 20 / 100; // Black sits near 30 %: a white picture brings it down to 24 %.
     scan.minimum = std::max<uint32_t>(1, uint32_t(rate * 1.2e-6)); // Syncs last 2.3 us or more.
+    // Pass 1b: the line period, the middle one of the sync edges' spacings over the record's first 4 ms:
+    // 64 or 63.6 us (15 kHz: PAL, SECAM, NTSC and their 240p/288p), 32 or 31.8 us (31 kHz: 576p, 480p).
+    double nominal = rate * (system == VideoSystem::Ntsc ? 1.0 / 15734.264 : 64e-6);
+    {
+        uint32_t gaps[96];
+        unsigned n = 0;
+        SyncScanner s = scan;
+        uint32_t prior = UINT32_MAX;
+        const uint32_t end = std::min<uint32_t>(samples, uint32_t(rate * 4e-3));
+        auto cursor = frame.cursor(scope::Channel(c), 0);
+        for (uint32_t i = 0; i < end && n < 96 && cursor.next(code); ++i)
+            if (s.feed(i, int32_t(code) * 256 - zeroQ8) == SyncScanner::Edge) {
+                if (prior != UINT32_MAX && double(s.edge - prior) > rate * 20e-6 && double(s.edge - prior) < rate * 80e-6) gaps[n++] = s.edge - prior;
+                prior = s.edge;
+            }
+        if (n >= 8) {
+            std::nth_element(gaps, gaps + n / 2, gaps + n);
+            nominal = gaps[n / 2];
+        }
+    }
+    const bool fast = nominal < rate * 45e-6; // 31 kHz lines: a progressive frame of 525 or 625 lines.
+    if (double(samples) < 3 * nominal) return;
     // Pass 2: the syncs.
     const uint32_t narrow = uint32_t(nominal * .15), broad = uint32_t(nominal * .25);
     const uint32_t porchFrom = uint32_t(nominal * .095), porchTo = uint32_t(nominal * .14);
@@ -390,10 +421,12 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     uint32_t intervalCount = 0, previous = UINT32_MAX, first = UINT32_MAX, blackCount = 0;
     int64_t blackSum = 0;
     uint32_t porchStart = UINT32_MAX, porchEnd = 0;
-    // The field's start, found in the same pass: the first line edge, a whole line after the previous
-    // edge, that follows a vertical sync's broad pulses.
-    uint32_t fieldStart = UINT32_MAX, vsyncAt = UINT32_MAX; // vsyncAt: the first broad pulse's edge.
-    bool vertical = false;
+    // The field's start, found in the same pass: the first sync edge a whole line after the previous one,
+    // after a pulse that was not broad, that follows a vertical sync (half-line equalizing pulses and
+    // 31 kHz broad pulses a line apart are skipped). vsyncAt: the vertical sync's first broad pulse; nextVsync: the
+    // next field's, when the record holds it (the field's length in lines).
+    uint32_t fieldStart = UINT32_MAX, vsyncAt = UINT32_MAX, nextVsync = UINT32_MAX;
+    bool vertical = false, broadBefore = false; // broadBefore: the pulse before this edge was broad.
     {
         SyncScanner s = scan;
         auto cursor = frame.cursor(scope::Channel(c), 0);
@@ -405,12 +438,20 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
                 if (previous != UINT32_MAX) {
                     const double gap = double(s.edge - previous);
                     if (gap > nominal * .85 && gap < nominal * 1.15) { intervals += gap; ++intervalCount; }
-                    if (vertical && fieldStart == UINT32_MAX && gap > nominal * .85) fieldStart = s.edge;
+                    if (vertical && !broadBefore && gap > nominal * .85) { // The first line after it.
+                        if (fieldStart == UINT32_MAX) fieldStart = s.edge;
+                        vertical = false;
+                    }
                 }
                 previous = s.edge;
                 break;
             case SyncScanner::End: // A line sync: its back porch gives the black level.
-                if (i - s.edge >= broad && !vertical) { vertical = true; vsyncAt = s.edge; }
+                broadBefore = i - s.edge >= broad;
+                if (broadBefore && !vertical) { // A vertical sync's first broad pulse.
+                    vertical = true;
+                    if (vsyncAt == UINT32_MAX) vsyncAt = s.edge;
+                    else if (nextVsync == UINT32_MAX) nextVsync = s.edge;
+                }
                 if (i - s.edge <= narrow) {
                     if (first == UINT32_MAX) first = s.edge;
                     porchStart = s.edge + porchFrom;
@@ -425,9 +466,28 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     const bool locked = intervalCount >= 8;
     const int32_t black = blackCount ? int32_t(blackSum / int64_t(blackCount)) : scan.rise;
     const float span = float(std::max<int32_t>(high - black, 256));
-    // Pass 2b: where the field starts: the first line edge, a whole period after the previous edge, that
+    // The system (docs/SCOPE_MAP.md): set, or Auto: from the field's length when the record holds two
+    // vertical syncs (312.5 or 262.5 lines; 625 or 525 at 31 kHz), from the part longer than an NTSC
+    // field it holds on one side of its sync (625-line), or from a standard line period (64 or 63.56 us,
+    // within 0.1 us), remembered while the line rate and period stay; else (an off-standard period, as a game's)
+    // the nearer one, 63.65 us between them.
+    const double fieldLines = vsyncAt != UINT32_MAX && nextVsync != UINT32_MAX ? double(nextVsync - vsyncAt) / period : 0;
+    bool pal = system == VideoSystem::Pal;
+    if (system == VideoSystem::Auto) {
+        int evidence = -1;
+        const double us = period / rate * (fast ? 2 : 1) * 1e6; // As a 15 kHz line.
+        if (fieldLines > 0) evidence = fieldLines > (fast ? 575 : 287.5);
+        else if (vsyncAt != UINT32_MAX && std::max<double>(vsyncAt, samples - vsyncAt) / period > (fast ? 530 : 266)) evidence = 1;
+        else if (locked && std::fabs(us - 64) < .1) evidence = 1; // A standard line period.
+        else if (locked && std::fabs(us - 1e6 / 15734.264) < .1) evidence = 0;
+        if (videoPalFast_ != int8_t(fast) || std::fabs(us - videoPalPeriod_) > .05) videoPal_ = -1; // Another signal.
+        videoPalFast_ = int8_t(fast);
+        if (evidence >= 0) { videoPal_ = int8_t(evidence); videoPalPeriod_ = float(us); }
+        pal = videoPal_ >= 0 ? videoPal_ != 0 : us >= 63.65;
+    }
+    // Pass 2b: where the field starts: the first line sync, a whole period after the previous edge, that
     // follows a vertical sync's broad pulses; else the first line edge (or the record's start).
-    const unsigned field = pal ? 312 : 262;
+    const unsigned field = fast ? (pal ? 625 : 525) : pal ? 312 : 262;
     const bool vsync = locked && fieldStart != UINT32_MAX;
     uint32_t start = vsync ? fieldStart : first == UINT32_MAX ? 0 : first;
     // The field's lines: those after its start, then, when the record ends before the field does, its
@@ -453,23 +513,32 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     // start, one half-line apart for the two fields of a picture. Rows sample the picture's 2 x field lines
     // from the first field's origin; a row whose picture line is this field's draws it, the others keep
     // the other field's (woven) while both fields come, else this field's nearest line.
+    // The scan: set, or Auto: interlaced when a field lasts a whole number of lines and a half (from two
+    // vertical syncs), or when fields of both half-lines came in the last 8 records; 31 kHz progressive.
     int half = 0;
-    bool weave = false, interlaced = false;
-    if (interlacedScan && vsync && vsyncAt != UINT32_MAX && fieldStart > vsyncAt) {
+    bool weave = false, both = false, parityKnown = false;
+    unsigned parity = 0;
+    if (!fast && vsync && vsyncAt != UINT32_MAX && fieldStart > vsyncAt) {
         const long h = std::lround(2.0 * double(fieldStart - vsyncAt) / period);
         if (videoOrigin_ == INT32_MIN || std::labs(h - long(videoOrigin_)) > 2) videoOrigin_ = int32_t(h);
         half = int(h - long(videoOrigin_));
-        const unsigned parity = unsigned(half) & 1U;
+        parity = unsigned(half) & 1U;
+        parityKnown = true;
         videoSince_[parity] = 0;
         if (videoSince_[parity ^ 1U] < 255) ++videoSince_[parity ^ 1U];
-        interlaced = true;
-        weave = keepable && videoSince_[parity ^ 1U] < 8;
+        both = videoSince_[parity ^ 1U] < 8;
     }
+    bool detected = both;
+    if (fieldLines > 0) detected = std::fabs(fieldLines - std::floor(fieldLines) - .5) < .25;
+    if (fast) detected = false;
+    const bool interlaced = !fast && parityKnown &&
+                            (scanSetting == VideoScan::Auto ? detected : scanSetting == VideoScan::Interlaced);
+    weave = interlaced && keepable && both;
     // Pass 3: the lines, each from its own sync edge (or at the period when a sync is missing).
     // Colour (docs/SCOPE_MAP.md): the carrier needs four samples a cycle or more.
     constexpr double Pi = 3.14159265358979323846;
     const double carrier = pal ? 4433618.75 : 3579545.45, omega = 2 * Pi * carrier / rate;
-    const bool colour = options_.mapColour() && rate >= 4 * carrier && rate <= 160e6;
+    const bool colour = options_.mapColour() && !fast && rate >= 4 * carrier && rate <= 160e6;
     // The mean, and twice the means of the samples times the carrier's sine and cosine (its components),
     // over `count` samples from `first`: the phase is the record's, the same for every line. Weighted by a
     // Hann window two carrier cycles long, whose first null falls on the carrier: no carrier ripple in
@@ -509,7 +578,7 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
     const double cycle = rate / carrier;
     const unsigned burstCount = unsigned(std::lround(7 * cycle));
     const double burstAt = (pal ? 5.9e-6 : 5.6e-6) * rate;
-    const double from = period * (pal ? .165 : .15), length = period * (pal ? .97 : .975) - from; // The active picture.
+    const double from = period * (fast ? .135 : pal ? .165 : .15), length = period * (fast ? .975 : pal ? .97 : .975) - from; // The active picture.
     // The carrier's frequency around `count` samples from `first` (from its phase's turn between two
     // windows `gap` whole samples apart), and its size; SECAM's colour is a frequency (docs/SCOPE_MAP.md).
     const unsigned gap = std::max(2U, unsigned(std::lround(rate / carrier / 2)));
@@ -540,7 +609,9 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
         secam = carriers >= 8 && turns >= 6;
     }
     const WaterfallHistory::Key key{metadata_.timestampUs, metadata_.sequence,
-                                    tag | (colour ? 0x80U : 0) | shown << 8 | (secam ? 1U << 24 : 0), period};
+                                    tag | (colour ? 0x80U : 0) | shown << 8 | (secam ? 1U << 24 : 0) | (pal ? 0 : 1U << 25) |
+                                        (scanSetting == VideoScan::Auto ? detected && !fast : interlaced) << 26 | unsigned(fast) << 27,
+                                    period};
     // A line's brightness and carrier components at the columns' centres, from one run of the filter
     // (CarrierFilter) along its samples, column by column from the left, the carrier's phase the record's.
     // Two of them run side by side (this line and the previous one): no line buffers.

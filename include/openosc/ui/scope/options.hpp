@@ -115,7 +115,7 @@ struct CounterOptions {
     // The Map's and the Video view's settings (Options::mapRows(), mapAlign(), mapColour(), docs/SCOPE_MAP.md),
     // kept in this struct's last padding byte so Options keeps its size (the theme slots in SRAM4 hold it):
     // bit 0 the Map's slices, bit 1 the Video view's NTSC lines, bit 2 alignment off, bit 3 colour,
-    // bit 4 the Video view's interlaced scan.
+    // bit 4 the Video view's interlaced scan, bit 5 its system set (else Auto), bit 6 its scan set (else Auto).
     uint8_t mapPacked = 0;
     bool valid() const {
         return source <= 2 && (average == 1 || average == 3 || average == 10) && ppm >= -1000 && ppm <= 1000 && estimate <= 1 && timed <= 1 &&
@@ -126,6 +126,10 @@ struct CounterOptions {
 // Video view, one PAL/SECAM (64 us) or NTSC (63.6 us) line of one record. Slices and lines are drawn
 // together as one picture.
 enum class MapRows : uint8_t { Records, Slices, Pal, Ntsc, Count };
+// The Video view's system (its lines per picture, colour carrier) and scan: found from the signal by
+// default (Auto), or set.
+enum class VideoSystem : uint8_t { Auto, Pal, Ntsc, Count };
+enum class VideoScan : uint8_t { Auto, Progressive, Interlaced, Count };
 struct MathView {
     static constexpr unsigned TraceIndex = 2;
     static constexpr uint16_t MinimumGain = 1, MaximumGain = 6400;
@@ -277,9 +281,10 @@ struct Options {
     MapRows mapRows() const { return mode == Mode::Video ? videoLines() : mapKind(); }
     MapRows mapKind() const { return counter.mapPacked & 1U ? MapRows::Slices : MapRows::Records; }
     MapRows videoLines() const { return counter.mapPacked & 2U ? MapRows::Ntsc : MapRows::Pal; }
-    // Records or Slices set the Map's setting, Pal or Ntsc the Video view's.
+    // Records or Slices set the Map's setting, Pal or Ntsc the Video view's system (no longer Auto).
     void mapRows(MapRows rows) {
-        if (rows == MapRows::Pal || rows == MapRows::Ntsc) counter.mapPacked = uint8_t(rows == MapRows::Ntsc ? counter.mapPacked | 2U : counter.mapPacked & ~2U);
+        if (rows == MapRows::Pal || rows == MapRows::Ntsc)
+            counter.mapPacked = uint8_t((rows == MapRows::Ntsc ? counter.mapPacked | 2U : counter.mapPacked & ~2U) | 32U);
         else counter.mapPacked = uint8_t(rows == MapRows::Slices ? counter.mapPacked | 1U : counter.mapPacked & ~1U);
     }
     // Slices start at the trigger level's crossings on the trigger's edge, else at fixed steps.
@@ -290,10 +295,19 @@ struct Options {
     // The Video view decodes the colour carrier (PAL, SECAM or NTSC) into colours; off: grey levels.
     bool mapColour() const { return counter.mapPacked & 8U; }
     void mapColour(bool on) { counter.mapPacked = uint8_t(on ? counter.mapPacked | 8U : counter.mapPacked & ~8U); }
-    // The Video view's scan: interlaced (two fields a picture, each placed at its own half-line and woven
-    // with the other) or progressive (each field a whole picture, as from a game console's 240p/288p).
-    bool videoInterlaced() const { return counter.mapPacked & 16U; }
-    void videoInterlaced(bool on) { counter.mapPacked = uint8_t(on ? counter.mapPacked | 16U : counter.mapPacked & ~16U); }
+    // The Video view's system: Auto (from the line period and the field's length), PAL/SECAM or NTSC.
+    VideoSystem videoSystem() const { return !(counter.mapPacked & 32U) ? VideoSystem::Auto : counter.mapPacked & 2U ? VideoSystem::Ntsc : VideoSystem::Pal; }
+    void videoSystem(VideoSystem s) {
+        if (s == VideoSystem::Auto) counter.mapPacked = uint8_t(counter.mapPacked & ~(32U | 2U));
+        else mapRows(s == VideoSystem::Ntsc ? MapRows::Ntsc : MapRows::Pal);
+    }
+    // The Video view's scan: Auto (found from the fields), progressive (each field a whole picture, as
+    // 240p/288p or 480p/576p) or interlaced (two fields a picture, each at its own half-line, woven).
+    VideoScan videoScan() const { return !(counter.mapPacked & 64U) ? VideoScan::Auto : counter.mapPacked & 16U ? VideoScan::Interlaced : VideoScan::Progressive; }
+    void videoScan(VideoScan s) {
+        counter.mapPacked = uint8_t(counter.mapPacked & ~(64U | 16U));
+        if (s != VideoScan::Auto) counter.mapPacked = uint8_t(counter.mapPacked | 64U | (s == VideoScan::Interlaced ? 16U : 0U));
+    }
     bool usesSquareGrid() const { return squareGrid; }
     bool showsSpectrum() const { return mode == Mode::Spectrum || mode == Mode::SpectrumOverlay || mode == Mode::Waterfall; }
     bool timeView() const { return mode == Mode::Time || mode == Mode::SpectrumOverlay; } // Traces over a time axis.

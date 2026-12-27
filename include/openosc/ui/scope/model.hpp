@@ -188,6 +188,10 @@ public:
     double mapRowSeconds() const;
     // The video lines the Map shows (0 outside the video modes or before a picture).
     unsigned mapVideoLines() const;
+    // The Video view's picture last drawn: its lines a field (312, 262; 625, 525 at 31 kHz), system
+    // (PAL, SECAM, NTSC) and scan, from the rows' key (0 or false when none is drawn).
+    unsigned mapVideoField() const;
+    bool mapVideoNtsc() const, mapVideoInterlaced() const, mapVideoSecam() const;
     // The waterfall's or the Map's rows changed since the last call (whole in another view), for the repaint.
     WaterfallHistory::Change takeWaterfallRows();
     // The eye diagram (Mode::Eye, docs/EYE_DIAGRAM.md) in the persistence bitmap, which that view borrows
@@ -201,6 +205,9 @@ private:
     // come).
     int32_t videoOrigin_ = INT32_MIN;
     uint8_t videoSince_[2] = {255, 255};
+    // Auto system: the 625-line (1) or 525-line (0) evidence last found (-1 none), for 31 kHz lines or not.
+    int8_t videoPal_ = -1, videoPalFast_ = -1;
+    float videoPalPeriod_ = 0; // The line period (as a 15 kHz line, us) it was found at.
     int64_t triggerPosition() const { // The Q16 record position triggerX marks.
         if (!metadata_.triggered && metadata_.pretriggerKnown) return int64_t(metadata_.pretrigger) * 65536;
         return int64_t(metadata_.triggerIndex) * 65536 - viewport_.phaseQ16;
