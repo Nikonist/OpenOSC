@@ -66,6 +66,13 @@ void ApplicationController::leaveCaptures(uint32_t now) {
 }
 void ApplicationController::captureKeys(uint32_t keys, uint32_t now) {
     if (!keys) return;
+    if (keys & Keypad::Mode && sqcPicking_) { // Choosing QC check's file: MODE ends it on the waveform, as from its panel.
+        closeCaptures();
+        sqcPicking_ = false;
+        closePanel();
+        refreshSoftKeys();
+        return;
+    }
     if (keys & Keypad::Mode) { leaveCaptures(now); closeSettings(); return; }
     if (keys & Keypad::F4) { leaveCaptures(now); return; }
     if (!captures_ || captures_->clearing()) return;

@@ -1,5 +1,7 @@
 #include "openosc/application/controller.hpp"
 #include "openosc/data/decimal.hpp"
+#include "openosc/data/gzip_stream.hpp"
+#include "openosc/platform/board.hpp"
 #include "openosc/data/zlib_arena.hpp"
 #include "openosc/i18n/text.hpp"
 #include "openosc/settings/json_workspace.hpp"
@@ -30,6 +32,13 @@ bool timeView(plot::Mode mode) { return mode == plot::Mode::Time || mode == plot
 constexpr const char *SettingsPath = "/openosc/SETTINGS/scope_qc.json";
 constexpr size_t SettingsCapacity = JSON_OBJECT_SIZE(24) + 320;
 constexpr uint32_t LogFlushMs = 2000;
+// A .CSV.GZ reference: zlib's inflate state (7 KiB) and its window share the 16 KiB Trial area
+// (ZlibArena), so the window is 8 KiB, not zlib's 32 KiB (which does not fit: only the first slice
+// would be read). The meter's own files use a 1 KiB window (GzipStream).
+constexpr int InflateWindowBits = 13;
+static_assert(GzipStream::WindowBits <= InflateWindowBits, "The meter's own .CSV.GZ files must be readable");
+// A reference file: read for this long a main-loop pass (a long record's CSV is megabytes).
+constexpr uint32_t LoadSliceMs = 8;
 bool endsWith(const char *name, const char *tail) {
     const size_t a = std::strlen(name), b = std::strlen(tail);
     return a > b && !strcasecmp(name + a - b, tail);
@@ -50,7 +59,7 @@ struct ApplicationController::ScopeQcWorkspace {
     char logName[24] = "", log[768];
     uint16_t logUsed = 0;
     uint32_t loggedAt = 0;
-    bool logOpen = false;
+    bool logOpen = false, logWarned = false; // logWarned: rows could not be written, said once a check.
     uint32_t startedAt = 0; // The check's start (the log's start_ms: its rows' times count from it).
     // Save failing captures: the files of this check, the last one's time, and Keep worst only's file
     // (replaced by a capture further outside: the new one first, then the old one deleted).
@@ -68,7 +77,7 @@ struct ApplicationController::ScopeQcWorkspace {
         uint8_t in[1024];
         char out[2048], line[176];
         uint16_t lineUsed = 0;
-        bool gz = false, inflating = false, eof = false;
+        bool gz = false, inflating = false, eof = false, bad = false; // bad: the compressed data was broken.
     } *load = nullptr;
 };
 
@@ -154,7 +163,9 @@ bool ApplicationController::storeScopeQc() {
     o["stop"] = s.stop; o["log"] = s.log; o["highlight"] = s.highlight;
     o["every"] = s.every;
     if (const uint32_t seconds = plot::ScopeQcSettings::StopSeconds[s.stopAfter % plot::ScopeQcSettings::StopCount]) o["end_after_s"] = seconds;
-    if (const uint32_t checks = plot::ScopeQcSettings::StopChecks[s.stopAfter % plot::ScopeQcSettings::StopCount]) o["end_after_checks"] = checks; o["no_signal"] = unsigned(s.noSignal); o["log_passes"] = s.logPasses;
+    if (const uint32_t checks = plot::ScopeQcSettings::StopChecks[s.stopAfter % plot::ScopeQcSettings::StopCount]) o["end_after_checks"] = checks;
+    o["no_signal"] = unsigned(s.noSignal);
+    o["log_passes"] = s.logPasses;
     o["file"] = sqcFile_;
     if (document->overflowed()) return false;
     const size_t bytes = serializeJson(*document, text.data(), text.capacity());
@@ -237,7 +248,7 @@ bool ApplicationController::startScopeQc(uint32_t now) {
     sqcPasses_ = sqcFails_ = sqcSaved_ = 0;
     sqcLastFail_ = false;
     sqc_->saves = sqc_->worstOutside = 0; sqc_->savedAt = 0; sqc_->worst[0] = 0;
-    sqc_->startedAt = sqc_->nextAt = sqc_->freshAt = now; sqc_->noSignals = 0; sqc_->shownWait = ~0u;
+    sqc_->startedAt = sqc_->nextAt = sqc_->freshAt = now; sqc_->noSignals = 0; sqc_->shownWait = ~0u; sqc_->logWarned = false;
     if (!buildScopeQcMask(now)) { sqcActive_ = false; return false; }
     sqcActive_ = true;
     scopeQcLabel();
@@ -426,13 +437,14 @@ void ApplicationController::scopeQcLog(const char *row, bool flush, uint32_t now
                 bool ok = false;
                 if (!w.logOpen) { // A new file each check, its header first.
                     f_mkdir(storage::Layout::Logs);
-                    for (unsigned n = 1; n < 100000; ++n) {
+                    for (unsigned n = nextScopeQcLog(); n < 100000; ++n) {
                         char path[64];
                         std::snprintf(w.logName, sizeof w.logName, "SQC%05u.CSV", n);
                         std::snprintf(path, sizeof path, "%s/%s", storage::Layout::Logs, w.logName);
                         const FRESULT result = f_open(file, path, FA_WRITE | FA_CREATE_NEW);
                         if (result == FR_EXIST) continue;
                         if (result != FR_OK) break;
+                        sqcLogNumber_ = n; // The next check's file is the next number.
                         // What the check was: the reference, the band, and the time its rows count from
                         // (OpenOSC Log Viewer reads these key=value pairs).
                         static constexpr const char *References[] = {"capture", "ref", "file"}, *Tolerances[] = {"divisions", "percent", "values"};
@@ -478,9 +490,38 @@ void ApplicationController::scopeQcLog(const char *row, bool flush, uint32_t now
             }
         }
         w.loggedAt = now;
-        if (!full) return;
+        if (!full) { if (w.logUsed && flush) warnScopeQcLog(now); return; } // A last write that failed: its rows are lost.
     }
     if (length && w.logUsed + length <= sizeof w.log) { std::memcpy(w.log + w.logUsed, row, length); w.logUsed = uint16_t(w.logUsed + length); }
+    else if (length) warnScopeQcLog(now); // Full and not written (no card, card full): this row is lost.
+}
+// The log could not take its rows (no card, a full or read-only one): said once a check.
+void ApplicationController::warnScopeQcLog(uint32_t now) {
+    if (!sqc_ || sqc_->logWarned) return;
+    sqc_->logWarned = true;
+    view_.notify(Tooltip::Critical, tr(TextId::MsgCsvLoggingFailed), now);
+}
+// The number of the next LOGS/SQC#####.CSV: once a session, one pass over the directory for the highest
+// (not a file open a number from 1, each a directory search: seconds with hundreds of logs).
+unsigned ApplicationController::nextScopeQcLog() {
+    if (!sqcLogNumber_) {
+        DIR dir;
+        FILINFO info;
+        unsigned highest = 0;
+        if (f_opendir(&dir, storage::Layout::Logs) == FR_OK) {
+            while (f_readdir(&dir, &info) == FR_OK && info.fname[0]) {
+                const char *name = info.fname;
+                if (std::strlen(name) == 12 && !strncasecmp(name, "SQC", 3) && endsWith(name, ".CSV")) {
+                    unsigned n = 0, i = 3;
+                    for (; i < 8 && name[i] >= '0' && name[i] <= '9'; ++i) n = n * 10 + unsigned(name[i] - '0');
+                    if (i == 8) highest = std::max(highest, n);
+                }
+            }
+            f_closedir(&dir);
+        }
+        sqcLogNumber_ = highest;
+    }
+    return std::min(sqcLogNumber_ + 1, 99999u);
 }
 
 // Settings' waveform list, to choose the reference file: MENU or Right takes it, F4 back.
@@ -508,7 +549,7 @@ bool ApplicationController::beginScopeQcFile(uint32_t now) {
              header[2] == 8 && !(header[3] & 0x1e) && load->memory.claim(data_.scopeArena());
         if (ok) {
             load->memory.attach(load->io);
-            ok = inflateInit2(&load->io, -15) == Z_OK;
+            ok = inflateInit2(&load->io, -InflateWindowBits) == Z_OK;
             load->inflating = ok;
         }
     }
@@ -532,31 +573,42 @@ bool ApplicationController::beginScopeQcFile(uint32_t now) {
 // and the band.
 void ApplicationController::serviceScopeQcFile(uint32_t now) {
     auto &l = *sqc_->load;
-    size_t produced = 0;
-    if (!l.gz) {
-        UINT read = 0;
-        if (f_read(&l.file, l.out, sizeof l.out, &read) != FR_OK) l.eof = true;
-        produced = read;
-        if (read < sizeof l.out) l.eof = true;
-    } else {
-        if (!l.io.avail_in && !l.eof) {
+    // One slice (2 KiB of the file's text) into lines for the CSV reference.
+    const auto slice = [&l] {
+        size_t produced = 0;
+        if (!l.gz) {
             UINT read = 0;
-            if (f_read(&l.file, l.in, sizeof l.in, &read) != FR_OK || !read) l.eof = true;
-            l.io.next_in = l.in; l.io.avail_in = read;
+            if (f_read(&l.file, l.out, sizeof l.out, &read) != FR_OK) l.eof = true;
+            produced = read;
+            if (read < sizeof l.out) l.eof = true;
+        } else {
+            if (!l.io.avail_in && !l.eof) {
+                UINT read = 0;
+                if (f_read(&l.file, l.in, sizeof l.in, &read) != FR_OK || !read) l.eof = true;
+                l.io.next_in = l.in; l.io.avail_in = read;
+            }
+            l.io.next_out = reinterpret_cast<Bytef *>(l.out); l.io.avail_out = sizeof l.out;
+            const int result = inflate(&l.io, Z_NO_FLUSH);
+            produced = sizeof l.out - l.io.avail_out;
+            if (result != Z_OK && result != Z_BUF_ERROR && result != Z_STREAM_END) l.bad = true; // Not a part of the file as the reference.
+            if (result == Z_STREAM_END || l.bad || (l.eof && !produced)) l.eof = true;
         }
-        l.io.next_out = reinterpret_cast<Bytef *>(l.out); l.io.avail_out = sizeof l.out;
-        const int result = inflate(&l.io, Z_NO_FLUSH);
-        produced = sizeof l.out - l.io.avail_out;
-        if (result == Z_STREAM_END || (result != Z_OK && result != Z_BUF_ERROR) || (l.eof && !produced)) l.eof = true;
-    }
-    for (size_t i = 0; i < produced; ++i) {
-        const char ch = l.out[i];
-        if (ch == '\n') { l.csv.feedLine(l.line, l.lineUsed && l.line[l.lineUsed - 1] == '\r' ? l.lineUsed - 1 : l.lineUsed); l.lineUsed = 0; }
-        else if (l.lineUsed < sizeof l.line) l.line[l.lineUsed++] = ch;
-    }
+        for (size_t i = 0; i < produced; ++i) {
+            const char ch = l.out[i];
+            if (ch == '\n') { l.csv.feedLine(l.line, l.lineUsed && l.line[l.lineUsed - 1] == '\r' ? l.lineUsed - 1 : l.lineUsed); l.lineUsed = 0; }
+            else if (l.lineUsed < sizeof l.line) l.line[l.lineUsed++] = ch;
+        }
+    };
+    const uint32_t began = Board::milliseconds();
+    do slice(); while (!l.eof && uint32_t(Board::milliseconds() - began) < LoadSliceMs);
     if (!l.eof) return;
+    finishScopeQcFile(now);
+}
+// The file read: the REF trace and the band, or why not.
+void ApplicationController::finishScopeQcFile(uint32_t now) {
+    auto &l = *sqc_->load;
     if (l.lineUsed) l.csv.feedLine(l.line, l.lineUsed);
-    const bool done = l.csv.finish(l.trace);
+    const bool done = !l.bad && l.csv.finish(l.trace);
     const auto issue = l.csv.issue();
     if (done) {
         const unsigned c = scopeQc_.channel & 1;
@@ -578,7 +630,7 @@ void ApplicationController::serviceScopeQcFile(uint32_t now) {
         return;
     }
     sqc_->saves = sqc_->worstOutside = 0; sqc_->savedAt = 0; sqc_->worst[0] = 0;
-    sqc_->startedAt = sqc_->nextAt = sqc_->freshAt = now; sqc_->noSignals = 0; sqc_->shownWait = ~0u;
+    sqc_->startedAt = sqc_->nextAt = sqc_->freshAt = now; sqc_->noSignals = 0; sqc_->shownWait = ~0u; sqc_->logWarned = false;
     sqcPasses_ = sqcFails_ = sqcSaved_ = 0;
     sqcLastFail_ = false;
     if (!buildScopeQcMask(now)) { sqcActive_ = false; return; }
@@ -594,11 +646,10 @@ void ApplicationController::serviceScopeQcTiming(uint32_t now) {
     auto &w = *sqc_;
     const auto &q = scopeQc_;
     using Q = plot::ScopeQcSettings;
-    if (const uint32_t every = q.everyMs()) {
+    if (q.everyMs()) {
         const int32_t left = int32_t(w.nextAt - now);
         const unsigned wait = left > 0 ? unsigned((left + 999) / 1000) : 0;
         if (wait != w.shownWait) { w.shownWait = wait; scopeQcLabel(); }
-        (void)every;
     }
     if (q.noSignal != Q::NoSignal::Off && !data_.scopeHeld()) {
         const double screen = w.built.secondsPerColumn * w.built.width;

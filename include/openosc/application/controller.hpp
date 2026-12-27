@@ -567,6 +567,10 @@ private:
     void serviceScopeQcTiming(uint32_t now);
     bool beginScopeQcFile(uint32_t now);
     void serviceScopeQcFile(uint32_t now);
+    void finishScopeQcFile(uint32_t now);
+    void warnScopeQcLog(uint32_t now);
+    unsigned nextScopeQcLog();
+    unsigned sqcLogNumber_ = 0; // The newest LOGS/SQC#####.CSV's number this session (0: not looked up yet).
     void pickScopeQcFile(uint32_t now);
     plot::MaskGeometry scopeQcGeometry() const;
     void serviceClone();
