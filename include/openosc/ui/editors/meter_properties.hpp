@@ -19,15 +19,15 @@ public:
     // value. VoltageWarning: its own list (MeterVoltageWarningProperties), On/Off as its value.
     // CurrentLoop: its own list (MeterCurrentLoopProperties), its span summary as its value.
     // ReadingSize and the function key settings are preferences also reached from Settings.
-    // SerialOutput and DiodeTones (GitHub #49) are the board's own rows, last: shown only where the
-    // board has them.
+    // DiodeTones (GitHub #49) and SerialOutput are the board's own rows, last: shown only where the
+    // board has them (both on a ZT703S, Diode tones alone on a ZT706S).
     enum Row { Range, Display, Colors, Digits, Appearance, Layout, Statistics, BarGraph, BarUnit, Relative, Hold, VoltageWarning,
                CurrentLoop, ResetStatistics, Logging, SessionLog, TemperatureSensor, ThermocoupleType, JunctionSource, ColdJunction,
                LeadResistance, TemperatureOffset, TemperatureUnit, ReadingSize, RememberFunction, F2Priority, F4Temperature, F4CurrentLoop, CurrentClamp, DbmReference, DbmCustom,
-               SerialOutput, DiodeTones, Count };
+               DiodeTones, SerialOutput, Count };
     static constexpr auto Features = board::Current::Features;
-    static_assert(!Features.diodeTones || Features.dmmSerialOutput, "the shown rows are a prefix of Row");
-    static constexpr unsigned VisibleRows = Features.diodeTones ? Count : Features.dmmSerialOutput ? DiodeTones : SerialOutput;
+    static_assert(!Features.dmmSerialOutput || Features.diodeTones, "the shown rows are a prefix of Row");
+    static constexpr unsigned VisibleRows = Features.dmmSerialOutput ? Count : Features.diodeTones ? SerialOutput : DiodeTones;
     explicit MeterProperties(const dmm::Result &result, unsigned display = 0, bool statistics = true,
                              bool relative = false, bool logging = false, bool serial=false, bool jackBusy=false,
                              unsigned face = 0, unsigned palette = 0, const Theme *theme = nullptr,

@@ -1,11 +1,11 @@
 #include "openosc/application/controller.hpp"
-#if defined(__arm__) && OPENOSC_BOARD == 703
+#if defined(__arm__)
 #include "openosc/companion/link.hpp"
 #include <iterator>
 #endif
 
 namespace openosc {
-#if defined(__arm__) && OPENOSC_BOARD == 703
+#if defined(__arm__)
 namespace {
 using Tone = dmm::DiodeTones::Tone;
 using Note = companion::BuzzerNote;
@@ -19,14 +19,14 @@ constexpr Note SchottkyNotes[] = {{Pitch, 90}, {0, 90}, {Pitch, 90}};
 } // namespace
 #endif
 bool ApplicationController::diodeTonesSilent() const {
-#if defined(__arm__) && OPENOSC_BOARD == 703
+#if defined(__arm__)
     return !companion::link().buzzerStatus().available;
 #else
     return false;
 #endif
 }
 void ApplicationController::serviceDiodeTones(uint32_t now) {
-#if defined(__arm__) && OPENOSC_BOARD == 703
+#if defined(__arm__)
     auto &link = companion::link();
     const auto buzzer = link.buzzerStatus();
     auto tone = Tone::None;

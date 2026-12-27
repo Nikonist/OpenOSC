@@ -19,8 +19,8 @@ struct Capabilities {
     // ZT703S: the same two-ADC interleave of CH1, chosen by the user (Settings > Device > Performance >
     // Interleave CH1, off by default) on every run mode; its own offset calibration, no ZT706S curves.
     bool selectableInterleave;
-    // ZT703S: Measurement > Diode tones (GitHub #49) and the QC check's Beep through the buzzer of a
-    // connected Wireless Module.
+    // Measurement > Diode tones (GitHub #49) and the QC check's Beep through the buzzer of a connected
+    // Wireless Module (both boards; the module reports whether it has a buzzer).
     bool diodeTones;
     constexpr bool interleaveControl() const { return adcInterleave || selectableInterleave; }
 };

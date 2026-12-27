@@ -482,7 +482,7 @@ private:
     void meterSoftKeys(ui::SoftKeys &keys) const; // F1 Log and F2 Digits on the first page.
     // The first page is open with no field being edited (Settings: F3 and its caption there).
     bool atMeterMenuRoot() const;
-    bool diodeTonesSilent() const; // ZT703S: no Wireless Module buzzer to play Diode tones or the QC check's Beep now.
+    bool diodeTonesSilent() const; // No Wireless Module buzzer to play Diode tones or the QC check's Beep now.
     // Settings > Display > Appearance > DMM appearance and Settings > Keys & tips > DMM function keys:
     // the group's own page; its Back returns to Settings (returnToSettings).
     void openMeterAppearanceFromSettings();
@@ -946,7 +946,7 @@ private:
     // The high-voltage warning (GitHub #327) on the latest reading, also under HOLD: a change redraws.
     dmm::VoltageWarningState meterWarning_;
     bool lastMeterWarning_ = false, lastMeterCurrentLoop_ = false;
-#if defined(__arm__) && OPENOSC_BOARD == 703
+#if defined(__arm__)
     dmm::DiodeTones diodeTones_;
     uint32_t diodeHoldAt_ = 0;
     bool diodeHoldQueued_ = false;

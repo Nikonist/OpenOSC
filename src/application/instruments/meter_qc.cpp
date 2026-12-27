@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
-#if defined(__arm__) && OPENOSC_BOARD == 703
+#if defined(__arm__)
 #include "openosc/companion/link.hpp"
 #include <iterator>
 #endif
@@ -22,7 +22,7 @@ namespace openosc {
 namespace {
 constexpr const char *WorkPath = "/openosc/LOGS/QCWORK.TMP";
 constexpr uint32_t SaveDelayMs = 1000, MaximumLogRows = QcFileBrowser::MaxViewRows - 1; // Saved before a file gets too long to browse.
-#if defined(__arm__) && OPENOSC_BOARD == 703
+#if defined(__arm__)
 using Note = companion::BuzzerNote;
 constexpr Note PassNotes[] = {{2700, 120}};
 constexpr Note FailNotes[] = {{1400, 300}, {0, 80}, {1400, 300}};
@@ -325,7 +325,7 @@ void ApplicationController::serviceMeterQc(uint32_t now) {
                     view_.notify(Tooltip::Done, text, now);
                 }
             }
-#if defined(__arm__) && OPENOSC_BOARD == 703
+#if defined(__arm__)
             auto &link = companion::link();
             if (qc_.beep && link.buzzerStatus().available) {
                 if (pass) link.playBuzzer(PassNotes, std::size(PassNotes), true);

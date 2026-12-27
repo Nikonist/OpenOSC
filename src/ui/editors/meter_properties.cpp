@@ -42,7 +42,7 @@ TextId MeterProperties::nameId(unsigned row) const {
                                   T::MeterCsvLogging, T::MeterSessionLog, T::MeterTemperatureSensor, T::MeterThermocoupleType, T::MeterJunctionSource,
                                   T::MeterManualJunction, T::MeterLeadResistance, T::MeterTemperatureOffset, T::MeterTemperatureUnits, T::SettingsReadingDigitsSize, T::MeterRememberFunction, T::MeterF2Priority,
                                   T::MeterF4Temperature, T::MeterF4Loop, T::MeterCurrentClamp, T::MeterDbmReference, T::MeterDbmCustom,
-                                  T::MeterSerial, T::MeterDiodeTones};
+                                  T::MeterDiodeTones, T::MeterSerial};
     static_assert(sizeof names / sizeof *names == Count);
     if (row == CurrentLoop && currentLoop_.zeroBased()) return T::CurrentLoopZeroRow;
     return row < Count ? names[row] : T::Count;
