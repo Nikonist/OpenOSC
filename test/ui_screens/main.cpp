@@ -756,9 +756,10 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
         auto sliced = controls.options;
         sliced.mapRows(plot::MapRows::Slices);
         std::swap(sliced, controls.options);
-        const bool slicesPage = controls.count() == 2 && controls.row(1) == plot::Controls::MapAlign;
+        const bool slicesPage = controls.count() == 3 && controls.row(2) == plot::Controls::MapAlign;
         std::swap(sliced, controls.options);
-        const bool mapPage = slicesPage && controls.count() == 1 && controls.row(0) == plot::Controls::MapKind;
+        const bool mapPage = slicesPage && controls.count() == 2 && controls.row(0) == plot::Controls::MapChannel &&
+                             controls.row(1) == plot::Controls::MapKind;
         controls.group = plot::Controls::Group::VideoSettings;
         const bool videoPage = controls.count() == 4 && controls.row(0) == plot::Controls::VideoChannel &&
                                controls.row(1) == plot::Controls::VideoLines && controls.row(2) == plot::Controls::VideoScan &&
@@ -791,6 +792,15 @@ bool mapView(ApplicationView &view, lv_display_t *display, const Theme &theme, s
     options.cursors.time = options.cursors.voltage = true;
     widget.configure(options);
     if (record(1, false) != 1 || model.mapChannel() != 0) fail("the shown record did not make CH1's first row");
+    { // Map settings > Channel CH2: the Map's input (CH1 when CH2 is off).
+        auto o = options;
+        o.mapInput(1);
+        widget.configure(o);
+        const bool second = model.mapChannel() == 1 || !model.storage().traces[1].enabled;
+        widget.configure(options);
+        if (!second || model.mapChannel() != 0) fail("Map settings > Channel does not choose the Map's input");
+        if (record(1, false) != 1) fail("the Map did not start again on CH1"); // Another input: a new Map.
+    }
     if (record(2, false) != 2 || record(2, false) != 2) fail("a record added no row, or a repaint added one");
     if (model.cursors().timeValid || model.cursors().voltsValid) fail("the Map shows cursors");
     // Each column's level: the middle of the trace's span there, from the plot's bottom to its top.

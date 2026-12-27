@@ -247,6 +247,16 @@ void test_the_map_is_the_last_view_and_keeps_rows_for_looks() {
     video.videoChannel(1); // The input: the last bit, every pattern valid.
     TEST_ASSERT_TRUE(video.valid() && video.videoChannel() == 1 && video.videoScan() == VideoScan::Progressive);
     TEST_ASSERT_TRUE(differs([](Options &c) { c.videoChannel(1); }));
+    // The Map's input: eyePacked1's bit 7, kept by the eye's settings and not part of them.
+    Options map;
+    map.mode = Mode::Map;
+    map.mapInput(1);
+    auto eye = map.eye();
+    eye.mask = EyeMask::Large;
+    map.eye(eye);
+    TEST_ASSERT_TRUE(map.valid() && map.eyeValid() && map.mapInput() == 1 && map.eye().mask == EyeMask::Large);
+    map.mapInput(0);
+    TEST_ASSERT_TRUE(map.mapInput() == 0 && map.eye().mask == EyeMask::Large);
     TEST_ASSERT_EQUAL_UINT(8, sizeof(CounterOptions));
 }
 

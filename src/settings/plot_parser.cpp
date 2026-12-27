@@ -169,8 +169,15 @@ bool PlotJson::parse(JsonObjectConst object, plot::Options &output) {
         plot::MapRows mapRows = plot::MapRows::Records;
         bool align = true;
         if (!choice(input, "rows", mapRows, rows) || !flag(input, "align", align)) return false;
+        unsigned channel = 1;
+        if (input.containsKey("channel")) {
+            if (!input["channel"].is<unsigned>()) return false;
+            channel = input["channel"].as<unsigned>();
+            if (channel < 1 || channel > 2) return false;
+        }
         o.mapRows(mapRows);
         o.mapAlign(align);
+        o.mapInput(channel - 1);
     }
     if (object.containsKey("video")) {
         if (!object["video"].is<JsonObjectConst>()) return false;

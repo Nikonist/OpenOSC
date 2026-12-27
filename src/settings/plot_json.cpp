@@ -80,8 +80,9 @@ void PlotJson::encode(JsonObject root, const plot::Options &o) {
         if (e.history != d.history) eye["history"] = e.history;
     }
     // The Map's and the Video view's settings: only when not the defaults (records, aligned; PAL/SECAM, grey).
-    if (o.mapKind() == plot::MapRows::Slices || !o.mapAlign()) {
+    if (o.mapKind() == plot::MapRows::Slices || !o.mapAlign() || o.mapInput()) {
         auto map = root.createNestedObject("map");
+        if (o.mapInput()) map["channel"] = o.mapInput() + 1;
         if (o.mapKind() == plot::MapRows::Slices) map["rows"] = "slices";
         if (!o.mapAlign()) map["align"] = false;
     }

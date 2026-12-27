@@ -254,7 +254,7 @@ captured samples and does not change the waveform returned by `WAV:DATA?`.
 Send `DISP:CONT VIEW,6` to open the [Map](SCOPE_MAP.md) view, which draws each record as a row
 of colors, and `DISP:CONT VIEW,7` for the Video view, which draws a composite video signal as a
 television does. `DISP:CONT MAPROWS,0|1` selects the Map's rows (records, slices) and
-`DISP:CONT MAPALIGN,0|1` the slices' alignment on the trigger. `DISP:CONT VIDEOCHANNEL,0|1` the Video view's input (CH1, CH2), `DISP:CONT VIDEOLINES,0|1|2` selects the
+`DISP:CONT MAPALIGN,0|1` the slices' alignment on the trigger. `DISP:CONT MAPCHANNEL,0|1` the Map's input (CH1, CH2), `DISP:CONT VIDEOCHANNEL,0|1` the Video view's input (CH1, CH2), `DISP:CONT VIDEOLINES,0|1|2` selects the
 Video view's lines (Auto, PAL/SECAM, NTSC), `DISP:CONT VIDEOSCAN,0|1|2` its scan (Auto, progressive,
 interlaced) and
 `DISP:CONT VIDEOCOLOUR,0|1` its colour decoding.

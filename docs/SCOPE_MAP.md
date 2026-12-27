@@ -41,7 +41,10 @@ Each row comes from one record, so the time between rows follows the acquisition
 
 ### Map settings
 
-**Analyze → Display → Map settings → Map rows** chooses what one row is:
+**Analyze → Display → Map settings → Channel** chooses the Map's input: **CH1** (the default) or
+**CH2**; when it is off, the other one. The Map keeps its own choice, apart from the Video view's.
+
+**Map rows** chooses what one row is:
 
 - **Records** (the default): each displayed record adds one row, as described above.
 - **Slices**: one record is cut into slices one division long, one row each, from the left edge of the
@@ -55,8 +58,9 @@ of the trigger level on the trigger's edge, read on the trigger channel. When no
 near the expected place, the slice starts one division after the previous one. With alignment off,
 the slices follow each other at fixed steps, which shows how a signal drifts against the slice length.
 
-From a PC: `DISP:CONT MAPROWS,0|1` (records, slices) and `DISP:CONT MAPALIGN,0|1`. The theme stores
-them as `"map": {"rows": "slices", "align": false}`, written only when they differ from the defaults.
+From a PC: `DISP:CONT MAPCHANNEL,0|1` (CH1, CH2), `DISP:CONT MAPROWS,0|1` (records, slices) and
+`DISP:CONT MAPALIGN,0|1`. The theme stores them as `"map": {"channel": 2, "rows": "slices", "align": false}`,
+written only when they differ from the defaults.
 
 ## Video
 

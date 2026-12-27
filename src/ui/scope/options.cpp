@@ -59,7 +59,7 @@ bool Options::sameEye(const Options &b) const {
     return true;
 }
 bool Options::sameMap(const Options &b) const {
-    if (!mapView() || mode != b.mode || counter.mapPacked != b.counter.mapPacked || zoom != b.zoom || zoomOut != b.zoomOut || panPpb != b.panPpb ||
+    if (!mapView() || mode != b.mode || counter.mapPacked != b.counter.mapPacked || mapInput() != b.mapInput() || zoom != b.zoom || zoomOut != b.zoomOut || panPpb != b.panPpb ||
         heldTimebaseNs != b.heldTimebaseNs || lockTrigger != b.lockTrigger || centerHeldTrigger != b.centerHeldTrigger ||
         usesSquareGrid() != b.usesSquareGrid())
         return false;

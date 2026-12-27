@@ -215,7 +215,7 @@ struct EyeOptions {
         const unsigned rate = p.a & 31, w = p.a >> 6, clock = p.b & 7, mask = p.b >> 3 & 3, history = p.b >> 5 & 3,
                        threshold = p.c & 15, f = p.c >> 4 & 7;
         if (rate >= RateCount || w > 2 || clock >= unsigned(EyeClock::Count) || history >= Histories || threshold >= ThresholdCount ||
-            f > 6 || (p.b & 0x80) || (p.c & 0x80))
+            f > 6 || (p.c & 0x80)) // b's bit 7: the Map's input (Options::mapInput()), not the eye's.
             return false;
         out.bitRate = Rates[rate]; out.channel = uint8_t(p.a >> 5 & 1); out.window = uint8_t(w == 1 ? 1 : w == 2 ? 3 : 2);
         out.clock = EyeClock(clock); out.mask = EyeMask(mask); out.history = uint8_t(history);
@@ -274,8 +274,12 @@ struct Options {
     }
     void eye(const EyeOptions &e) {
         const auto p = e.packed();
-        eyePacked0 = p.a; eyePacked1 = p.b; eyePacked2 = p.c;
+        eyePacked0 = p.a; eyePacked1 = uint8_t(p.b | (eyePacked1 & 0x80U)); eyePacked2 = p.c;
     }
+    // The Map's input: CH1 (0) or CH2 (1), the other one when it is off; in eyePacked1's bit 7 (the eye
+    // leaves it), so Options keeps its size.
+    unsigned mapInput() const { return eyePacked1 >> 7 & 1U; }
+    void mapInput(unsigned c) { eyePacked1 = uint8_t(c & 1U ? eyePacked1 | 0x80U : eyePacked1 & 0x7fU); }
     bool eyeValid() const { EyeOptions e; return EyeOptions::unpack({eyePacked0, eyePacked1, eyePacked2}, e); }
     bool mapView() const { return mode == Mode::Map || mode == Mode::Video; } // Rows of colours (docs/SCOPE_MAP.md).
     // The rows of the view shown: the Map's (records or slices) or the Video view's (PAL/SECAM or NTSC lines).

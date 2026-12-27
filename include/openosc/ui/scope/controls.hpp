@@ -74,6 +74,7 @@ public:
         // Map settings and Video settings (docs/SCOPE_MAP.md): records or slices and the slices' alignment; the input, system, scan and colour.
         MapKind,
         MapAlign,
+        MapChannel,   // The Map's input.
         VideoChannel, // The Video view's input.
         VideoLines, // The Video view's System: Auto, PAL/SECAM or NTSC.
         VideoScan,  // Its progressive or interlaced scan.
