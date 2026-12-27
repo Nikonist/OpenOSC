@@ -22,6 +22,7 @@ the screen's usual color. The low-battery warning keeps its alert color.
 | Channel | Measurements | Probe ratio | Settings | Back |
 | Trigger | Measurements | Set trigger level to 50% | Settings | Back |
 | Analyze | Measurements | Cursor settings | Settings | Back |
+| Analyze → Display | Settings of the view shown: FFT (FFT, Y-T+FFT, Waterfall); empty for other views | Cursor settings | Settings | Back |
 | Measurement (DMM) | Logging | Reading digits size | Settings | Back |
 | Settings, top level | Previous page | Next page | Language | Back |
 
