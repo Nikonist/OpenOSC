@@ -260,6 +260,12 @@ unsigned Model::mapChannel() const {
         const unsigned chosen = options_.mode == Mode::Video ? options_.videoChannel() : options_.mapInput();
         if (storage_.traces[chosen].enabled) return chosen;
         if (storage_.traces[chosen ^ 1U].enabled) return chosen ^ 1U;
+        // The Video view projects no trace: started in it (after a power cycle), no trace was ever
+        // enabled; the record's own channels then.
+        if (options_.mode == Mode::Video) {
+            if (metadata_.channels[chosen].enabled) return chosen;
+            if (metadata_.channels[chosen ^ 1U].enabled) return chosen ^ 1U;
+        }
         return 2;
     }
     for (unsigned c = 0; c < 2; ++c)
