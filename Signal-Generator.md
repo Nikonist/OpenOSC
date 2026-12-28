@@ -2,7 +2,9 @@ Six built-in waveforms with digit-by-digit frequency entry, and an arbitrary wav
 
 The ZT703S plays from its built-in DAC and sets the output with level profiles. The ZT706S sends each waveform to its generator module and sets an amplitude in volts. ZT706S rates and amplitudes are nominal because the module's output has not been measured yet.
 
-On STM32 instruments running v0.24.6 or later, **Settings → Plugins** can prepare arbitrary waveforms. Try the [Harmonics example](https://github.com/bve/OpenOSC/wiki/Plugins#five-examples) with the output off. Loading the table leaves the output off.
+Use **Settings → Plugins** to prepare arbitrary waveforms. Try [Harmonics or Bars](https://github.com/bve/OpenOSC/wiki/Plugins#ten-examples) with the output off. **Send to generator** leaves it off. Check the level and sample rate before enabling it. The GD32H737 ZT703S can calculate the point count but its PWM output cannot play a table.
+
+From v0.24.7 the ZT706S keeps its generator module powered when switching between DMM and Scope. Enabling the output from DMM no longer restarts the module with its default 1 kHz square wave. The output control still switches the signal on and off.
 
 ## Keys
 

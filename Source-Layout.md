@@ -6,7 +6,7 @@ OpenOSC/
 ├── boards/                 generated board files for PlatformIO
 ├── ld/                     linker scripts (application, recovery)
 ├── scripts/                build hooks and packaging
-├── sdk/plugins/            plugin authoring tools, C helpers and five examples
+├── sdk/plugins/            plugin authoring tools, C helpers and ten examples
 ├── include/openosc/        headers, same structure as src/
 ├── src/                    sources
 └── vendor/                 third-party code (do not edit)
@@ -26,7 +26,7 @@ OpenOSC/
 | `measurement/dmm/` | Multimeter packet decoder, function and range control, HOLD modes, statistics |
 | `generator/` | Waveform tables and outputs (ZT703S DAC/PWM, ZT706S module) |
 | `decode/` | [[Protocol Decoders]]: settings, jobs, protocol state machines, CSV export |
-| `plugin/` | [[Plugins]] on STM32. Catalog, package reader, DMM and Scope inputs, generator tables and the WebAssembly runtime |
+| `plugin/` | [[Plugins]] on STM32 and GD32H737. Catalog, package reader, DMM and Scope inputs, generator tables and the WebAssembly runtime |
 | `dsp/` | Signal processing helpers |
 | `esp32/` | ESP32-C3 and ESP32-S3 Wireless Module applications, module Recovery and web interface |
 | `i18n/` | Instrument translations and text formatting. Edit `locales/` at the repository root for translations. |

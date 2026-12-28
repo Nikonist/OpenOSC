@@ -15,7 +15,7 @@ OpenOSC keeps all its files on the device's 16 MiB external Flash (larger chips:
 | `DECODE/` | `DECnnnnn.CSV` decoded events |
 | `FRA/` | `FRAnnnnn.CSV` Bode sweeps |
 | `AWG/` | Single-column CSV tables for arbitrary waveform generation on both models. [[Signal Generator]] |
-| `PLUGINS/` | Up to 32 visible `.OPL` files in **Settings → Plugins** on STM32 from v0.24.6. [[Plugins]] |
+| `PLUGINS/` | Up to 32 visible `.OPL` files on both processors. Place a mask reference beside its package as `MASK.REF`. See [[Plugins]]. |
 | `BACKUP/` | The boot block backup made in Recovery |
 
 Close the plugin panel before changing files in `/openosc/PLUGINS/`. An uploaded file runs only after you select it and confirm **Enable** at the instrument.
@@ -109,3 +109,7 @@ Longer DMM trend windows of 3, 6, 12 and 24 hours use `meter.trend_span_long_s`.
 ## If the file system is damaged
 
 [[Recovery]] can check and repair FAT (**CHECK / REPAIR FAT**) and, as a last resort, format the storage (**FORMAT EXTERNAL DISK**, which deletes all files including your calibration files).
+
+### Plugin files
+
+**Save** stores the numeric settings and input channel of a 0.2 package in `/openosc/SETTINGS`. Plugins start disabled after a restart. With **Allow actions** confirmed, a plugin can request a result log in `/openosc/LOGS/OPLnnnnn.CSV`. The firmware limits plugin logs to 256 KiB per boot.

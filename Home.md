@@ -3,7 +3,7 @@
 [**Install OpenOSC**](https://github.com/bve/OpenOSC/wiki/Installation) · [Update an instrument](https://github.com/bve/OpenOSC/wiki/Updating) · [Screenshot gallery](https://github.com/bve/OpenOSC/wiki/Screenshot-Gallery) · [Troubleshooting](https://github.com/bve/OpenOSC/wiki/Troubleshooting)
 
 > [!WARNING]
-> **OpenOSC is in active development.** I tested the English and Simplified Chinese v0.24.6 applications on a ZT703S with an ESP32-C3. I checked the ZT706S application, both Recovery images and both Wireless Module packages offline.
+> **OpenOSC is in active development.** I tested the English v0.24.7 application on a ZT703S with ESP32-C3. I checked the ZT706S application, bilingual images, both Recovery images and the ESP32-S3 package offline.
 
 > [!CAUTION]
 > **The USB port is not isolated from the measurement inputs.** While the device is connected to a computer, the probe ground and the inputs are tied to the computer's USB ground. Measuring a circuit with another ground potential, such as mains-powered equipment, a car or anything not floating, can short that potential through the device and the computer: it can damage both and is dangerous. For such measurements, unplug the USB cable and run on battery, or use a USB isolator. Never measure mains voltages with the USB cable connected.
@@ -13,7 +13,7 @@
 | Choose | What's included |
 | --- | --- |
 | [Stable v0.23.32](https://github.com/bve/OpenOSC/releases/tag/v0.23.32) | Includes file protection at startup and separate packages for ESP32-C3 and ESP32-S3. |
-| [Pre-release v0.24.6](https://github.com/bve/OpenOSC/releases/tag/v0.24.6) | [[Plugins]] on STM32, Trigger Holdoff, current clamps in Scope, FFT harmonic markers and platinum temperature probes. |
+| [Pre-release v0.24.7](https://github.com/bve/OpenOSC/releases/tag/v0.24.7) | [[Plugins]] API 0.2 on STM32 and GD32H737, trigger markers before the first capture, current clamp fixes and Wireless Module shutdown. |
 | [Development branch](https://github.com/bve/OpenOSC/tree/main) | Latest source changes. See [[Building]] to compile the firmware. |
 
 See [[Releases and Versioning]] for downloads and build differences.

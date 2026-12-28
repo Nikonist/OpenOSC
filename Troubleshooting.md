@@ -85,3 +85,7 @@ Open a [bug report](https://github.com/bve/OpenOSC/issues/new/choose) with:
 - for USB problems: operating system, PC software, hub or not.
 
 Please do **not** attach your boot block backup; it contains your unit's calibration and is not needed.
+
+## Scope shows WAIT and NO DATA
+
+In Normal or Single the first record appears only when the trigger condition is met. Select **Trigger** with **F3**. Use ↑/↓ to put the trigger level inside the signal or press **MENU** and choose **Mode → Auto**. Check the source and channel if the trace stays flat. To keep the setting through a restart, use **Settings → Device → Performance → Restart device → Save and restart**. [Trigger controls](https://github.com/bve/OpenOSC/wiki/Oscilloscope#trigger)

@@ -1,6 +1,6 @@
 Hold **MENU** for 1 s to open Settings. Choices apply when selected. Press **MENU** to keep a numeric edit or **F4** to cancel it. Settings are saved when you switch the device off, restart it or enter Recovery. While changes wait to be saved, the status line shows *Saved at power-off* or explains a storage problem. [[Controls]]
 
-The top level spans two pages. From v0.24.6, STM32 builds include **Plugins** after **Keys & tips**. **F1** and **F2** move between the pages, **F3** opens the language list and **F4** closes Settings.
+The top level spans two pages. From v0.24.7, STM32 and GD32H737 builds include **Plugins** after **Keys & tips**. **F1** and **F2** move between the pages, **F3** opens the language list and **F4** closes Settings.
 
 | Row | What it holds |
 | --- | --- |
@@ -14,7 +14,7 @@ The top level spans two pages. From v0.24.6, STM32 builds include **Plugins** af
 
 Settings opened from a menu return to that menu. Rows that moved in 0.23.27 are listed in [Moved settings](https://github.com/bve/OpenOSC/wiki/Menu-Map#moved-settings).
 
-**Plugin settings** last until the plugin is unloaded or the instrument restarts. See the [plugin controls](https://github.com/bve/OpenOSC/wiki/Plugins#controls) for the DMM, Scope and generator.
+**Plugin settings** stay in memory until you unload the plugin. For API 0.2, select **Save** to reuse the same settings and channel next time. Enable the plugin again after restarting. **Allow actions** lasts until you leave its picture. See the [plugin controls](https://github.com/bve/OpenOSC/wiki/Plugins#controls).
 
 ## Uptime
 
@@ -80,7 +80,7 @@ Use **Settings → Device → Power → Battery correction** to match the displa
 | Power → Generator → Generator at startup | **Off** (default) or **Restore last**. The row shows whether the next start turns the output on. An arbitrary waveform always starts with the output off |
 | Power → Generator → 1 kHz reference | On (default) or Off. The automatic 1 kHz probe compensation square while the Scope is shown and the generator output is off. [Probe calibration output](https://github.com/bve/OpenOSC/wiki/Signal-Generator#probe-calibration-output) |
 | Power → Battery correction | **Battery gain** and **Battery offset**. See [Battery display](#battery-display) |
-| About | Firmware version, model, library versions |
+| About | Firmware version, model, controller and library versions. GD32 builds show GD32H737VMT6. |
 | Storage | External Flash size, file system state, free space |
 | Memory | Static RAM and application flash use, and the GUI heap now and at its peak |
 | Scope calibration | Zero, gain and interleave calibration. The ZT706S has an **Interleave offset** page with a manual offset and **Start measurement**. [[Calibration]] |

@@ -3,7 +3,7 @@
 
 Two channels, 20 mV/div to 10 V/div, 10 ns/div to 20 s/div, with Auto, Normal and Single trigger, qualified and video triggers, measurements, cursors, FFT, FFT waterfall, X-Y, MATH, density grading and [[Protocol Decoders]]. Every menu is listed in the [[Menu Map]].
 
-On STM32 instruments running v0.24.6 or later, [[Plugins]] can process a captured channel. Open **Settings → Plugins** for a level map or a monochrome composite video preview. See [Scope examples](https://github.com/bve/OpenOSC/wiki/Plugins#read-a-scope-picture).
+Open **Settings → Plugins** for a level map, mask tests and composite video previews. API 0.2 supports both input channels on STM32 and GD32H737. [Scope examples](https://github.com/bve/OpenOSC/wiki/Plugins#read-a-scope-picture)
 
 ## Keys
 
@@ -70,7 +70,9 @@ Select Scale or Position, then press MENU. The first page holds the input. **Tra
 | Trace → | **CHn visible**, **Trace brightness**, **Density** and its duration or color |
 | Digital adjustments → | **CHn digital gain** and **CHn digital offset**. They change only the drawn trace. The record and the trigger stay unchanged |
 
-For a **current clamp**, set **Type → Current** and select **100, 10 or 1 mV/A** under **Probe**. Match the sensitivity printed on the clamp. For example, 200 mV at 100 mV/A represents 2 A. Trigger levels and measurements on this channel also use amperes. [SCPI current probe settings](https://github.com/bve/OpenOSC/blob/v0.24.6/docs/SCPI_DESKTOP.md#current-probes)
+For a **current clamp**, set **Type → Current** and select **100, 10 or 1 mV/A** under **Probe**. Match the sensitivity printed on the clamp. For example, 200 mV at 100 mV/A represents 2 A. Trigger levels and measurements on this channel also use amperes. [SCPI current probe settings](https://github.com/bve/OpenOSC/blob/v0.24.7/docs/SCPI_DESKTOP.md#current-probes)
+
+Changing the sensitivity of a current clamp immediately rescales a held capture, measurements, cursors and exports. The recorded samples stay the same. For a 100 mV signal, 1 mV/A gives 100 A, 10 mV/A gives 10 A and 100 mV/A gives 1 A. This also applies while waiting for another trigger.
 
 **Hold F1** to open the probe list directly, or press **F2** in the Channel menu. The Position card abbreviates 10000:1 as **X10K**. The factor scales V/div, trigger levels, measurements and cursors. The hardware input limits still apply.
 
@@ -82,13 +84,17 @@ For a **current clamp**, set **Type → Current** and select **100, 10 or 1 mV/A
 
 ## Trigger
 
+**WAIT** with **NO DATA** means that Normal or Single has yet to capture a matching event. In the time view, use the visible guides to adjust level and position before the first capture. To see a free-running trace, press **F3** to select Trigger, press **MENU** and choose **Mode → Auto**.
+
+![Trigger guides before the first capture on a ZT703S](https://raw.githubusercontent.com/wiki/bve/OpenOSC/images/scope/trigger-wait-v0247.png)
+
 With Trigger selected, press **MENU**. The first page sets **Source**, **Type**, the edge, polarity or slope, the level or levels, **Trigger 50%**, **Mode** (**Auto / Normal / Single**), **Noise reject** (on by default), **Holdoff**, **Pretrigger**, **Center trigger** and **Rearm Single**. The last row opens **Timing** for the qualified types or **Video** for the video trigger.
 
 The trigger level keeps its voltage when you change V/div or the channel position. If a smaller V/div puts that voltage off the grid, the level waits at the edge and returns when you widen the range again. **Trigger 50%** on a signal centred on zero gives exactly 0 V. Hold ↑ or ↓ on the Trigger card to accelerate the level step up to 8×. An explicitly selected 0 V stays aligned as you change the channel position or V/div. SCPI reports the calibrated comparator threshold.
 
 When the level reaches either limit, the level arrow at the right edge pulses for 0.5 s. A small warning triangle stays next to it until you move away from the limit. A fresh press against the limit repeats the pulse. The **Level** row shows `(min)` or `(max)` at the corresponding limit.
 
-**Holdoff** keeps the next pulse in a burst from triggering a new record too soon. Press **F3**, then **MENU**, and select **Holdoff**. For 1 ms bursts starting every 5 ms, try 2 ms. Choose **Off** (the default) or 100 µs to 10 s. A computer can set the same interval with `TRIG:HOLD 2ms` and read it with `TRIG:HOLD?`. [Timing and limits](https://github.com/bve/OpenOSC/blob/v0.24.6/docs/SCOPE_TRIGGERS.md#holdoff)
+**Holdoff** keeps the next pulse in a burst from triggering a new record too soon. Press **F3**, then **MENU**, and select **Holdoff**. For 1 ms bursts starting every 5 ms, try 2 ms. Choose **Off** (the default) or 100 µs to 10 s. A computer can set the same interval with `TRIG:HOLD 2ms` and read it with `TRIG:HOLD?`. [Timing and limits](https://github.com/bve/OpenOSC/blob/v0.24.7/docs/SCOPE_TRIGGERS.md#holdoff)
 
 After a completed **Single**, selecting **Auto** or **Normal** in the Trigger menu starts acquisition immediately. Cycling modes with **F3** keeps the captured trace.
 

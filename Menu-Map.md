@@ -1,4 +1,4 @@
-OpenOSC menus and panels on one page. The options below include changes through [v0.24.6](https://github.com/bve/OpenOSC/releases/tag/v0.24.6). Each branch shows how to get there, and values in `[ ]` are the choices of a row. Moving through menus is described in [[Controls]]. A shorter task list is in [Menu shortcuts](https://github.com/bve/OpenOSC/blob/main/docs/MENU_SHORTCUTS.md).
+OpenOSC menus and panels on one page. The options below include changes through [v0.24.7](https://github.com/bve/OpenOSC/releases/tag/v0.24.7). Each branch shows how to get there, and values in `[ ]` are the choices of a row. Moving through menus is described in [[Controls]]. A shorter task list is in [Menu shortcuts](https://github.com/bve/OpenOSC/blob/main/docs/MENU_SHORTCUTS.md).
 
 - `→` marks a sub-page.
 - `(703)` and `(706)` mark rows that exist on one model only.
@@ -119,13 +119,16 @@ Settings
 │   │   ├── Advisory warnings ............. [Off | On]
 │   │   └── Critical alerts ............... always on
 │   └── Key guide ......................... each key tapped and held, for the instrument you came from
-└── Plugins → ............................. v0.24.6, STM32 only
+└── Plugins → ............................. STM32 and GD32H737
     ├── File .............................. .OPL files in /openosc/PLUGINS
     ├── Enable / Disable .................. local confirmation to enable
     ├── View / Send to generator .......... depends on the plugin
-    ├── Parameters ........................ up to four rows defined by the plugin
+    ├── Allow actions ..................... for plugins that request actions
+    ├── Capture ........................... video capture presets
+    ├── Parameters ........................ up to 12 for API 0.2 block plugins
     ├── Name
-    └── Input
+    ├── Input ............................. select CH1 or CH2 for an API 0.2 Scope plugin
+    └── Save .............................. remember settings and channel
 ```
 
 **Storage** appears in both Files & USB and Device. **Back** returns to the page you opened it from. See [[Settings Menu]], [[Performance Profiles]], [[Calibration]], [[USB and Remote Mode]] and the [Wireless Module guide](https://github.com/bve/OpenOSC/wiki/Mod-ESP32-C3-Wireless-Module).

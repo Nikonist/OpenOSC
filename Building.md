@@ -5,7 +5,7 @@
 
 PlatformIO installs the pinned platform and GCC toolchain on the first build. The STM32 project uses the libraries in `vendor/`.
 
-The first STM32 application build also downloads the WAMR sources. [scripts/plugin_runtime.py](https://github.com/bve/OpenOSC/blob/main/scripts/plugin_runtime.py) pins the revision and verifies the archive SHA-256. For an offline build, put the matching `wamr-2.4.6.tar.gz` in `.pio/plugin_runtime/` before running PlatformIO. Recovery and the GD32H737 application omit this runtime.
+The first application build for STM32 or GD32H737 also downloads the WAMR sources. [scripts/plugin_runtime.py](https://github.com/bve/OpenOSC/blob/main/scripts/plugin_runtime.py) pins the revision and verifies the archive SHA-256. For an offline build, put the matching `wamr-2.4.6.tar.gz` in `.pio/plugin_runtime/` before running PlatformIO. Recovery omits the runtime.
 
 ## Build
 
@@ -75,7 +75,7 @@ Run `pio test -e native`, `pio test -e native_zt706s` and `pio test -e native_ui
 
 ## Third-party components
 
-The STM32 applications include the classic interpreter from [WebAssembly Micro Runtime 2.4.6](https://github.com/bve/OpenOSC/blob/main/vendor/wamr/README.md). Include its [license](https://github.com/bve/OpenOSC/blob/main/vendor/wamr/LICENSE) when redistributing these application images.
+The STM32 and GD32H737 applications include the classic interpreter from [WebAssembly Micro Runtime 2.4.6](https://github.com/bve/OpenOSC/blob/main/vendor/wamr/README.md). Include its [license](https://github.com/bve/OpenOSC/blob/main/vendor/wamr/LICENSE) when redistributing these application images.
 
 The STM32 [vendor directory](https://github.com/bve/OpenOSC/tree/main/vendor) contains STM32CubeH7 components (CMSIS, HAL and USB Device), CMSIS-DSP, FatFs, zlib, LVGL and ArduinoJson. The interface uses IBM Plex Sans, Noto Sans Mono, Noto Sans SC, Noto Sans KR and Vazirmatn. See [font sources and licenses](https://github.com/bve/OpenOSC/blob/main/docs/TRANSLATING.md#fonts).
 

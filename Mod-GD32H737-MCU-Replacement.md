@@ -24,6 +24,8 @@ The **GigaDevice GD32H737VMT6** replaces the original STM32H7B0 in the 100-pin f
 
 ## Build the images
 
+From v0.24.7 the **About** screen shows GD32H737VMT6. Both GD32 builds load the same [[Plugins]] as STM32. Running a plugin uses the second display buffer. On ZT703S, PWM output cannot play arbitrary waveform tables.
+
 The [release downloads](https://github.com/bve/OpenOSC/releases) currently contain instrument images for the original boards only. Install [PlatformIO and Python](https://github.com/bve/OpenOSC/wiki/Building) and run the commands for **one model** from the root of the [OpenOSC source tree](https://github.com/bve/OpenOSC). Use the English build for the first installation so it needs no external font pack.
 
 **ZT706S**

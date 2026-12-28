@@ -5,19 +5,20 @@
 | Version | Choose it for |
 | --- | --- |
 | [Stable v0.23.32](https://github.com/bve/OpenOSC/releases/tag/v0.23.32) | The stable application and startup file protection. |
-| [Pre-release v0.24.6](https://github.com/bve/OpenOSC/releases/tag/v0.24.6) | [[Plugins]] on STM32, Trigger Holdoff, current probes, absolute cursor values, FFT harmonic markers and new DMM sensor settings. |
+| [Pre-release v0.24.7](https://github.com/bve/OpenOSC/releases/tag/v0.24.7) | [[Plugins]] API 0.2 on STM32 and GD32H737, trigger markers before the first capture, current clamp fixes and Wireless Module shutdown. |
 | [Development branch](https://github.com/bve/OpenOSC/tree/main) | Latest source changes. See [[Building]] to compile the firmware. |
 
-[Compare stable and pre-release sources](https://github.com/bve/OpenOSC/compare/v0.23.32...v0.24.6). You can skip intermediate versions. Check the target release notes for Recovery requirements and hardware test coverage.
+[Compare stable and pre-release sources](https://github.com/bve/OpenOSC/compare/v0.23.32...v0.24.7). You can skip intermediate versions. Check the target release notes for Recovery requirements and hardware test coverage.
 
-## Changes in v0.24.6
+## Changes in v0.24.7
 
-- [[Oscilloscope]] explains how to trigger once per burst, read current in amperes and see individual cursor values alongside their differences.
-- [[Multimeter]] covers platinum RTDs, lead compensation, temperature offset and the dBm reference. AUTO range filtering protects the statistics while the live reading updates immediately.
-- [[Plugins]] has the optional downloads and installation steps. Start with [[Writing a Plugin]] to build your own.
-- The Wireless Module includes OpenOSC Panel v0.58.1 and shares its language setting with the Panel.
+- **[[Plugins]]** use the same packages on both models and processors. Save settings, use both Scope channels or request a capture on a failed mask test. Download the ten examples and [SDK 0.2](https://github.com/bve/OpenOSC/wiki/Writing-a-Plugin) in the wiki.
+- **[[Oscilloscope]]** shows trigger guides in WAIT before the first record and updates held readings when you change clamp sensitivity.
+- **[[Multimeter]]** recognises the ZT703S 25 MΩ range. The ZT706S keeps its generator module powered to avoid the brief default output when enabling it from DMM.
+- **[Wireless Module](https://github.com/bve/OpenOSC/wiki/Mod-ESP32-C3-Wireless-Module#power-off-and-lost-contact)** closes client sessions when the instrument powers off. Update both applications for the full fix.
+- **About** identifies the GD32H737VMT6 in [GD32 builds](https://github.com/bve/OpenOSC/wiki/Mod-GD32H737-MCU-Replacement#build-the-images).
 
-[Full notes and checksums](https://github.com/bve/OpenOSC/releases/tag/v0.24.6) · [Changes since v0.24.5](https://github.com/bve/OpenOSC/compare/v0.24.5...v0.24.6)
+[Full notes and checksums](https://github.com/bve/OpenOSC/releases/tag/v0.24.7) · [Changes since v0.24.6](https://github.com/bve/OpenOSC/compare/v0.24.6...v0.24.7)
 
 ## Version numbers
 
@@ -25,7 +26,7 @@ The [VERSION file](https://github.com/bve/OpenOSC/blob/main/VERSION) contains `M
 
 ## What a release contains
 
-For v0.24.6, pick the file for your instrument or module from the seven downloads below. GitHub also offers source archives.
+For v0.24.7, pick the file for your STM32 instrument or Wireless Module from the seven downloads below. Build GD32H737 images from source. GitHub also offers source archives.
 
 | File | Purpose |
 | --- | --- |

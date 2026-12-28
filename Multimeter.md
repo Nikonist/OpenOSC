@@ -5,7 +5,7 @@ Press **MENU** in the DMM to open **Measurement**. Press **F1** there for loggin
 
 [Current loops](#current-loops) · [Diode tones](#diode-tones) · [Platinum RTDs](#platinum-rtds-and-temperature-offset) · [Thermocouples](#thermocouple-temperature) · [dBm](#dbm-reference) · [QC log files](#qc-log-files) · [Recordings](#logging)
 
-On STM32 instruments running v0.24.6 or later, [[Plugins]] can add a second reading below the main value. Try **PRESSURE** for a voltage sensor or **NTC** for a thermistor. An active QC check takes priority over the plugin line.
+With [[Plugins]], try **PRESSURE** for a voltage sensor, **NTC** for a thermistor, **TUBES** for adjustable glowing digits or **CONTINUITY** for a visual contact signal. The continuity cue follows live resistance during HOLD and can lag the beeper. QC takes priority over a second scalar reading. [Examples and controls](https://github.com/bve/OpenOSC/wiki/Plugins#ten-examples)
 
 ## Keys
 
@@ -56,6 +56,10 @@ On **ZT703S** only, enable **MENU → Alerts → Diode tones**. This feature req
 | 0.450–0.900 V | One beep |
 
 The bands are approximate. For the AC and DC voltage warning, open **MENU → Alerts → Voltage warning**.
+
+## ZT703S resistance range
+
+In the manual 25 MΩ range the meter sends two decimal places in MΩ. As of v0.24.7 the label, bar graph and RANGE key use that same range for a numeric reading and for OL.
 
 ## HOLD modes
 
@@ -110,7 +114,7 @@ In **Measurement → dBm reference**, choose the resistance used to convert an A
 
 1. Open **Measurement → Temperature → Sensor** and select **Pt100**, **Pt200**, **Pt500**, **Pt1000** or **Pt2000**.
 2. For a two-wire probe, measure the resistance of the shorted leads on the lowest resistance range. Enter it under **Lead resistance** in steps of 0.01 Ω, up to 2.55 Ω.
-3. Select temperature with **F4**. The meter measures resistance and applies the IEC 60751 curve. [Sensor limits and accuracy](https://github.com/bve/OpenOSC/blob/v0.24.6/docs/SCPI_DESKTOP.md#platinum-rtds)
+3. Select temperature with **F4**. The meter measures resistance and applies the IEC 60751 curve. [Sensor limits and accuracy](https://github.com/bve/OpenOSC/blob/v0.24.7/docs/SCPI_DESKTOP.md#platinum-rtds)
 
 **Temp offset** adds a constant correction between −10.0 and +10.0 °C to absolute temperatures, including thermocouple readings. Enter it in °C even when displaying °F. REL differences stay unchanged.
 
@@ -153,7 +157,7 @@ If the meter chip stops answering, OpenOSC restarts its serial link up to 3 time
 
 ## QC log files
 
-Under **Measurement → QC check → Log files**, both **Delete** and **Delete all** show **A file is open over USB** if an active USB read blocks deletion. Wait for the transfer to finish and try again. [QC guide](https://github.com/bve/OpenOSC/blob/v0.24.6/docs/DMM_QC_CHECK.md)
+Under **Measurement → QC check → Log files**, both **Delete** and **Delete all** show **A file is open over USB** if an active USB read blocks deletion. Wait for the transfer to finish and try again. [QC guide](https://github.com/bve/OpenOSC/blob/v0.24.7/docs/DMM_QC_CHECK.md)
 
 ## Logging
 

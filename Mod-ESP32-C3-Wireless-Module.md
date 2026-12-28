@@ -18,7 +18,7 @@ When the instrument runs on battery power with its USB cable unplugged, Wi-Fi or
 
 I chose the ESP32-C3 for its lower cost and standby current compared with the ESP32-S3. Espressif specifies a typical deep-sleep current of 5 µA for the ESP32-C3 and 7–8 µA for the ESP32-S3 with RTC memory retained, depending on whether its RTC peripherals stay powered. These figures describe the chips. Components such as the SuperMini's power LED can add to the current drawn from the instrument. [ESP32-C3 datasheet](https://documentation.espressif.com/esp32-c3_datasheet_en.html) · [ESP32-S3 datasheet](https://documentation.espressif.com/esp32-s3_datasheet_en.pdf)
 
-While the instrument is on, turning **Power** off in **Wireless Module** or reaching the idle timeout puts the add-on into deep sleep. Switching off the instrument cuts power to its VDD pad. The ESP32-C3 then draws no current from the battery.
+Turning **Power** off in **Wireless Module** or reaching the idle timeout puts the module into deep sleep. Switching the instrument off normally cuts power to its VDD pad. See [Power-off and lost contact](#power-off-and-lost-contact) if the module has an independent supply.
 
 ## What you need
 
@@ -154,6 +154,14 @@ The instrument remembers a successful module start, a manual power-off and the c
 
 If the web interface works but instrument commands time out, close other SCPI connections, including USB serial. Check **Wireless Module → Power** and re-enable it if the instrument shows **No reply**. Check the Wi-Fi mode, IP address and **Wi-Fi SCPI** again.
 
+## Power-off and lost contact
+
+Update both the instrument and the ESP32-C3 or ESP32-S3 application to v0.24.7. On power-off the instrument sends a sleep request and allows up to 1.5 seconds for an acknowledgement. A module that was already off adds no wait.
+
+A separately powered module can miss this request if the instrument loses power or stops responding. After two minutes without a valid message from the instrument, the module disconnects clients and enters deep sleep. A connected Panel, Bluetooth LE, Wi-Fi and **Sleep when idle → Never** cannot extend that interval. A working instrument continues to contact the module while Scope waits for a trigger.
+
+An update in progress can finish first. **Development Mode** keeps the module awake. To wake it manually, choose **Settings → Wireless Module → Power**.
+
 ## Web administration
 
 The web admin opens without a separate login. Use a trusted network and change the default AP password. The language selector in the page header saves the web language on the module. Module Recovery stays in English. [Web interface languages](https://github.com/bve/OpenOSC/blob/main/src/esp32/README.md#web-interface-language)
@@ -186,7 +194,7 @@ The release packages include [OpenOSC Panel](https://github.com/Fyfar/openosc-pa
 
 For Bluetooth LE, enable **Bluetooth LE**, open the panel and select **Download for Bluetooth**. Open the saved HTML file in a browser with Web Bluetooth support and pair with the **BLE PIN** shown on the instrument. The downloaded panel can connect over Bluetooth with Wi-Fi off. Wi-Fi and Bluetooth share one wireless SCPI session, so use one transport at a time. If the instrument loses the link after a module update, select **Power** in **Wireless Module** to reconnect.
 
-The v0.24.6 Wireless Module packages include [OpenOSC Panel v0.58.1](https://github.com/Fyfar/openosc-panel/releases/tag/v0.58.1). The module shares its language setting with the built-in Panel. Update the **module application** for your chip to get the new Panel.
+The v0.24.7 Wireless Module packages include [OpenOSC Panel v0.58.1](https://github.com/Fyfar/openosc-panel/releases/tag/v0.58.1). The module shares its language setting with the built-in Panel. Update the **module application** for your chip to get the new Panel.
 
 ## Development Mode
 
