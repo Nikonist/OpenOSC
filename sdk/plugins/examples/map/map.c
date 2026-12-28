@@ -2,6 +2,10 @@
  * A colour map: every row is one record or the next slice of a record, the colour is the
  * level. A signal that repeats once a row draws vertical bands, a drift slants them, a glitch stands out.
  *
+ * Records add one row a record. By default the picture scrolls and the newest row is at the bottom.
+ * With Sweep line the rows stay where they are, as in the DSO203's MAP mode: a new row replaces the
+ * oldest one, and a white line under it shows where the next record goes.
+ *
  * Slices use one pass. The block gives 512 samples and 4096 instructions, so a row is at least
  * MIN_STEP samples apart from the next one: of shorter slices only every second, third... is drawn.
  */
@@ -13,6 +17,7 @@
 #define MAX_STRETCH 4u    /* Picture rows a slice of a short record may fill. */
 #define POSITION_BITS 12u /* Record positions are fixed point: 524288 samples fit 32 bits. */
 #define LEVELS 64u
+#define SWEEP OSC_RGB332(255, 255, 255)
 
 static struct {
     double start, step; /* Samples to the first row and between rows. */
@@ -133,19 +138,20 @@ static struct {
     uint32_t used, next, sequence, channel, length, x, y;
     double rate, scale, offset, low, high;
     int32_t shift;
-    bool aligned, replace;
+    bool aligned, sweep, replace;
 } history;
 
 static uint32_t record(const OscInput *in) {
     if (in->flags & OSC_INPUT_FIRST) {
-        const bool align = osc_context()->params[5] >= 0.5;
-        if (history.channel != in->channel || history.length != in->total || history.aligned != align ||
+        const bool align = osc_context()->params[5] >= 0.5, sweep = osc_context()->params[6] >= 0.5;
+        if (history.channel != in->channel || history.length != in->total || history.aligned != align || history.sweep != sweep ||
             history.rate != in->sample_rate || history.scale != in->volts_per_code ||
             history.offset != in->volts_offset || history.low != in->params[2] || history.high != in->params[3]) {
             history.used = history.next = 0;
             history.channel = in->channel;
             history.length = in->total;
             history.aligned = align;
+            history.sweep = sweep;
             history.rate = in->sample_rate;
             history.scale = in->volts_per_code;
             history.offset = in->volts_offset;
@@ -171,13 +177,26 @@ static uint32_t record(const OscInput *in) {
     }
     const uint32_t target = (history.next + HEIGHT - history.replace) % HEIGHT;
     const uint32_t used = history.used + (!history.replace && history.used < HEIGHT);
-    const uint32_t n = used - history.y < 8 ? used - history.y : 8;
-    uint8_t *out = osc_rows(HEIGHT - used + history.y, n);
-    for (unsigned i = 0; i < n; ++i, ++history.y, out += WIDTH) {
-        const uint32_t age = used - history.y - 1;
-        __builtin_memcpy(out, age ? history.rows[(target + HEIGHT - age) % HEIGHT] : map.line, WIDTH);
+    if (history.sweep) {
+        /* A kept row stays at its own picture row. The line goes under the new row, over the oldest. */
+        const uint32_t line = target + 1, shown = line < HEIGHT && line >= used ? line + 1 : used;
+        const uint32_t n = shown - history.y < 8 ? shown - history.y : 8;
+        uint8_t *out = osc_rows(history.y, n);
+        for (unsigned i = 0; i < n; ++i, ++history.y, out += WIDTH) {
+            if (history.y == target) __builtin_memcpy(out, map.line, WIDTH);
+            else if (history.y == line) __builtin_memset(out, SWEEP, WIDTH);
+            else __builtin_memcpy(out, history.rows[history.y], WIDTH);
+        }
+        if (history.y < shown) return OSC_AGAIN;
+    } else {
+        const uint32_t n = used - history.y < 8 ? used - history.y : 8;
+        uint8_t *out = osc_rows(HEIGHT - used + history.y, n);
+        for (unsigned i = 0; i < n; ++i, ++history.y, out += WIDTH) {
+            const uint32_t age = used - history.y - 1;
+            __builtin_memcpy(out, age ? history.rows[(target + HEIGHT - age) % HEIGHT] : map.line, WIDTH);
+        }
+        if (history.y < used) return OSC_AGAIN;
     }
-    if (history.y < used) return OSC_AGAIN;
     __builtin_memcpy(history.rows[target], map.line, WIDTH);
     history.used = used;
     history.sequence = in->sequence;
@@ -185,6 +204,7 @@ static uint32_t record(const OscInput *in) {
     osc_readout("Records", used, 0, "");
     osc_readout("Dropped", osc_context()->dropped, 0, "");
     if (history.aligned && in->trigger >= in->total) osc_status("No trigger: showing from record start");
+    else if (history.sweep) osc_status("Newest record above line");
     else osc_status("Newest record at the bottom");
     return OSC_DONE;
 }

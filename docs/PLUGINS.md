@@ -93,7 +93,7 @@ Build them with the [SDK](#set-up). Each is a starting point for your own.
 | [`ntc`](../sdk/plugins/examples/ntc) | Resistance | Temperature of an NTC thermistor from its resistance at 25 °C and its beta value. |
 | [`continuity`](../sdk/plugins/examples/continuity) | Live Ω | Select the threshold and cue. Modes 0–3 select off, yellow, white and a top band. |
 | [`tubes`](../sdk/plugins/examples/tubes) | DMM digits | Adjust the glow of lit wires and the brightness of unlit cathodes. |
-| [`map`](../sdk/plugins/examples/map) | Scope | Show successive slices or set **Records** to 1 for one row per capture, newest at the bottom. **Align trigger** aligns slices on their boundary and records at the centre. |
+| [`map`](../sdk/plugins/examples/map) | Scope | Show successive slices or set **Records** to 1 for one row per capture, newest at the bottom, or set **Sweep line** to 1 to keep rows in place, as the DSO203's MAP mode. **Align trigger** aligns slices on their boundary and records at the centre. |
 | [`mask`](../sdk/plugins/examples/mask) | Scope | Compare a capture with a reference, count passes and failures and optionally log or save failures. |
 | [`colour`](../sdk/plugins/examples/colour) | Scope | Inspect composite video, sync and signal levels. Try greyscale, fast or high quality. |
 | [`bars`](../sdk/plugins/examples/bars) | Generator | Make a repeating video test line for the generator. |
