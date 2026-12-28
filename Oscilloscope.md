@@ -3,7 +3,7 @@
 
 Two channels, 20 mV/div to 10 V/div, 10 ns/div to 20 s/div, with Auto, Normal and Single trigger, qualified and video triggers, measurements, cursors, FFT, FFT waterfall, X-Y, MATH, density grading and [[Protocol Decoders]]. Every menu is listed in the [[Menu Map]].
 
-Open **Settings → Plugins** for a level map, mask tests and composite video previews. API 0.2 supports both input channels on STM32 and GD32H737. [Scope examples](https://github.com/bve/OpenOSC/wiki/Plugins#read-a-scope-picture)
+Use the [SDK](https://github.com/bve/OpenOSC/wiki/Writing-a-Plugin) to build a level map, mask test or composite video preview. Load your build in **Settings → Plugins**. API 0.2 supports both input channels on STM32 and GD32H737. [Scope examples](https://github.com/bve/OpenOSC/wiki/Plugins#read-a-scope-picture)
 
 ## Keys
 

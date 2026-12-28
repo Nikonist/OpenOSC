@@ -1,30 +1,33 @@
-Run a sensor conversion, inspect a Scope capture or create a generator waveform by copying a single `.OPL` file to the instrument. **Hold MENU → Plugins** opens the plugin panel on the second page of Settings.
+Write a plugin for your own instrument when you need a sensor conversion, a custom Scope measurement or a generator waveform. OpenOSC provides the plugin API, the SDK and [ten source examples](#ten-examples). I don’t distribute compiled plugins. You build the `.OPL` file on your computer and decide when to run it on your instrument.
 
 > [!IMPORTANT]
 > Use [OpenOSC v0.24.7](https://github.com/bve/OpenOSC/releases/tag/v0.24.7) for API 0.2 on the ZT703S and ZT706S. The same `.OPL` files work on STM32 and GD32H737. For a converted instrument, follow the [GD32 build instructions](https://github.com/bve/OpenOSC/wiki/Mod-GD32H737-MCU-Replacement#build-the-images). Recovery only transfers files.
 
-[Install a plugin](#install-a-plugin) · [Ten examples](#ten-examples) · [Controls](#controls) · [Troubleshooting](#troubleshooting) · [[Writing a Plugin]]
+[[Writing a Plugin]] · [Build an example](#build-an-example) · [Install a plugin](#install-a-plugin) · [Controls](#controls) · [Troubleshooting](#troubleshooting)
 
-## Downloads
+<a id="downloads"></a>
 
-The wiki hosts these optional downloads separately from the firmware. Use the examples ZIP to try a plugin or the SDK ZIP to build your own.
+## Build an example
 
-| Plugin API 0.2 | What's inside |
-| --- | --- |
-| [Ten ready-to-use plugins](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/dab723a8/OpenOSC-Plugin-Examples-v0.2.zip) | A folder named `openosc/PLUGINS` with ten compiled `.OPL` files. No compiler needed. |
-| [Developer SDK](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/dab723a8/OpenOSC-Plugin-SDK-v0.2.zip) | C headers, source code for all ten examples, the command-line tool and offline documentation. |
-| [SHA-256 checksums](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/dab723a8/SHA256SUMS) | Check both ZIPs against the downloads for [this SDK revision](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins). |
+Choose an [example](#ten-examples) close to your task. Each directory contains C source and a `plugin.json` manifest. For a pressure sensor, start with [pressure](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/pressure). Change the input and output ranges to match your sensor.
 
-API 0.2 also runs 0.1 packages. If you use v0.24.6 on STM32, stay with the [five original examples](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/67979656/OpenOSC-Plugin-Examples-v0.1.zip) and the [0.1 SDK](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/67979656/OpenOSC-Plugin-SDK-v0.1.zip).
+[Set up the SDK and compiler](https://github.com/bve/OpenOSC/wiki/Writing-a-Plugin#get-the-sdk). From the directory containing `sdk/` and `include/`, build the example and check its default conversion on your computer.
+
+```sh
+node sdk/plugins/osc-plugin.mjs build sdk/plugins/examples/pressure
+node sdk/plugins/osc-plugin.mjs eval PRESSURE.OPL 0.5 2.5 4.5
+```
+
+With the default settings, the three inputs give **0.00**, **5.00** and **10.00 bar**. The build creates `PRESSURE.OPL` in the current directory. You can test your changes here before transferring the file.
 
 > [!WARNING]
 > **OpenOSC is in active development.** I tested the examples on a computer and used synthetic inputs on a ZT703S with STM32 and a ZT706S with GD32H737 during development. I also ran the tube digits from SPI flash on the GD32H737 ZT706S. Check readings against a known input.
 
 ## Install a plugin
 
-1. Unzip the [example pack](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/dab723a8/OpenOSC-Plugin-Examples-v0.2.zip). Start with `PRESSURE.OPL` to convert a DC voltage into a second reading in bar.
-2. Hold **MENU**, then choose **Plugins**. Opening the panel creates `/openosc/PLUGINS/` on SPI flash. Press **F4** to leave the panel before transferring files.
-3. Use one of the transfer methods below. Copy the individual `.OPL` files into the folder. The ZIP stays on the computer.
+1. [Build your plugin](https://github.com/bve/OpenOSC/wiki/Writing-a-Plugin) on your computer. The steps below use `PRESSURE.OPL` from the [example above](#build-an-example).
+2. Hold **MENU** and choose **Plugins** on the second page of Settings. Opening the panel creates `/openosc/PLUGINS/` on SPI flash. Press **F4** to leave the panel before transferring files.
+3. Copy the `.OPL` file into that folder using one of the methods below.
 4. In **Settings → Plugins → File**, select `PRESSURE.OPL`. The instrument checks the file and shows its settings.
 5. Choose **Enable**. Check the name, revision and ID in the confirmation. Move from **Cancel** to **Enable** and press **MENU on the instrument**.
 6. Choose **View**, then select **DC V** on the DMM. With the default settings, a reading of **2.500 V** gives **5.00 bar** below the original reading.
@@ -42,20 +45,20 @@ On GD32H737 the browser and active plugins use the second display buffer. You ma
 
 ## Ten examples
 
-The links open the C source and the matching `plugin.json`. Both models use the same files.
+Each link opens the source for one SDK example. Adapt it to your hardware or measurement and build it locally. Both models use the same source files.
 
-| File and source | Input | Try this |
+| Example source | Input | Try this |
 | --- | --- | --- |
-| [PRESSURE.OPL](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/pressure) | DMM, DC V | Set the input and output endpoints for your sensor. The defaults map 0.5–4.5 V to 0–10 bar. Outside that range the result is blank. |
-| [NTC.OPL](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/ntc) | DMM, resistance | Enter the nominal resistance at 25 °C in **kΩ** and the beta value in kelvin. With 10 kΩ and 3950 K, a reading of 10 kΩ gives 25.0 °C. |
-| [CONTINUITY.OPL](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/continuity) | DMM, continuity | Choose a threshold in Ω. Set **Signal 0-3** to 0 for off, 1 for yellow, 2 for white or 3 for a top band. |
-| [TUBES.OPL](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/tubes) | DMM, digits | Adjust **Glow %** and **Unlit wires %**. The instrument still draws the signs, decimal point and units. |
-| [MAP.OPL](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/map) | Scope | Stack timed slices, or set **Records** to 1 for one row per capture with the newest at the bottom. Set **Align trigger** to 1 to align the rows. |
-| [MASK.OPL](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/mask) | Scope | Compare captures with a reference. Adjust the margin in codes and columns. Press **F3** to learn a new reference. |
-| [COLOUR.OPL](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/colour) | Scope | Inspect composite video. **F3** cycles through greyscale, fast colour and high quality. |
-| [BARS.OPL](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/bars) | Generator | Generate one repeating monochrome video test line. Choose steps, a ramp, bursts or white. The signal has no field sync or colour carrier. |
-| [CVBS.OPL](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/cvbs) | Scope, CH1 | Inspect a composite video recording with PAL or NTSC timing. The preview shows brightness and reports line and field rates. |
-| [HARMONICS.OPL](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/harmonics) | Generator | Create a sine with a third harmonic. Change **Level %** from 10 to 20, inspect the preview, then use **Send to generator** with the output off. |
+| [pressure](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/pressure) | DMM, DC V | Set the input and output endpoints for your sensor. The defaults map 0.5–4.5 V to 0–10 bar. Outside that range the result is blank. |
+| [ntc](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/ntc) | DMM, resistance | Enter the nominal resistance at 25 °C in **kΩ** and the beta value in kelvin. With 10 kΩ and 3950 K, a reading of 10 kΩ gives 25.0 °C. |
+| [continuity](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/continuity) | DMM, continuity | Choose a threshold in Ω. Set **Signal 0-3** to 0 for off, 1 for yellow, 2 for white or 3 for a top band. |
+| [tubes](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/tubes) | DMM, digits | Adjust **Glow %** and **Unlit wires %**. The instrument still draws the signs, decimal point and units. |
+| [map](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/map) | Scope | Stack timed slices, or set **Records** to 1 for one row per capture with the newest at the bottom. Set **Align trigger** to 1 to align the rows. |
+| [mask](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/mask) | Scope | Compare captures with a reference. Adjust the margin in codes and columns. Press **F3** to learn a new reference. |
+| [colour](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/colour) | Scope | Inspect composite video. **F3** cycles through greyscale, fast colour and high quality. |
+| [bars](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/bars) | Generator | Generate one repeating monochrome video test line. Choose steps, a ramp, bursts or white. The signal has no field sync or colour carrier. |
+| [cvbs](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/cvbs) | Scope, CH1 | Inspect a composite video recording with PAL or NTSC timing. The preview shows brightness and reports line and field rates. |
+| [harmonics](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins/examples/harmonics) | Generator | Create a sine with a third harmonic. Change **Level %** from 10 to 20, inspect the preview, then use **Send to generator** with the output off. |
 
 ### Visual continuity and tube digits
 
@@ -108,7 +111,7 @@ Plugins receive data through the host. They have no direct access to hardware, n
 | --- | --- |
 | No Plugins entry | Check the second page of Settings. Use v0.24.7 on both processors or v0.24.6 on STM32 with API 0.1. |
 | Missing file | Use the exact folder `/openosc/PLUGINS/`. The list holds 32 files. Keep names short, use the `.OPL` extension and reopen the panel. |
-| Wrong API version | Upgrade to v0.24.7 for API 0.2, or use the 0.1 examples with v0.24.6 on STM32. |
+| Wrong API version | Upgrade to v0.24.7 for API 0.2, or build with [SDK 0.1](https://github.com/bve/OpenOSC/wiki/Writing-a-Plugin#get-the-sdk) for v0.24.6 on STM32. |
 | Enable or Send to generator is refused | Press **MENU** on the instrument itself. Remote key commands cannot confirm either action. |
 | No DMM value | Select the required function, turn off REL and check the input range. Disable QC if it occupies the result line. |
 | No picture or the record changes too fast | Enable the channel named on the plugin panel, capture again and press **HOLD**. |

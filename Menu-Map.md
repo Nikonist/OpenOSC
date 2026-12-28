@@ -135,7 +135,7 @@ Settings
 
 Assign **Protocol decoder** to any F1–F4 hold shortcut to open the decoder menu directly. See [Scope shortcuts](https://github.com/bve/OpenOSC/wiki/Settings-Menu#scope-shortcuts).
 
-See [[Plugins]] to install an example or [[Writing a Plugin]] to create one.
+See [[Writing a Plugin]] to build your own plugin and [[Plugins]] to load it on the instrument.
 
 ## Oscilloscope
 

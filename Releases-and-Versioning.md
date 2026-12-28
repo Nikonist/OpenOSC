@@ -12,7 +12,7 @@
 
 ## Changes in v0.24.7
 
-- **[[Plugins]]** use the same packages on both models and processors. Save settings, use both Scope channels or request a capture on a failed mask test. Download the ten examples and [SDK 0.2](https://github.com/bve/OpenOSC/wiki/Writing-a-Plugin) in the wiki.
+- **[[Plugins]]** use the same packages on both models and processors. Save settings, use both Scope channels or request a capture on a failed mask test. Use the [ten source examples](https://github.com/bve/OpenOSC/wiki/Plugins#ten-examples) to [write your own plugin](https://github.com/bve/OpenOSC/wiki/Writing-a-Plugin).
 - **[[Oscilloscope]]** shows trigger guides in WAIT before the first record and updates held readings when you change clamp sensitivity.
 - **[[Multimeter]]** recognises the ZT703S 25 MΩ range. The ZT706S keeps its generator module powered to avoid the brief default output when enabling it from DMM.
 - **[Wireless Module](https://github.com/bve/OpenOSC/wiki/Mod-ESP32-C3-Wireless-Module#power-off-and-lost-contact)** closes client sessions when the instrument powers off. Update both applications for the full fix.
@@ -40,7 +40,7 @@ For v0.24.7, pick the file for your STM32 instrument or Wireless Module from the
 
 Each module ZIP contains a USB installer and two separate images for updating its application and Recovery over Wi-Fi. [Wireless Module instructions](https://github.com/bve/OpenOSC/wiki/Mod-ESP32-C3-Wireless-Module#update-the-module-over-wi-fi)
 
-The [plugin downloads](https://github.com/bve/OpenOSC/wiki/Plugins#downloads) are separate from the firmware and Wireless Module packages. A plugin goes in `/openosc/PLUGINS/`. Only application images go in `/openosc/UPDATE/`.
+The firmware includes the plugin runtime. [Build your plugin](https://github.com/bve/OpenOSC/wiki/Writing-a-Plugin) on a computer and copy the resulting `.OPL` file to `/openosc/PLUGINS/`. Only application images go in `/openosc/UPDATE/`.
 
 ## Compatibility
 

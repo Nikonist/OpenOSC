@@ -5,7 +5,7 @@ Press **MENU** in the DMM to open **Measurement**. Press **F1** there for loggin
 
 [Current loops](#current-loops) · [Diode tones](#diode-tones) · [Platinum RTDs](#platinum-rtds-and-temperature-offset) · [Thermocouples](#thermocouple-temperature) · [dBm](#dbm-reference) · [QC log files](#qc-log-files) · [Recordings](#logging)
 
-With [[Plugins]], try **PRESSURE** for a voltage sensor, **NTC** for a thermistor, **TUBES** for adjustable glowing digits or **CONTINUITY** for a visual contact signal. The continuity cue follows live resistance during HOLD and can lag the beeper. QC takes priority over a second scalar reading. [Examples and controls](https://github.com/bve/OpenOSC/wiki/Plugins#ten-examples)
+The [[Plugins]] SDK includes source examples for a voltage sensor (**PRESSURE**), a thermistor (**NTC**), glowing digits (**TUBES**) and a visual contact signal (**CONTINUITY**). The continuity cue follows live resistance during HOLD and can lag the beeper. QC takes priority over a second scalar reading. [Examples and controls](https://github.com/bve/OpenOSC/wiki/Plugins#ten-examples)
 
 ## Keys
 

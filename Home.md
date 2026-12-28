@@ -33,7 +33,7 @@ See [[Releases and Versioning]] for downloads and build differences.
 | [[Bode Analyzer]] | Sweep a circuit and inspect gain, phase and margins |
 | [[Multimeter]] | Measure a 4–20 mA loop, use a thermocouple or platinum RTD, log readings and review sessions |
 | [[Signal Generator]] | Set up a waveform or play an arbitrary sample table |
-| [[Plugins]] | Install a sensor conversion, inspect a signal map or video capture and generate a custom waveform |
+| [[Plugins]] | Write and build your own sensor conversion, Scope measurement or generator waveform |
 
 ## Device
 

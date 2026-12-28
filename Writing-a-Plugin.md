@@ -1,6 +1,6 @@
 Start with a measurement you can check by hand. This guide builds a DMM plugin that turns 50 mV across a 100 mΩ shunt into **0.500 A**. A second example measures how often a Scope signal exceeds a threshold. You can run both on a computer.
 
-[Install a finished plugin](https://github.com/bve/OpenOSC/wiki/Plugins#install-a-plugin) · [SDK source](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins) · [API reference](https://github.com/bve/OpenOSC/blob/v0.24.7/docs/PLUGINS.md#reference)
+[Install your build](https://github.com/bve/OpenOSC/wiki/Plugins#install-a-plugin) · [SDK source](https://github.com/bve/OpenOSC/tree/v0.24.7/sdk/plugins) · [API reference](https://github.com/bve/OpenOSC/blob/v0.24.7/docs/PLUGINS.md#reference)
 
 ## Can I build this as a plugin?
 
@@ -20,11 +20,18 @@ When sharing a plugin, include its C source, `plugin.json`, the required API ver
 
 ## Get the SDK
 
-1. Extract the [SDK 0.2 ZIP](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/dab723a8/OpenOSC-Plugin-SDK-v0.2.zip) or use an [OpenOSC checkout at the matching revision](https://github.com/bve/OpenOSC/tree/v0.24.7).
+The SDK includes C headers, example source code, a command-line tool and offline documentation. Choose the version for your instrument.
+
+| Firmware | SDK source | Checksum |
+| --- | --- | --- |
+| v0.24.7 on STM32 or GD32H737 | [SDK 0.2](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/dab723a8/OpenOSC-Plugin-SDK-v0.2.zip) | [SHA-256](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/dab723a8/SHA256SUMS) |
+| v0.24.6 on STM32 | [SDK 0.1](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/67979656/OpenOSC-Plugin-SDK-v0.1.zip) | [SHA-256](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/67979656/SHA256SUMS) |
+
+1. Extract the SDK ZIP or use an [OpenOSC checkout at the matching revision](https://github.com/bve/OpenOSC/tree/v0.24.7). This guide uses SDK 0.2.
 2. Install **Node.js 22.2 or later** and LLVM's **clang** with the **wasm32** target and **wasm-ld**. I tested LLVM 21 and 22. On Debian or Ubuntu, the compiler and linker packages are `clang` and `lld`. For custom installations, set `CLANG` and `WASM_LD` to the executable paths.
 3. Open a terminal in the directory containing both `sdk/` and `include/`. Keep the directory structure intact. The SDK and firmware share [abi.h](https://github.com/bve/OpenOSC/blob/v0.24.7/include/openosc/plugin/abi.h).
 
-For a quick check, build one of the supplied examples.
+Build the pressure sensor example from source and check the output before adapting it to your sensor.
 
 ```sh
 node sdk/plugins/osc-plugin.mjs build sdk/plugins/examples/pressure
