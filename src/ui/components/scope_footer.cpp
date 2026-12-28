@@ -60,13 +60,14 @@ void ScopeFooter::frame(const plot::Model &model) {
     const bool first = model_ != &model;
     model_ = &model;
     // Readout cells change with a result; the scales, the spectrum and the cursors with every frame.
-    if (!replan() && !first && pages_.count() && pages_.kind() == FooterPages::Kind::Readouts) return;
+    // The Video page too: painted with each readout result (the measurements still run), not every frame.
+    if (!replan() && !first && pages_.count() && (pages_.kind() == FooterPages::Kind::Readouts || pages_.kind() == FooterPages::Kind::Video)) return;
     // The eye's pages change with every record it folds, like the spectrum's.
     paint();
 }
 void ScopeFooter::readouts(const scope::ReadoutResult &result, const ReadoutState &state) {
-    // The Video view: its readouts stay at "--", painted as often as results come (the measurements still
-    // run in the background).
+    // The Video view: its page (system, scan, lines, line period) painted as often as results come; the
+    // measurements still run in the background, their values not shown.
     if (model_ && model_->options().mode == plot::Mode::Video) {
         resultValid_ = false; indicator_ = {};
         paint();
@@ -95,18 +96,19 @@ void ScopeFooter::nextPage() {
 }
 bool ScopeFooter::replan() {
     bool enabled[2] = {true, true};
-    bool spectrum = false, scales = false, eye = false;
+    bool spectrum = false, scales = false, eye = false, video = false;
     uint8_t cursors = 0;
     if (model_) {
         for (unsigned c = 0; c < 2; ++c) enabled[c] = model_->metadata().channels[c].enabled;
         spectrum = model_->options().spectrumOnly();
         scales = model_->options().showScale;
         eye = model_->options().mode == plot::Mode::Eye;
+        video = model_->options().mode == plot::Mode::Video;
         const auto &lines = model_->options().cursors;
         if (plot::CursorControl::available(model_->options()))
             cursors = (lines.time ? FooterPages::TimeCursors : 0) | (lines.voltage ? FooterPages::LevelCursors : 0);
     } else if (countersValid_) for (unsigned c = 0; c < 2; ++c) enabled[c] = counters_.enabled & (1U << c);
-    return pages_.plan(selection_, enabled, spectrum, scales, eye, cursors);
+    return pages_.plan(selection_, enabled, spectrum, scales, eye, cursors, video);
 }
 bool ScopeFooter::enabled(unsigned channel) const {
     return model_ ? model_->metadata().channels[channel].enabled : !countersValid_ || (counters_.enabled & (1U << channel));
@@ -141,6 +143,7 @@ void ScopeFooter::paint() {
     case FooterPages::Kind::Scales: scalesPage(); break;
     case FooterPages::Kind::Spectrum: spectrumPage(); break;
     case FooterPages::Kind::Eye: eyePage(); break;
+    case FooterPages::Kind::Video: videoPage(); break;
     }
     for (auto &panel : panels_) panel.commit(count != 0);
     // A dot per page, the one on show bright; none when there is only one.
@@ -385,6 +388,35 @@ void ScopeFooter::eyePage() {
             const unsigned size = narrow ? 11 : 12;
             panels_[p].add(x, label, tag, size);
             panels_[p].add(x + Elements::textWidth(label, size) + Gap, cells[p][k].value, color, size);
+        }
+    }
+}
+// The Video view's picture in the readouts' cells and font, the decoded channel's colour: its system
+// ("PAL", "NTSC", "SECAM", "PAL/SECAM" for 625 lines whose colour was not decoded; "B/W" after it when
+// Colour is on but the colour was not decoded), its scan, the field's lines ("79/312 lines" for a record
+// shorter than a field) and the measured line period. "--" until a picture is decoded.
+void ScopeFooter::videoPage() {
+    if (!model_) return;
+    const auto &model = *model_;
+    const unsigned c = model.mapChannel(), lines = model.mapVideoLines(), field = model.mapVideoField();
+    const uint32_t bins = model.waterfall().key().bins;
+    const bool colourAsked = model.options().mapColour(), colourDecoded = bins & 0x80U;
+    char cells[4][32] = {"--", "--", "--", "--"};
+    if (lines) {
+        const char *standard = model.mapVideoNtsc() ? "NTSC" : model.mapVideoSecam() ? "SECAM" : colourDecoded ? "PAL" : "PAL/SECAM";
+        std::snprintf(cells[0], sizeof cells[0], "%s%s", standard, colourAsked && !colourDecoded ? " B/W" : "");
+        std::snprintf(cells[1], sizeof cells[1], "%s", i18n::tr(model.mapVideoInterlaced() ? TextId::ControlsVideoInterlaced : TextId::ControlsVideoProgressive));
+        if (lines < field) std::snprintf(cells[2], sizeof cells[2], "%u/%u lines", lines, field);
+        else std::snprintf(cells[2], sizeof cells[2], "%u lines", lines);
+        if (!plot::Format::quantity(model.mapRowSeconds(), "s", cells[3], sizeof cells[3], 4)) std::snprintf(cells[3], sizeof cells[3], "--");
+    }
+    const uint32_t color = c < 2 ? channelColor(c) : neutral();
+    for (unsigned p = 0; p < 2; ++p) {
+        look(p, &color);
+        for (unsigned k = 0; k < 2; ++k) {
+            const char *value = cells[2 * p + k];
+            const unsigned size = Elements::textWidth(value, 12) > Layout::CellWidth - Layout::CellGap ? 11 : 12;
+            panels_[p].add(int(k) * Layout::CellWidth, value, color, size);
         }
     }
 }

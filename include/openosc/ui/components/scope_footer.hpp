@@ -51,6 +51,7 @@ private:
     void spectrumPage();
     void cursorsPage();
     void eyePage(); // The eye diagram's measurements (Mode::Eye): levels and width, or edge and timing.
+    void videoPage(); // The Video view's picture: system, scan, lines and line period.
     // A panel's look: tinted in `color` (a channel's), or plain (theme grid) for no channel.
     void look(unsigned channel, const uint32_t *color);
     bool enabled(unsigned channel) const;

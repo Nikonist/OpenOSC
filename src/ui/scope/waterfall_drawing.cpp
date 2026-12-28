@@ -109,6 +109,8 @@ void Painter::waterfall() {
 // the right and a tick at each division (the trigger's column gets a taller one).
 void Painter::map() {
     rows();
+    // Video: no strip under the picture (its details are in the readout cards); the picture keeps its rows.
+    if (model_.options().mode == Mode::Video) return;
     const unsigned c = model_.mapChannel();
     if (c > 1) { unavailable(); return; }
     const int width = model_.viewport().width, height = model_.viewport().height;

@@ -8,7 +8,7 @@ bool selected(uint32_t value) { return value < scope::Measurements::Count && val
 // Fixed cells (plan S06): a readout keeps its place, an Off one leaves its cell empty. Two channels on:
 // two cells each, readouts 1-2 then 3-4 (REL); one channel: its four in the four cells, one page.
 bool FooterPages::plan(const scope::ReadoutSelection &selection, const bool (&enabled)[2], bool spectrum, bool scales, bool eye,
-                       uint8_t cursors) {
+                       uint8_t cursors, bool video) {
     bool chosen[2][scope::ReadoutSelection::PerChannel]{};
     bool any = false, later = false; // A readout on an enabled channel; one of its 3-4: the second page.
     for (unsigned c = 0; c < 2; ++c)
@@ -19,10 +19,12 @@ bool FooterPages::plan(const scope::ReadoutSelection &selection, const bool (&en
         }
     // Both channels off: one page that says so ("CHn Off"); every readout Off: none (scales only).
     // The eye diagram: its own pages in place of the readouts'.
-    const unsigned pages = eye ? EyePages : !enabled[0] && !enabled[1] ? 1 : !any ? 0 : enabled[0] != enabled[1] || !later ? 1 : 2;
-    spectrum = spectrum && !eye;
+    // The Video view: one page, the picture's, in their place (no measurements run on its records).
+    video = video && !eye;
+    const unsigned pages = eye ? EyePages : video ? 1 : !enabled[0] && !enabled[1] ? 1 : !any ? 0 : enabled[0] != enabled[1] || !later ? 1 : 2;
+    spectrum = spectrum && !eye && !video;
     const unsigned count = pages + (scales ? 1 : 0) + (spectrum ? 1 : 0) + (cursors ? 1 : 0);
-    bool changed = count != count_ || spectrum != spectrum_ || scales != scales_ || eye != eye_ || cursors != cursors_;
+    bool changed = count != count_ || spectrum != spectrum_ || scales != scales_ || eye != eye_ || video != video_ || cursors != cursors_;
     for (unsigned c = 0; c < 2; ++c) {
         changed = changed || enabled[c] != enabled_[c] || !std::equal(chosen[c], chosen[c] + scope::ReadoutSelection::PerChannel, chosen_[c]);
         std::copy(chosen[c], chosen[c] + scope::ReadoutSelection::PerChannel, chosen_[c]);
@@ -30,14 +32,14 @@ bool FooterPages::plan(const scope::ReadoutSelection &selection, const bool (&en
     }
     if (cursors && cursors != cursors_) page_ = 0;
     else if (!cursors && cursors_ && page_) --page_; // Its place moves up with the cursors' page gone.
-    spectrum_ = spectrum; scales_ = scales; eye_ = eye; cursors_ = cursors; readoutPages_ = pages; count_ = count;
+    spectrum_ = spectrum; scales_ = scales; eye_ = eye; video_ = video; cursors_ = cursors; readoutPages_ = pages; count_ = count;
     if (page_ >= count_) page_ = 0;
     return changed;
 }
 FooterPages::Kind FooterPages::kind(unsigned page) const {
     const unsigned ahead = firstReadouts();
     if (page < ahead) return cursors_ && !page ? Kind::Cursors : Kind::Spectrum;
-    if (page - ahead < readoutPages_) return eye_ ? Kind::Eye : Kind::Readouts;
+    if (page - ahead < readoutPages_) return eye_ ? Kind::Eye : video_ ? Kind::Video : Kind::Readouts;
     return Kind::Scales;
 }
 FooterPages::Cell FooterPages::cell(unsigned page, unsigned index) const {

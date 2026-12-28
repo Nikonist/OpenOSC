@@ -75,11 +75,23 @@ void test_the_eye_keeps_its_pages() {
     TEST_ASSERT_EQUAL_UINT(1, pages.eyePage());
 }
 
+// The Video view: one page of its own in the readouts' place (two of them, a third: still one), no FFT page.
+void test_video_has_one_page() {
+    FooterPages pages;
+    TEST_ASSERT_TRUE(pages.plan(readouts(true), Both, true, true, false, 0, true));
+    kinds(pages, {Kind::Video, Kind::Scales});
+    pages.plan(readouts(false), Both, false, false, false, Time, true);
+    kinds(pages, {Kind::Cursors, Kind::Video});
+    TEST_ASSERT_TRUE(pages.plan(readouts(false), Both, false, false, false, Time));
+    kinds(pages, {Kind::Cursors, Kind::Readouts});
+}
+
 int main(int, char **) {
     UNITY_BEGIN();
     RUN_TEST(test_the_cursors_page_leads);
     RUN_TEST(test_switching_a_pair_shows_it);
     RUN_TEST(test_switching_them_off_keeps_the_page);
     RUN_TEST(test_the_eye_keeps_its_pages);
+    RUN_TEST(test_video_has_one_page);
     return UNITY_END();
 }
