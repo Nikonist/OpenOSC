@@ -44,7 +44,7 @@ struct VideoScratch {
     float row[MaximumWidth][3]; // The row being summed from the lines it covers.
     // With the plugins' arena beside it in AXI SRAM a smaller chunk (more of them a line, the same picture).
 #if OPENOSC_PLUGINS
-    static constexpr unsigned Chunk = 1536;
+    static constexpr unsigned Chunk = 1280;
 #else
     static constexpr unsigned Chunk = 2048;
 #endif
