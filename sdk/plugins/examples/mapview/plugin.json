@@ -1,0 +1,13 @@
+{
+    "id": "nikonist.map",
+    "name": "MAP",
+    "source": "scope_ch1",
+    "revision": 1,
+    "params": [
+        {"label": "Rows 0rec 1slc", "default": 0, "min": 0, "max": 1},
+        {"label": "Row ms, 0 div", "default": 0, "min": 0, "max": 1000},
+        {"label": "Row plus us", "default": 0, "min": 0, "max": 999},
+        {"label": "Align trig", "default": 1, "min": 0, "max": 1}
+    ],
+    "files": ["map.c"]
+}

@@ -71,6 +71,7 @@ Build them with the [SDK](#set-up). Each is a starting point for your own.
 | [`pressure`](../sdk/plugins/examples/pressure) | DC V | Scales a sensor's voltage: 0.5 to 4.5 V becomes 0 to 10 bar. A voltage outside the input range gives no result. |
 | [`ntc`](../sdk/plugins/examples/ntc) | Resistance | Temperature of an NTC thermistor from its resistance at 25 °C and its beta value. |
 | [`map`](../sdk/plugins/examples/map) | CH1 | Colours the record by its level, one slice of time a row. Set **Row ms** and **Row plus us** to the period of the signal to see drift and glitches. |
+| [`mapview`](../sdk/plugins/examples/mapview) | CH1 | The DSO203's MAP: one row a record around the trigger with a sweep line, or one record in slices aligned on the trigger. |
 | [`cvbs`](../sdk/plugins/examples/cvbs) | CH1 | A grey picture from composite video with PAL or NTSC timing, with the line and field rates. |
 | [`harmonics`](../sdk/plugins/examples/harmonics) | Generator | One period of a sine with a harmonic of your choice added. |
 
