@@ -2135,6 +2135,10 @@
             "full": "CH{channel} non filtré : une période secteur requise",
             "short": "CH{channel} non filtré : augmentez temps/div"
         },
+        "companion_beeper_group": "Buzzer",
+        "companion_beeper_title": "BUZZER",
+        "companion_beeper_pitch": "Hauteur du son",
+        "companion_beeper_test": "Bip de test",
         "controls_map": "Carte",
         "controls_map_rows": "Lignes carte",
         "controls_map_align": "Aligner sur décl.",

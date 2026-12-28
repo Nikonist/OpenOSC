@@ -2077,6 +2077,10 @@
             "full": "CH{channel} ungefiltert: Kerbfilter braucht eine Netzperiode",
             "short": "CH{channel} ungefiltert: Zeit/Div vergrößern"
         },
+        "companion_beeper_group": "Summer",
+        "companion_beeper_title": "SUMMER",
+        "companion_beeper_pitch": "Tonhöhe",
+        "companion_beeper_test": "Testton",
         "controls_map": "Karte",
         "controls_map_rows": "Map-Zeilen",
         "controls_map_align": "Auf Trigger ausr.",

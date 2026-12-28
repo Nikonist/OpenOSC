@@ -2171,6 +2171,10 @@
             "full": "CH{channel} bez filtra: treba periódu siete na obrazovke",
             "short": "CH{channel} bez filtra: zväčšite čas/dielik"
         },
+        "companion_beeper_group": "Bzučiak",
+        "companion_beeper_title": "BZUČIAK",
+        "companion_beeper_pitch": "Výška tónu",
+        "companion_beeper_test": "Skúšobný tón",
         "controls_map": "Mapa",
         "controls_map_rows": "Riadky mapy",
         "controls_map_align": "Zarovnať na spúšť",

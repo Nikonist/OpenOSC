@@ -2211,6 +2211,10 @@
             "full": "CH{channel} без фільтра: потрібен період мережі на екрані",
             "short": "CH{channel} без фільтра: збільште час/под"
         },
+        "companion_beeper_group": "Зумер",
+        "companion_beeper_title": "ЗУМЕР",
+        "companion_beeper_pitch": "Висота тону",
+        "companion_beeper_test": "Пробний сигнал",
         "controls_map": "Мапа",
         "controls_map_rows": "Рядки мапи",
         "controls_map_align": "За тригером",

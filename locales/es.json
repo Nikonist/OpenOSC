@@ -3007,6 +3007,10 @@
             "full": "CH{channel} sin filtrar: falta un periodo de red en pantalla",
             "short": "CH{channel} sin filtrar: aumente tiempo/div"
         },
+        "companion_beeper_group": "Zumbador",
+        "companion_beeper_title": "ZUMBADOR",
+        "companion_beeper_pitch": "Tono",
+        "companion_beeper_test": "Probar pitido",
         "controls_map": "Mapa",
         "controls_map_rows": "Filas del mapa",
         "controls_map_align": "Alinear al disparo",

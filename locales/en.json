@@ -2732,6 +2732,22 @@
             "short": "CH{channel} unfiltered: lengthen the time/div",
             "note": "On the plot: channel {channel}'s trace is unfiltered, as its notch needs one mains period on screen"
         },
+        "companion_beeper_group": {
+            "full": "Beeper",
+            "note": "Wireless Module group row: the buzzer the module drives (pitch, duty, test), GitHub #730"
+        },
+        "companion_beeper_title": {
+            "full": "BEEPER",
+            "note": "Wireless Module page title: the buzzer settings (upper case like the other titles)"
+        },
+        "companion_beeper_pitch": {
+            "full": "Tone pitch",
+            "note": "Beeper row: the frequency of the meter's own tones (diode tones, DMM QC check beeps), in Hz"
+        },
+        "companion_beeper_test": {
+            "full": "Test beep",
+            "note": "Beeper row (action): plays a test pattern with the pitch and duty shown, to find the loudest by ear"
+        },
         "controls_map": {
             "full": "Map",
             "note": "Scope view: each record drawn as one row of colours, the level of a channel across the time axis (DSO203 MAP mode)"
@@ -2756,16 +2772,55 @@
             "full": "NTSC lines",
             "note": "Map rows choice: one record cut into NTSC video lines (63.6 us), one row each"
         },
-        "controls_map_colour": {"full": "Colour", "note": "Video settings page: decode the colour carrier (PAL, SECAM, NTSC) into colours (off: grey levels)"},
-        "controls_video": {"full": "Video", "note": "Scope view: a composite video signal's field as a television draws it"},
-        "controls_map_settings": {"full": "Map settings", "note": "Display page of the Map view: records or slices"},
-        "controls_video_settings": {"full": "Video settings", "note": "Display page of the Video view: PAL/SECAM or NTSC lines and colour"},
-        "controls_video_lines": {"full": "System", "note": "Video settings row: the video system (Auto, PAL/SECAM or NTSC: its lines and colour carrier)"},
-        "controls_video_pal_secam": {"full": "PAL/SECAM lines", "note": "Video lines choice: 625-line PAL or SECAM (64 us lines)"},
-        "controls_video_scan": {"full": "Scan", "note": "Video settings row: interlaced (two fields woven into a picture) or progressive scan"},
-        "controls_video_progressive": {"full": "Progressive", "note": "Video scan choice: each field a whole picture (game consoles' 240p/288p)"},
-        "controls_video_interlaced": {"full": "Interlaced", "note": "Video scan choice: two fields a picture, each at its half-line, woven together"},
-        "msg_video_acquisition": {"full": "Video: {mhz} MHz, {points}, Interleave off\nHigher sample rate, {scale}/div, {time}/div", "note": "Pop-up on entering the Video view: the run mode, record memory and scale it sets; {scale}: the channel and its scale (CH1 500mV)", "args": ["mhz", "points", "scale", "time"]},
-        "msg_video_acquisition_restored": {"full": "Previous acquisition settings restored", "note": "Pop-up on leaving the Video view: its acquisition settings undone"}
+        "controls_map_colour": {
+            "full": "Colour",
+            "note": "Video settings page: decode the colour carrier (PAL, SECAM, NTSC) into colours (off: grey levels)"
+        },
+        "controls_video": {
+            "full": "Video",
+            "note": "Scope view: a composite video signal's field as a television draws it"
+        },
+        "controls_map_settings": {
+            "full": "Map settings",
+            "note": "Display page of the Map view: records or slices"
+        },
+        "controls_video_settings": {
+            "full": "Video settings",
+            "note": "Display page of the Video view: PAL/SECAM or NTSC lines and colour"
+        },
+        "controls_video_lines": {
+            "full": "System",
+            "note": "Video settings row: the video system (Auto, PAL/SECAM or NTSC: its lines and colour carrier)"
+        },
+        "controls_video_pal_secam": {
+            "full": "PAL/SECAM lines",
+            "note": "Video lines choice: 625-line PAL or SECAM (64 us lines)"
+        },
+        "controls_video_scan": {
+            "full": "Scan",
+            "note": "Video settings row: interlaced (two fields woven into a picture) or progressive scan"
+        },
+        "controls_video_progressive": {
+            "full": "Progressive",
+            "note": "Video scan choice: each field a whole picture (game consoles' 240p/288p)"
+        },
+        "controls_video_interlaced": {
+            "full": "Interlaced",
+            "note": "Video scan choice: two fields a picture, each at its half-line, woven together"
+        },
+        "msg_video_acquisition": {
+            "full": "Video: {mhz} MHz, {points}, Interleave off\nHigher sample rate, {scale}/div, {time}/div",
+            "note": "Pop-up on entering the Video view: the run mode, record memory and scale it sets; {scale}: the channel and its scale (CH1 500mV)",
+            "args": [
+                "mhz",
+                "points",
+                "scale",
+                "time"
+            ]
+        },
+        "msg_video_acquisition_restored": {
+            "full": "Previous acquisition settings restored",
+            "note": "Pop-up on leaving the Video view: its acquisition settings undone"
+        }
     }
 }
