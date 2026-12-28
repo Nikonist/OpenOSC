@@ -33,6 +33,24 @@ depends on the `DISP:CONT` row:
 With one channel on, index 1 of `FFTSOURCE` is that channel. The CH1 and CH2
 elements of `ANAL:COL` set the colors of on-screen CH1 and CH2.
 
+## Plugins
+
+Use `PLUG:ID?` to identify the active package. An empty quoted string means none is running.
+`PLUG:STAT?` returns status text in double quotes. A double quote inside the text appears twice.
+Read numbers with `PLUG:RES? 1` or `PLUG:RES? 2`. An unavailable number gives error -230.
+See the [plugin guide](PLUGINS.md#scpi) for channel and parameter controls.
+
+An [extension](PLUGIN_EXTENSIONS.md) with the `command` port can receive a message such as
+`PLUG:EXEC "RESET"`. Supply 1 to 63 printable ASCII characters inside single or double quotes.
+Double the chosen delimiter to include it in the message. This queues a message for the plugin's next
+available event. Its meaning and the status reply depend on the extension. A full queue, missing port or
+armed session gives -221. The instrument requires a local key press to start a plugin and grant actions.
+
+In the Scope shortcut settings, `plugin` assigns the long press of F1–F4 to the active extension.
+MATH has an extra choice while the active plugin offers a curve. Read `DISP:CONT? MATH` for its current
+index and label. Decoder results can report `PLUGIN` and include extension packets in the CSV.
+Decoder configuration queries still refer to the saved protocol. Selecting a built-in protocol ends the override.
+
 ## Capabilities
 
 `SYST:CAP?` returns a CSV line of `KEY=value` fields. The fields identify the board
@@ -908,16 +926,22 @@ The single-ended serial and motor-signal decoders report these CSV events.
 | Protocol | Event kinds | Frame fields |
 | --- | --- | --- |
 | MAVLink v1/v2 | `mavlink_frame`, `mavlink_fragment` | Message ID in `id_hex`, payload bytes in `data_hex`. The CRC is checked for messages with a known CRC seed. |
-| SBUS | `sbus_frame`, `sbus_fragment` | Up to 16 channel values in `data_hex`, each written as four hexadecimal digits. |
+| SBUS | `sbus_frame`, `sbus_fragment` | The 16 or 24 channel values in `data_hex`, each written as four hexadecimal digits. A frame cut by the end of the record has the channels received whole. |
 | CRSF | `crsf_frame`, `crsf_fragment` | Frame type in `id_hex`, payload bytes in `data_hex`, CRC-8 result in `crc_state`. |
 | DShot | `dshot_frame`, `dshot_fragment`, `dshot_telemetry` | The 11-bit command value or 12-bit telemetry value in `id_hex`. |
 | DCF77 | `dcf77_frame`, `dcf77_fragment` | Decoded `HHMM` in BCD in `id_hex` (e.g. `1447`), raw bits 0..58 packed LSB-first in `data_hex` (8 bytes for a complete minute). |
+| MIDI | `midi_message`, `midi_realtime`, `midi_sysex`, `midi_fragment` | The status byte in `id_hex` (the one a running-status message took over), the bytes as received in `data_hex`. See [DECODER_MIDI.md](DECODER_MIDI.md). |
 | SDI-12 | `sdi12_command`, `sdi12_response`, `sdi12_break`, `sdi12_fragment` | The address character in `id_hex`, the message's characters in `data_hex` (a response without its CR LF). A response that ends in a CRC has `crc16_sdi12` in `crc_model` and the result in `crc_state`. |
 
 MAVLink uses the shared UART baud rate and polarity with fixed 8N1 framing.
 CRSF uses its own baud rate (`DEC:CRSF:BAUD`, 420 kbaud by default), fixed 8N1
 framing and the shared UART polarity.
 SBUS uses 100 kbaud and 8E2. Use `DEC:SBUS:POL` to choose the signal's idle level.
+An idle gap of at least 24 bit times separates frames. The decoder recognizes
+25-byte frames with 16 channels and 36-byte frames with 24 channels automatically.
+If a recording ends exactly after byte 25 and no earlier frame established the
+length, `LEN?` means the first 16 channels are available and the flags are unknown.
+The decoder reports failsafe and frame loss only when it can identify the flags byte.
 DShot detects the bit rate from the capture. Select bidirectional mode to
 decode the ESC's telemetry replies.
 DCF77 decodes 100 ms (`0`) / 200 ms (`1`) time-code pulses at 1 pulse/s with a
@@ -931,6 +955,9 @@ return `RATE OUT`). In live Roll mode, DCF77 streams
 incrementally across windows and retains up to 64 completed minutes in history;
 retained rows that have scrolled past the current Roll window are marked with
 the `NOTE` flag (`start_sample=0, end_sample=0`, shown as `hist` in the table).
+
+MIDI uses 31250 baud and 8N1 and idles high. Use `DEC:UART:POL INV` for an idle-low line.
+
 SDI-12 uses 1200 baud and 7E1. The data line idles low, so `DEC:SDI12:POL`
 defaults to `INV`. A command ends at `!` and a response at CR LF. The CRC is
 checked on the replies to `aRC` and `aIMC` and on the `aD` replies after `aMC`,
@@ -1014,7 +1041,7 @@ was being edited on the instrument at that moment, the edit is discarded.
 
 | Command | Result |
 | --- | --- |
-| `DEC:PROT <name>` | Select a protocol and switch the decoder on. The names are `UART`, `I2C`, `SPI`, `LIN`, `CAN`, `CANFD`, `RS232`, `RS485`, `DMX512`, `ONEWIRE`, `MODBUS`, `WS2812`, `IR`, `MDIO`, `MAVLINK`, `SBUS`, `CRSF`, `DSHOT`, `DCF77`, `SDI12`, `SMBUS`, `SWD`, `CJTAG`, `I3C`. |
+| `DEC:PROT <name>` | Select a protocol and switch the decoder on. The names are `UART`, `I2C`, `SPI`, `LIN`, `CAN`, `CANFD`, `RS232`, `RS485`, `DMX512`, `ONEWIRE`, `MODBUS`, `WS2812`, `IR`, `MDIO`, `MAVLINK`, `SBUS`, `CRSF`, `DSHOT`, `DCF77`, `SDI12`, `SMBUS`, `SWD`, `CJTAG`, `I3C`, `MIDI`. |
 | `DEC:PROT OFF` | Switch the decoder off. The protocol and all of its settings are kept. |
 | `DEC:STAT ON\|OFF` | Switch the decoder on with the protocol it last used, or off. `1` and `0` also work. |
 | `DEC:STAT?` | `1` while the decoder is on, `0` while it is off. |
@@ -1040,9 +1067,9 @@ and keywords are case-insensitive, in their short or long form.
 | `DEC:UART:PAR NONE\|EVEN\|ODD\|MARK\|SPAC` | | `NONE` | UART, RS-232, RS-485, Modbus RTU |
 | `DEC:UART:STOP 1\|1.5\|2` | stop bits | `1` | UART, RS-232, RS-485, Modbus RTU |
 | `DEC:UART:BITO LSBF\|MSBF` | bit order | `LSBF` | UART, RS-232, RS-485 |
-| `DEC:UART:POL NORM\|INV` | idle high, idle low | `NORM` | UART, MAVLink, CRSF |
+| `DEC:UART:POL NORM\|INV` | idle high, idle low | `NORM` | UART, MAVLink, CRSF, MIDI |
 | `DEC:UART:FORM HEX\|ASC` | on-screen byte display format | `HEX` | UART, RS-232, RS-485 |
-| `DEC:UART:SOUR CHAN1\|CHAN2` | shared single-ended input channel | `CHAN1` | UART, RS-232, LIN, 1-Wire, WS2812, IR remote (NEC, RC-5, RC-6), RS-485, DMX512 and Modbus RTU receiver mode; MDIO (MDC channel), SWD (SWCLK channel), cJTAG (TCKC channel); MAVLink, SBUS, CRSF, DShot, DCF77, SDI-12 |
+| `DEC:UART:SOUR CHAN1\|CHAN2` | shared single-ended input channel | `CHAN1` | UART, RS-232, LIN, 1-Wire, WS2812, IR remote (NEC, RC-5, RC-6), RS-485, DMX512 and Modbus RTU receiver mode; MDIO (MDC channel), SWD (SWCLK channel), cJTAG (TCKC channel); MAVLink, SBUS, CRSF, DShot, DCF77, SDI-12, MIDI |
 | `DEC:SWD:TURN 1..4` | SWCLK cycles per turnaround | `1` | SWD |
 | `DEC:SWD:DATA OFF\|ON` | Extra data phase on WAIT or FAULT | `OFF` | SWD |
 | `DEC:CRSF:BAUD <n>` | 50000 to 6000000 baud, rounded to 100 baud | 420000 | CRSF |
