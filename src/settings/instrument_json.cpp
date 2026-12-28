@@ -60,7 +60,11 @@ constexpr const char *autoKeys[] = {"quick", "classic"};
 constexpr const char *holdNames[] = {"f1_hold", "f2_hold", "f3_hold", "f4_hold"};
 constexpr const char *shortcuts[] = {"probe", "coupling", "home_view", "reset_zoom_pan", "trigger_midpoint",
                                      "cursor_settings", "measurements", "acquisition", "record_memory", "recorder",
-                                     "interleave_ch1", "decoder"};
+                                     "interleave_ch1", "decoder",
+#if OPENOSC_PLUGINS
+                                     "plugin",
+#endif
+};
 static_assert(sizeof autoKeys / sizeof *autoKeys == unsigned(ScopeKeys::Auto::Count) &&
               sizeof holdNames / sizeof *holdNames == ScopeKeys::FunctionCount &&
               sizeof shortcuts / sizeof *shortcuts == unsigned(ScopeKeys::Shortcut::Count));
@@ -373,7 +377,7 @@ void decoder(JsonObjectConst object, decoding::Settings &output) {
     uint32_t protocol = uint32_t(d.protocol), view = uint32_t(d.view), update = uint32_t(d.update);
     // A file from before the Auto hysteresis with its hysteresis_mv: that value stays in force (Manual).
     uint32_t hysteresis = uint32_t(object.containsKey("hysteresis_mv") ? decoding::Hysteresis::Manual : d.hysteresis);
-    static constexpr const char *protocols[] = {"off", "uart", "i2c", "spi", "lin", "can", "rs232", "rs485", "dmx512", "onewire", "modbus", "ws2812", "ir", "mdio", "mavlink", "sbus", "crsf", "dshot", "dcf77", "sdi12", "smbus", "swd", "cjtag", "i3c"};
+    static constexpr const char *protocols[] = {"off", "uart", "i2c", "spi", "lin", "can", "rs232", "rs485", "dmx512", "onewire", "modbus", "ws2812", "ir", "mdio", "mavlink", "sbus", "crsf", "dshot", "dcf77", "sdi12", "smbus", "swd", "cjtag", "i3c", "midi"};
     static constexpr const char *views[] = {"annotations", "split", "table"}, *updates[] = {"complete", "live"};
     static constexpr const char *hysteresisModes[] = {"auto", "manual"};
     static_assert(sizeof hysteresisModes / sizeof *hysteresisModes == unsigned(decoding::Hysteresis::Count));
