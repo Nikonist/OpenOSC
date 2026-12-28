@@ -2055,6 +2055,10 @@
         "plot_filter_period": {
             "full": "CH{channel} bez filtra: potrzebny okres sieci na ekranie",
             "short": "CH{channel} bez filtra: zwiększ czas/dz"
-        }
+        },
+        "companion_beeper_group": "Brzęczyk",
+        "companion_beeper_title": "BRZĘCZYK",
+        "companion_beeper_pitch": "Wysokość tonu",
+        "companion_beeper_test": "Sygnał testowy"
     }
 }
