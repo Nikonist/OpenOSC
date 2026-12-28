@@ -217,6 +217,11 @@ private:
     // come).
     int32_t videoOrigin_ = INT32_MIN;
     uint8_t videoSince_[2] = {255, 255};
+    // The Video view's Auto scan, held while the signal stays: -1 unknown, 0 progressive, 1 interlaced; the
+    // records in a row that said otherwise, and the signal it belongs to (31 kHz, line period in us).
+    int8_t videoScan_ = -1, videoScanFast_ = -1;
+    uint8_t videoScanAgainst_ = 0;
+    float videoScanPeriod_ = 0;
     // Auto system: the 625-line (1) or 525-line (0) evidence last found (-1 none), for 31 kHz lines or not.
     int8_t videoPal_ = -1, videoPalFast_ = -1;
     float videoPalPeriod_ = 0; // The line period (as a 15 kHz line, us) it was found at.

@@ -564,8 +564,23 @@ void Model::projectVideo(const scope::FrameView &frame, unsigned c) {
         if (videoSince_[parity ^ 1U] < 255) ++videoSince_[parity ^ 1U];
         both = videoSince_[parity ^ 1U] < 8;
     }
-    bool detected = both;
-    if (fieldLines > 0) detected = std::fabs(fieldLines - std::floor(fieldLines) - .5) < .25;
+    // Auto's answer holds while the signal stays (the same line rate and period): this record's evidence,
+    // when it has some, changes it only after three records in a row say otherwise. A record without a
+    // vertical sync, or one whose two fields came with the same half-line by chance, says nothing.
+    int evidence = -1;
+    if (fieldLines > 0) evidence = std::fabs(fieldLines - std::floor(fieldLines) - .5) < .25;
+    else if (both) evidence = 1;
+    else if (parityKnown && videoSince_[(unsigned(half) & 1U) ^ 1U] >= 32) evidence = 0; // One half-line for 32 records.
+    {
+        const float us = float(period / rate * 1e6);
+        if (videoScanFast_ != int8_t(fast) || std::fabs(us - videoScanPeriod_) > .05F) { videoScan_ = -1; videoScanAgainst_ = 0; }
+        videoScanFast_ = int8_t(fast); videoScanPeriod_ = us;
+    }
+    if (evidence >= 0) {
+        if (videoScan_ < 0 || evidence == videoScan_) { videoScan_ = int8_t(evidence); videoScanAgainst_ = 0; }
+        else if (++videoScanAgainst_ >= 3) { videoScan_ = int8_t(evidence); videoScanAgainst_ = 0; }
+    }
+    bool detected = videoScan_ > 0;
     if (fast) detected = false;
     const bool interlaced = !fast && parityKnown &&
                             (scanSetting == VideoScan::Auto ? detected : scanSetting == VideoScan::Interlaced);
