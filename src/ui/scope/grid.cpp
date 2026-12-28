@@ -6,6 +6,7 @@ void Painter::grid() {
     const auto mode = options.grid;
     if (mode == Grid::None || !options.gridBrightness) // At 0 % the grid is the background: nothing to draw.
         return;
+    if (options.mode == Mode::Video) return; // The Video view: a picture, no graticule over it or around it.
     const int w = lv_area_get_width(&area_) - 1, h = lv_area_get_height(&area_) - 1;
     if (w < 1 || h < 1) return;
     constexpr int columns = PlotFrame::HorizontalDivisions, ticks = 5;
