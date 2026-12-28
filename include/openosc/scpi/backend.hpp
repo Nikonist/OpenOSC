@@ -76,7 +76,7 @@ struct MenuRow {
 };
 // The protocol's SCPI name (DECode:PROTocol, DECode:RESult?): OFF, UART, I2C, SPI, LIN, CAN, RS232,
 // RS485, DMX512, ONEWIRE, MODBUS, WS2812, IR, MDIO, MAVLINK, SBUS, CRSF, DSHOT, DCF77, SDI12, SMBUS, SWD,
-// CJTAG, I3C. CANFD is an alias of CAN.
+// CJTAG, I3C, MIDI. CANFD is an alias of CAN.
 const char *decodeProtocolName(decoding::Protocol protocol);
 // Called only by the foreground dispatcher. A frame remains leased until releaseFrame().
 class Backend {
@@ -259,6 +259,8 @@ public:
     virtual int16_t settingRead(const char *, char *out, size_t size) { if (size) *out = 0; return -113; }
     virtual int16_t settingWrite(const char *, const char *, bool &capture) { capture = false; return -113; }
     // Only an already running plugin. No remote load, enable, file actions or key events.
+    virtual const char *pluginStatus() const { return nullptr; }
+    virtual int16_t pluginCommand(const char *) { return -113; }
     virtual const char *pluginId() const { return nullptr; }
     virtual int16_t pluginField(PluginField, unsigned, bool, double &) { return -113; }
     virtual int16_t settingKeys(const char *, uint32_t, char *out, size_t size, uint32_t &count, uint32_t &total) {

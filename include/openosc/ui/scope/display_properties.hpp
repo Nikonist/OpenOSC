@@ -50,6 +50,7 @@ public:
     }
     bool choose(unsigned index, unsigned option) override {
         if (row(index) == plot::Controls::FftSource) return controls_.chooseFftSource(option);
+        if (row(index) == plot::Controls::MathTrace) return controls_.chooseMath(option);
         return PropertyList::choose(index, option);
     }
     bool wrapsBack(unsigned index) const override { return field(index) && row(index) == plot::Controls::View; }

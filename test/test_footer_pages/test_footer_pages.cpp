@@ -78,9 +78,9 @@ void test_the_eye_keeps_its_pages() {
 // The Video view: one page of its own in the readouts' place (two of them, a third: still one), no FFT page.
 void test_video_has_one_page() {
     FooterPages pages;
-    TEST_ASSERT_TRUE(pages.plan(readouts(true), Both, true, true, false, 0, true));
+    TEST_ASSERT_TRUE(pages.plan(readouts(true), Both, true, true, false, 0, false, true));
     kinds(pages, {Kind::Video, Kind::Scales});
-    pages.plan(readouts(false), Both, false, false, false, Time, true);
+    pages.plan(readouts(false), Both, false, false, false, Time, false, true);
     kinds(pages, {Kind::Cursors, Kind::Video});
     TEST_ASSERT_TRUE(pages.plan(readouts(false), Both, false, false, false, Time));
     kinds(pages, {Kind::Cursors, Kind::Readouts});
