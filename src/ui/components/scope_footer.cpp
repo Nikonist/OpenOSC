@@ -65,6 +65,13 @@ void ScopeFooter::frame(const plot::Model &model) {
     paint();
 }
 void ScopeFooter::readouts(const scope::ReadoutResult &result, const ReadoutState &state) {
+    // The Video view: its readouts stay at "--", painted as often as results come (the measurements still
+    // run in the background).
+    if (model_ && model_->options().mode == plot::Mode::Video) {
+        resultValid_ = false; indicator_ = {};
+        paint();
+        return;
+    }
     result_ = result; resultValid_ = true;
     indicator_ = ReadoutIndicator::of(result.basis, state);
     paint();
