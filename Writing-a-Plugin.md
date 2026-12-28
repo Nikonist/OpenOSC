@@ -135,6 +135,16 @@ The example sine has a 1 V peak. It is above 0.5 V for about a third of each cyc
 
 Set `source` to `scope_ch2` to use the other channel. Real records must include that channel. To use an instrument capture, replace `sine` with a path to a saved RAW or CSV file, including `.RAW.GZ` or `.CSV.GZ`. CSV input needs the instrument's ADC code columns. See [[Screenshots and Captures]].
 
+### Compare successive records
+
+A Scope plugin keeps its memory while it stays enabled. For a simple mask test, learn a reference from the first complete record and compare later records with it. Keep the sample rate, scale and trigger alignment fixed, or learn a new reference when they change.
+
+1. On `OSC_INPUT_FIRST`, clear the working result for this record. In RUN, a new capture can interrupt the previous job.
+2. Compare samples as the blocks arrive. A reference with every eighth sample of a 65,536-sample record takes 8 KiB. A narrow glitch between those samples can go undetected.
+3. On `OSC_INPUT_LAST`, mark the reference as ready or update the PASS/FAIL counts. Check `sequence` to avoid counting the same capture again after a setting changes.
+
+The counts cover completed jobs only. A plugin cannot force HOLD, load a saved reference or write a failure log.
+
 ## Try the examples
 
 The tool accepts either a directory containing source code or a compiled `.OPL`. The following commands compile the examples directly from the SDK. They use synthetic signals and do not need an instrument.
@@ -157,6 +167,8 @@ node sdk/plugins/osc-plugin.mjs scope sdk/plugins/examples/cvbs ntsc --png ntsc.
 ```
 
 [Compare the pictures](https://github.com/bve/OpenOSC/wiki/Plugins#read-a-scope-picture). [MAP](https://github.com/bve/OpenOSC/tree/v0.24.6/sdk/plugins/examples/map) produces 120 rows. [CVBS](https://github.com/bve/OpenOSC/tree/v0.24.6/sdk/plugins/examples/cvbs) reports **15.625 kHz / 50.00 Hz** for PAL and **15.734 kHz / 59.94 Hz** for NTSC on these inputs.
+
+To align a map on the trigger, compare the sample index `in->offset + i` with `in->trigger`. If the trigger is `OSC_NO_TRIGGER`, start at the beginning of the record. For video, try a 512K CH1 record at 10–12.5 MS/s and press **HOLD**. The example decodes brightness and sync. A colour decoder would need its own timing and instruction checks.
 
 ### Generator table
 
