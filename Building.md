@@ -5,6 +5,8 @@
 
 PlatformIO installs the pinned platform and GCC toolchain on the first build. The STM32 project uses the libraries in `vendor/`.
 
+The first STM32 application build also downloads the WAMR sources. [scripts/plugin_runtime.py](https://github.com/bve/OpenOSC/blob/main/scripts/plugin_runtime.py) pins the revision and verifies the archive SHA-256. For an offline build, put the matching `wamr-2.4.6.tar.gz` in `.pio/plugin_runtime/` before running PlatformIO. Recovery and the GD32H737 application omit this runtime.
+
 ## Build
 
 For a board fitted with a **GD32H737VMT6**, use the [GD32H737 build targets and first-install procedure](https://github.com/bve/OpenOSC/wiki/Mod-GD32H737-MCU-Replacement#build-the-images).
@@ -57,6 +59,7 @@ This updates `boards/<model>.json` and `include/openosc/board/generated/<model>.
 | Script | Does |
 | --- | --- |
 | `scripts/build.py` | PlatformIO hook: build flags, board defines, packaging after linking |
+| `sdk/plugins/osc-plugin.mjs` | Builds and tests individual `.OPL` packages from C with Node.js, clang and wasm-ld. See [[Writing a Plugin]]. |
 | `scripts/package_image.py` | Wraps the firmware into an `.OSC` package (1 KiB header, CRC trailer) for Recovery |
 | `scripts/bin_to_ztk.py` | Packs Recovery into the `.ZTK` container accepted by the device's USB update mode |
 
@@ -71,6 +74,8 @@ Copy the `.OSC` to `/openosc/UPDATE/` in [[Recovery]] and install it, as describ
 Run `pio test -e native`, `pio test -e native_zt706s` and `pio test -e native_ui` to exercise the host tests. Use `python3 scripts/test_ui_screens.py` to check the main screens in every language. Published hashes apply to the packaged downloads. When comparing a local build, match the commit, toolchain, language selection and Panel bundle.
 
 ## Third-party components
+
+The STM32 applications include the classic interpreter from [WebAssembly Micro Runtime 2.4.6](https://github.com/bve/OpenOSC/blob/main/vendor/wamr/README.md). Include its [license](https://github.com/bve/OpenOSC/blob/main/vendor/wamr/LICENSE) when redistributing these application images.
 
 The STM32 [vendor directory](https://github.com/bve/OpenOSC/tree/main/vendor) contains STM32CubeH7 components (CMSIS, HAL and USB Device), CMSIS-DSP, FatFs, zlib, LVGL and ArduinoJson. The interface uses IBM Plex Sans, Noto Sans Mono, Noto Sans SC, Noto Sans KR and Vazirmatn. See [font sources and licenses](https://github.com/bve/OpenOSC/blob/main/docs/TRANSLATING.md#fonts).
 

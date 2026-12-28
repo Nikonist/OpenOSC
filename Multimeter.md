@@ -5,6 +5,8 @@ Press **MENU** in the DMM to open **Measurement**. Press **F1** there for loggin
 
 [Current loops](#current-loops) · [Diode tones](#diode-tones) · [Thermocouples](#thermocouple-temperature) · [Recordings](#logging)
 
+On STM32 development builds, [[Plugins]] can add a second reading below the main value. Try **PRESSURE** for a voltage sensor or **NTC** for a thermistor. An active QC check takes priority over the plugin line.
+
 ## Keys
 
 | Key | Action |

@@ -27,6 +27,7 @@ The firmware is a **single foreground loop** with interrupts and DMA; there is n
 - **`instrument::DataAccess`** is the single owner of the measurement hardware. The UI and SCPI both go through it, so local and remote control always see the same state.
 - **Acquisition** captures both channels with timer-driven DMA into a record arena; frames are handed to readers with explicit ownership.
 - **Measurement/DMM** speaks to the multimeter controller over UART: decoding packets and sending key commands, each confirmed by fresh packets where the protocol allows.
+- **[[Plugins]]** run in the foreground on STM32. The host passes a single DMM value or a block of up to 512 Scope samples to the interpreter. It checks returned rows, readouts and waveform codes. Only a local action can transfer a waveform to the generator with its output off.
 - **UI** is built on LVGL; screens are composed of blocks whose order is configurable. Rendering is driven by changes.
 - **SCPI** has one parser and engine shared by USBTMC and CDC, with profiles per active instrument.
 - **Settings** are JSON files on the external Flash. Parsing and encoding use a dedicated RAM workspace.

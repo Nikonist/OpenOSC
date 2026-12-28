@@ -15,7 +15,10 @@ OpenOSC keeps all its files on the device's 16 MiB external Flash (larger chips:
 | `DECODE/` | `DECnnnnn.CSV` decoded events |
 | `FRA/` | `FRAnnnnn.CSV` Bode sweeps |
 | `AWG/` | Single-column CSV tables for arbitrary waveform generation on both models. [[Signal Generator]] |
+| `PLUGINS/` | Up to 32 visible `.OPL` files in **Settings → Plugins** on STM32 development builds. [[Plugins]] |
 | `BACKUP/` | The boot block backup made in Recovery |
+
+Close the plugin panel before changing files in `/openosc/PLUGINS/`. An uploaded file runs only after you select it and confirm **Enable** at the instrument.
 
 ## Custom startup image
 

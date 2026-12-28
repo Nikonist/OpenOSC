@@ -13,6 +13,7 @@
 - [[Bode Analyzer]]
 - [[Multimeter]]
 - [[Signal Generator]]
+- [[Plugins]]
 
 **Device**
 - [[Menu Map]]
@@ -47,6 +48,7 @@
 - [[Source Layout]]
 - [[Memory and Flash Layout]]
 - [[Adding a Protocol Decoder]]
+- [[Writing a Plugin]]
 - [[Releases and Versioning]]
 
 **[[Support the project]]**

@@ -3,7 +3,7 @@
 [**Install OpenOSC**](https://github.com/bve/OpenOSC/wiki/Installation) · [Update an instrument](https://github.com/bve/OpenOSC/wiki/Updating) · [Screenshot gallery](https://github.com/bve/OpenOSC/wiki/Screenshot-Gallery) · [Troubleshooting](https://github.com/bve/OpenOSC/wiki/Troubleshooting)
 
 > [!WARNING]
-> **OpenOSC is in active development.** I tested the v0.23.31 application on ZT703S hardware. I checked the ZT706S build and both module packages offline.
+> **OpenOSC is in active development.** I tested the English v0.24.5 application on a ZT703S with an ESP32-C3. I checked the ZT706S application, both Recovery images and both Wireless Module packages offline.
 
 > [!CAUTION]
 > **The USB port is not isolated from the measurement inputs.** While the device is connected to a computer, the probe ground and the inputs are tied to the computer's USB ground. Measuring a circuit with another ground potential, such as mains-powered equipment, a car or anything not floating, can short that potential through the device and the computer: it can damage both and is dangerous. For such measurements, unplug the USB cable and run on battery, or use a USB isolator. Never measure mains voltages with the USB cable connected.
@@ -12,10 +12,11 @@
 
 | Choose | What's included |
 | --- | --- |
-| [Stable v0.23.18](https://github.com/bve/OpenOSC/releases/tag/v0.23.18) | The earlier menu layout, six bilingual options per model and the ESP32-C3 package. |
-| [Pre-release v0.23.31](https://github.com/bve/OpenOSC/releases/tag/v0.23.31) | The menu paths in this guide, twelve bilingual options per model, both ESP32 packages and the latest SMBus fixes. |
+| [Stable v0.23.32](https://github.com/bve/OpenOSC/releases/tag/v0.23.32) | Includes file protection at startup and separate packages for ESP32-C3 and ESP32-S3. |
+| [Pre-release v0.24.5](https://github.com/bve/OpenOSC/releases/tag/v0.24.5) | USB data on all performance profiles, independent channel filters and DMM statistics fixes. |
+| [Development branch](https://github.com/bve/OpenOSC/tree/main) | [[Plugins]] for STM32 instruments. Try the five examples or start [[Writing a Plugin]]. |
 
-This guide follows **v0.23.31**. For the latest downloads and a comparison with stable firmware, see [[Releases and Versioning]].
+See [[Releases and Versioning]] for downloads and build differences.
 
 ## Getting started
 
@@ -32,6 +33,7 @@ This guide follows **v0.23.31**. For the latest downloads and a comparison with 
 | [[Bode Analyzer]] | Sweep a circuit and inspect gain, phase and margins |
 | [[Multimeter]] | Measure a 4–20 mA loop, use a thermocouple, log readings and review sessions |
 | [[Signal Generator]] | Set up a waveform or play an arbitrary sample table |
+| [[Plugins]] | Install a sensor conversion, inspect a signal map or video capture and generate a custom waveform |
 
 ## Device
 
@@ -50,7 +52,7 @@ This guide follows **v0.23.31**. For the latest downloads and a comparison with 
 
 ## Contributors
 
-- [[Contributing]] · [[Building]] · [[Architecture Overview]] · [[Source Layout]] · [[Memory and Flash Layout]] · [[Adding a Protocol Decoder]] · [[Releases and Versioning]]
+- [[Contributing]] · [[Building]] · [[Architecture Overview]] · [[Source Layout]] · [[Memory and Flash Layout]] · [[Adding a Protocol Decoder]] · [[Writing a Plugin]] · [[Releases and Versioning]]
 
 ## Support the project
 

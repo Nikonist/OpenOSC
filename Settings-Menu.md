@@ -1,6 +1,6 @@
 Hold **MENU** for 1 s to open Settings. Choices apply when selected. Press **MENU** to keep a numeric edit or **F4** to cancel it. Settings are saved when you switch the device off, restart it or enter Recovery. While changes wait to be saved, the status line shows *Saved at power-off* or explains a storage problem. [[Controls]]
 
-The top level has six rows on two pages. **F1** and **F2** move between the pages, **F3** opens the language list and **F4** closes Settings.
+The top level spans two pages. STM32 development builds add **Plugins** after **Keys & tips**. **F1** and **F2** move between the pages, **F3** opens the language list and **F4** closes Settings.
 
 | Row | What it holds |
 | --- | --- |
@@ -10,8 +10,11 @@ The top level has six rows on two pages. **F1** and **F2** move between the page
 | [Wireless Module](#language-and-wireless-module) | The optional ESP32 module |
 | [Language](#language-and-wireless-module) | The interface language |
 | [Keys & tips](#keys--tips) | Scope shortcuts, DMM function keys, menu keys, pop-ups, tooltips and the key guide |
+| [[Plugins]] | Load an `.OPL` file, enable it locally, change its parameters or view the result |
 
 Settings opened from a menu return to that menu. Rows that moved in 0.23.27 are listed in [Moved settings](https://github.com/bve/OpenOSC/wiki/Menu-Map#moved-settings).
+
+**Plugin settings** last until the plugin is unloaded or the instrument restarts. See the [plugin controls](https://github.com/bve/OpenOSC/wiki/Plugins#controls) for the DMM, Scope and generator.
 
 ## Uptime
 

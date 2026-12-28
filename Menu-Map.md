@@ -1,4 +1,4 @@
-Every menu and panel of OpenOSC 0.23.31 on one page. Each branch shows how to get there, and values in `[ ]` are the choices of a row. Moving through menus is described in [[Controls]]. A shorter task list is in [Menu shortcuts](https://github.com/bve/OpenOSC/blob/main/docs/MENU_SHORTCUTS.md).
+OpenOSC menus and panels on one page. Rows marked `main` require a development build. Each branch shows how to get there, and values in `[ ]` are the choices of a row. Moving through menus is described in [[Controls]]. A shorter task list is in [Menu shortcuts](https://github.com/bve/OpenOSC/blob/main/docs/MENU_SHORTCUTS.md).
 
 - `→` marks a sub-page.
 - `(703)` and `(706)` mark rows that exist on one model only.
@@ -96,32 +96,41 @@ Settings
 │   └── Restore settings .................. action (asks first)
 ├── Wireless Module ....................... the module's own menu
 ├── Language .............................. English and the second language of the installed package
-└── Keys & tips →
-    ├── Scope shortcuts →
-    │   ├── AUTO key ...................... [Quick: tap setup | Classic: hold setup]
-    │   ├── AUTO vertical offset .......... [Auto | Keep 0 V]
-    │   ├── F2 hold ....................... [Home view | Reset zoom & pan]
-    │   ├── F4 hold ....................... [Cursor settings | Measurements | Acquisition | Record memory | Interleave CH1]
-    │   ├── Keep zoom ..................... [Off | On]
-    │   ├── Pan direction ................. [Move view | Move waveform]
-    │   ├── Invert scale keys ............. [Off | On]
-    │   ├── Swap CH1/CH2 .................. [Off | On]
-    │   ├── F1 hold ....................... shown, Probe / MATH
-    │   └── F3 hold ....................... shown, Pretrigger + Level 50%
-    ├── DMM function keys ................. opens Measurement → Function keys
-    ├── Left key in menus ................. [Back | Step]
-    ├── Adjustment pop-ups ................ [Off | DMM | Scope | Both]
-    ├── Tooltips →
-    │   ├── Usage tips .................... [Off | On]
-    │   ├── Action unavailable ............ [Off | On]
-    │   ├── Progress ...................... [Off | On]
-    │   ├── Completions ................... [Off | On]
-    │   ├── Advisory warnings ............. [Off | On]
-    │   └── Critical alerts ............... always on
-    └── Key guide ......................... each key tapped and held, for the instrument you came from
+├── Keys & tips →
+│   ├── Scope shortcuts →
+│   │   ├── AUTO key ...................... [Quick: tap setup | Classic: hold setup]
+│   │   ├── AUTO vertical offset .......... [Auto | Keep 0 V]
+│   │   ├── F2 hold ....................... [Home view | Reset zoom & pan]
+│   │   ├── F4 hold ....................... [Cursor settings | Measurements | Acquisition | Record memory | Interleave CH1]
+│   │   ├── Keep zoom ..................... [Off | On]
+│   │   ├── Pan direction ................. [Move view | Move waveform]
+│   │   ├── Invert scale keys ............. [Off | On]
+│   │   ├── Swap CH1/CH2 .................. [Off | On]
+│   │   ├── F1 hold ....................... shown, Probe / MATH
+│   │   └── F3 hold ....................... shown, Pretrigger + Level 50%
+│   ├── DMM function keys ................. opens Measurement → Function keys
+│   ├── Left key in menus ................. [Back | Step]
+│   ├── Adjustment pop-ups ................ [Off | DMM | Scope | Both]
+│   ├── Tooltips →
+│   │   ├── Usage tips .................... [Off | On]
+│   │   ├── Action unavailable ............ [Off | On]
+│   │   ├── Progress ...................... [Off | On]
+│   │   ├── Completions ................... [Off | On]
+│   │   ├── Advisory warnings ............. [Off | On]
+│   │   └── Critical alerts ............... always on
+│   └── Key guide ......................... each key tapped and held, for the instrument you came from
+└── Plugins → ............................. main, STM32 only
+    ├── File .............................. .OPL files in /openosc/PLUGINS
+    ├── Enable / Disable .................. local confirmation to enable
+    ├── View / Send to generator .......... depends on the plugin
+    ├── Parameters ........................ up to four rows defined by the plugin
+    ├── Name
+    └── Input
 ```
 
 **Storage** appears in both Files & USB and Device. **Back** returns to the page you opened it from. See [[Settings Menu]], [[Performance Profiles]], [[Calibration]], [[USB and Remote Mode]] and the [Wireless Module guide](https://github.com/bve/OpenOSC/wiki/Mod-ESP32-C3-Wireless-Module).
+
+See [[Plugins]] to install an example or [[Writing a Plugin]] to create one.
 
 ## Oscilloscope
 

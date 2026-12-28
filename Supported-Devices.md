@@ -12,13 +12,15 @@ OpenOSC supports two models. Each has its own build; an image for one model is r
 
 Screen, storage (16 MiB external Flash), keys and most of the hardware are the same. The model is chosen at build time.
 
-The [v0.23.31 pre-release](https://github.com/bve/OpenOSC/releases/tag/v0.23.31) was tested on a ZT703S. ZT706S verification for this build was offline. See [[Releases and Versioning]] for package differences.
+The [v0.24.5 pre-release](https://github.com/bve/OpenOSC/releases/tag/v0.24.5) was tested on a ZT703S. ZT706S verification for this build was offline. See [[Releases and Versioning]] for package differences.
 
 ## Which file do I need?
 
 Look at the label on your device and download the files with that model in the name. Recovery checks the model before installing and refuses a file for the other model.
 
 If you replaced the original MCU with a **GD32H737VMT6**, build the files for your modified board using the [GD32H737 installation guide](https://github.com/bve/OpenOSC/wiki/Mod-GD32H737-MCU-Replacement).
+
+The STM32 development builds for both models support [[Plugins]]. The GD32H737 build omits the plugin engine.
 
 ## Clones
 

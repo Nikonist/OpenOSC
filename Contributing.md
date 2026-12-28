@@ -7,6 +7,7 @@ Bug reports, hardware test results, documentation fixes and code are all welcome
 | Test on your device | Answer in [Discussions](https://github.com/bve/OpenOSC/discussions); ZT706S reports are especially valuable |
 | Report a bug | [Bug report](https://github.com/bve/OpenOSC/issues/new/choose), see [[Troubleshooting]] for what to include |
 | Suggest a feature | [Feature request](https://github.com/bve/OpenOSC/issues/new/choose) |
+| Build an optional feature | See [[Writing a Plugin]] for DMM conversions, single-channel Scope analysis and waveform tables. Share the source, the required API version and a test input. |
 | Improve this wiki | Suggest changes in Discussions |
 | Write code | Pull request, see below |
 

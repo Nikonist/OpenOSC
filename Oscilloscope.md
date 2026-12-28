@@ -3,6 +3,8 @@
 
 Two channels, 20 mV/div to 10 V/div, 10 ns/div to 20 s/div, with Auto, Normal and Single trigger, qualified and video triggers, measurements, cursors, FFT, FFT waterfall, X-Y, MATH, density grading and [[Protocol Decoders]]. Every menu is listed in the [[Menu Map]].
 
+On STM32 development builds, [[Plugins]] can process a captured channel. Open **Settings → Plugins** for a level map or a monochrome composite video preview. See [Scope examples](https://github.com/bve/OpenOSC/wiki/Plugins#read-a-scope-picture).
+
 ## Keys
 
 | Key | Short press | Hold |
