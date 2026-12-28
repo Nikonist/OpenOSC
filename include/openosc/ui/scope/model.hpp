@@ -42,7 +42,12 @@ struct VideoScratch {
     uint16_t widths[MaximumPulses];
     int16_t lines[2][MaximumWidth][3];
     float row[MaximumWidth][3]; // The row being summed from the lines it covers.
+    // With the plugins' arena beside it in AXI SRAM a smaller chunk (more of them a line, the same picture).
+#if OPENOSC_PLUGINS
+    static constexpr unsigned Chunk = 1536;
+#else
     static constexpr unsigned Chunk = 2048;
+#endif
     int16_t codes[Chunk]; // A line's samples, read a chunk at a time.
 };
 struct Storage {
