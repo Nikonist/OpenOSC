@@ -71,7 +71,9 @@ void Painter::rows() {
         }
         task.descriptor.base.dsc_size = sizeof(task);
         task.descriptor.render = WaterfallTask::render;
-        const lv_area_t band{area_.x1, area_.y1, area_.x2, area_.y1 + int(history.height()) - 1};
+        // Video: the picture keeps its rows and stands in the middle of the plot (no strip under it).
+        const int top = area_.y1 + (model_.options().mode == Mode::Video ? (height - rows) / 2 : 0);
+        const lv_area_t band{area_.x1, top, area_.x2, top + int(history.height()) - 1};
         lv_draw_sw_callback(layer_, &band, &task.descriptor);
         ++model_.statistics().drawBatches;
         const int marker = int(history.head());
