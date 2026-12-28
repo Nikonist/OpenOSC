@@ -128,6 +128,7 @@ void Painter::map() {
     if (!slices && model_.metadata().triggered && trigger >= 0 && trigger < width) line(trigger, rows, trigger, rows + 4, palette_.readout);
     char name[8], span[48];
     std::snprintf(name, sizeof name, "CH%u", c + 1);
+    if (options.mode == Mode::Video) name[0] = 0; // The Video view: the channel is on the F2 card.
     const double rate = model_.metadata().samplesPerSecond.value();
     const double seconds = rate > 0 ? double(model_.viewport().spanQ16) / 65536.0 / rate / PlotFrame::HorizontalDivisions : 0;
     if (slices) { // The rows (video: the field's lines) and the time each covers: "159x64us", "305x64.1us".
@@ -162,7 +163,7 @@ void Painter::map() {
     }
     const int nw = ui::Elements::textWidth(name) + 2, sw = ui::Elements::textWidth(span) + 2, y = rows + 2;
     if (nw + sw + 8 > width) return;
-    text(name, 2, y, palette_.channel(c), nw, true);
+    if (name[0]) text(name, 2, y, palette_.channel(c), nw, true);
     if (span[0]) text(span, width - sw - 2, y, palette_.readout, sw, true);
     // In the middle, or in the middle of the room between both when the middle is too close to one.
     const int cw = system[0] ? ui::Elements::textWidth(system) + 2 : 0, room = width - sw - 2 - (nw + 2);
