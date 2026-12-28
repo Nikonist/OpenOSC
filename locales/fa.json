@@ -5208,6 +5208,10 @@
             "full": "CH{channel} بدون فیلتر: یک دوره برق لازم است",
             "short": "CH{channel} بدون فیلتر: زمان بیشتر"
         },
+        "companion_beeper_group": "بوق",
+        "companion_beeper_title": "بوق",
+        "companion_beeper_pitch": "فرکانس صدا",
+        "companion_beeper_test": "آزمایش بوق",
         "settings_clear_qc_logs": "گزارش‌های QC",
         "msg_no_qc_logs": "گزارش QC وجود ندارد"
     }

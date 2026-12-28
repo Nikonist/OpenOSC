@@ -1971,6 +1971,10 @@
             "full": "CH{channel} non filtrato: serve un periodo di rete a schermo",
             "short": "CH{channel} non filtrato: aumenta tempo/div"
         },
+        "companion_beeper_group": "Cicalino",
+        "companion_beeper_title": "CICALINO",
+        "companion_beeper_pitch": "Altezza del tono",
+        "companion_beeper_test": "Prova bip",
         "settings_clear_qc_logs": "Log QC",
         "msg_no_qc_logs": "Nessun log QC"
     }

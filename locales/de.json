@@ -2077,6 +2077,10 @@
             "full": "CH{channel} ungefiltert: Kerbfilter braucht eine Netzperiode",
             "short": "CH{channel} ungefiltert: Zeit/Div vergrößern"
         },
+        "companion_beeper_group": "Summer",
+        "companion_beeper_title": "SUMMER",
+        "companion_beeper_pitch": "Tonhöhe",
+        "companion_beeper_test": "Testton",
         "settings_clear_qc_logs": "QC-Logs",
         "msg_no_qc_logs": "Keine QC-Logs"
     }
