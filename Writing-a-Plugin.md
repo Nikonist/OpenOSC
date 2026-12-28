@@ -1,12 +1,26 @@
 Start with a measurement you can check by hand. This guide builds a DMM plugin that turns 50 mV across a 100 mΩ shunt into **0.500 A**. A second example measures how often a Scope signal exceeds a threshold. You can run both on a computer.
 
-[Install a finished plugin](https://github.com/bve/OpenOSC/wiki/Plugins#install-a-plugin) · [SDK source](https://github.com/bve/OpenOSC/tree/679796560fd574b859ad7a1d195b15b20c8d5274/sdk/plugins) · [API reference](https://github.com/bve/OpenOSC/blob/679796560fd574b859ad7a1d195b15b20c8d5274/docs/PLUGINS.md#reference)
+[Install a finished plugin](https://github.com/bve/OpenOSC/wiki/Plugins#install-a-plugin) · [SDK source](https://github.com/bve/OpenOSC/tree/v0.24.6/sdk/plugins) · [API reference](https://github.com/bve/OpenOSC/blob/v0.24.6/docs/PLUGINS.md#reference)
+
+## Can I build this as a plugin?
+
+[OpenOSC v0.24.6](https://github.com/bve/OpenOSC/releases/tag/v0.24.6) includes plugin API 0.1 for STM32 ZT703S and ZT706S. Pick the input you need and the result you want to show.
+
+| Your idea | Starting point | What the firmware provides |
+| --- | --- | --- |
+| Convert a sensor reading | [Shunt current](#your-first-dmm-plugin) or [Pressure and NTC](#sensor-conversions) | One DMM value in, one number and a unit below the main reading. Each calculation is independent. |
+| Inspect a captured signal | [Threshold measurement](#draw-a-scope-measurement) or [MAP and CVBS](#signal-map-and-video-preview) | One channel in blocks of up to 512 samples. Draw a 160 × 120 RGB332 picture with two numbers and a status line. Use HOLD for a long record. |
+| Synthesize a repeating waveform | [Harmonics](#generator-table) | Supply one sample table. The user transfers it to the generator and enables the output. |
+
+The firmware displays a Scope picture, adds a DMM readout or loads a generator table. It cannot replace the built-in controls, add entries to the protocol decoder, stream two channels together, read files or operate the hardware. Check the [resource limits](#design-within-the-limits) before porting existing code.
+
+When sharing a plugin, include its C source, `plugin.json`, the required API version and a sample input with the expected result. A saved record and a preview image help other contributors reproduce a Scope measurement.
 
 ## Get the SDK
 
-1. Extract the [SDK 0.1 ZIP](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/67979656/OpenOSC-Plugin-SDK-v0.1.zip) or use an [OpenOSC checkout at the matching revision](https://github.com/bve/OpenOSC/tree/679796560fd574b859ad7a1d195b15b20c8d5274).
+1. Extract the [SDK 0.1 ZIP](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/67979656/OpenOSC-Plugin-SDK-v0.1.zip) or use an [OpenOSC checkout at the matching revision](https://github.com/bve/OpenOSC/tree/v0.24.6).
 2. Install **Node.js 22.2 or later** and LLVM's **clang** with the **wasm32** target and **wasm-ld**. I tested LLVM 21 and 22. On Debian or Ubuntu, the compiler and linker packages are `clang` and `lld`. For custom installations, set `CLANG` and `WASM_LD` to the executable paths.
-3. Open a terminal in the directory containing both `sdk/` and `include/`. Keep the directory structure intact. The SDK and firmware share [abi.h](https://github.com/bve/OpenOSC/blob/679796560fd574b859ad7a1d195b15b20c8d5274/include/openosc/plugin/abi.h).
+3. Open a terminal in the directory containing both `sdk/` and `include/`. Keep the directory structure intact. The SDK and firmware share [abi.h](https://github.com/bve/OpenOSC/blob/v0.24.6/include/openosc/plugin/abi.h).
 
 For a quick check, build one of the supplied examples.
 
@@ -132,7 +146,7 @@ node sdk/plugins/osc-plugin.mjs eval sdk/plugins/examples/pressure 2.5 --set "Ou
 node sdk/plugins/osc-plugin.mjs eval sdk/plugins/examples/ntc 10000 33000
 ```
 
-[Pressure](https://github.com/bve/OpenOSC/tree/679796560fd574b859ad7a1d195b15b20c8d5274/sdk/plugins/examples/pressure) gives **8.00 bar** at the midpoint of a 0–16 bar sensor. [NTC](https://github.com/bve/OpenOSC/tree/679796560fd574b859ad7a1d195b15b20c8d5274/sdk/plugins/examples/ntc) takes readings in ohms. The default 10 kΩ thermistor gives **25.0 °C** and **0.4 °C** for the two readings.
+[Pressure](https://github.com/bve/OpenOSC/tree/v0.24.6/sdk/plugins/examples/pressure) gives **8.00 bar** at the midpoint of a 0–16 bar sensor. [NTC](https://github.com/bve/OpenOSC/tree/v0.24.6/sdk/plugins/examples/ntc) takes readings in ohms. The default 10 kΩ thermistor gives **25.0 °C** and **0.4 °C** for the two readings.
 
 ### Signal map and video preview
 
@@ -142,7 +156,7 @@ node sdk/plugins/osc-plugin.mjs scope sdk/plugins/examples/cvbs pal --png pal.pn
 node sdk/plugins/osc-plugin.mjs scope sdk/plugins/examples/cvbs ntsc --png ntsc.png --scale 2
 ```
 
-[Compare the pictures](https://github.com/bve/OpenOSC/wiki/Plugins#read-a-scope-picture). [MAP](https://github.com/bve/OpenOSC/tree/679796560fd574b859ad7a1d195b15b20c8d5274/sdk/plugins/examples/map) produces 120 rows. [CVBS](https://github.com/bve/OpenOSC/tree/679796560fd574b859ad7a1d195b15b20c8d5274/sdk/plugins/examples/cvbs) reports **15.625 kHz / 50.00 Hz** for PAL and **15.734 kHz / 59.94 Hz** for NTSC on these inputs.
+[Compare the pictures](https://github.com/bve/OpenOSC/wiki/Plugins#read-a-scope-picture). [MAP](https://github.com/bve/OpenOSC/tree/v0.24.6/sdk/plugins/examples/map) produces 120 rows. [CVBS](https://github.com/bve/OpenOSC/tree/v0.24.6/sdk/plugins/examples/cvbs) reports **15.625 kHz / 50.00 Hz** for PAL and **15.734 kHz / 59.94 Hz** for NTSC on these inputs.
 
 ### Generator table
 
@@ -151,7 +165,7 @@ node sdk/plugins/osc-plugin.mjs awg sdk/plugins/examples/harmonics --model zt703
 node sdk/plugins/osc-plugin.mjs awg sdk/plugins/examples/harmonics --model zt706s --set "Harmonic=3" --set "Level %=20" --csv wave706.csv
 ```
 
-[Harmonics](https://github.com/bve/OpenOSC/tree/679796560fd574b859ad7a1d195b15b20c8d5274/sdk/plugins/examples/harmonics) writes a few codes per step. The first file has 1,024 points, the second 255. The same plugin runs on both instruments by reading `awg_min_points` and `awg_max_points`. A generator plugin prepares a table. The user decides when to transfer it and switch the output on.
+[Harmonics](https://github.com/bve/OpenOSC/tree/v0.24.6/sdk/plugins/examples/harmonics) writes a few codes per step. The first file has 1,024 points, the second 255. The same plugin runs on both instruments by reading `awg_min_points` and `awg_max_points`. A generator plugin prepares a table. The user decides when to transfer it and switch the output on.
 
 ## Design within the limits
 
@@ -166,4 +180,4 @@ node sdk/plugins/osc-plugin.mjs awg sdk/plugins/examples/harmonics --model zt706
 
 Check the **longest step** with a short record, a full capture and an input with no useful signal. Leave room for compiler differences. The firmware also limits how much code it searches for block boundaries. The desktop counter does not measure that limit.
 
-The [full contract and packaging guide](https://github.com/bve/OpenOSC/blob/679796560fd574b859ad7a1d195b15b20c8d5274/docs/PLUGINS.md) covers module validation, settings and record formats. When the results are right, [install the .OPL](https://github.com/bve/OpenOSC/wiki/Plugins#install-a-plugin) and verify it with a known signal.
+The [full contract and packaging guide](https://github.com/bve/OpenOSC/blob/v0.24.6/docs/PLUGINS.md) covers module validation, settings and record formats. When the results are right, [install the .OPL](https://github.com/bve/OpenOSC/wiki/Plugins#install-a-plugin) and verify it with a known signal.

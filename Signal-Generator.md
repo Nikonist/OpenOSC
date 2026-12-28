@@ -2,7 +2,7 @@ Six built-in waveforms with digit-by-digit frequency entry, and an arbitrary wav
 
 The ZT703S plays from its built-in DAC and sets the output with level profiles. The ZT706S sends each waveform to its generator module and sets an amplitude in volts. ZT706S rates and amplitudes are nominal because the module's output has not been measured yet.
 
-On STM32 development builds, **Settings → Plugins** can prepare arbitrary waveforms. Try the [Harmonics example](https://github.com/bve/OpenOSC/wiki/Plugins#five-examples) with the output off. Loading the table leaves the output off.
+On STM32 instruments running v0.24.6 or later, **Settings → Plugins** can prepare arbitrary waveforms. Try the [Harmonics example](https://github.com/bve/OpenOSC/wiki/Plugins#five-examples) with the output off. Loading the table leaves the output off.
 
 ## Keys
 

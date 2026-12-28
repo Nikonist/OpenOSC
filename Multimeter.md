@@ -3,9 +3,9 @@
 
 Press **MENU** in the DMM to open **Measurement**. Press **F1** there for logging, **F2** for reading size or **F3** for Settings. These paths follow v0.23.31. [Quick reference](https://github.com/bve/OpenOSC/blob/main/docs/MENU_SHORTCUTS.md#multimeter-and-generator)
 
-[Current loops](#current-loops) · [Diode tones](#diode-tones) · [Thermocouples](#thermocouple-temperature) · [Recordings](#logging)
+[Current loops](#current-loops) · [Diode tones](#diode-tones) · [Platinum RTDs](#platinum-rtds-and-temperature-offset) · [Thermocouples](#thermocouple-temperature) · [dBm](#dbm-reference) · [QC log files](#qc-log-files) · [Recordings](#logging)
 
-On STM32 development builds, [[Plugins]] can add a second reading below the main value. Try **PRESSURE** for a voltage sensor or **NTC** for a thermistor. An active QC check takes priority over the plugin line.
+On STM32 instruments running v0.24.6 or later, [[Plugins]] can add a second reading below the main value. Try **PRESSURE** for a voltage sensor or **NTC** for a thermistor. An active QC check takes priority over the plugin line.
 
 ## Keys
 
@@ -81,6 +81,7 @@ Options include delay (1–60 s), stable time (0.2–10 s), stable band and rear
 - The digital bar graph labels follow the active measurement range and show its unit. For example, the 2.5 V range is labeled from 0 to 2.5 V in 0.5 V steps. The bar fill and the labels use the same scale.
 - Analog dial labels use the reading's unit and sit clear of the arc and tick marks, including on wide Type K ranges.
 - In diode test, the dial and bar use a 0–3.3 V scale on both models. The scale appears on the first reading or `OL`.
+- In AUTO, brief range changes can still appear in the live reading. The display updates immediately. The range filter protects MIN, MAX, AVG, the trend and the charge counter.
 - MIN, MAX and AVG can be reset from the panel. They share the unit beside the main reading when all three use it. With mixed prefixes, a hidden main unit or `OL`, each shows its own unit. The **Statistics** view is available when the **Statistics** setting is off. Turn the setting on to show these values on **Primary**.
 
 ![Digital multimeter bar graph with 0.5 V divisions on the 2.5 V range](https://raw.githubusercontent.com/bve/OpenOSC/main/.github/images/multimeter-range.png)
@@ -101,10 +102,22 @@ Select **DC A** or **DC mA** to see the signed charge beside the range in the di
 
 ![DC milliamp screen with the mAh counter beside the range](https://raw.githubusercontent.com/bve/OpenOSC/main/.github/images/multimeter-charge.png)
 
+## dBm reference
+
+In **Measurement → dBm reference**, choose the resistance used to convert an AC voltage to dBm. The default is 50 Ω. The other presets are 4, 8, 16, 32, 75, 110, 150, 300 and 600 Ω. Enter 1–9999 Ω in **Custom dBm ref.** to use another value. This setting changes only the conversion. The input impedance and reading in volts stay the same.
+
+## Platinum RTDs and temperature offset
+
+1. Open **Measurement → Temperature → Sensor** and select **Pt100**, **Pt200**, **Pt500**, **Pt1000** or **Pt2000**.
+2. For a two-wire probe, measure the resistance of the shorted leads on the lowest resistance range. Enter it under **Lead resistance** in steps of 0.01 Ω, up to 2.55 Ω.
+3. Select temperature with **F4**. The meter measures resistance and applies the IEC 60751 curve. [Sensor limits and accuracy](https://github.com/bve/OpenOSC/blob/v0.24.6/docs/SCPI_DESKTOP.md#platinum-rtds)
+
+**Temp offset** adds a constant correction between −10.0 and +10.0 °C to absolute temperatures, including thermocouple readings. Enter it in °C even when displaying °F. REL differences stay unchanged.
+
 ## Thermocouple temperature
 
 1. Connect the thermocouple to **COM** and **V/Ω**.
-2. Set **MENU → Temperature → Thermocouple type** to B, E, J, K, N, R, S or T. The default is K.
+2. Under **MENU → Temperature**, set **Sensor** to **Thermocouple** and **Thermocouple type** to B, E, J, K, N, R, S or T. The default is K.
 3. Choose **Junction source** in the same menu and check the manual value if used.
 4. Press **F4** until the thermometer appears. **Temp units** picks °C or °F.
 
@@ -121,7 +134,7 @@ OpenOSC measures the thermocouple voltage in DC mV, adds the EMF of the cold jun
 - HOLD, REL, the trend, MIN/MAX/AVG and CSV logging work in temperature. The CSV value column is in °C; the unit and text columns follow the chosen unit.
 - The dial picks a scale segment that fits the reading: 0–100, 100–300, 300–600, 600–1000 and further, and −100–0, −300–−100 below zero.
 - Changing the unit or the cold junction starts a new period: HOLD, REL and the statistics are reset.
-- The range follows the DC mV range. To change it, go back to DC mV, select the range and reopen temperature mode.
+- For thermocouples, the range follows the DC mV range. To change it, go back to DC mV, select the range and reopen temperature mode.
 - An open thermocouple is not detected in this mode.
 
 ## Link to the meter chip
@@ -137,6 +150,10 @@ If the meter chip stops answering, OpenOSC restarts its serial link up to 3 time
 | `OVERLOAD` | `OL` on the display |
 | `INVALID` | A reading that cannot be interpreted |
 | `NO DATA` / `STALE` | No data from the meter, or old data |
+
+## QC log files
+
+Under **Measurement → QC check → Log files**, both **Delete** and **Delete all** show **A file is open over USB** if an active USB read blocks deletion. Wait for the transfer to finish and try again. [QC guide](https://github.com/bve/OpenOSC/blob/v0.24.6/docs/DMM_QC_CHECK.md)
 
 ## Logging
 

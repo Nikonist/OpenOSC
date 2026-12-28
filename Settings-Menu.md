@@ -1,6 +1,6 @@
 Hold **MENU** for 1 s to open Settings. Choices apply when selected. Press **MENU** to keep a numeric edit or **F4** to cancel it. Settings are saved when you switch the device off, restart it or enter Recovery. While changes wait to be saved, the status line shows *Saved at power-off* or explains a storage problem. [[Controls]]
 
-The top level spans two pages. STM32 development builds add **Plugins** after **Keys & tips**. **F1** and **F2** move between the pages, **F3** opens the language list and **F4** closes Settings.
+The top level spans two pages. From v0.24.6, STM32 builds include **Plugins** after **Keys & tips**. **F1** and **F2** move between the pages, **F3** opens the language list and **F4** closes Settings.
 
 | Row | What it holds |
 | --- | --- |
@@ -113,14 +113,16 @@ These choices work with either soft-key layout and are saved in the device setti
 | --- | --- | --- |
 | AUTO key | **Quick: tap setup**. Tap for Auto Setup, hold 2 s for Zoom & pan | **Classic: hold setup**. Tap to reset pan, hold 2 s for Auto Setup. A tap in either mode cancels a running Auto Setup |
 | AUTO vertical offset | **Auto**. Auto Setup centres each waveform | **Keep 0 V**. Each channel keeps its 0 V line and Auto Setup only scales V/div around it |
-| F2 hold | **Home view**. Centre both channels and reset zoom and pan | **Reset zoom & pan**. Keep the channel zero positions |
-| F4 hold | **Cursor settings** | **Measurements**, **Acquisition**, **Record memory** or **Interleave CH1** |
+| F2 hold | **Home view** | Choose a Scope shortcut |
+| F4 hold | **Cursor settings** | Choose a Scope shortcut |
 | Keep zoom | **Off** | **On** keeps the horizontal zoom through Auto Setup and timebase changes in HOLD |
 | Pan direction | **Move view** | **Move waveform**. What ←/→ move in time views |
 | Invert scale keys | **Off** | **On**. Up and Right select a smaller V/div and time/div on the Scale card |
 | Swap CH1/CH2 | **Off** | **On** swaps the on-screen channel labels, colors and measurement columns |
-| F1 hold | Probe / MATH | Shown for reference |
-| F3 hold | Pretrigger + Level 50% | Shown for reference |
+| F1 hold | Probe / MATH | Choose a Scope shortcut |
+| F3 hold | Pretrigger + Level 50% | Choose a Scope shortcut |
+
+All four hold shortcuts share the same choices, including probe selection, coupling, home view, zoom and pan, trigger midpoint, cursors, measurements, acquisition, record memory, Recorder and Interleave CH1 where available. From v0.24.6, you can also assign **Protocol decoder** to any of the four keys. Hold the key on the waveform screen to open the decoder menu. Press **F4** to return.
 
 **Acquisition** opens the timebase, memory and interleave controls. With **Cursor settings**, pressing **Back** returns to the oscilloscope with the first enabled cursor selected. [Oscilloscope keys](https://github.com/bve/OpenOSC/wiki/Oscilloscope#keys)
 

@@ -5,10 +5,19 @@
 | Version | Choose it for |
 | --- | --- |
 | [Stable v0.23.32](https://github.com/bve/OpenOSC/releases/tag/v0.23.32) | The stable application and startup file protection. |
-| [Pre-release v0.24.5](https://github.com/bve/OpenOSC/releases/tag/v0.24.5) | USB data at 200, 250, 280 and 360 MHz, separate filters for CH1 and CH2, and DMM statistics fixes. |
-| [Development branch](https://github.com/bve/OpenOSC/tree/main) | [[Plugins]] on STM32 starting at [67979656](https://github.com/bve/OpenOSC/commit/679796560fd574b859ad7a1d195b15b20c8d5274). The v0.24.5 download predates the SDK. See [[Building]]. |
+| [Pre-release v0.24.6](https://github.com/bve/OpenOSC/releases/tag/v0.24.6) | [[Plugins]] on STM32, Trigger Holdoff, current probes, absolute cursor values, FFT harmonic markers and new DMM sensor settings. |
+| [Development branch](https://github.com/bve/OpenOSC/tree/main) | Latest source changes. See [[Building]] to compile the firmware. |
 
-[Compare stable and pre-release sources](https://github.com/bve/OpenOSC/compare/v0.23.32...v0.24.5). You can skip intermediate versions. Check the target release notes for Recovery requirements and hardware test coverage.
+[Compare stable and pre-release sources](https://github.com/bve/OpenOSC/compare/v0.23.32...v0.24.6). You can skip intermediate versions. Check the target release notes for Recovery requirements and hardware test coverage.
+
+## Changes in v0.24.6
+
+- [[Oscilloscope]] explains how to trigger once per burst, read current in amperes and see individual cursor values alongside their differences.
+- [[Multimeter]] covers platinum RTDs, lead compensation, temperature offset and the dBm reference. AUTO range filtering protects the statistics while the live reading updates immediately.
+- [[Plugins]] has the optional downloads and installation steps. Start with [[Writing a Plugin]] to build your own.
+- The Wireless Module includes OpenOSC Panel v0.58.1 and shares its language setting with the Panel.
+
+[Full notes and checksums](https://github.com/bve/OpenOSC/releases/tag/v0.24.6) · [Changes since v0.24.5](https://github.com/bve/OpenOSC/compare/v0.24.5...v0.24.6)
 
 ## Version numbers
 
@@ -16,7 +25,7 @@ The [VERSION file](https://github.com/bve/OpenOSC/blob/main/VERSION) contains `M
 
 ## What a release contains
 
-For v0.24.5, pick the file for your instrument or module from the seven downloads below. GitHub also offers source archives.
+For v0.24.6, pick the file for your instrument or module from the seven downloads below. GitHub also offers source archives.
 
 | File | Purpose |
 | --- | --- |

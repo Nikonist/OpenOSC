@@ -1,17 +1,19 @@
 Run a sensor conversion, inspect a Scope capture or create a generator waveform by copying a single `.OPL` file to the instrument. **Hold MENU → Plugins** opens the plugin panel on the second page of Settings.
 
 > [!IMPORTANT]
-> **Firmware support starts with [commit 67979656](https://github.com/bve/OpenOSC/commit/679796560fd574b859ad7a1d195b15b20c8d5274) on `main`** for the STM32 ZT703S and ZT706S. The published v0.24.5 pre-release predates this change. Look for **Settings → Plugins** on the instrument. See [[Building]] for a development build. The GD32H737 application and Recovery do not run plugins.
+> **Install [OpenOSC v0.24.6](https://github.com/bve/OpenOSC/releases/tag/v0.24.6) or later** on an STM32 ZT703S or ZT706S. Both English and bilingual application images include plugin support. The GD32H737 application and Recovery do not run plugins.
 
 [Install a plugin](#install-a-plugin) · [Five examples](#five-examples) · [Controls](#controls) · [Troubleshooting](#troubleshooting) · [[Writing a Plugin]]
 
 ## Downloads
 
+These optional downloads are hosted here in the wiki. The firmware release contains the instrument and Wireless Module images. Use the examples ZIP to try a plugin or the SDK ZIP to build one.
+
 | Plugin API 0.1 | What's inside |
 | --- | --- |
 | [Five ready-to-use plugins](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/67979656/OpenOSC-Plugin-Examples-v0.1.zip) | A folder named `openosc/PLUGINS` with five compiled `.OPL` files. No compiler needed. |
 | [Developer SDK](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/67979656/OpenOSC-Plugin-SDK-v0.1.zip) | The C headers, all five examples with source code, the command-line tool and offline documentation. |
-| [SHA-256 checksums](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/67979656/SHA256SUMS) | Check the two ZIPs against the files published for [this SDK revision](https://github.com/bve/OpenOSC/tree/679796560fd574b859ad7a1d195b15b20c8d5274/sdk/plugins). |
+| [SHA-256 checksums](https://raw.githubusercontent.com/wiki/bve/OpenOSC/downloads/plugins/67979656/SHA256SUMS) | Check the two ZIPs against the files published for [this SDK revision](https://github.com/bve/OpenOSC/tree/v0.24.6/sdk/plugins). |
 
 > [!WARNING]
 > OpenOSC is in active development. I checked file transfer, selection, editing and rejection of remote confirmation on a ZT703S. I ran the five examples on its processor in a separate test program. I tested the full plugin workflow in software for both models. I have yet to confirm activation with a physical key or test the plugins on ZT706S hardware.
@@ -38,11 +40,11 @@ The links open the C source and the matching `plugin.json`. Both models use the 
 
 | File and source | Input | Try this |
 | --- | --- | --- |
-| [PRESSURE.OPL](https://github.com/bve/OpenOSC/tree/679796560fd574b859ad7a1d195b15b20c8d5274/sdk/plugins/examples/pressure) | DMM, DC V | Set the input and output endpoints for your sensor. The defaults map 0.5–4.5 V to 0–10 bar. Outside that range the result is blank. |
-| [NTC.OPL](https://github.com/bve/OpenOSC/tree/679796560fd574b859ad7a1d195b15b20c8d5274/sdk/plugins/examples/ntc) | DMM, resistance | Enter the nominal resistance at 25 °C in **kΩ** and the beta value in kelvin. With 10 kΩ and 3950 K, a reading of 10 kΩ gives 25.0 °C. |
-| [MAP.OPL](https://github.com/bve/OpenOSC/tree/679796560fd574b859ad7a1d195b15b20c8d5274/sdk/plugins/examples/map) | Scope, CH1 | Stack consecutive time slices. Set both time fields to zero for automatic spacing. For a 64 µs line, set **Row ms** to 0 and **Row plus us** to 64. |
-| [CVBS.OPL](https://github.com/bve/OpenOSC/tree/679796560fd574b859ad7a1d195b15b20c8d5274/sdk/plugins/examples/cvbs) | Scope, CH1 | Inspect a composite video recording with PAL or NTSC timing. The preview shows brightness and reports line and field rates. |
-| [HARMONICS.OPL](https://github.com/bve/OpenOSC/tree/679796560fd574b859ad7a1d195b15b20c8d5274/sdk/plugins/examples/harmonics) | Generator | Create a sine with a third harmonic. Change **Level %** from 10 to 20, inspect the preview, then use **Send to generator** with the output off. |
+| [PRESSURE.OPL](https://github.com/bve/OpenOSC/tree/v0.24.6/sdk/plugins/examples/pressure) | DMM, DC V | Set the input and output endpoints for your sensor. The defaults map 0.5–4.5 V to 0–10 bar. Outside that range the result is blank. |
+| [NTC.OPL](https://github.com/bve/OpenOSC/tree/v0.24.6/sdk/plugins/examples/ntc) | DMM, resistance | Enter the nominal resistance at 25 °C in **kΩ** and the beta value in kelvin. With 10 kΩ and 3950 K, a reading of 10 kΩ gives 25.0 °C. |
+| [MAP.OPL](https://github.com/bve/OpenOSC/tree/v0.24.6/sdk/plugins/examples/map) | Scope, CH1 | Stack consecutive time slices. Set both time fields to zero for automatic spacing. For a 64 µs line, set **Row ms** to 0 and **Row plus us** to 64. |
+| [CVBS.OPL](https://github.com/bve/OpenOSC/tree/v0.24.6/sdk/plugins/examples/cvbs) | Scope, CH1 | Inspect a composite video recording with PAL or NTSC timing. The preview shows brightness and reports line and field rates. |
+| [HARMONICS.OPL](https://github.com/bve/OpenOSC/tree/v0.24.6/sdk/plugins/examples/harmonics) | Generator | Create a sine with a third harmonic. Change **Level %** from 10 to 20, inspect the preview, then use **Send to generator** with the output off. |
 
 ### Read a Scope picture
 
@@ -71,7 +73,7 @@ A plugin receives only the selected measurement or channel, or a request to crea
 
 | Symptom | What to check |
 | --- | --- |
-| No Plugins entry | Check the application build and the MCU. A version string alone cannot distinguish the v0.24.5 download from a later development build. |
+| No Plugins entry | Check the instrument MCU and application version. On STM32, install v0.24.6 or later and open the second page of Settings. |
 | Missing file | Use the exact folder `/openosc/PLUGINS/`. The list holds 32 files. Keep names short, use the `.OPL` extension and reopen the panel. |
 | Wrong API version | Use the SDK matching your firmware and rebuild from source. Both API version numbers must match. |
 | Enable or Send to generator is refused | Press **MENU** on the instrument itself. Remote key commands cannot confirm either action. |

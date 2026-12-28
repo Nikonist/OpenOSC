@@ -3,7 +3,7 @@
 
 Two channels, 20 mV/div to 10 V/div, 10 ns/div to 20 s/div, with Auto, Normal and Single trigger, qualified and video triggers, measurements, cursors, FFT, FFT waterfall, X-Y, MATH, density grading and [[Protocol Decoders]]. Every menu is listed in the [[Menu Map]].
 
-On STM32 development builds, [[Plugins]] can process a captured channel. Open **Settings → Plugins** for a level map or a monochrome composite video preview. See [Scope examples](https://github.com/bve/OpenOSC/wiki/Plugins#read-a-scope-picture).
+On STM32 instruments running v0.24.6 or later, [[Plugins]] can process a captured channel. Open **Settings → Plugins** for a level map or a monochrome composite video preview. See [Scope examples](https://github.com/bve/OpenOSC/wiki/Plugins#read-a-scope-picture).
 
 ## Keys
 
@@ -62,12 +62,15 @@ Select Scale or Position, then press MENU. The first page holds the input. **Tra
 | Channel | CH1 or CH2 |
 | Enabled | On or Off. The value shows how many record points each channel gets |
 | Coupling | DC or AC |
-| Probe | 1:1, 10:1, 20:1, 50:1, 100:1, 200:1, 500:1, 1000:1 or 10000:1 |
-| Scale / div | V/div at the probe tip |
+| Type | Voltage or Current |
+| Probe | For voltage, 1:1, 10:1, 20:1, 50:1, 100:1, 200:1, 500:1, 1000:1 or 10000:1 |
+| Scale / div | V/div for a voltage probe or A/div for a current probe |
 | Analog zero | Hardware zero position 0–160 for new captures. In HOLD it applies after RUN |
 | Invert | Draw the channel upside down |
 | Trace → | **CHn visible**, **Trace brightness**, **Density** and its duration or color |
 | Digital adjustments → | **CHn digital gain** and **CHn digital offset**. They change only the drawn trace. The record and the trigger stay unchanged |
+
+For a **current clamp**, set **Type → Current** and select **100, 10 or 1 mV/A** under **Probe**. Match the sensitivity printed on the clamp. For example, 200 mV at 100 mV/A represents 2 A. Trigger levels and measurements on this channel also use amperes. [SCPI current probe settings](https://github.com/bve/OpenOSC/blob/v0.24.6/docs/SCPI_DESKTOP.md#current-probes)
 
 **Hold F1** to open the probe list directly, or press **F2** in the Channel menu. The Position card abbreviates 10000:1 as **X10K**. The factor scales V/div, trigger levels, measurements and cursors. The hardware input limits still apply.
 
@@ -79,11 +82,15 @@ Select Scale or Position, then press MENU. The first page holds the input. **Tra
 
 ## Trigger
 
-With Trigger selected, press **MENU**. The first page sets **Source**, **Type**, the edge, polarity or slope, the level or levels, **Trigger 50%**, **Mode** (**Auto / Normal / Single**), **Noise reject** (on by default), **Pretrigger**, **Center trigger** and **Rearm Single**. The last row opens **Timing** for the qualified types or **Video** for the video trigger.
+With Trigger selected, press **MENU**. The first page sets **Source**, **Type**, the edge, polarity or slope, the level or levels, **Trigger 50%**, **Mode** (**Auto / Normal / Single**), **Noise reject** (on by default), **Holdoff**, **Pretrigger**, **Center trigger** and **Rearm Single**. The last row opens **Timing** for the qualified types or **Video** for the video trigger.
 
 The trigger level keeps its voltage when you change V/div or the channel position. If a smaller V/div puts that voltage off the grid, the level waits at the edge and returns when you widen the range again. **Trigger 50%** on a signal centred on zero gives exactly 0 V. Hold ↑ or ↓ on the Trigger card to accelerate the level step up to 8×. An explicitly selected 0 V stays aligned as you change the channel position or V/div. SCPI reports the calibrated comparator threshold.
 
 When the level reaches either limit, the level arrow at the right edge pulses for 0.5 s. A small warning triangle stays next to it until you move away from the limit. A fresh press against the limit repeats the pulse. The **Level** row shows `(min)` or `(max)` at the corresponding limit.
+
+**Holdoff** keeps the next pulse in a burst from triggering a new record too soon. Press **F3**, then **MENU**, and select **Holdoff**. For 1 ms bursts starting every 5 ms, try 2 ms. Choose **Off** (the default) or 100 µs to 10 s. A computer can set the same interval with `TRIG:HOLD 2ms` and read it with `TRIG:HOLD?`. [Timing and limits](https://github.com/bve/OpenOSC/blob/v0.24.6/docs/SCOPE_TRIGGERS.md#holdoff)
+
+After a completed **Single**, selecting **Auto** or **Normal** in the Trigger menu starts acquisition immediately. Cycling modes with **F3** keeps the captured trace.
 
 **Pretrigger** is the percentage of the record captured before the trigger. With the Trigger card selected, ←/→ change it by one percentage point per press and five per held repeat, within 0–100 %. In the menu it steps by 2.5 %. Right reserves more samples before the trigger in either **Pan direction** setting. In HOLD or after a completed Single, the new value applies to the next acquisition. Roll has its own continuous capture. The trigger time marker sits over the top edge of the grid.
 
@@ -118,6 +125,8 @@ Arm both devices on the same edge. Give the analyzer enough pretrigger history t
 1. Hold **F4** with the default **Cursor settings** shortcut, or press **F2** in Analyze. Select the channel and enable **Time cursors**, **Voltage cursors** or both. **Analyze → Cursors** also switches them as Off, Time, Level or Time+Level.
 2. Press **F4** for **Back**. The Cursor card opens on **Time A**, or **Level a** when only voltage cursors are on.
 3. Use ←/→ to move time or frequency cursors and ↑/↓ to move level cursors. Tap **F4** to select the next enabled line. **MENU** opens Analyze.
+
+The footer shows the time or frequency at A and B and the level at a and b. The differences remain on the plot. Press **REL** to change footer pages. In time view, zero is the trigger point or the newest sample in Roll.
 
 Cursors work in Y-T, FFT and Y-T+FFT. Standalone FFT labels the first frequency cursor **Freq A**. The **Cursors** color in **Analyze → Display → Colors** applies to both cursor pairs, their labels and the delta readouts.
 
@@ -169,6 +178,8 @@ Choose an enabled channel in **Analyze → Display → FFT settings → FFT sour
 | THD | Shows harmonic distortion in **FFT** and **Y-T+FFT**, from H2 up to H5 as far as the spectrum reaches. A dash means the estimate is unavailable |
 
 The transform uses up to 2048 points. `WAV:SPEC?` returns the spectrum over SCPI.
+
+In FFT, triangles mark the harmonics included in THD, THD+N or SINAD, from H2 up to H5. If the markers are too close together, zoom in. The markers appear only when the corresponding measurement has a value.
 
 ### FFT waterfall
 

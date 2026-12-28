@@ -1,4 +1,4 @@
-Use this page as a quick reference for **v0.23.31**. See [SCPI extensions for desktop clients](https://github.com/bve/OpenOSC/blob/main/docs/SCPI_DESKTOP.md) for command arguments, reply formats, examples and error handling. Begin with `*IDN?` and `SYST:CAP?` to identify the device and capabilities.
+This quick reference includes the changes in **v0.24.6**. See [SCPI extensions for desktop clients](https://github.com/bve/OpenOSC/blob/main/docs/SCPI_DESKTOP.md) for command arguments, reply formats, examples and error handling. Begin with `*IDN?` and `SYST:CAP?` to identify the device and capabilities.
 
 The instrument serves SCPI over USBTMC, USB CDC and the optional Wireless Module. See [[USB and Remote Mode]] for transport settings.
 
@@ -29,6 +29,8 @@ The instrument serves SCPI over USBTMC, USB CDC and the optional Wireless Module
 
 ## Oscilloscope
 
+SCPI channel numbers refer to physical inputs. **Swap CH1/CH2** changes the labels on the instrument. Query `SYST:SET? "display.swap_channels"` to check the display order.
+
 | Command | |
 | --- | --- |
 | `RUN`, `STOP`, `SING`, `TFORce` | Capture control |
@@ -41,6 +43,8 @@ The instrument serves SCPI over USBTMC, USB CDC and the optional Wireless Module
 | `ACQ:INTerleave:MATCh?` | ZT703S: `1` when a gain and timing profile is in use for the configured capture ([[Calibration]]) |
 | `ACQ:INTerleave:STATe?` | `<active>,<blockers>`: 1 when interleave is in force; blocker bits 1 board, 2 run mode, 4 timebase, 8 channels, 16 Roll, 32 Auto Setup or trial, 64 generator DAC, 128 option off. The rate is in `ACQ:SRAT?` |
 | `TRIG:SWE AUTO\|NORM\|SING`, `TRIG:EDGE:SOUR`, `:SLOP`, `:LEV`, `:NREJ`, `TRIG:POS` | Trigger |
+| `TRIG:HOLD 2ms`, `TRIG:HOLD?` | Trigger holdoff. Use 0 for Off or 100 µs to 10 s. |
+| `CHAN<n>:UNIT VOLT\|AMP`, `CHAN<n>:UNIT?` | Select voltage or current. For current, `CHAN<n>:PROB` accepts 10, 100 or 1000 A/V. |
 | `AUToscale` | Start Auto Setup; works with either physical AUTO key mapping |
 | `CHAN<n>:FCNT?`, `MEAS:FCNT?`, `MEAS:FCNT:QUAL?` | Hardware frequency counter and its quality |
 | `WAV:SOUR`, `WAV:MODE RAW`, `WAV:FORM BYTE`, `WAV:STAR`, `WAV:STOP`, `WAV:PRE?`, `WAV:DATA?` | Read waveforms (up to 524,288 points per channel) |
@@ -131,6 +135,10 @@ Choose a protocol in [[Protocol Decoders]] or use the [decoder setup commands](h
 | `CONF:VOLT:DC\|AC`, `CONF:CURR:DC\|AC`, `CONF:MVOL:…`, `CONF:MCUR:…`, `CONF:RES`, `CONF:CAP`, `CONF:CONT`, `CONF:DIOD`, `CONF:TEMP` | Select the function |
 | `FUNC?` | Current function (`TEMP` for temperature, `LOOP` for current loop) |
 | `CONF:LOOP` | Select [current loop](https://github.com/bve/OpenOSC/blob/main/docs/SCPI_DESKTOP.md#multimeter-4-20-ma-current-loop). `SYST:DMM:RES?` reports function 14 and current in amperes. |
+| `SYST:DMM:TEMP:SENS[?]` | Select `TC`, `PT100`, `PT200`, `PT500`, `PT1000` or `PT2000`. |
+| `SYST:DMM:TEMP:LEAD[?]` | Lead resistance from 0 to 2.55 Ω. |
+| `SYST:DMM:TEMP:OFFS[?]` | Absolute temperature offset from −10 to +10 °C. |
+| `SYST:DMM:CONT[?] DBMREF`, `SYST:DMM:CONT[?] DBMCUSTOM` | [dBm presets and custom resistance](https://github.com/bve/OpenOSC/blob/v0.24.6/docs/SCPI_DESKTOP.md#multimeter-dbm-reference) |
 | `SYST:DMM:TEMP:TYPE?` | Read the selected B, E, J, K, N, R, S or T curve. [Temperature setup](https://github.com/bve/OpenOSC/blob/main/docs/SCPI_DESKTOP.md#multimeter-temperature) |
 | `SYST:DMM:TEMP:CJUN <°C>\|NONE`, `SYST:DMM:TEMP:CJUN?` | Reads the stored manual cold-junction value. A write selects Manual with the supplied value (−50.0 … 100.0 °C in 0.1 °C steps); `NONE` clears it and returns to DC mV. Select MCU at startup or MCU live from the device menu |
 | `SYST:DMM:TEMP:UNIT C\|F`, `SYST:DMM:TEMP:UNIT?` | Display unit; readings over SCPI are always in °C |

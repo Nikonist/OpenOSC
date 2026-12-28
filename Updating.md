@@ -1,17 +1,17 @@
 For a first installation, follow [[Installation]]. If OpenOSC already runs, read the notes for your target version on the [Releases page](https://github.com/bve/OpenOSC/releases). Check whether it requires a newer Recovery before copying the application.
 
-The instrument Recovery and the [Wireless Module](https://github.com/bve/OpenOSC/wiki/Mod-ESP32-C3-Wireless-Module#update-the-module-over-wi-fi) have separate update procedures. To install an `.OPL` file on a compatible development build, follow [[Plugins]].
+The instrument Recovery and the [Wireless Module](https://github.com/bve/OpenOSC/wiki/Mod-ESP32-C3-Wireless-Module#update-the-module-over-wi-fi) have separate update procedures. To install an `.OPL` file on an STM32 instrument with v0.24.6 or later, follow [[Plugins]].
 
 ## Choose a language
 
 | Download | What to install |
 | --- | --- |
 | `OpenOSC-Firmware-<model>-vX.Y.Z.OSC` | Standalone English application |
-| `OpenOSC-Localized-Firmware-vX.Y.Z.zip` | Extract one file with your model and language code, for example `OpenOSC-Firmware-ZT706S-v0.24.5-en-ru.OSC` for English and Russian on ZT706S |
+| `OpenOSC-Localized-Firmware-vX.Y.Z.zip` | Extract one file with your model and language code, for example `OpenOSC-Firmware-ZT706S-v0.24.6-en-ru.OSC` for English and Russian on ZT706S |
 
 Each bilingual image pairs English with **one** other language. Hold **MENU** and press **F3** at the top of Settings to switch between the two. The selection takes effect immediately. Install a different bilingual image to change the second language.
 
-Stable v0.23.32 and pre-release v0.24.5 offer German (`de`), Spanish (`es`), Persian (`fa`), French (`fr`), Italian (`it`), Korean (`ko`), Dutch (`nl`), Polish (`pl`), Russian (`ru`), Slovak (`sk`), Ukrainian (`uk`) and Simplified Chinese (`zh-CN`).
+Stable v0.23.32 and pre-release v0.24.6 offer German (`de`), Spanish (`es`), Persian (`fa`), French (`fr`), Italian (`it`), Korean (`ko`), Dutch (`nl`), Polish (`pl`), Russian (`ru`), Slovak (`sk`), Ukrainian (`uk`) and Simplified Chinese (`zh-CN`).
 
 ## Install through Recovery
 

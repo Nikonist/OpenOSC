@@ -1,4 +1,4 @@
-OpenOSC menus and panels on one page. Rows marked `main` require a development build. Each branch shows how to get there, and values in `[ ]` are the choices of a row. Moving through menus is described in [[Controls]]. A shorter task list is in [Menu shortcuts](https://github.com/bve/OpenOSC/blob/main/docs/MENU_SHORTCUTS.md).
+OpenOSC menus and panels on one page. The options below include changes through [v0.24.6](https://github.com/bve/OpenOSC/releases/tag/v0.24.6). Each branch shows how to get there, and values in `[ ]` are the choices of a row. Moving through menus is described in [[Controls]]. A shorter task list is in [Menu shortcuts](https://github.com/bve/OpenOSC/blob/main/docs/MENU_SHORTCUTS.md).
 
 - `→` marks a sub-page.
 - `(703)` and `(706)` mark rows that exist on one model only.
@@ -100,14 +100,14 @@ Settings
 │   ├── Scope shortcuts →
 │   │   ├── AUTO key ...................... [Quick: tap setup | Classic: hold setup]
 │   │   ├── AUTO vertical offset .......... [Auto | Keep 0 V]
-│   │   ├── F2 hold ....................... [Home view | Reset zoom & pan]
-│   │   ├── F4 hold ....................... [Cursor settings | Measurements | Acquisition | Record memory | Interleave CH1]
+│   │   ├── F2 hold ....................... shortcut, default Home view
+│   │   ├── F4 hold ....................... shortcut, default Cursor settings
 │   │   ├── Keep zoom ..................... [Off | On]
 │   │   ├── Pan direction ................. [Move view | Move waveform]
 │   │   ├── Invert scale keys ............. [Off | On]
 │   │   ├── Swap CH1/CH2 .................. [Off | On]
-│   │   ├── F1 hold ....................... shown, Probe / MATH
-│   │   └── F3 hold ....................... shown, Pretrigger + Level 50%
+│   │   ├── F1 hold ....................... shortcut, default Probe / MATH
+│   │   └── F3 hold ....................... shortcut, default Pretrigger + Level 50%
 │   ├── DMM function keys ................. opens Measurement → Function keys
 │   ├── Left key in menus ................. [Back | Step]
 │   ├── Adjustment pop-ups ................ [Off | DMM | Scope | Both]
@@ -119,7 +119,7 @@ Settings
 │   │   ├── Advisory warnings ............. [Off | On]
 │   │   └── Critical alerts ............... always on
 │   └── Key guide ......................... each key tapped and held, for the instrument you came from
-└── Plugins → ............................. main, STM32 only
+└── Plugins → ............................. v0.24.6, STM32 only
     ├── File .............................. .OPL files in /openosc/PLUGINS
     ├── Enable / Disable .................. local confirmation to enable
     ├── View / Send to generator .......... depends on the plugin
@@ -129,6 +129,8 @@ Settings
 ```
 
 **Storage** appears in both Files & USB and Device. **Back** returns to the page you opened it from. See [[Settings Menu]], [[Performance Profiles]], [[Calibration]], [[USB and Remote Mode]] and the [Wireless Module guide](https://github.com/bve/OpenOSC/wiki/Mod-ESP32-C3-Wireless-Module).
+
+Assign **Protocol decoder** to any F1–F4 hold shortcut to open the decoder menu directly. See [Scope shortcuts](https://github.com/bve/OpenOSC/wiki/Settings-Menu#scope-shortcuts).
 
 See [[Plugins]] to install an example or [[Writing a Plugin]] to create one.
 
@@ -156,7 +158,9 @@ CHANNEL
 ├── Channel ............................... [CH1 | CH2]
 ├── Enabled ............................... [Off | On]  shows the record points each channel gets
 ├── Coupling .............................. [DC | AC]
+├── Type .................................. [Voltage | Current]
 ├── Probe ................................. [1:1 | 10:1 | 20:1 | 50:1 | 100:1 | 200:1 | 500:1 | 1000:1 | 10000:1]
+│                                           or [100 | 10 | 1 mV/A] for Current
 ├── Scale / div ........................... 20 mV … 10 V, multiplied by the probe ratio
 ├── Analog zero ........................... 0–160, hardware zero for the next captures
 ├── Invert ................................ [Off | On]
@@ -187,6 +191,7 @@ TRIGGER
 ├── Trigger 50% ........................... action
 ├── Mode .................................. [Auto | Normal | Single]
 ├── Noise reject .......................... [Off | On]
+├── Holdoff ............................... Off or 100 µs to 10 s
 ├── Pretrigger ............................ 0–100 %, 2.5 % steps
 ├── Center trigger ........................ action, trigger mark to the centre and pretrigger 50 %
 ├── Rearm Single .......................... action
@@ -324,11 +329,18 @@ MEASUREMENT
 │   ├── Voltage warning → ................. warning thresholds
 │   └── Diode tones ....................... [Off | On]  needs the Wireless Module  (703)
 ├── Temperature →
+│   ├── Sensor ............................ [Thermocouple | Pt100 | Pt200 | Pt500 | Pt1000 | Pt2000]
 │   ├── Thermocouple type ................. [B | E | J | K | N | R | S | T]
 │   ├── Junction source ................... [Manual | MCU at startup | MCU live]
 │   ├── Manual junction ................... −50.0 … 100.0 °C
+│   ├── Lead resistance ................... 0–2.55 Ω for a platinum RTD
+│   ├── Temp offset ....................... −10.0 to +10.0 °C
 │   └── Temp units ........................ [°C | °F]
 ├── 4-20 mA loop → ........................ current-loop scaling, presets and NE43 limits
+├── Current clamp ......................... voltage-to-current scaling
+├── dBm reference ......................... ten presets from 4 to 600 Ω or Custom
+├── Custom dBm ref. ....................... 1–9999 Ω
+├── QC check → ............................ test limits and log files
 ├── Appearance →
 │   ├── Base colors, Base digits
 │   ├── Customize → ....................... element colors, fonts and presets

@@ -15,7 +15,7 @@ OpenOSC keeps all its files on the device's 16 MiB external Flash (larger chips:
 | `DECODE/` | `DECnnnnn.CSV` decoded events |
 | `FRA/` | `FRAnnnnn.CSV` Bode sweeps |
 | `AWG/` | Single-column CSV tables for arbitrary waveform generation on both models. [[Signal Generator]] |
-| `PLUGINS/` | Up to 32 visible `.OPL` files in **Settings → Plugins** on STM32 development builds. [[Plugins]] |
+| `PLUGINS/` | Up to 32 visible `.OPL` files in **Settings → Plugins** on STM32 from v0.24.6. [[Plugins]] |
 | `BACKUP/` | The boot block backup made in Recovery |
 
 Close the plugin panel before changing files in `/openosc/PLUGINS/`. An uploaded file runs only after you select it and confirm **Enable** at the instrument.
@@ -50,8 +50,9 @@ The oscilloscope shortcuts are in `settings.json` under `scope.keys`:
 | Key | Values |
 | --- | --- |
 | `auto` | `quick`, `classic` |
-| `f2_hold` | `home_view`, `reset_zoom_pan` |
-| `f4_hold` | `cursor_settings`, `measurements`, `acquisition`, `record_memory`, `interleave_ch1` where available |
+| `f1_hold`, `f2_hold`, `f3_hold`, `f4_hold` | All four keys accept the same actions. Use `decoder` for the protocol decoder. Read the list with `SYST:SET:KEYS? "scope.keys.f1_hold"`. |
+
+The trigger holdoff is stored in `scope.trigger.holdoff_us` in microseconds. An omitted value means Off.
 
 For a 10000:1 probe, the selected channel under `scope.channels` has `probe_numerator: 10000` and `probe_denominator: 1`. The working zoom in `theme.json` is stored as the ratio of `plot.zoom` to `plot.zoom_out`, and the horizontal position as `plot.pan_ppb`.
 

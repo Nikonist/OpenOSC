@@ -46,7 +46,7 @@ In RUN the decoder processes successive captures. The RS-485 Table also keeps re
 No. On ZT703S the level is set in DAC codes and profiles; on ZT706S the amplitude is nominal ([[Signal Generator]]).
 
 **Is there a language other than English?**
-Yes. Each localized release image includes English and one additional language. On v0.23.31, hold **MENU**, then press **F3** for the language picker. If you only see English, check which image you installed. [Choose a language](https://github.com/bve/OpenOSC/wiki/Updating#choose-a-language)
+Yes. Each localized release image includes English and one additional language. Hold **MENU**, then press **F3** for the language picker. If you only see English, check which image you installed. [Choose a language](https://github.com/bve/OpenOSC/wiki/Updating#choose-a-language)
 
 **Does this project include games?**
 The optional dual-boot builds are a separate project, [OpenOSC-RetroGo](https://github.com/bve/OpenOSC-RetroGo).

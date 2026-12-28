@@ -186,7 +186,7 @@ The release packages include [OpenOSC Panel](https://github.com/Fyfar/openosc-pa
 
 For Bluetooth LE, enable **Bluetooth LE**, open the panel and select **Download for Bluetooth**. Open the saved HTML file in a browser with Web Bluetooth support and pair with the **BLE PIN** shown on the instrument. The downloaded panel can connect over Bluetooth with Wi-Fi off. Wi-Fi and Bluetooth share one wireless SCPI session, so use one transport at a time. If the instrument loses the link after a module update, select **Power** in **Wireless Module** to reconnect.
 
-The built-in Panel in v0.23.31 is based on v0.49.0 and includes a menu fix for narrow screens. To update the built-in Panel, install the **module application** for your chip.
+The v0.24.6 Wireless Module packages include [OpenOSC Panel v0.58.1](https://github.com/Fyfar/openosc-panel/releases/tag/v0.58.1). The module shares its language setting with the built-in Panel. Update the **module application** for your chip to get the new Panel.
 
 ## Development Mode
 

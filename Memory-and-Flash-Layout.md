@@ -21,6 +21,8 @@ The calibration data is read at boot and used read-only. Your own oscilloscope c
 | SRAM4 | `0x38000000`, 32 KiB | JSON workspace for settings, theme and calibration files |
 | ITCM | `0x00000400`, 63 KiB | Protocol decoder workspace |
 
+In v0.24.6, bilingual applications keep external glyphs in a dedicated 6 KiB `.font_cache` in AXI SRAM. The full 60 KiB LVGL heap remains available for drawing. English-only builds omit this cache.
+
 In STM32 application builds, the linker reserves a separate `.plugin_arena` in AXI SRAM for the module, interpreter, session and output. The [linker script](https://github.com/bve/OpenOSC/blob/main/ld/application.ld) limits this section to 132 KiB. Each block plugin has one 64 KiB WebAssembly memory page within this space. See [[Writing a Plugin]].
 
 The main stack is small, a few KiB of headroom on top of `.bss`. **Do not put large buffers on the stack**: use a static buffer in a suitable region (see the JSON workspace in `include/openosc/settings/json_workspace.hpp`). A stack guard above `.bss` resets the device through the watchdog if the stack ever reaches it.
