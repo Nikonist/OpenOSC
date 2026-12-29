@@ -94,9 +94,13 @@ OverviewGeometry OverviewGeometry::calculate(const scope::FrameMetadata &m, cons
 }
 OverviewGeometry OverviewGeometry::calculate(const plot::Model &model, int inside) {
     if (!model.hasFrame()) return {};
+#if defined(OPENOSC_LITE)
+    return calculate(model.metadata(), model.viewport(), model.options().mode, 0, inside, 0);
+#else
     const auto &spectrum = model.spectrum();
     return calculate(model.metadata(), model.viewport(), model.options().mode,
                      spectrum.valid ? spectrum.count * spectrum.decimation : 0, inside, spectrum.first);
+#endif
 }
 void RecordOverview::clear() {
     if (root_) lv_obj_delete(root_);
@@ -152,6 +156,14 @@ void RecordOverview::palette(const Theme &theme) {
     bg(parts_[TriggerHead], theme.foreground);
     for (auto *a : {parts_[Before], parts_[After]}) lv_obj_set_style_image_recolor(a, lv_color_hex(theme.accent), 0);
     analyzedColor_ = 0; drawn_ = false; // The analysed span and the trigger's colour: on the next update.
+}
+// A foreground reader sees all samples. The hidden trace still describes an older record.
+void RecordOverview::wholeRecord(const scope::FrameMetadata &metadata) {
+    if (!root_) return;
+    plot::Viewport window{};
+    window.spanQ16 = uint64_t(metadata.samples) << 16;
+    const auto geometry = OverviewGeometry::calculate(metadata, window, plot::Mode::Time, 0, Inside);
+    if (!drawn_ || geometry != shown_ || split_) show(geometry, false, 0);
 }
 void RecordOverview::update(const plot::Model &model, const plot::ChannelView &view) {
     if (!root_) return;
