@@ -460,6 +460,7 @@
         "msg_not_enough_memory_for_the_session_list": "Nedostatok pamäte pre zoznam relácií",
         "msg_cannot_open_session": "Reláciu nemožno otvoriť",
         "msg_cannot_delete_session": "Reláciu nemožno odstrániť",
+        "msg_cannot_delete_file": "Súbor nemožno odstrániť",
         "msg_delete_this_session": "VYMAZAŤ TÚTO RELÁCIU?",
         "msg_delete_selected_session": "Odstrániť vybratú reláciu",
         "msg_open": "Otvoriť",

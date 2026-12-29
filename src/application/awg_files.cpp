@@ -118,6 +118,48 @@ void AwgFiles::locate() {
     if (!count_ || directory() || selected_ - first_ >= visible_) return;
     join(path_, sizeof path_, folder_, names_[selected_ - first_]); // Checked in scan.
 }
+bool AwgFiles::eraseSelected() {
+    close();
+    error_ = nullptr;
+    if (!fs_.mounted()) return fail(tr(TextId::MsgStorageNotAvailable));
+    if (!path_[0] || !supportedName(path_)) return fail(tr(TextId::MsgNoFileSelected));
+    char full[AbsoluteBytes];
+    std::snprintf(full, sizeof full, "%s/%s", Layout::Awg, path_); // supportedName: under NameBytes.
+    const bool erased = f_unlink(full) == FR_OK;
+    scan(selected_ / PageSize * PageSize); // The row below takes its place (settle: the last row).
+    settle(true);
+    return erased || fail(tr(TextId::MsgCannotDeleteFile));
+}
+bool AwgFiles::eraseAll(unsigned &done, unsigned &total) {
+    close();
+    error_ = nullptr; done = total = 0;
+    if (!fs_.mounted()) return fail(tr(TextId::MsgStorageNotAvailable));
+    char folder[AbsoluteBytes];
+    absolute(folder, sizeof folder);
+    // A pass deletes what it reads; another pass while one deleted something (FatFs reads on safely past
+    // a deleted entry, the passes make sure none is missed). A file that stays is counted once.
+    unsigned failed = 0;
+    for (bool again = true; again;) {
+        again = false; failed = 0;
+        DIR directory{};
+        if (f_opendir(&directory, folder) != FR_OK) break;
+        FILINFO info{};
+        while (f_readdir(&directory, &info) == FR_OK && info.fname[0]) {
+            if (info.fattrib & (AM_HID | AM_SYS | AM_DIR)) continue;
+            char relative[NameBytes];
+            if (!join(relative, sizeof relative, folder_, info.fname) || !supportedName(relative)) continue;
+            char full[AbsoluteBytes];
+            if (!join(full, sizeof full, folder, info.fname)) continue;
+            if (f_unlink(full) == FR_OK) { ++done; again = true; }
+            else ++failed;
+        }
+        f_closedir(&directory);
+    }
+    total = done + failed;
+    selected_ = 0;
+    settle(scan(0));
+    return !failed || fail(tr(TextId::MsgCannotDeleteFile));
+}
 bool AwgFiles::refresh() {
     if (previewing()) close();
     error_ = nullptr;

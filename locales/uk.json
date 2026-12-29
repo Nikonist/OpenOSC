@@ -541,6 +541,7 @@
         "msg_not_enough_memory_for_the_session_list": "Недостатньо памʼяті для списку сеансів",
         "msg_cannot_open_session": "Не вдалося відкрити сеанс",
         "msg_cannot_delete_session": "Не вдалося видалити сеанс",
+        "msg_cannot_delete_file": "Не вдалося видалити файл",
         "msg_delete_this_session": "ВИДАЛИТИ СЕАНС?",
         "msg_delete_selected_session": "Видалити вибраний сеанс",
         "msg_open": "Відкрити",

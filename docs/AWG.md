@@ -26,6 +26,7 @@ In the **Wave** selector, move the highlight to preview a shape. Press **MENU** 
 3. Open **AWG file**. Use **MENU** to enter a folder or select `../` to go up. Pause on a CSV to see its name, curve and point count or a file error. Browsing leaves the loaded table and the running output unchanged.
 4. Press **MENU** on the CSV to load it. With the output off, loading selects **Arbitrary** and leaves the output off. With the output on, confirm before switching the live signal. **Cancel** or **F4** returns to the file list without replacing the waveform.
 5. Choose the suggested sample rate if offered, or keep the current rate. You can also change **Sample rate (F2)** on the generator screen. Press **Output (F4)** to start playback if the output is off.
+6. In the file list, **Delete (F2)** removes the highlighted CSV and **Delete All (F3)** removes every CSV in the folder shown, but not its folders. Each asks first; **Cancel**, **F4** or **MODE** keeps the files. A table already loaded keeps playing; at the next start the missing file is skipped.
 
 The **Wave** list previews the highlighted waveform beside its name. Highlight **Arbitrary** to see the loaded table. Press **MENU** to use it or **F4** to keep the current waveform.
 

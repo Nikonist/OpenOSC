@@ -647,6 +647,7 @@
         "msg_not_enough_memory_for_the_session_list": "Memoria insuficiente para la lista de sesiones",
         "msg_cannot_open_session": "No se puede abrir la sesión",
         "msg_cannot_delete_session": "No se puede eliminar la sesión",
+        "msg_cannot_delete_file": "No se puede borrar el archivo",
         "msg_delete_this_session": "¿ELIMINAR ESTA SESIÓN?",
         "msg_delete_selected_session": "Eliminar la sesión seleccionada",
         "msg_open": "Abrir",

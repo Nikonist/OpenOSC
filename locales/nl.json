@@ -429,6 +429,7 @@
         "msg_not_enough_memory_for_the_session_list": "Onvoldoende geheugen voor de sessielijst",
         "msg_cannot_open_session": "Sessie openen mislukt",
         "msg_cannot_delete_session": "Sessie verwijderen mislukt",
+        "msg_cannot_delete_file": "Bestand kan niet worden verwijderd",
         "msg_delete_this_session": "DEZE SESSIE VERWIJDEREN?",
         "msg_delete_selected_session": "Gekozen sessie verwijderen",
         "msg_open": "Openen",

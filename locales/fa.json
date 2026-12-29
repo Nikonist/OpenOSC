@@ -2691,6 +2691,7 @@
         "msg_cannot_delete_session": {
             "full": "حذف جلسه ممکن نیست"
         },
+        "msg_cannot_delete_file": "حذف فایل ممکن نیست",
         "msg_cannot_enable_output": {
             "full": "فعال‌سازی خروجی ممکن نیست"
         },

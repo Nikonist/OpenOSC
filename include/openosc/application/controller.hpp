@@ -175,6 +175,8 @@ private:
     void showCaptures();
     void captureKeys(uint32_t keys, uint32_t now);
     void deleteCapture(uint32_t now);
+    void deleteAwgFile(uint32_t now);     // F2 in the AWG files list, confirmed.
+    void deleteAllAwgFiles(uint32_t now); // F3: every file of the folder shown, confirmed.
     void clearCaptures(uint32_t now);
     void leaveCaptures(uint32_t now); // Back to Settings on the row it was opened from (a clear stops, said).
     void closeCaptures();             // The catalog freed (a clear in progress stops).
@@ -567,6 +569,8 @@ private:
     ui::SoftKeys awgSoftKeys() const;
     class AwgBrowser;
     AwgBrowser *awgFiles_ = nullptr;
+    bool confirmationAwg_ = false;              // A deletion asked from the AWG files list.
+    char awgFolder_[AwgFiles::NameBytes + 16]{}; // The folder F3 names in its question.
     // Analyze > Waveform clone (clone_keys.cpp, docs/WAVEFORM_CLONE.md): its draft on the LVGL heap while open.
     struct CloneWorkspace;
     CloneWorkspace *clone_ = nullptr;

@@ -967,6 +967,7 @@
     "msg_not_enough_memory_for_the_session_list": "Nicht genug Speicher für die Sitzungsliste",
     "msg_cannot_open_session": "Sitzung kann nicht geöffnet werden",
     "msg_cannot_delete_session": "Sitzung kann nicht gelöscht werden",
+    "msg_cannot_delete_file": "Datei kann nicht gelöscht werden",
     "msg_delete_this_session": "DIESE SITZUNG LÖSCHEN?",
     "msg_delete_selected_session": "Ausgewählte Sitzung löschen",
     "msg_open": "Öffnen",

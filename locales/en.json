@@ -505,6 +505,7 @@
         "msg_not_enough_memory_for_the_session_list": "Not enough memory for the session list",
         "msg_cannot_open_session": "Cannot open session",
         "msg_cannot_delete_session": "Cannot delete session",
+        "msg_cannot_delete_file": "Cannot delete file",
         "msg_delete_this_session": "DELETE THIS SESSION?",
         "msg_delete_selected_session": "Delete selected session",
         "msg_open": "Open",

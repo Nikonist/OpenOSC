@@ -396,6 +396,7 @@
         "msg_not_enough_memory_for_the_session_list": "内存不足，无法列出会话",
         "msg_cannot_open_session": "无法打开会话",
         "msg_cannot_delete_session": "无法删除会话",
+        "msg_cannot_delete_file": "无法删除文件",
         "msg_delete_this_session": "删除此会话？",
         "msg_delete_selected_session": "删除所选会话",
         "msg_open": "打开",

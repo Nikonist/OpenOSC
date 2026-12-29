@@ -42,6 +42,7 @@ public:
     const char *name() const { return count_ && selected_ - first_ < visible_ ? names_[selected_ - first_] : ""; }
     const char *path() const { return path_; }
     const char *folder() const { return folder_; }
+    void location(char *out, size_t capacity) const { absolute(out, capacity); } // "/openosc/AWG[/folder]".
     bool directory() const { return count_ && selected_ - first_ < visible_ && folders_[selected_ - first_]; }
     // The selected file's size and FAT time as listed: with path(), what a preview read.
     uint32_t bytes() const { return path_[0] ? sizes_[selected_ - first_] : 0; }
@@ -57,6 +58,10 @@ public:
     enum class Step : uint8_t { More, Done, Failed };
     Step read(generator::CodeSink &sink, uint32_t budget = SliceBytes);
     void close();
+    // F2 and F3 in the list, each after its confirmation. The selected file deleted;
+    // every file of the folder shown (not its folders), `done` of `total` deleted. Both list it again.
+    bool eraseSelected();
+    bool eraseAll(unsigned &done, unsigned &total);
     bool reading() const { return open_ && !preview_; } // A load into the generator's stage.
     bool previewing() const { return open_ && preview_; }
     unsigned points() const { return csv_.points(); }

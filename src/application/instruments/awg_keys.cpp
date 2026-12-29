@@ -9,7 +9,8 @@
 // too, GitHub #666: MENU opens one, "../" goes up), and the chosen
 // CSV read a slice a main-loop pass into the generator's stage (the waveform in force stays until the
 // whole file is validated), then committed. Up/Down select (the selected file's waveform beside the
-// list once it rests, AwgPreview), MENU (or Right, F1) loads, F4 back to WAVEFORM; MODE leaves as
+// list once it rests, AwgPreview), MENU (or Right, F1) loads, F2 deletes the file and F3 the folder's
+// files (each confirmed), F4 back to WAVEFORM; MODE leaves as
 // anywhere (the browser and an unfinished load go, serviceAwgFiles).
 namespace openosc {
 // Keep the prompt in the browser, with its validated stage. Cancel and F4 return to the same
@@ -106,6 +107,18 @@ void ApplicationController::awgFileKeys(uint32_t keys, uint32_t now) {
     }
     if (keys & Keypad::F4) { closeAwgFiles(true); return; } // Also cancels a load in progress.
     if (awgFiles_->reading()) return;
+    // F2 deletes the selected file, F3 every file of the folder shown, each confirmed.
+    if ((keys & Keypad::F2) && awgFiles_->count() && !awgFiles_->directory()) {
+        confirmOperation(ui::Confirmation(tr(TextId::MsgDeleteThisWaveform), tr(TextId::MsgDeleteSelectedWaveform), awgFiles_->path()),
+                         &ApplicationController::deleteAwgFile);
+        return;
+    }
+    if ((keys & Keypad::F3) && awgFiles_->count()) {
+        awgFiles_->location(awgFolder_, sizeof awgFolder_);
+        confirmOperation(ui::Confirmation(tr(TextId::LogDeleteAll), tr(TextId::MsgDeleteAllWaveforms), awgFolder_),
+                         &ApplicationController::deleteAllAwgFiles);
+        return;
+    }
     if (keys & (Keypad::Up | Keypad::Down)) {
         if (!awgFiles_->move(keys & Keypad::Down ? 1 : -1) && awgFiles_->error()) view_.notify(Tooltip::Critical, awgFiles_->error(), now);
         showAwgFiles();
@@ -144,6 +157,7 @@ void ApplicationController::loadAwgFile(uint32_t now) {
 }
 void ApplicationController::serviceAwgFiles(uint32_t now) {
     if (!awgFiles_) return;
+    if (panel_ == Panel::Confirmation && confirmationAwg_) return; // Its list stays until the answer.
     if (panel_ != Panel::AwgFiles) { closeAwgFiles(false); return; } // MODE, Remote, a shutdown, any other path.
     if (!awgFiles_->reading()) { // The list alone: the selected file's preview, a slice a pass.
         if (awgFiles_->choice.file) return; // Its stage holds the scratch (ZT703S).
@@ -202,12 +216,37 @@ void ApplicationController::finishAwgFile(uint32_t rate, uint32_t now) {
     view_.notify(Tooltip::Done, text, now);
     closeAwgFiles(true);
 }
+void ApplicationController::deleteAwgFile(uint32_t now) {
+    confirmationHandler_ = nullptr; confirmationAwg_ = false;
+    if (!awgFiles_) { closePanel(); return; }
+    panel_ = Panel::AwgFiles;
+    if (awgFiles_->eraseSelected()) view_.notify(Tooltip::Done, tr(TextId::MsgWaveformDeleted), now);
+    else view_.notify(Tooltip::Critical, awgFiles_->error(), now);
+    showAwgFiles();
+    refreshSoftKeys();
+}
+void ApplicationController::deleteAllAwgFiles(uint32_t now) {
+    confirmationHandler_ = nullptr; confirmationAwg_ = false;
+    if (!awgFiles_) { closePanel(); return; }
+    panel_ = Panel::AwgFiles;
+    unsigned done = 0, total = 0;
+    const bool ok = awgFiles_->eraseAll(done, total);
+    char text[64];
+    i18n::format<TextId::LogDeleted>(text, sizeof text, i18n::Integer(long(done)), i18n::Integer(long(total)));
+    view_.notify(ok ? Tooltip::Done : Tooltip::Critical, ok || !awgFiles_->error() ? text : awgFiles_->error(), now);
+    showAwgFiles();
+    refreshSoftKeys();
+}
 ui::SoftKeys ApplicationController::awgSoftKeys() const {
     if (awgFiles_ && awgFiles_->choice.file) return ui::SoftKeys::cancel("");
     ui::SoftKeys keys;
     keys.keys[3] = {TextId::Back, TextId::MsgWaveform, true};
     if (awgFiles_ && awgFiles_->count() && !awgFiles_->reading())
         keys.keys[0] = {awgFiles_->directory() ? TextId::MsgOpen : TextId::MsgLoad, "MENU", true};
+    if (awgFiles_ && awgFiles_->count() && !awgFiles_->reading()) {
+        keys.keys[1] = {TextId::MsgDelete, "", !awgFiles_->directory()};
+        keys.keys[2] = {TextId::MsgDelete, TextId::MsgAll, true};
+    }
     return keys;
 }
 } // namespace openosc
