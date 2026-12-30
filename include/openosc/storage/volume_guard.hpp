@@ -37,11 +37,14 @@ public:
     bool verify(bool recover, bool bounded = true);
     bool readable() const { return readable_; }
     bool retryRoot(uint32_t fingerprint, bool& retry);
-private:
+protected:
     bool check();
+private:
     bool select();
     bool stockGeometry() const;
     static bool rootDirectory(const uint8_t* data, uint32_t cluster);
+    bool zeroedRoot(unsigned& prefix) const;
+    bool mergeRoot(unsigned prefix);
     bool prepareRoot();
     bool repairName();
     bool restoreFile();

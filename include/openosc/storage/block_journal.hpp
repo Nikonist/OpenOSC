@@ -8,6 +8,7 @@ class BlockJournal {
 public:
     static constexpr uint32_t BlockBytes = 4096;
     static constexpr uint32_t StockDiskBytes = 14 * 1024 * 1024;
+    static constexpr const char* StockDirectories[] = {"FIRMWARE   ", "APPLIC~1   ", "LOG        ", "PIC        ", "DATA       "};
     explicit BlockJournal(NorFlash& nor) : nor_(nor) {}
     bool supported() const;
     bool open(uint8_t* scratch);
@@ -54,7 +55,8 @@ private:
     bool publish(uint32_t slot, Record& record);
     bool saveBootState(uint32_t state);
     bool readVolume(Volume& volume);
-    static bool stockAppend(const uint8_t* live, const uint8_t* saved);
+    static unsigned stockItem(const uint8_t* entry, unsigned available);
+    static bool stockAdditions(const uint8_t* live, const uint8_t* saved);
     bool reconcileStockRoot(const Volume& volume, uint8_t* scratch);
     bool removeStockLongName(uint32_t address, uint32_t entry, uint8_t* scratch);
     bool clearMetadata(uint32_t address);
