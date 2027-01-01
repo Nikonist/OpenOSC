@@ -44,7 +44,8 @@ An [extension](PLUGIN_EXTENSIONS.md) with the `command` port can receive a messa
 `PLUG:EXEC "RESET"`. Supply 1 to 63 printable ASCII characters inside single or double quotes.
 Double the chosen delimiter to include it in the message. This queues a message for the plugin's next
 available event. Its meaning and the status reply depend on the extension. A full queue, missing port or
-armed session gives -221. The instrument requires a local key press to start a plugin and grant actions.
+armed session gives -221. Enabling a plugin, confirming [autostart](PLUGINS.md#start-a-plugin-at-power-on)
+and granting actions require a key press on the instrument. Each startup begins with actions disabled.
 
 In the Scope shortcut settings, `plugin` assigns the long press of F1–F4 to the active extension.
 MATH has an extra choice while the active plugin offers a curve. Read `DISP:CONT? MATH` for its current
@@ -166,11 +167,19 @@ Use `SYST:SET:KEYS? "display.battery_color"` to list the available colors.
 text. Use `"default"` to restore the current screen's color. The battery icon
 and low-battery warning retain their usual colors.
 
-**Settings → Device → Power → Generator → 1 kHz reference** controls the automatic probe compensation signal
-while the scope is active and the manual generator output is off. The default is enabled, including
-for settings saved before this option was added. The instrument saves the choice during a normal
-shutdown or restart. Set `SYST:SET "generator.reference_output",OFF` to disable it. `OUTP ON` still
-drives the waveform selected in the generator.
+Under **Settings → Device → Power → Generator**, **1 kHz reference** drives the probe
+compensation signal while Scope is active and the manual output is off. It defaults to
+**On** on the ZT703S and **Off** on the ZT706S. These defaults also apply when a saved
+file omits the setting. Use `SYST:SET "generator.reference_output",ON` to enable it.
+`OUTP ON` takes priority. With the reference enabled, `OUTP OFF` returns to the
+reference in Scope.
+
+On the ZT706S, **Keep module powered** defaults to **Off**. With both outputs off,
+the instrument removes power from the external generator module.
+`SYST:SET "generator.keep_powered",ON` keeps it powered across output and mode
+changes. Each cold start can briefly produce the module's own 1 kHz square wave
+of about 5 V. See [ZT706S generator power](GENERATOR_SWEEP_BURST.md#zt706s-generator-power).
+Both settings are saved on a normal shutdown or restart.
 
 Changing `display.language` is available from the measurement screen or
 Settings. It returns `-221` while an instrument panel such as Channel is open.

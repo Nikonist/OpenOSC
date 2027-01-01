@@ -134,6 +134,11 @@
         "settings_device": "Прилад",
         "plugins": "Плагіни",
         "plugin_file": "Файл",
+        "plugin_autostart": "Автозапуск",
+        "plugin_start_at_boot": "Запускати при ввімкненні?",
+        "plugin_replace_startup": "Замінити плагін автозапуску?",
+        "plugin_clear_startup": "Вимкнути автозапуск?",
+        "plugin_enable_first": "Спочатку увімкніть плагін",
         "plugin_enable": "Увімкнути",
         "plugin_disable": "Вимкнути",
         "plugin_enable_title": "Увімкнути плагін?",
@@ -264,6 +269,7 @@
             "full": "Генератор при ввімкненні",
             "short": "Генератор при старті"
         },
+        "settings_generator_keep_powered": "Залишати модуль увімкненим",
         "settings_generator_reference": "Опорний сигнал 1 kHz",
         "settings_battery_gain": {
             "full": "Коефіцієнт батареї",
@@ -541,6 +547,7 @@
         "msg_not_enough_memory_for_the_session_list": "Недостатньо памʼяті для списку сеансів",
         "msg_cannot_open_session": "Не вдалося відкрити сеанс",
         "msg_cannot_delete_session": "Не вдалося видалити сеанс",
+        "msg_cannot_delete_file": "Не вдалося видалити файл",
         "msg_delete_this_session": "ВИДАЛИТИ СЕАНС?",
         "msg_delete_selected_session": "Видалити вибраний сеанс",
         "msg_open": "Відкрити",
